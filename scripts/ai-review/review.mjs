@@ -1,5 +1,5 @@
-// Advisory DeepSeek review of a pull request: posts one PR comment and
-// updates it on every push. Never fails the build because of DeepSeek.
+// Advisory DeepSeek review of a pull request: posts a new PR comment on
+// every run. Never fails the build because of DeepSeek.
 //
 // Usage: node scripts/ai-review/review.mjs <pr-number> [--dry-run]
 // Env:   DEEPSEEK_API_KEY (required for a real review), DEEPSEEK_MODEL
@@ -14,7 +14,6 @@ import { gitAuthEnv, localDiff } from './git-diff.mjs'
 import {
   buildMessages,
   filterDiff,
-  findReviewComment,
   formatComment,
   formatSkipComment,
   parseCompletion,
@@ -78,19 +77,11 @@ function publish(body) {
     console.log(body)
     return
   }
-  const comments = JSON.parse(gh(['api', `repos/${repo}/issues/${prNumber}/comments?per_page=100`]))
-  const commentId = findReviewComment(comments)
+  // A new comment per run, never an edit: earlier reviews and the replies to
+  // them stay readable in the conversation.
   const payload = JSON.stringify({ body })
-  if (commentId) {
-    gh(
-      ['api', '-X', 'PATCH', `repos/${repo}/issues/comments/${commentId}`, '--input', '-'],
-      payload
-    )
-    console.log(`Updated review comment ${commentId}.`)
-  } else {
-    gh(['api', '-X', 'POST', `repos/${repo}/issues/${prNumber}/comments`, '--input', '-'], payload)
-    console.log('Posted review comment.')
-  }
+  gh(['api', '-X', 'POST', `repos/${repo}/issues/${prNumber}/comments`, '--input', '-'], payload)
+  console.log('Posted review comment.')
 }
 
 // REST rather than `gh pr view --json`, whose fields differ between gh versions.

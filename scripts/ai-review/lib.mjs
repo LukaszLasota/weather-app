@@ -120,11 +120,6 @@ export function parseCompletion(raw) {
   return content.trim()
 }
 
-/** Id of the earlier review comment (found by its marker), or null. */
-export function findReviewComment(comments) {
-  return comments.find((comment) => comment.body?.includes(REVIEW_MARKER))?.id ?? null
-}
-
 /**
  * Stop "@name" in model output from notifying real GitHub users, by putting a
  * zero-width space after "@". Code spans and fenced blocks stay untouched

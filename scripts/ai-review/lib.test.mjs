@@ -4,7 +4,6 @@ import {
   REVIEW_MARKER,
   buildMessages,
   filterDiff,
-  findReviewComment,
   formatComment,
   neutralizeMentions,
   parseCompletion,
@@ -91,15 +90,6 @@ test('parseCompletion throws on an API error body or a missing message', () => {
     /Insufficient Balance/
   )
   assert.throws(() => parseCompletion('{"choices":[]}'), /no review text/)
-})
-
-test('findReviewComment returns the id of the comment with the marker, or null', () => {
-  const comments = [
-    { id: 1, body: 'hello' },
-    { id: 2, body: `${REVIEW_MARKER}\nold review` }
-  ]
-  assert.equal(findReviewComment(comments), 2)
-  assert.equal(findReviewComment([{ id: 3, body: 'x' }]), null)
 })
 
 test('formatComment starts with the marker and names model, commit and skipped files', () => {
