@@ -165,7 +165,7 @@ Treść `prompt.md` (po angielsku, bo komentarze w PR są po angielsku): przegl�
 
 **Pliki:**
 - Usunięcie: pliki v1 z katalogu głównego (`src/`, `public/`, `index.html`, `vite.config.ts`, `tailwind.config.ts`, `postcss.config.ts`, `env.d.ts`, `tsconfig*.json`, `.eslintrc.cjs`, `package-lock.json`)
-- Nowe: `package.json` (root, `private`, `packageManager: "pnpm@10.34.10"`, `engines.node: ">=24.15.0"`, skrypty `lint`, `type-check`, `test`, `test:int`, `build`, `format` wołające `pnpm -r`), `pnpm-workspace.yaml` (`apps/*`, `packages/*`), `tsconfig.base.json` (`strict`, `noUncheckedIndexedAccess`, `module`/`moduleResolution` `NodeNext` dla paczek Node), `eslint.config.mjs`, `.prettierrc.json` (przeniesiony z v1), `.editorconfig`, `.node-version`, `.npmrc` (`inject-workspace-packages=true`, potrzebne `pnpm deploy` w zadaniu 9), `README.md` (krótko: czym jest WeatherHub, link do tagu v1)
+- Nowe: `package.json` (root, `private`, `packageManager: "pnpm@10.34.10"`, `engines.node: ">=24.15.0"`, skrypty `type-check`, `test`, `test:int`, `build` wołające `pnpm -r`, `lint` jako `eslint .` (ESLint 10 bierze najbliższy config dla każdego pliku), `format` i `format:check` przez Prettier), `pnpm-workspace.yaml` (`apps/*`, `packages/*`, `injectWorkspacePackages: true`, potrzebne `pnpm deploy` w zadaniu 9; nie w `.npmrc`, bo npm ostrzega o nieznanym kluczu), `tsconfig.base.json` (`strict`, `noUncheckedIndexedAccess`, `module`/`moduleResolution` `NodeNext` dla paczek Node), `eslint.config.mjs`, `.prettierrc.json` (przeniesiony z v1), `.editorconfig`, `.node-version`, `README.md` (krótko: czym jest WeatherHub, link do tagu v1)
 - Nowe: `packages/shared/package.json`, `packages/shared/src/index.ts`, `packages/shared/src/health.ts`, `packages/shared/src/health.test.ts`
 
 **Interfejsy:**
@@ -174,12 +174,12 @@ Treść `prompt.md` (po angielsku, bo komentarze w PR są po angielsku): przegl�
   - `interface HealthResponse { status: HealthStatus; db: 'up' | 'down'; version: string; time: string }` (`time` w ISO 8601)
   - `function healthFromDb(dbUp: boolean, version: string, now: Date): HealthResponse`
 
-- [ ] **Krok 1:** test `health.test.ts`:
+- [x] **Krok 1:** test `health.test.ts`:
   - `healthFromDb(true, '0.1.0', new Date('2026-12-15T12:00:00Z'))` równa się `{ status: 'ok', db: 'up', version: '0.1.0', time: '2026-12-15T12:00:00.000Z' }`
   - `healthFromDb(false, …)` ma `status: 'degraded'`, `db: 'down'`
-- [ ] **Krok 2:** `pnpm --filter @weatherhub/shared test` → FAIL (brak funkcji).
-- [ ] **Krok 3:** implementacja `healthFromDb` w `packages/shared/src/health.ts`, eksport z `index.ts`.
-- [ ] **Krok 4:** w `.ai/agentic.config.json` `validation.commands` zamienione na `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build` (plus test skryptu review); z katalogu głównego `pnpm install && pnpm lint && pnpm type-check && pnpm test` → wszystko zielone; `git check-ignore -v node_modules .env` wypisuje obie ścieżki.
+- [x] **Krok 2:** `pnpm --filter @weatherhub/shared test` → FAIL (brak funkcji).
+- [x] **Krok 3:** implementacja `healthFromDb` w `packages/shared/src/health.ts`, eksport z `index.ts`.
+- [x] **Krok 4:** w `.ai/agentic.config.json` `validation.commands` zamienione na `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build` (plus test skryptu review); z katalogu głównego `pnpm install && pnpm lint && pnpm type-check && pnpm test` → wszystko zielone; `git check-ignore -v node_modules .env` wypisuje obie ścieżki.
 - [ ] **Krok 5:** commit `chore: set up pnpm monorepo with shared package`, PR.
 
 ### Zadanie 5: CI w GitHub Actions
