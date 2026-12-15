@@ -14,6 +14,8 @@ Copied by hand from pinned commits (no `npx skills`, no install scripts). Conten
 | `om-code-review` | [open-mercato/skills](https://github.com/open-mercato/skills) | `531b104` | MIT (repo `LICENSE`, © 2026 Open Mercato) | none; configured by `.ai/agentic.config.json` |
 | `om-check-and-commit` | [open-mercato/skills](https://github.com/open-mercato/skills) | `531b104` | MIT (repo `LICENSE`, © 2026 Open Mercato) | none |
 | `om-open-pr` | [open-mercato/skills](https://github.com/open-mercato/skills) | `531b104` | MIT (repo `LICENSE`, © 2026 Open Mercato) | none in the copy; repo-local extension in `.ai/skills/om-open-pr/SKILL.md` (ask first, explicit `git add`, no labels) |
+| `grill-me` | [mattpocock/skills](https://github.com/mattpocock/skills) | `4cf254e` | MIT (repo `LICENSE`, © 2026 Matt Pocock) | none; removed `agents/` (OpenAI Codex metadata); only invoked by the user, it hands over to `grilling` |
+| `grilling` | [mattpocock/skills](https://github.com/mattpocock/skills) | `4cf254e` | MIT (repo `LICENSE`, © 2026 Matt Pocock) | none; removed `agents/` (OpenAI Codex metadata) |
 
 `.ai/trackers/github.md` is `skills/om-setup-agent-pipeline/references/trackers/github.md` from open-mercato/skills `531b104` (MIT), with one added section: the `gh` token is scoped to the account that owns `origin`, with no fallback to another account.
 
@@ -28,6 +30,7 @@ All copied skills are under the MIT License, with these copyright holders:
 - onmax/nuxt-skills: onmax (MIT declared in frontmatter, no license file)
 - oakoss/agent-skills: oakoss (MIT declared in frontmatter, no license file)
 - Kadajett/agent-nestjs-skills: Kadajett (MIT declared in frontmatter, no license file)
+- mattpocock/skills: Copyright (c) 2026 Matt Pocock
 
 ```
 MIT License
