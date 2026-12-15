@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { gitAuthEnv, localDiff } from './git-diff.mjs';
+import { gitAuthEnv, gitErrorReason, localDiff } from './git-diff.mjs';
 
 const git = (cwd, ...args) =>
   execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args], {
@@ -72,9 +72,38 @@ test('localDiff surfaces a failed fetch with git’s own message', () => {
   }
 });
 
+test('localDiff fetches a base commit the clone does not have yet', () => {
+  const { root, clone, headOid } = setup();
+  const origin = join(root, 'origin');
+  try {
+    // GitHub serves any reachable commit by id; a local origin needs this setting.
+    git(origin, 'config', 'uploadpack.allowAnySHA1InWant', 'true');
+    const newBase = commitFile(origin, 'd.txt', 'after the clone\n');
+    const diff = localDiff({ baseOid: newBase, headOid, prNumber: 7, cwd: clone });
+    assert.match(diff, /b\.txt/);
+    assert.doesNotMatch(diff, /d\.txt/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('gitErrorReason uses the last stderr line, then the error code, then the exit status', () => {
+  assert.equal(gitErrorReason({ stderr: 'warning: x\nfatal: bad\n', status: 128 }), 'fatal: bad');
+  assert.equal(gitErrorReason({ stderr: '', code: 'ENOBUFS' }), 'ENOBUFS');
+  assert.equal(gitErrorReason({ stderr: '', signal: 'SIGTERM', status: null }), 'killed by SIGTERM');
+  assert.equal(gitErrorReason({ stderr: '', status: 1 }), 'exit 1');
+});
+
+test('gitAuthEnv appends to GIT_CONFIG_* entries that are already set', () => {
+  const env = gitAuthEnv('abc', 'https://github.com/', { GIT_CONFIG_COUNT: '2' });
+  assert.equal(env.GIT_CONFIG_COUNT, '3');
+  assert.equal(env.GIT_CONFIG_KEY_2, 'http.https://github.com/.extraheader');
+  assert.equal(env.GIT_CONFIG_KEY_0, undefined);
+});
+
 test('gitAuthEnv passes the token as an extra header through env, not argv', () => {
   assert.deepEqual(gitAuthEnv(''), {});
-  const env = gitAuthEnv('abc');
+  const env = gitAuthEnv('abc', 'https://github.com/', {});
   assert.equal(env.GIT_CONFIG_COUNT, '1');
   assert.equal(env.GIT_CONFIG_KEY_0, 'http.https://github.com/.extraheader');
   assert.equal(env.GIT_CONFIG_VALUE_0, `AUTHORIZATION: basic ${Buffer.from('x-access-token:abc').toString('base64')}`);

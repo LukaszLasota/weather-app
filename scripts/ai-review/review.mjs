@@ -114,6 +114,10 @@ try {
 
 const thirdPartyPath = join(process.cwd(), '.claude', 'skills', 'THIRD_PARTY.md');
 const skipPrefixes = existsSync(thirdPartyPath) ? vendoredSkillPrefixes(readFileSync(thirdPartyPath, 'utf8')) : [];
+if (existsSync(thirdPartyPath) && skipPrefixes.length === 0) {
+  console.error('Warning: .claude/skills/THIRD_PARTY.md lists no skills in its table; third-party skills stay in the diff.');
+}
+console.error(`Leaving out ${skipPrefixes.length} third-party skill folders.`);
 const { text, skipped, truncated } = filterDiff(rawDiff, { skipPrefixes });
 if (!text.trim()) {
   publish(formatSkipComment({ reason: 'no reviewable changes (only generated, lock or third-party files).', commit }));
