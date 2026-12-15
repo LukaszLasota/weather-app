@@ -1,3 +1,6 @@
 packages:
   - apps/*
   - packages/*
+
+# `pnpm deploy` (task 9) needs injected workspace packages in pnpm 10.
+injectWorkspacePackages: true
