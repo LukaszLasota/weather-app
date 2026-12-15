@@ -89,7 +89,12 @@ test('localDiff surfaces a failed fetch with git’s own message', () => {
   try {
     assert.throws(
       () => localDiff({ baseOid, headOid, prNumber: 8, cwd: clone }),
-      /git fetch failed: .*refs\/pull\/8\/head/
+      (error) => {
+        assert.match(error.message, /git fetch failed: .*refs\/pull\/8\/head/)
+        // The original child-process error stays available for debugging.
+        assert.equal(typeof error.cause?.status, 'number')
+        return true
+      }
     )
   } finally {
     rmSync(root, { recursive: true, force: true })

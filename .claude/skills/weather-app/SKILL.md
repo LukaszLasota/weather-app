@@ -39,7 +39,9 @@ zgodnie z prawdą: jeśli czegoś nie uruchomiłeś, napisz to.
 
 - Środowisko: WSL2, DDEV v1.25.6, Docker 29, Node 24.15+, pnpm 10. Docelowo całość lokalnie w DDEV, produkcja na cyber_Folks.
 - `pnpm-workspace.yaml` ma `injectWorkspacePackages: true` (wymóg `pnpm deploy` w pnpm 10). Ustawienia pnpm trzymamy tam, nie w `.npmrc` (npm ostrzega o nieznanych kluczach).
-- `@weatherhub/shared` eksportuje `dist/`: przed type-checkiem aplikacji, które go importują, potrzebny jest jego build.
+- `@weatherhub/shared` eksportuje `dist/`. `pnpm install` buduje go skryptem `prepare` w głównym `package.json`
+  (nie w samej paczce: `pnpm deploy` uruchamia `prepare` paczki w katalogu docelowym, gdzie nie ma `tsconfig`); po zmianie w `packages/shared`
+  przed type-checkiem lub dev serverem aplikacji odpal `pnpm --filter @weatherhub/shared build`.
 - TypeScript 6.0: `types` domyślnie puste (w `tsconfig.base.json` jawnie `[]`), więc typy Node itp. dodaje się per paczka.
 - Importy względne w paczkach Node z rozszerzeniem `.js` (`moduleResolution: NodeNext`).
 
