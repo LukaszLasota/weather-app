@@ -21,9 +21,9 @@ Monorepo pnpm (`apps/*`, `packages/*`). Komendy z katalogu głównego:
 | Cel | Komenda | Uwaga |
 |---|---|---|
 | Instalacja | `pnpm install` | zmienia `node_modules`, więc najpierw zapytaj; pnpm sam dobiera wersję z `packageManager` |
-| Lint | `pnpm lint` | `eslint .`, bez `--fix` |
+| Lint | `pnpm lint` | `eslint . --max-warnings 0`, bez `--fix`; ostrzeżenie też wywala lint |
 | Skrypty paczek | `pnpm check:workspace` | każda paczka z globów w `pnpm-workspace.yaml` musi mieć `type-check`, `test` i `build` (`pnpm -r` pomija paczki bez skryptu) |
-| Type-check | `pnpm type-check` | `tsc --noEmit` w każdej paczce |
+| Type-check | `pnpm type-check` | najpierw build `packages/shared`, potem `tsc --noEmit` / `nuxt typecheck` w każdej paczce |
 | Testy | `pnpm test` | Vitest w każdej paczce, bez bazy |
 | Pokrycie | `pnpm test:coverage` | `test` każdej paczki z `--coverage` (`@vitest/coverage-v8`), raport w `<paczka>/coverage/`; bez progu do etapu 1 |
 | Testy skryptów repo | `pnpm test:scripts` | `node --test scripts/**/*.test.mjs` w bashu z `failglob` (błąd, gdy testy znikną); review DeepSeek i skrypty CI |
@@ -61,8 +61,8 @@ Akcje przypięte do SHA commitu, z wersją w komentarzu.
   `"vitest": "catalog:"` itd. `vitest` i `@vitest/coverage-v8` muszą mieć dokładnie tę samą wersję.
 - `pnpm-workspace.yaml` ma `injectWorkspacePackages: true` (wymóg `pnpm deploy` w pnpm 10). Ustawienia pnpm trzymamy tam, nie w `.npmrc` (npm ostrzega o nieznanych kluczach).
 - `@weatherhub/shared` eksportuje `dist/`. Zwykły `pnpm install` (z devDependencies) buduje go skryptem `prepare`
-  w głównym `package.json`; po zmianie w `packages/shared` przed type-checkiem lub dev serverem aplikacji odpal
-  `pnpm --filter @weatherhub/shared build`.
+  w głównym `package.json`; po zmianie w `packages/shared` przed testami lub dev serverem aplikacji odpal
+  `pnpm --filter @weatherhub/shared build` (`pnpm type-check` robi to sam).
   - `prepare` nie siedzi w samej paczce, bo `pnpm deploy` uruchamia `prepare` paczki w katalogu docelowym, gdzie nie ma `tsconfig`.
   - `pnpm install --prod` w katalogu głównym się wywróci (`tsc: not found`). Produkcja idzie przez
     `pnpm --filter <paczka> deploy --prod` (zadanie 9), które głównego `prepare` nie uruchamia.

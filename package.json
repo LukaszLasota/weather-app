@@ -8,8 +8,8 @@
   },
   "scripts": {
     "prepare": "pnpm --filter @weatherhub/shared build",
-    "lint": "eslint .",
-    "type-check": "pnpm -r type-check",
+    "lint": "eslint . --max-warnings 0",
+    "type-check": "pnpm --filter @weatherhub/shared build && pnpm -r type-check",
     "test": "pnpm -r test",
     "test:coverage": "pnpm -r test --coverage",
     "test:int": "pnpm -r --if-present test:int",
@@ -22,7 +22,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@vitest/coverage-v8": "catalog:",
-    "eslint": "^10.17.0",
+    "eslint": "catalog:",
     "globals": "^17.15.0",
     "prettier": "^3.10.3",
     "typescript": "catalog:",

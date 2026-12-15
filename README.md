@@ -6,7 +6,7 @@ Work in progress. The first version (Vue 3 SPA with Firebase and OpenWeatherMap,
 
 ## Stack
 
-- `apps/web`: Nuxt 4, built as a static site (coming next)
+- `apps/web`: Nuxt 4 with Tailwind CSS 4, built as a static site
 - `apps/api`: NestJS with MySQL/MariaDB through Drizzle (coming next)
 - `packages/shared`: types and helpers shared by both
 - Weather data from [Open-Meteo](https://open-meteo.com/), no API keys
@@ -22,3 +22,7 @@ pnpm type-check
 pnpm test
 pnpm build
 ```
+
+Run the front end at http://localhost:3000 with `pnpm --filter @weatherhub/web dev`. It proxies `/api` to the API on port 3001; until the API exists, the start page reports it as unavailable.
+
+The apps use the built `packages/shared` (`dist/`). `pnpm install` builds it; after changing `packages/shared`, rebuild it with `pnpm --filter @weatherhub/shared build`.
