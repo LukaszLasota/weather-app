@@ -17,7 +17,8 @@ export const REQUIRED_SCRIPTS = ['type-check', 'test', 'build']
 export function workspaceDirs(workspaceYaml) {
   // Drop comments first: a comment line must not end the list early.
   const yaml = workspaceYaml.replace(/^[ \t]*#.*$\n?/gm, '').replace(/[ \t]+#.*$/gm, '')
-  const list = yaml.match(/^packages:\s*\n((?:[ \t]+-[^\n]*\n?)+)/m)
+  // Blank lines inside the list are valid YAML and must not end it either.
+  const list = yaml.match(/^packages:\s*\n((?:[ \t]*\n|[ \t]+-[^\n]*\n?)+)/m)
   if (!list) throw new Error('pnpm-workspace.yaml has no packages list')
   return [...list[1].matchAll(/^[ \t]+-[ \t]*(.+?)[ \t]*$/gm)].map(([, raw]) => {
     const pattern = raw.replace(/^(['"])(.*)\1$/, '$2')

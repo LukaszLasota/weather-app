@@ -1,7 +1,7 @@
 name: CI
 
-# Required checks for merging into main (branch protection: lint, unit,
-# build, audit). The DeepSeek review in ai-review.yml is advisory only.
+# Checks to require for merging into main once branch protection is on
+# (lint, unit, build, audit). The DeepSeek review in ai-review.yml is advisory only.
 
 on:
   pull_request:
