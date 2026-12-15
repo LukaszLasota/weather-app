@@ -16,7 +16,9 @@ import {
   filterDiff,
   formatComment,
   formatSkipComment,
+  isUsableApiKey,
   parseCompletion,
+  redactSecrets,
   vendoredSkillPrefixes
 } from './lib.mjs'
 
@@ -50,7 +52,11 @@ const model = process.env.DEEPSEEK_MODEL || 'deepseek-flash'
 if (!/^[\w.-]+$/.test(model)) exitWith(`Invalid model name: ${model}`, 2)
 
 const baseUrl = (process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com').replace(/\/+$/, '')
-const apiKey = process.env.DEEPSEEK_API_KEY
+// A trailing newline from pasting the secret is harmless; trim it before validating.
+const apiKey = process.env.DEEPSEEK_API_KEY?.trim()
+// Error text can quote request headers or git settings: never publish these values.
+const redact = (text) =>
+  redactSecrets(text, [apiKey, process.env.GH_TOKEN, process.env.GITHUB_TOKEN])
 
 async function askDeepSeek(messages) {
   const response = await fetch(`${baseUrl}/chat/completions`, {
@@ -98,6 +104,16 @@ if (!apiKey) {
   )
   process.exit(0)
 }
+if (!isUsableApiKey(apiKey)) {
+  publish(
+    formatSkipComment({
+      reason:
+        'the `DEEPSEEK_API_KEY` secret contains a space, a line break or another character an HTTP header cannot carry. Save the secret again as a single line.',
+      commit
+    })
+  )
+  process.exit(0)
+}
 
 let rawDiff
 try {
@@ -115,7 +131,7 @@ try {
   } catch (error) {
     publish(
       formatSkipComment({
-        reason: `the diff could not be read from GitHub or computed with git (${error.message}).`,
+        reason: `the diff could not be read from GitHub or computed with git (${redact(error.message)}).`,
         commit
       })
     )
@@ -164,8 +180,9 @@ let review
 try {
   review = await askDeepSeek(messages)
 } catch (error) {
-  console.error(`DeepSeek review failed: ${error.message}`)
-  publish(formatSkipComment({ reason: `the DeepSeek request failed (${error.message}).`, commit }))
+  const reason = redact(error.message)
+  console.error(`DeepSeek review failed: ${reason}`)
+  publish(formatSkipComment({ reason: `the DeepSeek request failed (${reason}).`, commit }))
   process.exit(0)
 }
 

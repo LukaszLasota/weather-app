@@ -35,6 +35,11 @@ test('workspaceDirs ignores YAML comments inside and around the packages list', 
   assert.deepEqual(workspaceDirs(yaml), ['apps', 'packages'])
 })
 
+test('workspaceDirs reads entries after a blank line inside the packages list', () => {
+  const yaml = 'packages:\n  - apps/*\n\n  - tools/*\n\ninjectWorkspacePackages: true\n'
+  assert.deepEqual(workspaceDirs(yaml), ['apps', 'tools'])
+})
+
 test('workspaceDirs rejects patterns it cannot check and a missing list', () => {
   assert.throws(
     () => workspaceDirs('packages:\n  - apps/**\n'),
