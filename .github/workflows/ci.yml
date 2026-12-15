@@ -50,6 +50,8 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: coverage
+          # The workspace globs from pnpm-workspace.yaml (check:workspace allows only
+          # "<dir>/*"); a new glob there needs a line here too.
           path: |
             apps/*/coverage/
             packages/*/coverage/

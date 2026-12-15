@@ -197,7 +197,7 @@ Wartości: wyzwalacze `pull_request` i `push` na `main`; `permissions: contents:
 - `integration` (`pnpm test:int` z usługą bazy) dochodzi w zadaniu 8
 
 - [x] **Krok 1:** workflow i skrypt `test:coverage`.
-- [ ] **Krok 2:** weryfikacja: PR uruchamia wszystkie joby i przechodzi; celowo zepsuty test na gałęzi roboczej daje czerwony `unit` (potem cofnięty, bez commita do PR).
+- [x] **Krok 2:** weryfikacja: PR uruchamia wszystkie joby i przechodzi; celowo zepsuty test na gałęzi roboczej daje czerwony `unit` (potem cofnięty, bez commita do PR).
 - [ ] **Krok 3:** commit `ci: add lint, test, build and audit workflow`, PR. Po merge'u: A4 (ochrona `main`, wymagane joby `lint`, `unit`, `build`, `audit`; review DeepSeek nie jest wymagany).
 
 ### Zadanie 6: Szkielet frontu `apps/web`

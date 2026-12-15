@@ -28,23 +28,30 @@ export function workspaceDirs(workspaceYaml) {
 }
 
 /**
- * Package folders in the given workspace folders: their package.json, or null
- * when it is missing (pnpm would ignore such a folder, so it is reported).
+ * Package folders (hidden ones skipped) in the given workspace folders: their
+ * package.json, or null when it is missing (pnpm would ignore such a folder,
+ * so it is reported).
  */
 function readPackageFolders(root, dirs) {
   return dirs.flatMap((dir) => {
     const parent = join(root, dir)
     if (!existsSync(parent)) return []
     return readdirSync(parent, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
       .map((entry) => {
+        const folder = `${dir}/${entry.name}`
         const manifest = join(parent, entry.name, 'package.json')
-        return {
-          folder: `${dir}/${entry.name}`,
-          pkg: existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : null
-        }
+        return { folder, pkg: existsSync(manifest) ? readManifest(manifest, folder) : null }
       })
   })
+}
+
+function readManifest(path, folder) {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'))
+  } catch (error) {
+    throw new Error(`${folder}/package.json is not valid JSON: ${error.message}`, { cause: error })
+  }
 }
 
 /** "<package>: <script>" for every required script a package does not define. */
@@ -58,14 +65,16 @@ export function missingScripts(packages, required = REQUIRED_SCRIPTS) {
 export function checkWorkspace(root) {
   const dirs = workspaceDirs(readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8'))
   const folders = readPackageFolders(root, dirs)
-  const packages = folders.flatMap(({ pkg }) => (pkg ? [pkg] : []))
+  // A manifest without "name" is reported by its folder.
+  const packages = folders.flatMap(({ folder, pkg }) => (pkg ? [{ name: folder, ...pkg }] : []))
   const withoutManifest = folders
     .filter(({ pkg }) => !pkg)
     .map(({ folder }) => `${folder}: package.json`)
   return { count: packages.length, missing: [...withoutManifest, ...missingScripts(packages)] }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// import.meta.main also holds when the script is run through a symlink.
+if (import.meta.main) {
   const root = resolve(process.argv[2] ?? fileURLToPath(new URL('../..', import.meta.url)))
   const { count, missing } = checkWorkspace(root)
   if (missing.length > 0) {

@@ -87,6 +87,34 @@ test('checkWorkspace reports a workspace folder without package.json', () => {
   }
 })
 
+test('checkWorkspace names a package without "name" by its folder and skips hidden folders', () => {
+  const root = tempWorkspace({
+    'pnpm-workspace.yaml': WORKSPACE_YAML,
+    'apps/api/package.json': JSON.stringify({ scripts: { build: 'nest build' } }),
+    'apps/.cache/notes.txt': 'editor or tool state, not a package'
+  })
+  try {
+    assert.deepEqual(checkWorkspace(root), {
+      count: 1,
+      missing: ['apps/api: type-check', 'apps/api: test']
+    })
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('checkWorkspace names the file when a package.json is not valid JSON', () => {
+  const root = tempWorkspace({
+    'pnpm-workspace.yaml': WORKSPACE_YAML,
+    'packages/shared/package.json': '{ "name": "shared", }'
+  })
+  try {
+    assert.throws(() => checkWorkspace(root), /packages\/shared\/package\.json is not valid JSON/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('checkWorkspace reports a package that lacks a script', () => {
   const root = tempWorkspace({
     'pnpm-workspace.yaml': WORKSPACE_YAML,
