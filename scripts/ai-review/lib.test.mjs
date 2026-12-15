@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import {
   REVIEW_MARKER,
   buildMessages,
@@ -173,4 +174,18 @@ test('formatComment shortens a long skipped list', () => {
   })
   assert.match(body, /and 20 more/)
   assert.doesNotMatch(body, /f29\.md/)
+})
+
+test('THIRD_PARTY.md lists exactly the vendored skill folders', () => {
+  // Every folder in .claude/skills except the project's own skill is third-party
+  // and must be listed, so the review leaves it out; every listed name must exist.
+  const ownSkills = ['weather-app']
+  const skillsDir = new URL('../../.claude/skills/', import.meta.url)
+  const folders = readdirSync(skillsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !ownSkills.includes(entry.name))
+    .map((entry) => entry.name)
+  const listed = vendoredSkillPrefixes(
+    readFileSync(new URL('THIRD_PARTY.md', skillsDir), 'utf8')
+  ).map((prefix) => prefix.split('/')[2])
+  assert.deepEqual([...listed].sort(), [...folders].sort())
 })
