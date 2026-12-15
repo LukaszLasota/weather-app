@@ -8,6 +8,8 @@ import {
   formatComment,
   neutralizeMentions,
   parseCompletion,
+  summarizePaths,
+  vendoredSkillPrefixes,
 } from './lib.mjs';
 
 const fileDiff = (path, body = '+const a = 1;\n') =>
@@ -29,7 +31,7 @@ test('filterDiff skips build output and minified files', () => {
 
 test('filterDiff truncates a diff longer than maxChars', () => {
   const diff = fileDiff('src/big.ts', '+x\n'.repeat(500));
-  const result = filterDiff(diff, 100);
+  const result = filterDiff(diff, { maxChars: 100 });
   assert.equal(result.truncated, true);
   assert.ok(result.text.length <= 100);
 });
@@ -100,4 +102,38 @@ test('neutralizeMentions breaks @mentions in prose but keeps code intact', () =>
 test('formatComment neutralizes mentions in the review text', () => {
   const body = formatComment({ review: 'cc @octocat', model: 'm', commit: '1234567', skipped: [], truncated: false });
   assert.doesNotMatch(body, /@octocat/);
+});
+
+test('vendoredSkillPrefixes reads skill names from the THIRD_PARTY.md table', () => {
+  const md = [
+    '| Skill | Source | Commit |',
+    '|---|---|---|',
+    '| `reka-ui` | [onmax/nuxt-skills](https://x) | `c58c556` |',
+    '| `om-open-pr` | [open-mercato/skills](https://y) | `531b104` |',
+    '| `My_Skill.v2` | [someone/skills](https://z) | `abc1234` |',
+    'Text mentioning `weather-app` outside the table.',
+  ].join('\n');
+  assert.deepEqual(vendoredSkillPrefixes(md), ['.claude/skills/reka-ui/', '.claude/skills/om-open-pr/', '.claude/skills/My_Skill.v2/']);
+  assert.deepEqual(vendoredSkillPrefixes(''), []);
+});
+
+test('filterDiff skips files under extra path prefixes', () => {
+  const diff = fileDiff('.claude/skills/reka-ui/SKILL.md') + fileDiff('.claude/skills/weather-app/SKILL.md') + fileDiff('.claude/skills/THIRD_PARTY.md');
+  const result = filterDiff(diff, { skipPrefixes: ['.claude/skills/reka-ui/'] });
+  assert.deepEqual(result.skipped, ['.claude/skills/reka-ui/SKILL.md']);
+  assert.match(result.text, /weather-app\/SKILL\.md/);
+  assert.match(result.text, /THIRD_PARTY\.md/);
+});
+
+test('summarizePaths lists up to max paths and counts the rest', () => {
+  assert.equal(summarizePaths([]), '');
+  assert.equal(summarizePaths(['a', 'b']), '`a`, `b`');
+  assert.equal(summarizePaths(['a', 'b', 'c', 'd'], 2), '`a`, `b` and 2 more');
+});
+
+test('formatComment shortens a long skipped list', () => {
+  const skipped = Array.from({ length: 30 }, (_, i) => `f${i}.md`);
+  const body = formatComment({ review: 'ok', model: 'm', commit: '1234567', skipped, truncated: false });
+  assert.match(body, /and 20 more/);
+  assert.doesNotMatch(body, /f29\.md/);
 });

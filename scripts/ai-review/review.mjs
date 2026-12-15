@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gitAuthEnv, localDiff } from './git-diff.mjs';
 import {
   buildMessages,
   filterDiff,
@@ -17,6 +18,7 @@ import {
   formatComment,
   formatSkipComment,
   parseCompletion,
+  vendoredSkillPrefixes,
 } from './lib.mjs';
 
 const REQUEST_TIMEOUT_MS = 5 * 60 * 1000;
@@ -86,8 +88,10 @@ function publish(body) {
   }
 }
 
-const pr = JSON.parse(gh(['pr', 'view', prNumber, '--repo', repo, '--json', 'title,body,headRefOid']));
-const commit = pr.headRefOid;
+// REST rather than `gh pr view --json`, whose fields differ between gh versions.
+const prData = JSON.parse(gh(['api', `repos/${repo}/pulls/${prNumber}`]));
+const pr = { title: prData.title, body: prData.body ?? '', baseOid: prData.base.sha };
+const commit = prData.head.sha;
 
 if (!apiKey) {
   publish(formatSkipComment({ reason: 'the `DEEPSEEK_API_KEY` secret is not available to this run.', commit }));
@@ -98,14 +102,25 @@ let rawDiff;
 try {
   rawDiff = gh(['pr', 'diff', prNumber, '--repo', repo]);
 } catch {
-  // GitHub refuses diffs over 20,000 lines or 300 files.
-  publish(formatSkipComment({ reason: 'GitHub did not return the diff (it may be too large).', commit }));
-  process.exit(0);
+  // GitHub refuses diffs over 20,000 lines or 300 files: compute it with git.
+  console.error('GitHub did not return the diff; computing it locally with git.');
+  try {
+    rawDiff = localDiff({ baseOid: pr.baseOid, headOid: commit, prNumber, env: gitAuthEnv(process.env.GH_TOKEN) });
+  } catch (error) {
+    publish(formatSkipComment({ reason: `the diff could not be read from GitHub or computed with git (${error.message}).`, commit }));
+    process.exit(0);
+  }
 }
 
-const { text, skipped, truncated } = filterDiff(rawDiff);
+const thirdPartyPath = join(process.cwd(), '.claude', 'skills', 'THIRD_PARTY.md');
+const skipPrefixes = existsSync(thirdPartyPath) ? vendoredSkillPrefixes(readFileSync(thirdPartyPath, 'utf8')) : [];
+if (existsSync(thirdPartyPath) && skipPrefixes.length === 0) {
+  console.error('Warning: .claude/skills/THIRD_PARTY.md lists no skills in its table; third-party skills stay in the diff.');
+}
+console.error(`Leaving out ${skipPrefixes.length} third-party skill folders.`);
+const { text, skipped, truncated } = filterDiff(rawDiff, { skipPrefixes });
 if (!text.trim()) {
-  publish(formatSkipComment({ reason: 'no reviewable changes (only generated or lock files).', commit }));
+  publish(formatSkipComment({ reason: 'no reviewable changes (only generated, lock or third-party files).', commit }));
   process.exit(0);
 }
 

@@ -34,10 +34,15 @@ jobs:
     steps:
       # Run the review script from the base branch (the default branch for a
       # manual run), so the reviewed diff cannot change the code that gets the key.
+      # Full history without file contents lets the script compute a diff that
+      # GitHub refuses to return (over 20,000 lines or 300 files). The script
+      # authenticates those git fetches itself, with GH_TOKEN passed through env.
       - name: Check out the base branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}
+          fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
