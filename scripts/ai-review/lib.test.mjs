@@ -31,7 +31,7 @@ test('filterDiff skips build output and minified files', () => {
 
 test('filterDiff truncates a diff longer than maxChars', () => {
   const diff = fileDiff('src/big.ts', '+x\n'.repeat(500));
-  const result = filterDiff(diff, 100);
+  const result = filterDiff(diff, { maxChars: 100 });
   assert.equal(result.truncated, true);
   assert.ok(result.text.length <= 100);
 });
@@ -110,15 +110,16 @@ test('vendoredSkillPrefixes reads skill names from the THIRD_PARTY.md table', ()
     '|---|---|---|',
     '| `reka-ui` | [onmax/nuxt-skills](https://x) | `c58c556` |',
     '| `om-open-pr` | [open-mercato/skills](https://y) | `531b104` |',
+    '| `My_Skill.v2` | [someone/skills](https://z) | `abc1234` |',
     'Text mentioning `weather-app` outside the table.',
   ].join('\n');
-  assert.deepEqual(vendoredSkillPrefixes(md), ['.claude/skills/reka-ui/', '.claude/skills/om-open-pr/']);
+  assert.deepEqual(vendoredSkillPrefixes(md), ['.claude/skills/reka-ui/', '.claude/skills/om-open-pr/', '.claude/skills/My_Skill.v2/']);
   assert.deepEqual(vendoredSkillPrefixes(''), []);
 });
 
 test('filterDiff skips files under extra path prefixes', () => {
   const diff = fileDiff('.claude/skills/reka-ui/SKILL.md') + fileDiff('.claude/skills/weather-app/SKILL.md') + fileDiff('.claude/skills/THIRD_PARTY.md');
-  const result = filterDiff(diff, 200_000, ['.claude/skills/reka-ui/']);
+  const result = filterDiff(diff, { skipPrefixes: ['.claude/skills/reka-ui/'] });
   assert.deepEqual(result.skipped, ['.claude/skills/reka-ui/SKILL.md']);
   assert.match(result.text, /weather-app\/SKILL\.md/);
   assert.match(result.text, /THIRD_PARTY\.md/);

@@ -30,16 +30,17 @@ function splitDiff(diff) {
  * table in .claude/skills/THIRD_PARTY.md (rows like "| `name` | ...").
  */
 export function vendoredSkillPrefixes(thirdPartyMd) {
-  const names = [...thirdPartyMd.matchAll(/^\|\s*`([a-z0-9][a-z0-9-]*)`\s*\|/gm)].map((match) => match[1]);
+  const names = [...thirdPartyMd.matchAll(/^\|\s*`([A-Za-z0-9._-]+)`\s*\|/gm)].map((match) => match[1]);
   return names.map((name) => `.claude/skills/${name}/`);
 }
 
 /**
  * Drop generated, lock and vendored files from a diff and cap its size.
- * @param {string[]} skipPrefixes extra path prefixes to leave out
+ * @param {{ maxChars?: number, skipPrefixes?: string[] }} options
+ *   maxChars caps the kept diff; skipPrefixes are extra path prefixes to leave out
  * @returns {{ text: string, skipped: string[], truncated: boolean }}
  */
-export function filterDiff(diff, maxChars = 200_000, skipPrefixes = []) {
+export function filterDiff(diff, { maxChars = 200_000, skipPrefixes = [] } = {}) {
   const skipped = [];
   const kept = [];
   for (const { path, text } of splitDiff(diff)) {
