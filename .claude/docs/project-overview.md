@@ -9,7 +9,7 @@ Stan na 2026-12-15. Analiza z czytania kodu; aplikacja nie była uruchamiana ani
 - Strona miasta (`/:cityName`) pokazuje prognozę z OpenWeatherMap `/data/2.5/forecast`: 5 dni co 3 h
   (40 wierszy w tabeli). README mówi o „tygodniu”, a strona „O aplikacji” o „16 dniach”; oba opisy są nieprawdziwe.
 - Niezalogowany widzi tylko komunikat „Zaloguj się”.
-- Wersja live: https://weather-app.lukaszla.vot.pl/ . Sposób wdrożenia nieznany (w repo nie ma CI ani skryptu deploy).
+- Wersja live: https://weather-app.lukaszla.vot.pl/ . Wgrywana ręcznie (potwierdzone 2026-12-15); w repo nie ma CI ani skryptu deploy, więc nic nie buduje `main` automatycznie.
 - Historia: 35 commitów od 2023-09-27 do 2023-11-07, od tamtej pory nic się nie zmieniało.
 
 ## Stack: wersje w repo i najnowsze (npm, 2026-12-15)
@@ -105,4 +105,4 @@ Klucz OWM i konfiguracja Firebase trafiają do bundla: w SPA nie są sekretem.
     `any` w store, `userCities` bez typu, opady raz liczbą, raz stringiem `'Brak'`.
 11. **Kosmetyka:** `<title>Vite App</title>`, literówki („Wetaher”, „Jestes”, „sledzić”, „wartośc”), data prognozy
     pokazywana surowo (`2023-10-10 12:00:00`), `main.scss` wstrzykiwany do każdego komponentu przez `additionalData`.
-12. **README publikuje testowy login** (`test@test.pl`) w publicznym repo. Świadoma decyzja czy nie: do potwierdzenia.
+12. **README publikował testowy login** (`test@test.pl`). Celowe, publiczne konto demo dla odwiedzających v1 (potwierdzone 2026-12-15); zostaje do wyłączenia v1 po etapie 3.
