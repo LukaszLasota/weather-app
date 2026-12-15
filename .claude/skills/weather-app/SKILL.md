@@ -26,7 +26,7 @@ Monorepo pnpm (`apps/*`, `packages/*`). Komendy z katalogu głównego:
 | Type-check | `pnpm type-check` | `tsc --noEmit` w każdej paczce |
 | Testy | `pnpm test` | Vitest w każdej paczce, bez bazy |
 | Pokrycie | `pnpm test:coverage` | `test` każdej paczki z `--coverage` (`@vitest/coverage-v8`), raport w `<paczka>/coverage/`; bez progu do etapu 1 |
-| Testy skryptów repo | `pnpm test:scripts` | `node --test "scripts/**/*.test.mjs"` (review DeepSeek i skrypty CI) |
+| Testy skryptów repo | `pnpm test:scripts` | `node --test scripts/**/*.test.mjs` w bashu z `failglob` (błąd, gdy testy znikną); review DeepSeek i skrypty CI |
 | Build | `pnpm build` | w kolejności zależności (`packages/shared` przed aplikacjami) |
 | Format | `pnpm format` / `pnpm format:check` | Prettier; `format` modyfikuje pliki, Markdown pomijany |
 | Jedna paczka | `pnpm --filter @weatherhub/shared test` | |
@@ -48,8 +48,11 @@ lockfile). Nowsze pushe przerywają starsze przebiegi tylko w PR-ach; push na `m
 bo przy wspólnej grupie GitHub anuluje oczekujący przebieg, gdy w kolejce stanie trzeci, i commit nie dostałby wyniku.
 Akcje przypięte do SHA commitu, z wersją w komentarzu.
 
-- W CI testy skryptów idą przez glob powłoki z `failglob`: gdy pliki znikną, krok się wywali (sam `node --test`
-  z globem bez dopasowań kończy się kodem 0).
+- `pnpm test:scripts` (lokalnie i w CI) rozwija glob w bashu z `failglob`: gdy pliki testów znikną, kończy się błędem
+  (sam `node --test` z globem bez dopasowań kończy się kodem 0).
+- `pnpm check:workspace` zgłasza też folder w `apps/*` lub `packages/*` bez `package.json` (pnpm by go pominął).
+- Czerwony `audit` bez zmian w zależnościach: sprawdź log. Błąd zapytania do rejestru npm (awaria) to nie podatność,
+  wystarczy ponowić job; prawdziwa podatność wymaga aktualizacji albo świadomego wyjątku (`auditConfig.ignoreGhsas`).
 
 ## Pułapki
 

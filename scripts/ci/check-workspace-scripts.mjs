@@ -15,7 +15,9 @@ export const REQUIRED_SCRIPTS = ['type-check', 'test', 'build']
  * cannot slip past this check unnoticed.
  */
 export function workspaceDirs(workspaceYaml) {
-  const list = workspaceYaml.match(/^packages:\s*\n((?:[ \t]+-[^\n]*\n?)+)/m)
+  // Drop comments first: a comment line must not end the list early.
+  const yaml = workspaceYaml.replace(/^[ \t]*#.*$\n?/gm, '').replace(/[ \t]+#.*$/gm, '')
+  const list = yaml.match(/^packages:\s*\n((?:[ \t]+-[^\n]*\n?)+)/m)
   if (!list) throw new Error('pnpm-workspace.yaml has no packages list')
   return [...list[1].matchAll(/^[ \t]+-[ \t]*(.+?)[ \t]*$/gm)].map(([, raw]) => {
     const pattern = raw.replace(/^(['"])(.*)\1$/, '$2')
@@ -25,16 +27,23 @@ export function workspaceDirs(workspaceYaml) {
   })
 }
 
-/** package.json contents of every package in the given workspace folders. */
-function readPackages(root, dirs) {
+/**
+ * Package folders in the given workspace folders: their package.json, or null
+ * when it is missing (pnpm would ignore such a folder, so it is reported).
+ */
+function readPackageFolders(root, dirs) {
   return dirs.flatMap((dir) => {
     const parent = join(root, dir)
     if (!existsSync(parent)) return []
     return readdirSync(parent, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
-      .map((entry) => join(parent, entry.name, 'package.json'))
-      .filter((manifest) => existsSync(manifest))
-      .map((manifest) => JSON.parse(readFileSync(manifest, 'utf8')))
+      .map((entry) => {
+        const manifest = join(parent, entry.name, 'package.json')
+        return {
+          folder: `${dir}/${entry.name}`,
+          pkg: existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : null
+        }
+      })
   })
 }
 
@@ -45,18 +54,22 @@ export function missingScripts(packages, required = REQUIRED_SCRIPTS) {
   )
 }
 
-/** Checks the workspace at `root`: how many packages, and which scripts are missing. */
+/** Checks the workspace at `root`: how many packages, and which manifests or scripts are missing. */
 export function checkWorkspace(root) {
   const dirs = workspaceDirs(readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8'))
-  const packages = readPackages(root, dirs)
-  return { count: packages.length, missing: missingScripts(packages) }
+  const folders = readPackageFolders(root, dirs)
+  const packages = folders.flatMap(({ pkg }) => (pkg ? [pkg] : []))
+  const withoutManifest = folders
+    .filter(({ pkg }) => !pkg)
+    .map(({ folder }) => `${folder}: package.json`)
+  return { count: packages.length, missing: [...withoutManifest, ...missingScripts(packages)] }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = resolve(process.argv[2] ?? fileURLToPath(new URL('../..', import.meta.url)))
   const { count, missing } = checkWorkspace(root)
   if (missing.length > 0) {
-    console.error(`Workspace packages without required scripts:\n  ${missing.join('\n  ')}`)
+    console.error(`Workspace packages with missing files or scripts:\n  ${missing.join('\n  ')}`)
     process.exit(1)
   }
   console.log(`All ${count} workspace packages define: ${REQUIRED_SCRIPTS.join(', ')}.`)

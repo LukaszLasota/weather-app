@@ -13,7 +13,7 @@
     "test": "pnpm -r test",
     "test:coverage": "pnpm -r test --coverage",
     "test:int": "pnpm -r --if-present test:int",
-    "test:scripts": "node --test \"scripts/**/*.test.mjs\"",
+    "test:scripts": "bash -O failglob -O globstar -c \"node --test scripts/**/*.test.mjs\"",
     "check:workspace": "node scripts/ci/check-workspace-scripts.mjs",
     "build": "pnpm -r build",
     "format": "prettier --write .",

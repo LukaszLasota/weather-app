@@ -29,6 +29,12 @@ test('workspaceDirs matches the real pnpm-workspace.yaml', () => {
   assert.deepEqual(workspaceDirs(yaml), ['apps', 'packages'])
 })
 
+test('workspaceDirs ignores YAML comments inside and around the packages list', () => {
+  const yaml =
+    'packages:\n  # front end and API\n  - apps/*\n  # shared code\n  - packages/* # types\n'
+  assert.deepEqual(workspaceDirs(yaml), ['apps', 'packages'])
+})
+
 test('workspaceDirs rejects patterns it cannot check and a missing list', () => {
   assert.throws(
     () => workspaceDirs('packages:\n  - apps/**\n'),
@@ -60,11 +66,22 @@ test('checkWorkspace passes when every package under the workspace globs has the
     'pnpm-workspace.yaml': WORKSPACE_YAML,
     'apps/web/package.json': pkg('web', ALL),
     'packages/shared/package.json': pkg('shared', ALL),
-    'scripts/ci/package.json': pkg('outside-the-workspace', {}),
-    'apps/no-manifest/README.md': 'not a package'
+    'scripts/ci/package.json': pkg('outside-the-workspace', {})
   })
   try {
     assert.deepEqual(checkWorkspace(root), { count: 2, missing: [] })
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('checkWorkspace reports a workspace folder without package.json', () => {
+  const root = tempWorkspace({
+    'pnpm-workspace.yaml': WORKSPACE_YAML,
+    'apps/web/README.md': 'manifest forgotten'
+  })
+  try {
+    assert.deepEqual(checkWorkspace(root), { count: 0, missing: ['apps/web: package.json'] })
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

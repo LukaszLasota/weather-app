@@ -43,12 +43,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm test:coverage
-      # Shell glob with failglob: if the tests move, this fails instead of
-      # running zero tests (node --test exits 0 when its glob matches nothing).
-      - name: Test the repository scripts
-        run: |
-          shopt -s failglob globstar
-          node --test scripts/**/*.test.mjs
+      # Fails if the test files move, instead of running zero tests.
+      - run: pnpm test:scripts
       # No coverage threshold until stage 1, when there is real code to measure.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
@@ -81,4 +77,6 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           install: 'false'
+      # Needs the npm advisory endpoint: if it is down, the log shows a request
+      # error rather than advisories, and re-running the job is the fix.
       - run: pnpm audit --audit-level=high
