@@ -10,12 +10,16 @@ lerna-debug.log*
 node_modules
 .DS_Store
 dist
-dist-ssr
 coverage
 *.local
+*.tsbuildinfo
 
-/cypress/videos/
-/cypress/screenshots/
+# Nuxt / Nitro
+.nuxt
+.output
+.data
+.nitro
+.cache
 
 # Editor directories and files
 .vscode/*
