@@ -56,7 +56,7 @@
 - [ ] **A3. Adres:** subdomena domeny Łukasza (np. `weatherhub.<domena>`), od razu docelowa. Certyfikat SSL: Let's Encrypt przez auto_Keeper, jeśli konto go ma (sprawdzamy w A5). Jeśli nie ma: decyzja Łukasza przed zadaniem 9 (dodatek ok. 122 zł brutto rocznie albo inny certyfikat), bo bez HTTPS nie ma wydania: wymagają go logowanie OAuth i ciasteczka `Secure`.
 - [ ] **A4. GitHub:** sekrety deployu (`SSH_HOST`, `SSH_PORT`, `SSH_USER`, `SSH_KEY`, `SSH_KNOWN_HOSTS`, `DEPLOY_PATH_WEB`, `DEPLOY_PATH_API`) i ochrona gałęzi `main` (wymagany zielony CI). Wpisujesz Ty, w ustawieniach repo.
 
-- [ ] **A5. Próba na serwerze (Claude przez SSH, zaraz po A1, przed zadaniem 7).** W osobnym katalogu, bez zmian w plikach i bazie WordPressa, bez commita. Najpierw fakty: pakiet i limity, wersje Node w panelu (albo własny Node 24 w katalogu domowym, jak w dokumentacji cyber_Folks), silnik i wersja bazy, limit baz, certyfikat dla subdomeny. Potem ręcznie wgrany „hello world” w Node; sprawdzamy, co może wywrócić warianty deployu:
+- [ ] **A5. Próba na serwerze (Claude przez SSH, zaraz po A1, przed zadaniem 7).** W osobnym katalogu, bez zmian w plikach i bazie WordPressa, bez zatrzymywania i restartu czegokolwiek poza własnym procesem próby, bez commita. Najpierw fakty: pakiet i limity, wersje Node w panelu (albo własny Node 24 w katalogu domowym, jak w dokumentacji cyber_Folks), silnik i wersja bazy, limit baz, certyfikat dla subdomeny. Potem ręcznie wgrany „hello world” w Node; sprawdzamy, co może wywrócić warianty deployu:
   - NestJS 12 jest paczką ESM (`"type": "module"`). Czy „Aplikacje Node.js” uruchamiają plik startowy ESM? Jeśli ładują go przez `require()`, potrzebny plik `app.cjs` z `import('./dist/main.js')`.
   - Czy panel wymaga, żeby `node_modules` było symlinkiem do środowiska wirtualnego (CloudLinux)? Jeśli tak, zależności instalujemy na serwerze, a rsync nie wysyła `node_modules`.
   - Czy aplikację da się podpiąć pod ścieżkę `/api`, czy SSE przechodzi i czy proces żyje po 30 min i po kilku godzinach bez ruchu.
@@ -273,7 +273,7 @@ Wariant uruchamiania API wybieramy po próbie (A5) i odpowiedzi supportu (A2). W
 - **B: `nohup` + watchdog z crona** co 5 min (`scripts/ensure-api.sh`: `curl -fsS http://127.0.0.1:$PORT/api/health` albo ponowny start), proxy `/api` w `.htaccess` do `127.0.0.1:$PORT`.
 
 **Pliki:**
-- Nowe: `apps/web/public/.htaccess` (fallback na `/200.html` dla nieistniejących plików i katalogów, z wyjątkiem `^/api/`; w wariancie B także reguła proxy), `scripts/deploy.sh` (rsync przez SSH: `apps/web/.output/public/` → `$DEPLOY_PATH_WEB`, wynik `pnpm --filter @weatherhub/api deploy --prod` → `$DEPLOY_PATH_API`, potem restart; `rsync --delete` z wykluczeniami `.env`, `tmp/`, a jeśli A5 tak wykaże, także `node_modules`), `scripts/smoke.sh <base-url>`, `.github/workflows/deploy.yml` (po zielonym CI na `main`, sekrety z A4; klucz hosta z `SSH_KNOWN_HOSTS`, bez wyłączania weryfikacji hosta), `.env.example` (nazwy zmiennych bez wartości), sekcja „Wdrożenie” w `README.md`
+- Nowe: `apps/web/public/.htaccess` (fallback na `/200.html` dla nieistniejących plików i katalogów, z wyjątkiem `^/api/`; w wariancie B także reguła proxy), `scripts/deploy.sh` (rsync przez SSH: `apps/web/.output/public/` → `$DEPLOY_PATH_WEB`, wynik `pnpm --filter @weatherhub/api deploy --prod` → `$DEPLOY_PATH_API`, potem restart; `rsync --delete` z wykluczeniami `.env`, `tmp/`, a jeśli A5 tak wykaże, także `node_modules`; skrypt odmawia, gdy w katalogu docelowym nie ma pliku-znacznika `.weatherhub-deploy`, żeby źle ustawiona ścieżka nie skasowała plików WordPressa), `scripts/smoke.sh <base-url>`, `.github/workflows/deploy.yml` (po zielonym CI na `main`, sekrety z A4; klucz hosta z `SSH_KNOWN_HOSTS`, bez wyłączania weryfikacji hosta), `.env.example` (nazwy zmiennych bez wartości), sekcja „Wdrożenie” w `README.md`
 - Wariant B: `scripts/ensure-api.sh`
 
 `scripts/smoke.sh` sprawdza i kończy się kodem ≠ 0 przy błędzie:
@@ -281,10 +281,10 @@ Wariant uruchamiania API wybieramy po próbie (A5) i odpowiedzi supportu (A2). W
 - `GET /miejsce/nie-istnieje` → 200 i ta sama powłoka aplikacji (fallback `200.html`)
 - `GET /api/health` → 200 i JSON z `"status":"ok"`
 
-- [ ] **Krok 1:** na serwerze (raz, ręcznie przez SSH): osobna baza i osobny użytkownik bazy w panelu (nie te z WordPressa), plik `.env` z `DATABASE_URL` poza katalogiem publicznym, klucz publiczny w `~/.ssh/authorized_keys`. Hasła tylko w `~/private/connection-details.txt`.
+- [ ] **Krok 1:** na serwerze (raz, ręcznie przez SSH): osobna baza i osobny użytkownik bazy w panelu (nie te z WordPressa), plik `.env` z `DATABASE_URL` poza katalogiem publicznym, klucz publiczny w `~/.ssh/authorized_keys`. Hasła do panelu i SSH tylko lokalnie, na komputerze Łukasza, w `~/private/connection-details.txt`; na serwerze nie zakładamy pliku z hasłami, jedynym sekretem jest hasło bazy WeatherHub w `.env`.
 - [ ] **Krok 2:** pierwszy deploy ręcznie: `scripts/deploy.sh`, potem `scripts/smoke.sh https://<adres z A3>` → wszystkie trzy sprawdzenia OK.
 - [ ] **Krok 3:** test uśpienia: po 30 min bez ruchu `scripts/smoke.sh` znowu OK (Review Focus 4).
-- [ ] **Krok 4:** `deploy.yml`, merge do `main` uruchamia deploy i `smoke.sh` w CI.
+- [ ] **Krok 4:** `deploy.yml`, merge do `main` uruchamia deploy i `smoke.sh` w CI. CI ma osobny klucz deployu; jeśli serwer na to pozwala, w `authorized_keys` ograniczony wymuszonym poleceniem (`rrsync`) do katalogów WeatherHub.
 - [ ] **Krok 5:** commit `chore: add deployment to cyber_Folks`, PR. Wyniki próby (A5), odpowiedzi supportu i wybrany wariant dopisane do `master-plan.md`.
 
 **Etap 0 skończony, gdy:** CI na `main` jest zielony, a `scripts/smoke.sh` przechodzi na cyber_Folks.

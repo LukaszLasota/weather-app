@@ -47,7 +47,7 @@ wyłącznie z darmowych API, które nie wymagają klucza ani rejestracji.
 | Backend | własne konta (OAuth), MySQL/MariaDB, jeden wspólny format danych z wielu API, dokumentacja API; kolejka zadań i dane na żywo dopiero, gdy potrzebuje ich konkretna funkcja |
 | Cache | maksymalny cache na backendzie dla wszystkich zewnętrznych API, żeby nie przekroczyć limitów (strategia w „Ustaleniach technicznych”) |
 | Budżet wywołań | licznik wywołań Open-Meteo w bazie (minuta, godzina, dzień, miesiąc); przed limitem API przestaje pytać źródło i oddaje dane z cache z godziną pobrania (awaryjne pobieranie przez przeglądarkę: na później, G4) |
-| Źródła danych | strona „Źródła danych” i stopka z podpisem wszystkich źródeł (Open-Meteo CC BY 4.0 z CAMS, GeoNames, oba zdania IMGW, GIOŚ, OpenFreeMap/OpenMapTiles/OpenStreetMap, RainViewer, jeśli radar wejdzie) |
+| Źródła danych | strona „Źródła danych” i stopka z podpisem źródeł używanych w danym etapie, np. IMGW i GIOŚ dopiero od etapu 4 (Open-Meteo CC BY 4.0 z CAMS, GeoNames, oba zdania IMGW, GIOŚ, OpenFreeMap/OpenMapTiles/OpenStreetMap, RainViewer, jeśli radar wejdzie) |
 | Prywatność | polityka prywatności od wydania po etapie 3 (przeglądarka łączy się z zewnętrznymi serwisami, ciasteczko języka); przy kontach (etap 5) usunięcie konta i eksport danych |
 | Jakość | TypeScript we froncie i backendzie ze wspólnymi typami, Vitest, Playwright, Storybook (`@nuxtjs/storybook`, publiczny od wydania), DDEV, CI |
 
