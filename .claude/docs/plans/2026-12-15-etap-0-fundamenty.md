@@ -53,7 +53,7 @@
 
 - [ ] **A1. Dostęp SSH do istniejącego konta cyber_Folks** (pakiet RUN!, wspólny ze stroną WordPress; bez zakupu). W DirectAdmin dodajesz klucz publiczny `~/.ssh/id_ed25519.pub` z tego komputera i podajesz host, login i port SSH (to nie są sekrety). Hasła nie podajesz.
 - [ ] **A2. Pytania do supportu:** tylko to, czego nie sprawdzimy na serwerze (wiadomość w załączniku na końcu). Odpowiedzi wpisujemy do `open-questions.md`.
-- [ ] **A3. Adres:** subdomena domeny Łukasza (np. `weatherhub.<domena>`), od razu docelowa. Certyfikat SSL: Let's Encrypt przez auto_Keeper, jeśli konto go ma (sprawdzamy w A5).
+- [ ] **A3. Adres:** subdomena domeny Łukasza (np. `weatherhub.<domena>`), od razu docelowa. Certyfikat SSL: Let's Encrypt przez auto_Keeper, jeśli konto go ma (sprawdzamy w A5). Jeśli nie ma: decyzja Łukasza przed zadaniem 9 (dodatek ok. 122 zł brutto rocznie albo inny certyfikat), bo bez HTTPS nie ma wydania: wymagają go logowanie OAuth i ciasteczka `Secure`.
 - [ ] **A4. GitHub:** sekrety deployu (`SSH_HOST`, `SSH_PORT`, `SSH_USER`, `SSH_KEY`, `SSH_KNOWN_HOSTS`, `DEPLOY_PATH_WEB`, `DEPLOY_PATH_API`) i ochrona gałęzi `main` (wymagany zielony CI). Wpisujesz Ty, w ustawieniach repo.
 
 - [ ] **A5. Próba na serwerze (Claude przez SSH, zaraz po A1, przed zadaniem 7).** W osobnym katalogu, bez zmian w plikach i bazie WordPressa, bez commita. Najpierw fakty: pakiet i limity, wersje Node w panelu (albo własny Node 24 w katalogu domowym, jak w dokumentacji cyber_Folks), silnik i wersja bazy, limit baz, certyfikat dla subdomeny. Potem ręcznie wgrany „hello world” w Node; sprawdzamy, co może wywrócić warianty deployu:
@@ -108,7 +108,7 @@ Skille kopiujemy ręcznie z przypiętych commitów (te same, które sprawdził r
 - Dodanie (dla `om-*`): `.ai/agentic.config.json` (`baseBranch: "main"`, `tracker: "github"`, `labels.enabled: false`, `qaGate: false`, `validation.commands`: do zadania 4 tylko `node --test "scripts/ai-review/*.test.mjs"`, w zadaniu 4 zamiana na `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build`), `.ai/trackers/github.md` (z open-mercato/skills `531b104`, ta sama wersja co skille; token tylko z konta właściciela repo, bez przejścia na konto aktywne), `.ai/skills/om-open-pr/SKILL.md` (rozszerzenie z kolumny „Zmiany lokalne”)
 - Modyfikacja: `.claude/CLAUDE.md` (nowa sekcja „Decyzje projektu mają pierwszeństwo przed skillami”)
 
-Treść sekcji w CLAUDE.md (dokładnie te punkty):
+Treść sekcji w CLAUDE.md w zadaniu 2 (stan z PR #3; obowiązuje aktualna wersja w `.claude/CLAUDE.md`, zmieniona m.in. po G6):
 - Nuxt 4 budowany statycznie (`nuxt generate`), bez SSR na produkcji; bez Nuxt UI i shadcn-vue: własny design system na Reka UI + Tailwind 4.
 - API: NestJS + Drizzle + MySQL/MariaDB (`drizzle-orm/mysql-core`, bez `.returning()`: używać `$returningId()`); bez TypeORM, bez Prisma.
 - Kolejka: tabela w bazie + systemowy cron; bez Redisa i BullMQ.

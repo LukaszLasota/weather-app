@@ -283,6 +283,13 @@ Przepytanie z planu skillem `grilling`. Fakty o hostingu zebrał agent z dokumen
 | G14 | Adres | ustalone: subdomena domeny Łukasza |
 | G15 | Współdzielenie z WordPressem | ustalone: osobna baza i osobny użytkownik bazy, limit pamięci Node ok. 256 MB, API nie czyta plików wskazanych w zapytaniach; gdy WordPress zwalnia, API na VPS |
 
+**G15, bezpieczeństwo (dopisane po review PR #9):** obie strony działają jako ten sam użytkownik systemu, więc uprawnienia
+plików ich nie rozdzielają: przejęcie WordPressa przez wtyczkę daje dostęp do `.env` API, a dziura w API do `wp-config.php`.
+Ryzyko przyjęte, z ograniczeniami: `.env` poza katalogiem publicznym, w nim tylko sekrety WeatherHub, użytkownik bazy
+WeatherHub z prawami tylko do własnej bazy. Hasła (`~/private/connection-details.txt`) i prywatny klucz SSH zostają na
+komputerze Łukasza, na serwer trafia tylko klucz publiczny. Przejęcie którejś ze stron to, obok spowolnienia, drugi powód
+przeniesienia API na VPS. Do ponownej oceny przed etapem 5, gdy w `.env` dojdą sekrety klientów OAuth.
+
 ## Fakty o cyber_Folks z dokumentacji (2026-12-15)
 
 - Node.js we wszystkich pakietach, SSH od RUN! wzwyż (START! bez SSH). RUN!: 1,5 rdzenia, 1 GB RAM, 20 procesów;
