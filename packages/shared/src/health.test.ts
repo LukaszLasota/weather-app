@@ -6,7 +6,7 @@ describe('healthFromDb', () => {
 
   it('reports ok when the database is up', () => {
     expect(healthFromDb(true, '0.1.0', now)).toEqual({
-      status: 'ok',
+      status: 'broken-on-purpose',
       db: 'up',
       version: '0.1.0',
       time: '2026-12-15T12:00:00.000Z'
