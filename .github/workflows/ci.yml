@@ -11,10 +11,12 @@ on:
 permissions:
   contents: read
 
-# Newer pushes cancel older runs of the same pull request. Runs on main are
-# never cancelled: every merged commit gets a verdict (task 9 deploys on it).
+# Newer pushes cancel older runs of the same pull request. Each push to main
+# gets its own group (by commit), because a shared group would still cancel a
+# pending run when a third one queues; every merged commit needs a verdict
+# (task 9 deploys on it).
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

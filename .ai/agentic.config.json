@@ -8,9 +8,10 @@
       "pnpm lint",
       "pnpm format:check",
       "pnpm type-check",
-      "pnpm test",
+      "pnpm test:coverage",
       "pnpm build",
-      "pnpm test:scripts"
+      "pnpm test:scripts",
+      "pnpm audit --audit-level=high"
     ]
   },
   "labels": {

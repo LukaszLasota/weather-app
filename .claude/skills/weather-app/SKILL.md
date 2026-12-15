@@ -22,7 +22,7 @@ Monorepo pnpm (`apps/*`, `packages/*`). Komendy z katalogu głównego:
 |---|---|---|
 | Instalacja | `pnpm install` | zmienia `node_modules`, więc najpierw zapytaj; pnpm sam dobiera wersję z `packageManager` |
 | Lint | `pnpm lint` | `eslint .`, bez `--fix` |
-| Skrypty paczek | `pnpm check:workspace` | każda paczka w `apps/*` i `packages/*` musi mieć `type-check`, `test` i `build` (`pnpm -r` pomija paczki bez skryptu) |
+| Skrypty paczek | `pnpm check:workspace` | każda paczka z globów w `pnpm-workspace.yaml` musi mieć `type-check`, `test` i `build` (`pnpm -r` pomija paczki bez skryptu) |
 | Type-check | `pnpm type-check` | `tsc --noEmit` w każdej paczce |
 | Testy | `pnpm test` | Vitest w każdej paczce, bez bazy |
 | Pokrycie | `pnpm test:coverage` | `test` każdej paczki z `--coverage` (`@vitest/coverage-v8`), raport w `<paczka>/coverage/`; bez progu do etapu 1 |
@@ -33,8 +33,8 @@ Monorepo pnpm (`apps/*`, `packages/*`). Komendy z katalogu głównego:
 
 ## Weryfikacja przed commitem
 
-`pnpm check:workspace`, `pnpm lint`, `pnpm format:check`, `pnpm type-check`, `pnpm test`, `pnpm build` i `pnpm test:scripts`
-(lista w `.ai/agentic.config.json`, to samo co w CI),
+`pnpm check:workspace`, `pnpm lint`, `pnpm format:check`, `pnpm type-check`, `pnpm test:coverage`, `pnpm build`,
+`pnpm test:scripts` i `pnpm audit --audit-level=high` (lista w `.ai/agentic.config.json`, te same sprawdzenia co w CI),
 a przy zmianach w interfejsie także ręczne sprawdzenie w przeglądarce ścieżki, której dotyczy zmiana. Wynik raportuj
 zgodnie z prawdą: jeśli czegoś nie uruchomiłeś, napisz to.
 
@@ -44,7 +44,8 @@ zgodnie z prawdą: jeśli czegoś nie uruchomiłeś, napisz to.
 `pnpm format:check`, `pnpm type-check`), `unit` (`pnpm test:coverage`, testy skryptów repo, raport pokrycia jako
 artefakt), `build` i `audit` (`pnpm audit --audit-level=high`). Przygotowanie jobów w `.github/actions/setup`: pnpm
 i Node zawsze, cache i `pnpm install --frozen-lockfile` tylko przy `install: 'true'` (domyślnie; `audit` czyta sam
-lockfile). Nowsze pushe przerywają starsze przebiegi tylko w PR-ach, na `main` każdy commit dostaje wynik.
+lockfile). Nowsze pushe przerywają starsze przebiegi tylko w PR-ach; push na `main` ma własną grupę `concurrency` (po SHA),
+bo przy wspólnej grupie GitHub anuluje oczekujący przebieg, gdy w kolejce stanie trzeci, i commit nie dostałby wyniku.
 Akcje przypięte do SHA commitu, z wersją w komentarzu.
 
 - W CI testy skryptów idą przez glob powłoki z `failglob`: gdy pliki znikną, krok się wywali (sam `node --test`

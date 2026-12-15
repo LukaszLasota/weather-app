@@ -1,20 +1,46 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { REQUIRED_SCRIPTS, missingScripts, workspacePackages } from './check-workspace-scripts.mjs'
+import { checkWorkspace, missingScripts, workspaceDirs } from './check-workspace-scripts.mjs'
 
-test('REQUIRED_SCRIPTS are the ones CI runs in every package', () => {
-  assert.deepEqual(REQUIRED_SCRIPTS, ['type-check', 'test', 'build'])
+const WORKSPACE_YAML = 'packages:\n  - apps/*\n  - packages/*\n\ninjectWorkspacePackages: true\n'
+
+function tempWorkspace(files) {
+  const root = mkdtempSync(join(tmpdir(), 'ws-scripts-'))
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(join(root, path, '..'), { recursive: true })
+    writeFileSync(join(root, path), content)
+  }
+  return root
+}
+
+const pkg = (name, scripts) => JSON.stringify({ name, scripts })
+const ALL = { 'type-check': 'tsc', test: 'vitest run', build: 'tsc' }
+
+test('workspaceDirs reads the folders from the packages list of pnpm-workspace.yaml', () => {
+  assert.deepEqual(workspaceDirs(WORKSPACE_YAML), ['apps', 'packages'])
+  assert.deepEqual(workspaceDirs('packages:\n  - \'tools/*\'\n  - "apps/*"\n'), ['tools', 'apps'])
+})
+
+test('workspaceDirs matches the real pnpm-workspace.yaml', () => {
+  const yaml = readFileSync(new URL('../../pnpm-workspace.yaml', import.meta.url), 'utf8')
+  assert.deepEqual(workspaceDirs(yaml), ['apps', 'packages'])
+})
+
+test('workspaceDirs rejects patterns it cannot check and a missing list', () => {
+  assert.throws(
+    () => workspaceDirs('packages:\n  - apps/**\n'),
+    /unsupported workspace pattern "apps\/\*\*"/
+  )
+  assert.throws(() => workspaceDirs('packages:\n  - libs/core\n'), /unsupported workspace pattern/)
+  assert.throws(() => workspaceDirs('injectWorkspacePackages: true\n'), /no packages list/)
 })
 
 test('missingScripts lists each package and script that is absent', () => {
   const packages = [
-    {
-      name: '@weatherhub/shared',
-      scripts: { 'type-check': 'tsc', test: 'vitest run', build: 'tsc' }
-    },
+    { name: '@weatherhub/shared', scripts: ALL },
     {
       name: '@weatherhub/web',
       scripts: { 'type-check': 'nuxt typecheck', build: 'nuxt generate' }
@@ -29,26 +55,28 @@ test('missingScripts lists each package and script that is absent', () => {
   ])
 })
 
-test('workspacePackages reads package.json from apps/* and packages/* only', () => {
-  const root = mkdtempSync(join(tmpdir(), 'ws-scripts-'))
+test('checkWorkspace passes when every package under the workspace globs has the scripts', () => {
+  const root = tempWorkspace({
+    'pnpm-workspace.yaml': WORKSPACE_YAML,
+    'apps/web/package.json': pkg('web', ALL),
+    'packages/shared/package.json': pkg('shared', ALL),
+    'scripts/ci/package.json': pkg('outside-the-workspace', {}),
+    'apps/no-manifest/README.md': 'not a package'
+  })
   try {
-    for (const dir of ['apps/web', 'packages/shared', 'apps/no-manifest', 'scripts/ci']) {
-      mkdirSync(join(root, dir), { recursive: true })
-    }
-    writeFileSync(join(root, 'apps/web/package.json'), '{"name":"web","scripts":{"test":"x"}}')
-    writeFileSync(join(root, 'packages/shared/package.json'), '{"name":"shared"}')
-    writeFileSync(join(root, 'scripts/ci/package.json'), '{"name":"not-a-workspace-package"}')
-    const names = workspacePackages(root).map((pkg) => pkg.name)
-    assert.deepEqual(names.sort(), ['shared', 'web'])
+    assert.deepEqual(checkWorkspace(root), { count: 2, missing: [] })
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
 })
 
-test('workspacePackages returns nothing when the folders do not exist', () => {
-  const root = mkdtempSync(join(tmpdir(), 'ws-scripts-'))
+test('checkWorkspace reports a package that lacks a script', () => {
+  const root = tempWorkspace({
+    'pnpm-workspace.yaml': WORKSPACE_YAML,
+    'apps/api/package.json': pkg('api', { 'type-check': 'tsc', build: 'nest build' })
+  })
   try {
-    assert.deepEqual(workspacePackages(root), [])
+    assert.deepEqual(checkWorkspace(root), { count: 1, missing: ['api: test'] })
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
