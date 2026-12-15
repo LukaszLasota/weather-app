@@ -24,7 +24,7 @@ Produkcja: hosting współdzielony cyber_Folks.
 - Dostępność: cel WCAG 2.1 AA; skill `accessibility` opisuje 2.2 AA, więc jego wskazówki spełniają też 2.1.
 - Instrukcje użytkownika wygrywają ze skillami: przed commitem, pushem, tagiem i PR-em zawsze pytaj. Nadpisuje to regułę „Autonomous run — no user in the loop” ze skilli `om-*`.
 - Code review robi `om-code-review`, commit po walidacji `om-check-and-commit`, PR `om-open-pr`.
-- `grill-me` (przepytanie z planu przed wdrożeniem) tylko na prośbę użytkownika. W rundach `grilling` wolno zadać kilka pytań naraz (wyjątek od „jedno pytanie na końcu”); pytania po polsku.
+- `grill-me` i `grilling` (przepytanie z planu przed wdrożeniem) tylko na wyraźną prośbę użytkownika, nigdy z własnej inicjatywy w trakcie zadania (opis `grilling` reaguje na słowo „grill”, to nie wystarczy). W rundach wolno zadać kilka pytań naraz (wyjątek od „jedno pytanie na końcu”); pytania po polsku.
 
 ## Gdzie co jest
 
