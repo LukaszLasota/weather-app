@@ -1,7 +1,7 @@
 # Weather App — instrukcje projektu
 
 Aplikacja pogodowa Vue 3 (SPA, 2023), repo na prywatnym koncie GitHub `LukaszLasota/weather-app`.
-To nie jest strona Paradise Media: sekcja o Kinście z `~/projects/CLAUDE.md` tu nie obowiązuje.
+Wspólne instrukcje z katalogu nadrzędnego (hosting Kinsta, WordPress) tu nie obowiązują.
 Lokalnie DDEV w WSL, ale to projekt Node (Nuxt + NestJS + MySQL/MariaDB), nie WordPress: uwagi o WP-CLI i docroot nie dotyczą.
 Produkcja: hosting współdzielony cyber_Folks.
 
@@ -13,9 +13,24 @@ Produkcja: hosting współdzielony cyber_Folks.
 - Nowy branch zawsze z `main`. Commit i PR dopiero po lokalnym `lint` + `type-check` + `build` (i testach, gdy będą).
 - Komunikacja po polsku; kod, komentarze, commity i opisy PR po angielsku.
 
+## Decyzje projektu mają pierwszeństwo przed skillami
+
+- Nuxt 4 budowany statycznie (`nuxt generate`), bez SSR na produkcji; bez Nuxt UI i shadcn-vue: własny design system na Reka UI + Tailwind 4.
+- API: NestJS + Drizzle + MySQL/MariaDB (`drizzle-orm/mysql-core`, bez `.returning()`: używać `$returningId()`); bez TypeORM, bez Prisma.
+- Kolejka: tabela w bazie + systemowy cron; bez Redisa i BullMQ.
+- Sesje w ciasteczkach na tym samym adresie co front (`/api` za proxy); bez JWT, bez CORS.
+- Zewnętrzne API tylko bez klucza, z maksymalnym cache na backendzie.
+- Testy: Vitest w całym repo (także API).
+- Dostępność: cel WCAG 2.1 AA; skill `accessibility` opisuje 2.2 AA, więc jego wskazówki spełniają też 2.1.
+- Instrukcje użytkownika wygrywają ze skillami: przed commitem, pushem, tagiem i PR-em zawsze pytaj. Nadpisuje to regułę „Autonomous run — no user in the loop” ze skilli `om-*`.
+- Code review robi `om-code-review`, commit po walidacji `om-check-and-commit`, PR `om-open-pr`.
+
 ## Gdzie co jest
 
 - [docs/project-overview.md](docs/project-overview.md): opis obecnego kodu (v1), architektura, przepływ danych, znane błędy
 - [docs/master-plan.md](docs/master-plan.md): główny plan Weather App 2.0 (cel, decyzje, etapy)
 - [docs/open-questions.md](docs/open-questions.md): otwarte pytania, omawiane po kolei
 - [skills/weather-app/SKILL.md](skills/weather-app/SKILL.md): skill do pracy nad tym repo (komendy, pułapki, workflow)
+- [skills/THIRD_PARTY.md](skills/THIRD_PARTY.md): skille zewnętrzne (źródło, commit, licencja, zmiany lokalne)
+- `.ai/`: konfiguracja skilli `om-*` (walidacja, tracker GitHub, rozszerzenie `om-open-pr`)
+- `scripts/ai-review/`: review każdego PR-a przez DeepSeek w GitHub Actions (tylko komentarz, nie blokuje merge'a)

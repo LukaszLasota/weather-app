@@ -36,7 +36,7 @@
 - Baza w DDEV i CI tymczasowo **MariaDB 10.11** (LTS), dopóki support nie poda silnika i wersji (A2). Przy pustej bazie korekta to jedna linia w `.ddev/config.yaml` i `ci.yml` plus `ddev delete`.
 - Testy integracyjne (z prawdziwą bazą) mają osobny skrypt `test:int` i pliki `*.int-spec.ts`. `pnpm test` działa bez bazy; `test:int` uruchamiamy w DDEV i w CI.
 - Automatyczne review każdego PR-a: DeepSeek (`deepseek-flash`, klucz Łukasza), własny skrypt bez zależności zamiast cudzej akcji; tylko komentarz doradczy, merge blokuje wyłącznie CI (zadanie 3).
-- CI dochodzi zaraz po monorepo (zadanie 5), z audytem zależności i raportem pokrycia, wzorem devMentor. Próg pokrycia ustalimy w etapie 1, gdy będzie prawdziwy kod.
+- CI dochodzi zaraz po monorepo (zadanie 5), z audytem zależności i raportem pokrycia, wzorem sprawdzonego CI z innego projektu. Próg pokrycia ustalimy w etapie 1, gdy będzie prawdziwy kod.
 - Review, testy i PR-y: skille Open Mercato (`om-code-review`, `om-check-and-commit`, `om-open-pr`), z zasadą „pytaj przed commitem, pushem i PR-em” nadpisującą ich tryb autonomiczny (zadanie 2).
 
 ## Review Focus
@@ -97,15 +97,15 @@ Skille kopiujemy ręcznie z przypiętych commitów (te same, które sprawdził r
 | `nestjs-best-practices` | Kadajett/agent-nestjs-skills `3986e0c` | bierzemy po przycięciu | usunięte reguły `db-*`, `micro-*`, `security-auth-jwt`, `perf-use-caching`, `arch-use-repository-pattern` (TypeORM), `perf-optimize-database` (TypeORM) i ich wpisy w `SKILL.md`; usunięta sekcja „Full Compiled Document” z linkiem do pełnego `AGENTS.md` |
 | `drizzle-orm` | oakoss/agent-skills | **pomijamy** | pisany pod PostgreSQL (`pgTable`, `.returning()`, `onConflictDoUpdate`), a MySQL tego nie ma; do ponownej oceny w etapie 1 |
 | `nuxt`, cała kolekcja antfu | antfu/skills | **pomijamy** | skill pod przedpremierowy Nuxt 5; prywatne skille autora wypychają gałęzie |
-| `om-code-review` | open-mercato/skills `531b104` (kopia w `~/projects/devMentor/my-app`) | bierzemy | brak; działa z `.ai/agentic.config.json` |
+| `om-code-review` | open-mercato/skills `531b104` | bierzemy | brak; działa z `.ai/agentic.config.json` |
 | `om-check-and-commit` | open-mercato/skills `531b104` | bierzemy | brak |
 | `om-open-pr` | open-mercato/skills `531b104` | bierzemy z rozszerzeniem lokalnym | `.ai/skills/om-open-pr/SKILL.md`: pliki dodawane jawnie zamiast `git add -A`, bez etykiet |
 | `om-integration-tests` | open-mercato/skills `531b104` | **później** | w etapie 2 lub 7, razem z Playwrightem |
-| `om-auto-*`, `om-pr-autopilot`, `om-smart-test`, reszta `om-*` | open-mercato/skills | **pomijamy** | tryb autonomiczny; `om-auto-review-pr` uruchamia kod z cudzych PR-ów (audyt devMentor, F2); `om-smart-test` zbędny przy małym repo |
+| `om-auto-*`, `om-pr-autopilot`, `om-smart-test`, reszta `om-*` | open-mercato/skills | **pomijamy** | tryb autonomiczny; `om-auto-review-pr` uruchamia kod z cudzych PR-ów (wcześniejszy audyt skilli, F2); `om-smart-test` zbędny przy małym repo |
 
 **Pliki:**
 - Dodanie: `.claude/skills/<10 skilli z tabeli>/`, `.claude/skills/THIRD_PARTY.md` (źródło, commit, licencja, zmiany lokalne), `.mcp.json` (`{"mcpServers":{"nuxt":{"type":"http","url":"https://nuxt.com/mcp"}}}`)
-- Dodanie (dla `om-*`): `.ai/agentic.config.json` (`baseBranch: "main"`, `tracker: "github"`, `labels.enabled: false`, `qaGate: false`, `validation.commands`: `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build`; komendy działają od zadania 4), `.ai/trackers/github.md` (z devMentor, już po audycie; token tylko z konta właściciela repo, bez przejścia na konto aktywne), `.ai/skills/om-open-pr/SKILL.md` (rozszerzenie z kolumny „Zmiany lokalne”)
+- Dodanie (dla `om-*`): `.ai/agentic.config.json` (`baseBranch: "main"`, `tracker: "github"`, `labels.enabled: false`, `qaGate: false`, `validation.commands`: do zadania 4 tylko `node --test "scripts/ai-review/*.test.mjs"`, w zadaniu 4 zamiana na `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build`), `.ai/trackers/github.md` (z open-mercato/skills `531b104`, ta sama wersja co skille; token tylko z konta właściciela repo, bez przejścia na konto aktywne), `.ai/skills/om-open-pr/SKILL.md` (rozszerzenie z kolumny „Zmiany lokalne”)
 - Modyfikacja: `.claude/CLAUDE.md` (nowa sekcja „Decyzje projektu mają pierwszeństwo przed skillami”)
 
 Treść sekcji w CLAUDE.md (dokładnie te punkty):
@@ -154,7 +154,7 @@ Treść `prompt.md` (po angielsku, bo komentarze w PR są po angielsku): przegl�
   - `buildMessages` → wiadomość użytkownika zawiera diff między ogranicznikami, system zawiera zasady projektu
   - `parseCompletion("\n\n{\"choices\":[{\"message\":{\"content\":\"ok\"}}]}")` → `"ok"`
   - `findReviewComment` → id komentarza ze znacznikiem albo `null`
-- [ ] **Krok 2:** `node --test scripts/ai-review/` → FAIL.
+- [ ] **Krok 2:** `node --test "scripts/ai-review/*.test.mjs"` → FAIL.
 - [ ] **Krok 3:** implementacja `lib.mjs`, `review.mjs`, `prompt.md`, workflow.
 - [ ] **Krok 4:** testy zielone; próba na żywo: lokalnie `DEEPSEEK_API_KEY` tylko w zmiennej środowiskowej sesji, `node scripts/ai-review/review.mjs --dry-run <nr PR>` wypisuje review zamiast je publikować (flaga `--dry-run` w interfejsie skryptu).
 - [ ] **Krok 5:** commit `ci: add advisory DeepSeek review for pull requests`, PR. Po merge'u kolejny PR dostaje komentarz review.
@@ -179,10 +179,10 @@ Treść `prompt.md` (po angielsku, bo komentarze w PR są po angielsku): przegl�
   - `healthFromDb(false, …)` ma `status: 'degraded'`, `db: 'down'`
 - [ ] **Krok 2:** `pnpm --filter @weatherhub/shared test` → FAIL (brak funkcji).
 - [ ] **Krok 3:** implementacja `healthFromDb` w `packages/shared/src/health.ts`, eksport z `index.ts`.
-- [ ] **Krok 4:** z katalogu głównego `pnpm install && pnpm lint && pnpm type-check && pnpm test` → wszystko zielone; `git check-ignore -v node_modules .env` wypisuje obie ścieżki.
+- [ ] **Krok 4:** w `.ai/agentic.config.json` `validation.commands` zamienione na `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build` (plus test skryptu review); z katalogu głównego `pnpm install && pnpm lint && pnpm type-check && pnpm test` → wszystko zielone; `git check-ignore -v node_modules .env` wypisuje obie ścieżki.
 - [ ] **Krok 5:** commit `chore: set up pnpm monorepo with shared package`, PR.
 
-### Zadanie 5: CI w GitHub Actions (wzorem devMentor)
+### Zadanie 5: CI w GitHub Actions
 
 **Gałąź:** `ci/github-actions`. Zaraz po zadaniu 4, żeby każdy kolejny PR był już sprawdzany.
 
@@ -190,9 +190,9 @@ Treść `prompt.md` (po angielsku, bo komentarze w PR są po angielsku): przegl�
 - Nowe: `.github/workflows/ci.yml`
 - Modyfikacja: root `package.json` (skrypt `test:coverage`), `devDependencies` `@vitest/coverage-v8`
 
-Wartości: wyzwalacze `pull_request` i `push` na `main`; `permissions: contents: read`; `concurrency` anuluje starsze przebiegi tej samej gałęzi; `pnpm/action-setup` (wersja z `packageManager`), `actions/setup-node` z `node-version-file: .node-version` i `cache: pnpm`, `pnpm install --frozen-lockfile`. Osobne zadania (joby), jak w devMentor:
+Wartości: wyzwalacze `pull_request` i `push` na `main`; `permissions: contents: read`; `concurrency` anuluje starsze przebiegi tej samej gałęzi; `pnpm/action-setup` (wersja z `packageManager`), `actions/setup-node` z `node-version-file: .node-version` i `cache: pnpm`, `pnpm install --frozen-lockfile`. Osobne zadania (joby):
 - `lint`: `pnpm lint` i `pnpm type-check`
-- `unit`: `pnpm test:coverage`, raport pokrycia jako artefakt (bez progu do etapu 1); także `node --test scripts/ai-review/`
+- `unit`: `pnpm test:coverage`, raport pokrycia jako artefakt (bez progu do etapu 1); także `node --test "scripts/ai-review/*.test.mjs"`
 - `build`: `pnpm build` (bez bazy i bez `.env`)
 - `audit`: `pnpm audit --audit-level=high`
 - `integration` (`pnpm test:int` z usługą bazy) dochodzi w zadaniu 8

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "baseBranch": "main",
+  "tracker": "github",
+  "validation": {
+    "commands": [
+      "node --test \"scripts/ai-review/*.test.mjs\""
+    ]
+  },
+  "labels": {
+    "enabled": false
+  },
+  "qaGate": false
+}
