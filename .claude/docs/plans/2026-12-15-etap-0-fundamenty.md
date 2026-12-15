@@ -56,7 +56,7 @@
 - [ ] **A3. Adres:** subdomena domeny Łukasza (np. `weatherhub.<domena>`), od razu docelowa. Certyfikat SSL: Let's Encrypt przez auto_Keeper, jeśli konto go ma (sprawdzamy w A5). Jeśli nie ma: decyzja Łukasza przed zadaniem 9 (dodatek ok. 122 zł brutto rocznie albo inny certyfikat), bo bez HTTPS nie ma wydania: wymagają go logowanie OAuth i ciasteczka `Secure`.
 - [ ] **A4. GitHub:** sekrety deployu (`SSH_HOST`, `SSH_PORT`, `SSH_USER`, `SSH_KEY` (osobny klucz deployu wygenerowany tylko dla CI, nie Twój osobisty z A1), `SSH_KNOWN_HOSTS`, `DEPLOY_PATH_WEB`, `DEPLOY_PATH_API`) i ochrona gałęzi `main` (wymagany zielony CI). Wpisujesz Ty, w ustawieniach repo.
 
-- [ ] **A5. Próba na serwerze (Claude przez SSH, zaraz po A1, przed zadaniem 7).** W osobnym katalogu, bez zmian w plikach i bazie WordPressa, bez zatrzymywania i restartu czegokolwiek poza własnym procesem próby, bez commita. Najpierw fakty: pakiet i limity, wersje Node w panelu (albo własny Node 24 w katalogu domowym, jak w dokumentacji cyber_Folks), silnik i wersja bazy, limit baz, certyfikat dla subdomeny. Potem ręcznie wgrany „hello world” w Node; sprawdzamy, co może wywrócić warianty deployu:
+- [ ] **A5. Próba na serwerze (Claude przez SSH, zaraz po A1, przed zadaniem 7).** W osobnym katalogu, bez zmian w plikach i bazie WordPressa, bez zatrzymywania i restartu czegokolwiek poza własnym procesem próby, bez commita. Najpierw fakty: pakiet i limity, wersje Node w panelu (albo własny Node 24 w katalogu domowym, jak w dokumentacji cyber_Folks), silnik i wersja bazy, limit baz, certyfikat dla subdomeny, zużycie pamięci próbnego procesu Node. Potem ręcznie wgrany „hello world” w Node; sprawdzamy, co może wywrócić warianty deployu:
   - NestJS 12 jest paczką ESM (`"type": "module"`). Czy „Aplikacje Node.js” uruchamiają plik startowy ESM? Jeśli ładują go przez `require()`, potrzebny plik `app.cjs` z `import('./dist/main.js')`.
   - Czy panel wymaga, żeby `node_modules` było symlinkiem do środowiska wirtualnego (CloudLinux)? Jeśli tak, zależności instalujemy na serwerze, a rsync nie wysyła `node_modules`.
   - Czy aplikację da się podpiąć pod ścieżkę `/api`, czy SSE przechodzi i czy proces żyje po 30 min i po kilku godzinach bez ruchu.
@@ -268,7 +268,7 @@ Wartości: `name: weatherhub`, `type: generic`, `webserver_type: generic`, `node
 
 **Gałąź:** `chore/deploy`. **Czeka na:** A1–A5 i zadanie 8.
 
-Wariant uruchamiania API wybieramy po próbie (A5) i odpowiedzi supportu (A2). W obu proces Node ma limit pamięci (`--max-old-space-size=256`), bo konto dzieli 1 GB RAM ze stroną WordPress:
+Wariant uruchamiania API wybieramy po próbie (A5) i odpowiedzi supportu (A2). W obu proces Node ma limit pamięci, bo konto dzieli 1 GB RAM ze stroną WordPress; sposób i wartość rozstrzygamy w tym zadaniu po pomiarze w A5:
 - **A (preferowany): „Aplikacje Node.js” w DirectAdmin** (Passenger), aplikacja podpięta pod ścieżkę `/api` domeny, plik startowy `dist/main.js`, restart przez `tmp/restart.txt`. Bez proxy w `.htaccess`.
 - **B: `nohup` + watchdog z crona** co 5 min (`scripts/ensure-api.sh`: `curl -fsS http://127.0.0.1:$PORT/api/health` albo ponowny start), proxy `/api` w `.htaccess` do `127.0.0.1:$PORT`.
 
@@ -284,7 +284,7 @@ Wariant uruchamiania API wybieramy po próbie (A5) i odpowiedzi supportu (A2). W
 - [ ] **Krok 1:** na serwerze (raz, ręcznie przez SSH): osobna baza i osobny użytkownik bazy w panelu (nie te z WordPressa), plik `.env` z `DATABASE_URL` poza katalogiem publicznym, klucz publiczny deployu w `~/.ssh/authorized_keys`, puste pliki-znaczniki `.weatherhub-deploy` w `$DEPLOY_PATH_WEB` i `$DEPLOY_PATH_API`. Hasła do panelu i SSH tylko lokalnie, na komputerze Łukasza, w `~/private/connection-details.txt`; na serwerze nie zakładamy pliku z hasłami, jedynym sekretem jest hasło bazy WeatherHub w `.env`.
 - [ ] **Krok 2:** pierwszy deploy ręcznie: `scripts/deploy.sh`, potem `scripts/smoke.sh https://<adres z A3>` → wszystkie trzy sprawdzenia OK.
 - [ ] **Krok 3:** test uśpienia: po 30 min bez ruchu `scripts/smoke.sh` znowu OK (Review Focus 4).
-- [ ] **Krok 4:** `deploy.yml`, merge do `main` uruchamia deploy i `smoke.sh` w CI. CI ma osobny klucz deployu; jeśli serwer na to pozwala, w `authorized_keys` ograniczony wymuszonym poleceniem (`rrsync`) do katalogów WeatherHub.
+- [ ] **Krok 4:** `deploy.yml`, merge do `main` uruchamia deploy i `smoke.sh` w CI. CI ma osobny klucz deployu; czy da się go dodatkowo ograniczyć w `authorized_keys` (np. `rrsync`), rozstrzygamy w tym zadaniu po A5.
 - [ ] **Krok 5:** commit `chore: add deployment to cyber_Folks`, PR. Wyniki próby (A5), odpowiedzi supportu i wybrany wariant dopisane do `master-plan.md`.
 
 **Etap 0 skończony, gdy:** CI na `main` jest zielony, a `scripts/smoke.sh` przechodzi na cyber_Folks.
