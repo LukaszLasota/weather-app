@@ -24,6 +24,7 @@ Monorepo pnpm (`apps/*`, `packages/*`). Komendy z katalogu głównego:
 | Lint | `pnpm lint` | `eslint .`, bez `--fix` |
 | Type-check | `pnpm type-check` | `tsc --noEmit` w każdej paczce |
 | Testy | `pnpm test` | Vitest w każdej paczce, bez bazy |
+| Pokrycie | `pnpm test:coverage` | Vitest z `@vitest/coverage-v8`, raport w `<paczka>/coverage/`; bez progu do etapu 1 |
 | Testy skryptu review | `node --test "scripts/ai-review/*.test.mjs"` | cudzysłów wymagany, bo glob rozwija Node |
 | Build | `pnpm build` | w kolejności zależności (`packages/shared` przed aplikacjami) |
 | Format | `pnpm format` / `pnpm format:check` | Prettier; `format` modyfikuje pliki, Markdown pomijany |
@@ -34,6 +35,13 @@ Monorepo pnpm (`apps/*`, `packages/*`). Komendy z katalogu głównego:
 `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build` i test skryptu review (lista w `.ai/agentic.config.json`),
 a przy zmianach w interfejsie także ręczne sprawdzenie w przeglądarce ścieżki, której dotyczy zmiana. Wynik raportuj
 zgodnie z prawdą: jeśli czegoś nie uruchomiłeś, napisz to.
+
+## CI
+
+`.github/workflows/ci.yml` na każdym PR i pushu na `main`: joby `lint` (`pnpm lint`, `pnpm format:check`,
+`pnpm type-check`), `unit` (`pnpm test:coverage`, test skryptu review, raport pokrycia jako artefakt), `build`
+i `audit` (`pnpm audit --audit-level=high`). Wspólne przygotowanie (pnpm, Node, cache, `pnpm install --frozen-lockfile`)
+w `.github/actions/setup`. Akcje przypięte do SHA commitu, z wersją w komentarzu.
 
 ## Pułapki
 
