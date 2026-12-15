@@ -5,6 +5,18 @@ settings:
   excludeLinksFromLockfile: false
   injectWorkspacePackages: true
 
+catalogs:
+  default:
+    '@vitest/coverage-v8':
+      specifier: 5.1.2
+      version: 5.1.2
+    typescript:
+      specifier: ~6.0.3
+      version: 6.0.3
+    vitest:
+      specifier: 5.1.2
+      version: 5.1.2
+
 importers:
 
   .:
@@ -13,7 +25,7 @@ importers:
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.17.0)
       '@vitest/coverage-v8':
-        specifier: ^5.1.2
+        specifier: 'catalog:'
         version: 5.1.2(vitest@5.1.2)
       eslint:
         specifier: ^10.17.0
@@ -25,7 +37,7 @@ importers:
         specifier: ^3.10.3
         version: 3.10.3
       typescript:
-        specifier: ~6.0.3
+        specifier: 'catalog:'
         version: 6.0.3
       typescript-eslint:
         specifier: ^8.76.0
@@ -34,10 +46,10 @@ importers:
   packages/shared:
     devDependencies:
       typescript:
-        specifier: ~6.0.3
+        specifier: 'catalog:'
         version: 6.0.3
       vitest:
-        specifier: ^5.1.2
+        specifier: 'catalog:'
         version: 5.1.2(@vitest/coverage-v8@5.1.2)(vite@8.4.4)
 
 packages:

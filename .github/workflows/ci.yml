@@ -11,9 +11,11 @@ on:
 permissions:
   contents: read
 
+# Newer pushes cancel older runs of the same pull request. Runs on main are
+# never cancelled: every merged commit gets a verdict (task 9 deploys on it).
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
@@ -24,6 +26,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+      # `pnpm -r` skips packages without a script: make sure none is missing.
+      - run: pnpm check:workspace
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm type-check
@@ -37,17 +41,21 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm test:coverage
-      - name: Test the review script
-        run: node --test "scripts/ai-review/*.test.mjs"
+      # Shell glob with failglob: if the tests move, this fails instead of
+      # running zero tests (node --test exits 0 when its glob matches nothing).
+      - name: Test the repository scripts
+        run: |
+          shopt -s failglob globstar
+          node --test scripts/**/*.test.mjs
       # No coverage threshold until stage 1, when there is real code to measure.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: coverage
           path: |
             apps/*/coverage/
             packages/*/coverage/
-          if-no-files-found: ignore
+          if-no-files-found: warn
           retention-days: 14
 
   build:

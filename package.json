@@ -9,21 +9,23 @@
   "scripts": {
     "prepare": "pnpm --filter @weatherhub/shared build",
     "lint": "eslint .",
-    "type-check": "pnpm -r --if-present type-check",
-    "test": "pnpm -r --if-present test",
-    "test:coverage": "pnpm -r --if-present test:coverage",
+    "type-check": "pnpm -r type-check",
+    "test": "pnpm -r test",
+    "test:coverage": "pnpm -r test --coverage",
     "test:int": "pnpm -r --if-present test:int",
-    "build": "pnpm -r --if-present build",
+    "test:scripts": "node --test \"scripts/**/*.test.mjs\"",
+    "check:workspace": "node scripts/ci/check-workspace-scripts.mjs",
+    "build": "pnpm -r build",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@vitest/coverage-v8": "^5.1.2",
+    "@vitest/coverage-v8": "catalog:",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
     "prettier": "^3.10.3",
-    "typescript": "~6.0.3",
+    "typescript": "catalog:",
     "typescript-eslint": "^8.76.0"
   }
 }

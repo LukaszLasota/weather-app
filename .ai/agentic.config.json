@@ -4,11 +4,13 @@
   "tracker": "github",
   "validation": {
     "commands": [
+      "pnpm check:workspace",
       "pnpm lint",
+      "pnpm format:check",
       "pnpm type-check",
       "pnpm test",
       "pnpm build",
-      "node --test \"scripts/ai-review/*.test.mjs\""
+      "pnpm test:scripts"
     ]
   },
   "labels": {

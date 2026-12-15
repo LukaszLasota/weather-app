@@ -22,30 +22,39 @@ Monorepo pnpm (`apps/*`, `packages/*`). Komendy z katalogu głównego:
 |---|---|---|
 | Instalacja | `pnpm install` | zmienia `node_modules`, więc najpierw zapytaj; pnpm sam dobiera wersję z `packageManager` |
 | Lint | `pnpm lint` | `eslint .`, bez `--fix` |
+| Skrypty paczek | `pnpm check:workspace` | każda paczka w `apps/*` i `packages/*` musi mieć `type-check`, `test` i `build` (`pnpm -r` pomija paczki bez skryptu) |
 | Type-check | `pnpm type-check` | `tsc --noEmit` w każdej paczce |
 | Testy | `pnpm test` | Vitest w każdej paczce, bez bazy |
-| Pokrycie | `pnpm test:coverage` | Vitest z `@vitest/coverage-v8`, raport w `<paczka>/coverage/`; bez progu do etapu 1 |
-| Testy skryptu review | `node --test "scripts/ai-review/*.test.mjs"` | cudzysłów wymagany, bo glob rozwija Node |
+| Pokrycie | `pnpm test:coverage` | `test` każdej paczki z `--coverage` (`@vitest/coverage-v8`), raport w `<paczka>/coverage/`; bez progu do etapu 1 |
+| Testy skryptów repo | `pnpm test:scripts` | `node --test "scripts/**/*.test.mjs"` (review DeepSeek i skrypty CI) |
 | Build | `pnpm build` | w kolejności zależności (`packages/shared` przed aplikacjami) |
 | Format | `pnpm format` / `pnpm format:check` | Prettier; `format` modyfikuje pliki, Markdown pomijany |
 | Jedna paczka | `pnpm --filter @weatherhub/shared test` | |
 
 ## Weryfikacja przed commitem
 
-`pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build` i test skryptu review (lista w `.ai/agentic.config.json`),
+`pnpm check:workspace`, `pnpm lint`, `pnpm format:check`, `pnpm type-check`, `pnpm test`, `pnpm build` i `pnpm test:scripts`
+(lista w `.ai/agentic.config.json`, to samo co w CI),
 a przy zmianach w interfejsie także ręczne sprawdzenie w przeglądarce ścieżki, której dotyczy zmiana. Wynik raportuj
 zgodnie z prawdą: jeśli czegoś nie uruchomiłeś, napisz to.
 
 ## CI
 
-`.github/workflows/ci.yml` na każdym PR i pushu na `main`: joby `lint` (`pnpm lint`, `pnpm format:check`,
-`pnpm type-check`), `unit` (`pnpm test:coverage`, test skryptu review, raport pokrycia jako artefakt), `build`
-i `audit` (`pnpm audit --audit-level=high`). Wspólne przygotowanie (pnpm, Node, cache, `pnpm install --frozen-lockfile`)
-w `.github/actions/setup`. Akcje przypięte do SHA commitu, z wersją w komentarzu.
+`.github/workflows/ci.yml` na każdym PR i pushu na `main`: joby `lint` (`pnpm check:workspace`, `pnpm lint`,
+`pnpm format:check`, `pnpm type-check`), `unit` (`pnpm test:coverage`, testy skryptów repo, raport pokrycia jako
+artefakt), `build` i `audit` (`pnpm audit --audit-level=high`). Przygotowanie jobów w `.github/actions/setup`: pnpm
+i Node zawsze, cache i `pnpm install --frozen-lockfile` tylko przy `install: 'true'` (domyślnie; `audit` czyta sam
+lockfile). Nowsze pushe przerywają starsze przebiegi tylko w PR-ach, na `main` każdy commit dostaje wynik.
+Akcje przypięte do SHA commitu, z wersją w komentarzu.
+
+- W CI testy skryptów idą przez glob powłoki z `failglob`: gdy pliki znikną, krok się wywali (sam `node --test`
+  z globem bez dopasowań kończy się kodem 0).
 
 ## Pułapki
 
 - Środowisko: WSL2, DDEV v1.25.6, Docker 29, Node 24.15+, pnpm 10. Docelowo całość lokalnie w DDEV, produkcja na cyber_Folks.
+- Wersje `typescript`, `vitest` i `@vitest/coverage-v8` są w `catalog:` w `pnpm-workspace.yaml`; nowe paczki wpisują
+  `"vitest": "catalog:"` itd. `vitest` i `@vitest/coverage-v8` muszą mieć dokładnie tę samą wersję.
 - `pnpm-workspace.yaml` ma `injectWorkspacePackages: true` (wymóg `pnpm deploy` w pnpm 10). Ustawienia pnpm trzymamy tam, nie w `.npmrc` (npm ostrzega o nieznanych kluczach).
 - `@weatherhub/shared` eksportuje `dist/`. Zwykły `pnpm install` (z devDependencies) buduje go skryptem `prepare`
   w głównym `package.json`; po zmianie w `packages/shared` przed type-checkiem lub dev serverem aplikacji odpal

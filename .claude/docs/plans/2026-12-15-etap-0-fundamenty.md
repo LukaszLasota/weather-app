@@ -186,11 +186,12 @@ Treść `prompt.md` (po angielsku, bo komentarze w PR są po angielsku): przegl�
 
 **Pliki:**
 - Nowe: `.github/workflows/ci.yml`, `.github/actions/setup/action.yml` (wspólne przygotowanie jobów: pnpm, Node, cache, instalacja)
-- Modyfikacja: root `package.json` (skrypt `test:coverage`), `devDependencies` `@vitest/coverage-v8`
+- Nowe: `scripts/ci/check-workspace-scripts.mjs` i jego test (każda paczka ma `type-check`, `test`, `build`; `pnpm -r` pomija paczki bez skryptu)
+- Modyfikacja: root `package.json` (skrypty `test:coverage` = `pnpm -r test --coverage`, `test:scripts`, `check:workspace`; `type-check`, `test`, `build` bez `--if-present`), `devDependencies` `@vitest/coverage-v8`; `pnpm-workspace.yaml` (`catalog:` dla `typescript`, `vitest`, `@vitest/coverage-v8`), `packages/shared/package.json` (wersje z katalogu); walidacja w `.ai/agentic.config.json` taka sama jak w CI
 
-Wartości: wyzwalacze `pull_request` i `push` na `main`; `permissions: contents: read`; `concurrency` anuluje starsze przebiegi tej samej gałęzi; `pnpm/action-setup` (wersja z `packageManager`), `actions/setup-node` z `node-version-file: .node-version` i `cache: pnpm`, `pnpm install --frozen-lockfile`. Osobne zadania (joby):
-- `lint`: `pnpm lint`, `pnpm format:check` i `pnpm type-check`
-- `unit`: `pnpm test:coverage`, raport pokrycia jako artefakt (bez progu do etapu 1); także `node --test "scripts/ai-review/*.test.mjs"`
+Wartości: wyzwalacze `pull_request` i `push` na `main`; `permissions: contents: read`; `concurrency` anuluje starsze przebiegi tego samego PR-a (na `main` nigdy); `pnpm/action-setup` (wersja z `packageManager`), `actions/setup-node` z `node-version-file: .node-version` i `cache: pnpm`, `pnpm install --frozen-lockfile`. Osobne zadania (joby):
+- `lint`: `pnpm check:workspace`, `pnpm lint`, `pnpm format:check` i `pnpm type-check`
+- `unit`: `pnpm test:coverage`, raport pokrycia jako artefakt (bez progu do etapu 1); także testy skryptów repo (`node --test scripts/**/*.test.mjs` z `failglob`)
 - `build`: `pnpm build` (bez bazy i bez `.env`)
 - `audit`: `pnpm audit --audit-level=high`
 - `integration` (`pnpm test:int` z usługą bazy) dochodzi w zadaniu 8

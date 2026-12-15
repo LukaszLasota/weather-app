@@ -4,3 +4,10 @@ packages:
 
 # `pnpm deploy` (task 9) needs injected workspace packages in pnpm 10.
 injectWorkspacePackages: true
+
+# One version per tool across the workspace (`"<name>": "catalog:"`).
+# vitest and @vitest/coverage-v8 peer on each other's exact version.
+catalog:
+  typescript: ~6.0.3
+  vitest: 5.1.2
+  '@vitest/coverage-v8': 5.1.2
