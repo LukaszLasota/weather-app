@@ -17,6 +17,7 @@ import {
   formatComment,
   formatSkipComment,
   parseCompletion,
+  vendoredSkillPrefixes,
 } from './lib.mjs';
 
 const REQUEST_TIMEOUT_MS = 5 * 60 * 1000;
@@ -28,6 +29,22 @@ function gh(args, input) {
     maxBuffer: 64 * 1024 * 1024,
     stdio: ['pipe', 'pipe', 'inherit'],
   });
+}
+
+function git(args) {
+  return execFileSync('git', args, {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+}
+
+// Three-dot diff computed locally, for pull requests whose diff GitHub refuses
+// to return. Only reads git objects; nothing from the pull request is executed.
+function localDiff(baseOid, headOid) {
+  if (![baseOid, headOid].every((oid) => /^[0-9a-f]{40}$/.test(oid))) throw new Error('invalid commit ids');
+  git(['fetch', '--quiet', '--no-tags', 'origin', baseOid, `+refs/pull/${prNumber}/head:refs/remotes/ai-review/pr-${prNumber}`]);
+  return git(['diff', '--no-color', '--no-ext-diff', '--no-textconv', `${baseOid}...${headOid}`]);
 }
 
 function exitWith(message, code) {
@@ -86,8 +103,10 @@ function publish(body) {
   }
 }
 
-const pr = JSON.parse(gh(['pr', 'view', prNumber, '--repo', repo, '--json', 'title,body,headRefOid']));
-const commit = pr.headRefOid;
+// REST rather than `gh pr view --json`, whose fields differ between gh versions.
+const prData = JSON.parse(gh(['api', `repos/${repo}/pulls/${prNumber}`]));
+const pr = { title: prData.title, body: prData.body ?? '', baseOid: prData.base.sha };
+const commit = prData.head.sha;
 
 if (!apiKey) {
   publish(formatSkipComment({ reason: 'the `DEEPSEEK_API_KEY` secret is not available to this run.', commit }));
@@ -98,14 +117,21 @@ let rawDiff;
 try {
   rawDiff = gh(['pr', 'diff', prNumber, '--repo', repo]);
 } catch {
-  // GitHub refuses diffs over 20,000 lines or 300 files.
-  publish(formatSkipComment({ reason: 'GitHub did not return the diff (it may be too large).', commit }));
-  process.exit(0);
+  // GitHub refuses diffs over 20,000 lines or 300 files: compute it with git.
+  console.error('GitHub did not return the diff; computing it locally with git.');
+  try {
+    rawDiff = localDiff(pr.baseOid, commit);
+  } catch (error) {
+    publish(formatSkipComment({ reason: `the diff could not be read from GitHub or computed with git (${error.message}).`, commit }));
+    process.exit(0);
+  }
 }
 
-const { text, skipped, truncated } = filterDiff(rawDiff);
+const thirdPartyPath = join(process.cwd(), '.claude', 'skills', 'THIRD_PARTY.md');
+const skipPrefixes = existsSync(thirdPartyPath) ? vendoredSkillPrefixes(readFileSync(thirdPartyPath, 'utf8')) : [];
+const { text, skipped, truncated } = filterDiff(rawDiff, undefined, skipPrefixes);
 if (!text.trim()) {
-  publish(formatSkipComment({ reason: 'no reviewable changes (only generated or lock files).', commit }));
+  publish(formatSkipComment({ reason: 'no reviewable changes (only generated, lock or third-party files).', commit }));
   process.exit(0);
 }
 

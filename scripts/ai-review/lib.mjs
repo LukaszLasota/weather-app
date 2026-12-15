@@ -26,20 +26,36 @@ function splitDiff(diff) {
 }
 
 /**
- * Drop generated and lock files from a diff and cap its size.
+ * Path prefixes of third-party skills, read from the first column of the
+ * table in .claude/skills/THIRD_PARTY.md (rows like "| `name` | ...").
+ */
+export function vendoredSkillPrefixes(thirdPartyMd) {
+  const names = [...thirdPartyMd.matchAll(/^\|\s*`([a-z0-9][a-z0-9-]*)`\s*\|/gm)].map((match) => match[1]);
+  return names.map((name) => `.claude/skills/${name}/`);
+}
+
+/**
+ * Drop generated, lock and vendored files from a diff and cap its size.
+ * @param {string[]} skipPrefixes extra path prefixes to leave out
  * @returns {{ text: string, skipped: string[], truncated: boolean }}
  */
-export function filterDiff(diff, maxChars = 200_000) {
+export function filterDiff(diff, maxChars = 200_000, skipPrefixes = []) {
   const skipped = [];
   const kept = [];
   for (const { path, text } of splitDiff(diff)) {
-    if (SKIP_PATTERNS.some((pattern) => pattern.test(path))) skipped.push(path);
+    if (SKIP_PATTERNS.some((pattern) => pattern.test(path)) || skipPrefixes.some((prefix) => path.startsWith(prefix))) skipped.push(path);
     else kept.push(text);
   }
   let text = kept.join('');
   const truncated = text.length > maxChars;
   if (truncated) text = text.slice(0, maxChars);
   return { text, skipped, truncated };
+}
+
+/** "`a`, `b` and 3 more": a short, readable list of paths. */
+export function summarizePaths(paths, max = 10) {
+  const shown = paths.slice(0, max).map((path) => `\`${path}\``).join(', ');
+  return paths.length > max ? `${shown} and ${paths.length - max} more` : shown;
 }
 
 /**
@@ -52,7 +68,7 @@ export function buildMessages({ instructions, projectRules, title, body, diff, s
     : instructions.trim();
 
   const notes = [];
-  if (skipped.length) notes.push(`Files left out of the diff (generated or lock files): ${skipped.join(', ')}.`);
+  if (skipped.length) notes.push(`Files left out of the diff (generated, lock or third-party files): ${summarizePaths(skipped, 50)}.`);
   if (truncated) notes.push('The diff was truncated; review only what you can see and say so.');
 
   const user = [
@@ -101,7 +117,7 @@ export function neutralizeMentions(text) {
 /** Markdown body of the pull request comment. */
 export function formatComment({ review, model, commit, skipped, truncated }) {
   const facts = [`Model: \`${model}\``, `commit \`${commit.slice(0, 7)}\``];
-  if (skipped.length) facts.push(`skipped: ${skipped.map((path) => `\`${path}\``).join(', ')}`);
+  if (skipped.length) facts.push(`skipped: ${summarizePaths(skipped)}`);
   if (truncated) facts.push('diff truncated');
   facts.push('advisory only, CI decides merges');
   return `${REVIEW_MARKER}\n## DeepSeek review\n\n${neutralizeMentions(review)}\n\n---\n<sub>${facts.join(' · ')}</sub>\n`;
