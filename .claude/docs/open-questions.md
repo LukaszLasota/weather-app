@@ -14,10 +14,10 @@ a decyzja trafia do tabeli w [master-plan.md](master-plan.md). Kolejność: najp
 | 7 | Komponenty UI | ustalone: A |
 | 8 | Projekt graficzny | ustalone: B |
 | 9 | Język domyślny | ustalone: wg przeglądarki, fallback EN |
-| 10 | Aktywności w planerze | wstępnie: lista z propozycji; szczegóły w etapie 6 |
+| 10 | Aktywności w planerze | na później (planer zdjęty z etapów, G3) |
 | 11 | ORM | ustalone: Drizzle |
 | 12 | Metoda logowania | zmienione (E2): tylko Google + GitHub |
-| 13 | Hosting | ustalone: cyber_Folks (współdzielony), lokalnie DDEV |
+| 13 | Hosting | ustalone: istniejące konto cyber_Folks (wspólne ze stroną WordPress, G11), lokalnie DDEV |
 | 14 | `.claude/` w publicznym repo | ustalone: commitujemy |
 | 15 | Nazwa aplikacji | ustalone: WeatherHub |
 | 16 | Stara wersja na vot.pl | ustalone: zostaje do wydania nowej (po E3: po etapie 3) |
@@ -80,9 +80,9 @@ Rekomendacja: **A**.
 - **6a.** Która funkcja ma robić pierwsze wrażenie: mapa, klimat czy planer? Rekomendacja: **mapa**, bo jest najbardziej
   efektowna i najmocniej pokazuje front. Od tego zależy kolejność etapów 4–6.
   **Ustalone (2026-12-15): mapa.** Kolejność etapów: 4 mapa, 5 klimat, 6 planer.
-  **Zmienione (P1, 2026-12-15): klimat.** Nowa kolejność: 3 klimat (wydanie), 4 mapa, 5 konta i pulpit, 6 planer.
+  **Zmienione (P1, 2026-12-15): klimat.** Nowa kolejność: 3 klimat (wydanie), 4 mapa, 5 konta i pulpit, 6 planer (po G3: planer na później).
 - **6b.** Pulpit z kafelkami do przeciągania: w zakresie czy nie? Rekomendacja: **tak, po etapie 3**, z układem zapisanym na koncie.
-  **Ustalone (2026-12-15): tak, razem z kontami (po E1: etap 4).** Układ edytowany na froncie (tryb „Edytuj układ”, przeciąganie + obsługa
+  **Ustalone (2026-12-15): tak, razem z kontami (obecnie etap 5).** Układ edytowany na froncie (tryb „Edytuj układ”, przeciąganie + obsługa
   klawiaturą); backend tylko zapisuje układ na koncie, gość ma go w przeglądarce. Bez osobnego panelu.
 - **6c.** Przełącznik °C/°F i jednostek wiatru? Rekomendacja: **tak**, w etapie 2, bo jest tani.
   **Ustalone (2026-12-15): tak, w etapie 2** (°C/°F, km/h, m/s, mph).
@@ -119,6 +119,7 @@ Propozycja na start: bieganie, rower, spacer, suszenie prania, fotografia (złot
 Zalogowani mogą tworzyć własne profile z progami temperatury, wiatru i opadów. Coś dodać albo usunąć?
 
 **Wstępnie (2026-12-15):** lista z propozycji wchodzi do planu, szczegóły dopracujemy przy projekcie etapu 6. Niski priorytet.
+**Zmienione (G3, 2026-12-15):** planer zdjęty z etapów, zapisany w „Na później” w master-plan.md razem z listą aktywności.
 
 ## 11. ORM
 
@@ -140,7 +141,7 @@ Rekomendacja: **A**, a C ewentualnie później.
 **Ustalone (2026-12-15): A + C.** Passkeys + hasło (bez weryfikacji e-mail) + logowanie przez GitHub.
 **Zmienione po ocenie zewnętrznej (E2): tylko Google + GitHub; passkeys i hasło na później.**
 Logowanie przez Google: **tak** (klient OAuth w Google Cloud Console na koncie Google; darmowe). Pierwsze logowanie
-przez Google lub GitHub od razu zakłada konto, bez osobnej rejestracji. Łączenie kont z tym samym e-mailem: do ustalenia w etapie 3.
+przez Google lub GitHub od razu zakłada konto, bez osobnej rejestracji. Łączenie kont z tym samym e-mailem: tylko ręcznie w ustawieniach (master-plan.md, „Ustalenia techniczne”).
 
 ## 13. Hosting
 
@@ -158,6 +159,7 @@ Node 24, Nuxt i NestJS jako `web_extra_daemons`, baza jak na produkcji (MySQL/Ma
 Do sprawdzenia w etapie 0 (wpływa na architekturę): czy pakiet ma Redis, limity pamięci i procesów (dwie aplikacje
 Node naraz), wersje Node i PostgreSQL, liczba baz Postgres. Bez Redisa kolejka i cache idą na Postgres (pg-boss).
 Aktualizacja po R1: Redis niepotrzebny, na produkcji tylko jeden proces Node. Po V1: baza MySQL/MariaDB, kolejka jako tabela zadań.
+Aktualizacja po G11: istniejące konto Łukasza (pakiet RUN!, wspólne ze stroną WordPress), bez zakupu i bez VPS.
 
 ## 14. `.claude/` w publicznym repo
 
@@ -230,12 +232,12 @@ Przyjęte poprawki (sprawdzone): zadania cykliczne przez systemowy cron, bo host
 do supportu cyber_Folks w etapie 0; radar RainViewer okrojony od 2026 (przybliżenie maks. 7, tylko przeszłość), więc nie jest
 podstawą „hero”; pełne limity Open-Meteo (600/min, 5000/h, 10 000/dzień) i atrybucja CC BY 4.0; tylko nowe API GIOŚ;
 regulamin IMGW wymaga podania źródła, stąd strona „Źródła danych”.
-Odrzucone: „dziś na tle 30 lat jednym zapytaniem” (może zużyć więcej limitu, rozstrzygnie dokumentacja w etapie 5);
+Odrzucone: „dziś na tle 30 lat jednym zapytaniem” (może zużyć więcej limitu, rozstrzygnie dokumentacja w etapie 3);
 linki `vscode-remote` w dokumentach (w plikach ich nie ma).
 
 | # | Pytanie | Status |
 |---|---|---|
-| E1 | Mapa przed kontami | ustalone: tak (nowa kolejność: 3 mapa, 4 konta i pulpit) |
+| E1 | Mapa przed kontami | ustalone: tak (wtedy: 3 mapa, 4 konta i pulpit; po P1: 3 klimat, 4 mapa, 5 konta i pulpit) |
 | E2 | Mniej metod logowania | ustalone: tylko Google + GitHub; passkeys i hasło na później |
 | E3 | Wcześniejsze wydanie | ustalone: wydanie publiczne po etapie 3, potem funkcje dokładane na żywo |
 
@@ -257,4 +259,38 @@ polityka prywatności od wydania, wymagania dostępności mapy, `@tailwindcss/vi
 | # | Pytanie | Status |
 |---|---|---|
 | P1 | „Hero”: klimat zamiast mapy, wydanie po module klimatycznym | ustalone: tak; opis projektu „pogoda i klimat z otwartych danych publicznych” |
-| P2 | Skille zewnętrzne (Vue, Pinia, testy Vue, Reka UI, nuxt-i18n, Drizzle, dostępność) + serwer MCP Nuxta | propozycja w planie etapu 0, zadanie 2 (2026-12-15, `SKILL.md` przeczytane): 7 skilli + serwer MCP Nuxta; `drizzle-orm` pominięty, bo pisany pod PostgreSQL; bez antfu i skilla Nuxt 5; NestJS przycięty; nic jeszcze niezainstalowane |
+| P2 | Skille zewnętrzne (Vue, Pinia, testy Vue, Reka UI, nuxt-i18n, Drizzle, dostępność) + serwer MCP Nuxta | ustalone: zainstalowane w zadaniu 2 etapu 0 (PR #3): 7 skilli + serwer MCP Nuxta; `drizzle-orm` pominięty, bo pisany pod PostgreSQL; bez antfu i skilla Nuxt 5; NestJS przycięty |
+
+# Przegląd planu (grilling, 2026-12-15)
+
+Przepytanie z planu skillem `grilling`. Fakty o hostingu zebrał agent z dokumentacji cyber_Folks (lista niżej).
+
+| # | Pytanie | Status |
+|---|---|---|
+| G1 | Kiedy portfolio jest gotowe | ustalone: po etapie 3; README, audyt WCAG, Lighthouse i testy e2e przeniesione do etapu 3 |
+| G2 | Hosting dopiero po odpowiedziach supportu | nieaktualne po G11 (konto już jest, nic nie kupujemy) |
+| G3 | Planer aktywności | ustalone: na później |
+| G4 | Awaryjne pobieranie prognozy przez przeglądarkę | ustalone: na później; zostaje licznik wywołań i dane z cache z godziną pobrania |
+| G5 | Dodatki dla Polski w etapie 2 | ustalone: przeniesione do etapu 4, razem z mapą |
+| G6 | Rundy review DeepSeek | ustalone: po „approve” poprawiamy tylko realne błędy, resztę kwitujemy jedną odpowiedzią bez pusha; niezależne review agentem Fable przy PR-ach o bezpieczeństwie, danych i deployu |
+| G7 | Archiwum klimatu od 1940 | ustalone: etap 4, razem z kolejką zadań i cronem; w etapie 3 „dziś na tle 30 lat” i odchylenia od normy |
+| G8 | Zakres mapy | ustalone: NASA GIBS i IMERG na później; radar tylko po udanym teście nad Polską |
+| G9 | Kolejność reszty etapu 0 | ustalone: teraz zadanie 6 (Nuxt), zadania 7–9 po próbie na serwerze (A5) |
+| G10 | Publiczny Storybook | ustalone: od wydania po etapie 3, pod `/storybook/`, link w README |
+| G11 | VPS czy hosting współdzielony | ustalone: istniejące konto Łukasza na cyber_Folks (pakiet RUN!, wspólne ze stroną WordPress), bez VPS |
+| G12 | Domena razem z hostingiem | nieaktualne po G11, zastąpione przez G14 |
+| G13 | Dostęp SSH dla Claude'a | ustalone: logowanie kluczem; Claude sam sprawdza fakty na serwerze (A5), do supportu tylko 2 pytania |
+| G14 | Adres | ustalone: subdomena domeny Łukasza |
+| G15 | Współdzielenie z WordPressem | ustalone: osobna baza i osobny użytkownik bazy, limit pamięci Node ok. 256 MB, API nie czyta plików wskazanych w zapytaniach; gdy WordPress zwalnia, API na VPS |
+
+## Fakty o cyber_Folks z dokumentacji (2026-12-15)
+
+- Node.js we wszystkich pakietach, SSH od RUN! wzwyż (START! bez SSH). RUN!: 1,5 rdzenia, 1 GB RAM, 20 procesów;
+  SPRINT!: 2 rdzenie, 2 GB RAM. Wszystkie: I/O 10 MB/s, limit czasu HTTP 300 s ([parametry](https://cyberfolks.pl/parametry-techniczne/)).
+- Node: moduł „Aplikacje Node.js” w DirectAdmin (Passenger) albo `nohup` przez SSH z proxy `RewriteRule … [P,L]`
+  w `.htaccess`; instalacja własnego Node 24 w katalogu domowym jest opisana. Przykłady w CommonJS, o ESM nic. Artykuł
+  podaje dwa różne zakresy portów: 35100–35599 i 54xxx ([artykuł](https://cyberfolks.pl/pomoc/uruchomienie-aplikacji-node-js-na-usludze-hostingowej/)).
+- Baza: w specyfikacji tylko „MySQL”, bez wersji; PostgreSQL tylko na VPS.
+- Cron co minutę, zadanie maks. 60 min. Let's Encrypt na DirectAdmin tylko z płatnym dodatkiem auto_Keeper.
+- Nic o usypianiu procesów ani o SSE: sprawdzamy na serwerze (A5).
+- Najtańszy VPS (vroot_START!): 1 vCPU, 2 GB RAM, ok. 603 zł brutto rocznie; plan awaryjny dla API.
