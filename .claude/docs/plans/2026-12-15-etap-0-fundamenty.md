@@ -185,18 +185,19 @@ Treść `prompt.md` (po angielsku, bo komentarze w PR są po angielsku): przegl�
 **Gałąź:** `ci/github-actions`. Zaraz po zadaniu 4, żeby każdy kolejny PR był już sprawdzany.
 
 **Pliki:**
-- Nowe: `.github/workflows/ci.yml`
-- Modyfikacja: root `package.json` (skrypt `test:coverage`), `devDependencies` `@vitest/coverage-v8`
+- Nowe: `.github/workflows/ci.yml`, `.github/actions/setup/action.yml` (wspólne przygotowanie jobów: pnpm, Node, cache, instalacja)
+- Nowe: `scripts/ci/check-workspace-scripts.mjs` i jego test (każdy folder z globów `pnpm-workspace.yaml` ma `package.json`, a w nim `type-check`, `test`, `build`; `pnpm -r` pomija paczki bez skryptu)
+- Modyfikacja: root `package.json` (skrypty `test:coverage` = `pnpm -r test --coverage`, `test:scripts`, `check:workspace`; `type-check`, `test`, `build` bez `--if-present`), `devDependencies` `@vitest/coverage-v8`; `pnpm-workspace.yaml` (`catalog:` dla `typescript`, `vitest`, `@vitest/coverage-v8`), `packages/shared/package.json` (wersje z katalogu); walidacja w `.ai/agentic.config.json` z tymi samymi sprawdzeniami co CI (w tym `test:coverage` i `pnpm audit`)
 
-Wartości: wyzwalacze `pull_request` i `push` na `main`; `permissions: contents: read`; `concurrency` anuluje starsze przebiegi tej samej gałęzi; `pnpm/action-setup` (wersja z `packageManager`), `actions/setup-node` z `node-version-file: .node-version` i `cache: pnpm`, `pnpm install --frozen-lockfile`. Osobne zadania (joby):
-- `lint`: `pnpm lint` i `pnpm type-check`
-- `unit`: `pnpm test:coverage`, raport pokrycia jako artefakt (bez progu do etapu 1); także `node --test "scripts/ai-review/*.test.mjs"`
+Wartości: wyzwalacze `pull_request` i `push` na `main`; `permissions: contents: read`; `concurrency` anuluje starsze przebiegi tego samego PR-a, a każdy push na `main` ma własną grupę (po SHA), żeby żaden zmergowany commit nie został bez wyniku; `pnpm/action-setup` (wersja z `packageManager`), `actions/setup-node` z `node-version-file: .node-version` i `cache: pnpm`, `pnpm install --frozen-lockfile`. Osobne zadania (joby):
+- `lint`: `pnpm check:workspace`, `pnpm lint`, `pnpm format:check` i `pnpm type-check`
+- `unit`: `pnpm test:coverage`, raport pokrycia jako artefakt (bez progu do etapu 1); także `pnpm test:scripts` (testy skryptów repo, bash z `failglob`, błąd przy braku plików)
 - `build`: `pnpm build` (bez bazy i bez `.env`)
 - `audit`: `pnpm audit --audit-level=high`
 - `integration` (`pnpm test:int` z usługą bazy) dochodzi w zadaniu 8
 
-- [ ] **Krok 1:** workflow i skrypt `test:coverage`.
-- [ ] **Krok 2:** weryfikacja: PR uruchamia wszystkie joby i przechodzi; celowo zepsuty test na gałęzi roboczej daje czerwony `unit` (potem cofnięty, bez commita do PR).
+- [x] **Krok 1:** workflow i skrypt `test:coverage`.
+- [x] **Krok 2:** weryfikacja: PR uruchamia wszystkie joby i przechodzi; celowo zepsuty test na gałęzi roboczej daje czerwony `unit` (potem cofnięty, bez commita do PR).
 - [ ] **Krok 3:** commit `ci: add lint, test, build and audit workflow`, PR. Po merge'u: A4 (ochrona `main`, wymagane joby `lint`, `unit`, `build`, `audit`; review DeepSeek nie jest wymagany).
 
 ### Zadanie 6: Szkielet frontu `apps/web`

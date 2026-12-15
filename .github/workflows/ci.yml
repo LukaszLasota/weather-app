@@ -1,0 +1,84 @@
+name: CI
+
+# Required checks for merging into main (branch protection: lint, unit,
+# build, audit). The DeepSeek review in ai-review.yml is advisory only.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Newer pushes cancel older runs of the same pull request. Each push to main
+# gets its own group (by commit), because a shared group would still cancel a
+# pending run when a third one queues; every merged commit needs a verdict
+# (task 9 deploys on it).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # `pnpm -r` skips packages without a script: make sure none is missing.
+      - run: pnpm check:workspace
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm type-check
+
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm test:coverage
+      # Fails if the test files move, instead of running zero tests.
+      - run: pnpm test:scripts
+      # No coverage threshold until stage 1, when there is real code to measure.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage
+          # The workspace globs from pnpm-workspace.yaml (check:workspace allows only
+          # "<dir>/*"); a new glob there needs a line here too.
+          path: |
+            apps/*/coverage/
+            packages/*/coverage/
+          if-no-files-found: warn
+          retention-days: 14
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm build
+
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The audit reads the lockfile only: no install needed.
+      - uses: ./.github/actions/setup
+        with:
+          install: 'false'
+      # Needs the npm advisory endpoint: if it is down, the log shows a request
+      # error rather than advisories, and re-running the job is the fix.
+      - run: pnpm audit --audit-level=high

@@ -34,3 +34,4 @@ Produkcja: hosting współdzielony cyber_Folks.
 - [skills/THIRD_PARTY.md](skills/THIRD_PARTY.md): skille zewnętrzne (źródło, commit, licencja, zmiany lokalne)
 - `.ai/`: konfiguracja skilli `om-*` (walidacja, tracker GitHub, rozszerzenie `om-open-pr`)
 - `scripts/ai-review/`: review każdego PR-a przez DeepSeek w GitHub Actions (tylko komentarz, nie blokuje merge'a)
+- `.github/workflows/ci.yml`: sprawdzenia przed merge'em (lint, testy z pokryciem, build, audit); wymagane, gdy włączysz ochronę `main` (A4)
