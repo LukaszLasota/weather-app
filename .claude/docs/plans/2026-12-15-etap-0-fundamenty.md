@@ -205,7 +205,7 @@ Wartości: wyzwalacze `pull_request` i `push` na `main`; `permissions: contents:
 **Gałąź:** `feat/web-skeleton`
 
 **Pliki:**
-- Nowe: `apps/web/package.json`, `apps/web/nuxt.config.ts`, `apps/web/app/app.vue`, `apps/web/app/pages/index.vue`, `apps/web/app/components/HealthBadge.vue`, `apps/web/app/assets/css/main.css` (`@import "tailwindcss";`), `apps/web/vitest.config.ts`, `apps/web/test/HealthBadge.nuxt.spec.ts`, `apps/web/eslint.config.mjs`
+- Nowe: `apps/web/package.json`, `apps/web/nuxt.config.ts`, `apps/web/app/app.vue`, `apps/web/app/pages/index.vue`, `apps/web/app/components/HealthBadge.vue`, `apps/web/app/assets/css/main.css` (`@import "tailwindcss";`), `apps/web/vitest.config.ts`, `apps/web/test/nuxt/HealthBadge.spec.ts` (Nuxt sprawdza typy tylko w `test/nuxt/`), `apps/web/tsconfig.json`, `apps/web/eslint.config.mjs`
 
 **Interfejsy:**
 - Konsumuje: `HealthResponse` z `@weatherhub/shared`.
@@ -213,12 +213,12 @@ Wartości: wyzwalacze `pull_request` i `push` na `main`; `permissions: contents:
 
 Wartości w `nuxt.config.ts`: `compatibilityDate` z dnia instalacji, `css: ['~/assets/css/main.css']`, `vite.plugins: [tailwindcss()]`, `nitro.devProxy['/api'] = { target: 'http://localhost:3001/api', changeOrigin: true }`, `modules: ['@nuxt/eslint', '@nuxt/test-utils/module']`.
 
-- [ ] **Krok 1:** test `HealthBadge.nuxt.spec.ts` (`mountSuspended` + `registerEndpoint`):
+- [x] **Krok 1:** test `HealthBadge.spec.ts` (`mountSuspended` + `registerEndpoint`):
   - endpoint zwraca `{ status: 'ok', db: 'up', … }` → tekst zawiera „API działa”
   - endpoint zwraca 503 z `{ status: 'degraded', db: 'down', … }` → tekst zawiera „API niedostępne”
-- [ ] **Krok 2:** `pnpm --filter @weatherhub/web test` → FAIL.
-- [ ] **Krok 3:** `HealthBadge.vue` i `index.vue` (nagłówek „WeatherHub”, podtytuł „Pogoda i klimat z otwartych danych publicznych”, `HealthBadge`).
-- [ ] **Krok 4:** testy zielone; `pnpm --filter @weatherhub/web generate` tworzy `apps/web/.output/public/index.html` i `200.html`.
+- [x] **Krok 2:** `pnpm --filter @weatherhub/web test` → FAIL.
+- [x] **Krok 3:** `HealthBadge.vue` i `index.vue` (nagłówek „WeatherHub”, podtytuł „Pogoda i klimat z otwartych danych publicznych”, `HealthBadge`).
+- [x] **Krok 4:** testy zielone; `pnpm --filter @weatherhub/web build` (skrypt `build` to `nuxt generate`) tworzy `apps/web/.output/public/index.html` i `200.html`.
 - [ ] **Krok 5:** `pnpm lint && pnpm type-check && pnpm test && pnpm build` z katalogu głównego → zielone. Commit `feat(web): add Nuxt skeleton with API health badge`, PR.
 
 ### Zadanie 7: DDEV z bazą jak na produkcji

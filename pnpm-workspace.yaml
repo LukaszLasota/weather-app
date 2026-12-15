@@ -8,6 +8,14 @@ injectWorkspacePackages: true
 # One version per tool across the workspace (`"<name>": "catalog:"`).
 # vitest and @vitest/coverage-v8 peer on each other's exact version.
 catalog:
+  eslint: ^10.17.0
   typescript: ~6.0.3
   vitest: 5.1.2
   '@vitest/coverage-v8': 5.1.2
+
+# tar 7 has high-severity advisories with no fix upstream: nuxt > nitropack > @vercel/nft >
+# @mapbox/node-pre-gyp still asks for tar ^7. node-pre-gyp loads tar only in its install and
+# package commands, which nft never calls, so tar 8 is safe here. Remove this once
+# @mapbox/node-pre-gyp depends on tar 8 itself.
+overrides:
+  '@mapbox/node-pre-gyp>tar': ^8.0.2
