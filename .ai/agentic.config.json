@@ -4,6 +4,10 @@
   "tracker": "github",
   "validation": {
     "commands": [
+      "pnpm lint",
+      "pnpm type-check",
+      "pnpm test",
+      "pnpm build",
       "node --test \"scripts/ai-review/*.test.mjs\""
     ]
   },

@@ -50,7 +50,7 @@ export function localDiff({ baseOid, headOid, prNumber, remote = 'origin', cwd =
         stdio: ['ignore', 'pipe', 'pipe'],
       });
     } catch (error) {
-      throw new Error(`git ${args[0]} failed: ${gitErrorReason(error)}`);
+      throw new Error(`git ${args[0]} failed: ${gitErrorReason(error)}`, { cause: error });
     }
   };
   const hasCommit = (oid) => {

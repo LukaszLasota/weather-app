@@ -16,25 +16,36 @@ description: Use when working in the weather-app repo (legacy Vue 3 + Firebase +
 
 ## Komendy
 
+Monorepo pnpm (`apps/*`, `packages/*`). Komendy z katalogu głównego:
+
 | Cel | Komenda | Uwaga |
 |---|---|---|
-| Instalacja | `npm ci` | zmienia `node_modules`, więc najpierw zapytaj |
-| Dev server | `npm run dev` | wymaga `.env` (lista zmiennych w README) |
-| Type-check | `npm run type-check` | |
-| Build | `npm run build` | type-check + vite build |
-| Lint | `npm run lint` | **ma `--fix`, modyfikuje pliki** |
-| Format | `npm run format` | prettier `--write src/`, modyfikuje pliki |
+| Instalacja | `pnpm install` | zmienia `node_modules`, więc najpierw zapytaj; pnpm sam dobiera wersję z `packageManager` |
+| Lint | `pnpm lint` | `eslint .`, bez `--fix` |
+| Type-check | `pnpm type-check` | `tsc --noEmit` w każdej paczce |
+| Testy | `pnpm test` | Vitest w każdej paczce, bez bazy |
+| Testy skryptu review | `node --test "scripts/ai-review/*.test.mjs"` | cudzysłów wymagany, bo glob rozwija Node |
+| Build | `pnpm build` | w kolejności zależności (`packages/shared` przed aplikacjami) |
+| Format | `pnpm format` / `pnpm format:check` | Prettier; `format` modyfikuje pliki, Markdown pomijany |
+| Jedna paczka | `pnpm --filter @weatherhub/shared test` | |
 
 ## Weryfikacja przed commitem
 
-`npm run type-check`, `npm run build` i lint (nie odpalaj lint z `--fix` bez zgody), testy, gdy będą,
-a do tego ręczne sprawdzenie w przeglądarce ścieżki, której dotyczy zmiana. Wynik raportuj zgodnie z prawdą:
-jeśli czegoś nie uruchomiłeś, napisz to.
+`pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build` i test skryptu review (lista w `.ai/agentic.config.json`),
+a przy zmianach w interfejsie także ręczne sprawdzenie w przeglądarce ścieżki, której dotyczy zmiana. Wynik raportuj
+zgodnie z prawdą: jeśli czegoś nie uruchomiłeś, napisz to.
 
 ## Pułapki
 
-- Środowisko: WSL2, DDEV v1.25.6, Docker 29, pnpm 10. Docelowo całość lokalnie w DDEV, produkcja na cyber_Folks.
-  Do czasu postawienia nowego stacku powyższe komendy npm dotyczą starej wersji (v1).
+- Środowisko: WSL2, DDEV v1.25.6, Docker 29, Node 24.15+, pnpm 10. Docelowo całość lokalnie w DDEV, produkcja na cyber_Folks.
+- `.npmrc` ma `inject-workspace-packages=true` (wymóg `pnpm deploy` w pnpm 10).
+- `@weatherhub/shared` eksportuje `dist/`: przed type-checkiem aplikacji, które go importują, potrzebny jest jego build.
+- TypeScript 6.0: `types` domyślnie puste (w `tsconfig.base.json` jawnie `[]`), więc typy Node itp. dodaje się per paczka.
+- Importy względne w paczkach Node z rozszerzeniem `.js` (`moduleResolution: NodeNext`).
+
+## Stara wersja (v1, tag `v1`)
+
+Kod v1 zniknął z `main`; poniższe dotyczy tylko pracy na tagu `v1` (`npm ci`, `npm run dev`).
 
 - Brak `.env` oznacza, że nie działa Firebase ani OWM. Nie twórz go sam i nie pytaj o wartości kluczy w czacie:
   poproś użytkownika, żeby uzupełnił plik.
@@ -43,5 +54,3 @@ jeśli czegoś nie uruchomiłeś, napisz to.
 - `AuthModal` jest zawsze zamontowany (teleport w `AppHeader`): globalne listenery działają, także gdy modal jest zamknięty.
 - `vite.config.ts` → `css.preprocessorOptions.scss.additionalData` wstrzykuje `main.scss` do każdego `<style lang="scss">`.
 - `localStorage['userCities']` jest wspólny dla wszystkich kont w tej samej przeglądarce.
-- Kod miesza Options API z TS. Nowy kod pisz w `<script setup lang="ts">` dopiero wtedy, gdy refaktor zostanie
-  zaakceptowany; do tego czasu trzymaj się stylu pliku, który edytujesz.

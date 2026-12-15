@@ -1,74 +1,24 @@
-# Wetaher App
+# WeatherHub
 
-Aplikacja pogodowa umożliwiająca sprawdzanie aktualnych warunków pogodowych oraz prognozy na nadchodzące dni dla różnych lokalizacji na świecie. Zbudowana przy użyciu - [Technologie](#technologie)
+A weather app in Polish and English, with forecasts for the whole world and extra data for places in Poland. A full-stack portfolio project with the emphasis on the front end.
 
-## Spis Treści
+Work in progress. The first version (Vue 3 SPA with Firebase and OpenWeatherMap, 2023) is kept under the [`v1`](https://github.com/LukaszLasota/weather-app/tree/v1) tag.
 
-- [Funkcje](#funkcje)
-- [Technologie](#technologie)
-- [Instalacja](#instalacja)
-- [Uruchomienie](#uruchomienie)
-- [Werjsa live](#wersja-live)
-- [Login do aplikacji](#login-aplikacja)
+## Stack
 
-## Funkcje
+- `apps/web`: Nuxt 4, built as a static site (coming next)
+- `apps/api`: NestJS with MySQL/MariaDB through Drizzle (coming next)
+- `packages/shared`: types and helpers shared by both
+- Weather data from [Open-Meteo](https://open-meteo.com/), no API keys
 
-### Wyświetlanie Aktualnej Pogody
+## Development
 
-- Dane dostępne dla zalogowanych użytkowników - [Login do aplikacji](#login-aplikacja)
-- Wyszukiwanie miast które chcemy sprawdzić, możemy dodać lub usuwać miasta w zależności od naszych potrzeb i przesjć do ich pojedyńczej strony
-- Prezentacja warunków pogodowych: temperatura, wilgotność, opady, na stronie wybranego miasta prognoza na najbliższy tydzień
-- Dane dla wybranych miast aktualizują sie co 30 minut
+Requires Node 24.15+ and pnpm (enable it with `corepack enable`).
 
-## Technologie
-
-- Vue 3
-- TypeScript
-- Pinia
-- Tailwind
-- Firebase
-- VeeValidate
-- Vue Router
-
-## Instalacja
-
-# Klonowanie repozytorium
-
-git clone https://github.com/LukaszLasota/weather-app
-
-# Przechodzenie do katalogu projektu
-
-cd weather-app
-
-# Utworzenie pliku .env ze zmiennymi środowiskowymi:
-
-Z kluczem API do wygenerowania na stronie https://openweathermap.org/api
-
-VITE_APP_OPENWEATHER_API_KEY=TU-NASZ-KLUCZ-API
-
-Z danymi z naszego panelu firebase:
-
-VITE_APP_API_KEY=DANE-Z-PANELU-FIREBASE
-VITE_APP_AUTH_DOMAIN=DANE-Z-PANELU-FIREBASE
-VITE_APP_PROJECT_ID=DANE-Z-PANELU-FIREBASE
-VITE_APP_STORAGE_BUCKET=DANE-Z-PANELU-FIREBASE
-VITE_APP_MESSAGING_SENDER_ID=DANE-Z-PANELU-FIREBASE
-VITE_APP_APP_ID=DANE-Z-PANELU-FIREBASE
-VITE_APP_MEASUREMENT_ID=DANE-Z-PANELU-FIREBASE
-
-# Instalacja zależności
-
-npm install
-
-## Uruchomienie
-
-npm run dev
-
-## Wersja Live
-
-https://weather-app.lukaszla.vot.pl/
-
-## Testowy login do naszej aplikacja
-
-test@test.pl
-TestTest
+```sh
+pnpm install
+pnpm lint
+pnpm type-check
+pnpm test
+pnpm build
+```
