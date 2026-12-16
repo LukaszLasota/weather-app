@@ -65,7 +65,7 @@ The deploy secrets live in the GitHub environment `production` (Settings → Env
   logs/api.log                       API and watchdog log, rotated at 5 MB
 ```
 
-`ensure-api.sh check` runs from cron every 15 minutes (the host asks for no more often than that). It starts the API when it is not running, and restarts it after three checks in a row without an answer or when it uses more than 256 MB. It never starts the API while something else answers on the port: the loopback interface is shared with other accounts.
+`ensure-api.sh check` runs from cron every 15 minutes (the host advises against running it every minute). It starts the API when it is not running, and restarts it after three checks in a row without an answer or when it uses more than 256 MB, so a dead process is back within 15 minutes and a hung one within 45. It never starts the API while something else answers on the port: the loopback interface is shared with other accounts.
 
 `shared/.env` and `shared/deploy.conf` are plain `KEY=value` lines, read without a shell: no quotes, no `export`, no comments after a value. After changing `PORT`, run `weatherhub/bin/remote.sh restart` with your own key right away: it restarts the API on the new port and writes the new port into `.htaccess`. Without it the watchdog moves the API to the new port within 45 minutes (three checks) while the proxy still points at the old one.
 
