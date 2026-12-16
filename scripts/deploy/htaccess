@@ -12,11 +12,13 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 # target is /api$1, not /api/$1: $1 already starts with a slash.
 RewriteRule ^api(/.*)?$ http://127.0.0.1:__API_PORT__/api$1 [P,L]
 
-# Deep links of the static app (e.g. /miejsce/krakow) get the app shell.
-# Missing build assets stay 404, so Nuxt notices a stale page and reloads.
+# Deep links of the static app (e.g. /miejsce/krakow) get the app shell, also
+# when they name a directory without its own page (a parent of prerendered
+# pages). Missing build assets stay 404, so Nuxt notices a stale page and
+# reloads.
 RewriteCond %{REQUEST_URI} !^/_nuxt/
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}/index.html !-f
 RewriteRule ^ /200.html [L]
 
 <IfModule mod_headers.c>

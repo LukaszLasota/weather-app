@@ -16,8 +16,11 @@ remote() {
 
 remote 'umask 077 && mkdir -p weatherhub/bin weatherhub/releases weatherhub/shared weatherhub/run weatherhub/logs'
 for f in remote.sh ensure-api.sh; do
-  # Write next to the old file and rename, so a running deploy never reads half a script.
-  remote "cat > weatherhub/bin/$f.new && chmod 700 weatherhub/bin/$f.new && mv -f weatherhub/bin/$f.new weatherhub/bin/$f" \
+  sum=$(sha256sum < "$here/server/$f" | cut -d ' ' -f 1)
+  # Write next to the old file, check it arrived whole, then rename, so a
+  # running deploy never reads half a script.
+  remote "cat > weatherhub/bin/$f.new && echo '$sum  weatherhub/bin/$f.new' | sha256sum -c --quiet &&
+    chmod 700 weatherhub/bin/$f.new && mv -f weatherhub/bin/$f.new weatherhub/bin/$f" \
     < "$here/server/$f"
 done
 remote 'cd weatherhub/bin && sha256sum remote.sh ensure-api.sh'

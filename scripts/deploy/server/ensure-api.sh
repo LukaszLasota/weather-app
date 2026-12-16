@@ -38,8 +38,9 @@ NODE_FLAGS=(--max-old-space-size=128 --max-semi-space-size=2)
 API_ARGS=("--env-file=$BASE/shared/.env" dist/main.js)
 SIGNATURE=" ${API_ARGS[*]}"
 
+# Best effort: on a full disk the watchdog must still do its job.
 log() {
-  printf '%s [ensure-api] %s\n' "$(date -u +%FT%TZ)" "$*" >> "$LOG"
+  printf '%s [ensure-api] %s\n' "$(date -u +%FT%TZ)" "$*" >> "$LOG" 2> /dev/null || true
 }
 
 die() {
@@ -69,13 +70,20 @@ lock() {
   flock -w "$1" 9
 }
 
-# True while $1 runs our API: alive, not a zombie, started by start().
-is_ours() {
-  local state args
+# True while process $1 exists and is not a zombie.
+alive() {
+  local state
   [[ $1 =~ ^[0-9]+$ ]] || return 1
   state=$(ps -o stat= -p "$1" 2> /dev/null) || return 1
-  [[ $state != Z* ]] || return 1
-  args=$(ps -o args= -p "$1" 2> /dev/null) || return 1
+  [[ $state != Z* ]]
+}
+
+# True while $1 runs our API: alive and started by start(). -ww: a narrow
+# terminal (COLUMNS) must not cut the command line.
+is_ours() {
+  local args
+  alive "$1" || return 1
+  args=$(ps -ww -o args= -p "$1" 2> /dev/null) || return 1
   [[ $args == *"$SIGNATURE" ]]
 }
 
@@ -99,7 +107,7 @@ our_pid() {
       printf '%s\n' "$pid"
       return 0
     fi
-  done < <(ps -u "$(id -u)" -o pid=,args=)
+  done < <(ps -ww -u "$(id -u)" -o pid=,args=)
   return 1
 }
 
@@ -119,8 +127,9 @@ rotate_log() {
   [ -f "$LOG" ] || return 0
   [ "$(stat -c %s "$LOG")" -gt "$MAX_LOG_BYTES" ] || return 0
   [ ! -f "$LOG.1" ] || mv -f "$LOG.1" "$LOG.2"
-  # Copy and truncate: node keeps the file open in append mode.
-  cp "$LOG" "$LOG.1"
+  # Copy and truncate: node keeps the file open in append mode. On a full
+  # disk the copy fails; truncating anyway frees the space.
+  cp "$LOG" "$LOG.1" 2> /dev/null || true
   : > "$LOG"
 }
 
@@ -137,7 +146,7 @@ kill_pid() {
 }
 
 start() {
-  local release node pid offset i
+  local release node pid offset deadline
   release=$(cd -P -- "$BASE/current/api" 2> /dev/null && pwd) || die "no current release to start"
   node=$(conf "$BASE/shared/deploy.conf" NODE_BIN)
   if answers; then
@@ -145,21 +154,26 @@ start() {
   fi
   rotate_log
   log "starting ${release#"$BASE"/releases/}"
-  offset=$(stat -c %s "$LOG")
+  offset=$(stat -c %s "$LOG" 2> /dev/null || echo 0)
   # setsid gives the API its own session, so it outlives the SSH session or
-  # cron job that started it (checked on the server). Closing fds 8 and 9
-  # matters: they hold the deploy and ensure-api locks, which the API would
-  # otherwise keep for as long as it runs.
+  # cron job that started it (checked on the server). env -i: the same
+  # environment from cron and from SSH, and nothing in it that overrides
+  # shared/.env. Closing fds 8 and 9 matters: they hold the deploy and
+  # ensure-api locks, which the API would otherwise keep for as long as it runs.
   (cd -- "$release" &&
-    NO_COLOR=1 exec setsid "$node" "${NODE_FLAGS[@]}" "${API_ARGS[@]}" \
+    exec env -i HOME="$HOME" PATH=/usr/bin:/bin NO_COLOR=1 \
+      setsid "$node" "${NODE_FLAGS[@]}" "${API_ARGS[@]}" \
       >> "$LOG" 2>&1 < /dev/null 8>&- 9>&-) &
   pid=$!
   write_pid "$pid"
-  for ((i = 0; i < START_TIMEOUT * 2; i++)); do
+  deadline=$((SECONDS + START_TIMEOUT))
+  while [ "$SECONDS" -lt "$deadline" ]; do
     sleep 0.5
-    is_ours "$pid" || die "the API exited while starting (see $LOG)"
-    # main.ts logs this line only once it holds the port.
-    if tail -c +"$((offset + 1))" "$LOG" | grep -qF "Listening on 127.0.0.1:$PORT (pid $pid)" && answers; then
+    alive "$pid" || die "the API exited while starting (see $LOG)"
+    # main.ts logs this line only once it holds the port. Not a pipeline:
+    # grep -q stops reading early, and tail's SIGPIPE would fail it.
+    if grep -qF "Listening on 127.0.0.1:$PORT (pid $pid)" < <(tail -c +"$((offset + 1))" "$LOG") &&
+      is_ours "$pid" && answers; then
       rm -f "$FAILFILE"
       log "API is up (pid $pid, HTTP $(health))"
       return 0

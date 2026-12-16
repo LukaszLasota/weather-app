@@ -24,6 +24,7 @@ mkdir -p "$BASE/run" "$BASE/releases"
 BASE=$(cd -- "$BASE" && pwd -P)
 BIN=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 MAX_UPLOAD_BYTES=${WEATHERHUB_MAX_UPLOAD_BYTES:-$((200 * 1024 * 1024))}
+UPLOAD_TIMEOUT=${WEATHERHUB_UPLOAD_TIMEOUT:-300}
 LOCK_WAIT=${WEATHERHUB_LOCK_WAIT:-120}
 KEEP_RELEASES=3
 ID_PATTERN='^[0-9]{8}T[0-9]{6}[.][0-9]{3}Z-[0-9a-f]{7,40}$'
@@ -63,23 +64,50 @@ switch_to() {
   mv -Tf "$BASE/current.new" "$BASE/current"
 }
 
+# PORT from shared/.env; fails unless it is a number.
+api_port() {
+  local port
+  port=$(conf "$BASE/shared/.env" PORT)
+  [[ $port =~ ^[0-9]+$ ]] || die "PORT in shared/.env must be a number"
+  printf '%s\n' "$port"
+}
+
 # Publishes a release's front. Refuses a WEB_DIR without our marker file, so a
 # wrong path can never wipe another site. Checksums, not size and time: two
 # builds can produce same-size files within one second. New files go in
 # together at the end; /.well-known/ holds the certificate renewal challenges.
+# .htaccess gets the port of today's shared/.env, also for an older release.
 sync_web() {
-  local web_dir
-  web_dir=$(conf "$BASE/shared/deploy.conf" WEB_DIR)
+  local web_dir port
+  # `|| return 1`: set -e does not apply where sync_web is a condition.
+  web_dir=$(conf "$BASE/shared/deploy.conf" WEB_DIR) || return 1
+  port=$(api_port) || return 1
   if [ ! -f "$web_dir/.weatherhub-deploy" ]; then
     echo "remote: no .weatherhub-deploy marker in WEB_DIR, not touching it" >&2
     return 1
   fi
   rsync -a -c --delete-after --delay-updates --chmod=D755,F644 \
     --exclude=/.weatherhub-deploy --exclude=/cgi-bin/ --exclude=/.well-known/ \
-    "$BASE/$1/web/" "$web_dir/"
+    --exclude=/.htaccess --exclude=/.htaccess.new \
+    "$BASE/$1/web/" "$web_dir/" || return 1
+  sed "s/__API_PORT__/$port/g" "$BASE/$1/web/.htaccess" > "$web_dir/.htaccess.new" &&
+    chmod 644 "$web_dir/.htaccess.new" &&
+    mv -f "$web_dir/.htaccess.new" "$web_dir/.htaccess"
+}
+
+# Points `previous` at $1, or removes it when $1 is empty.
+set_previous() {
+  if [ -n "$1" ]; then
+    printf '%s\n' "$1" > "$BASE/previous.new"
+    mv -f "$BASE/previous.new" "$BASE/previous"
+  else
+    rm -f "$BASE/previous"
+  fi
 }
 
 # Goes back to $1 (may be empty: first deploy) after release $2 failed.
+# Brings back release $1 (none: a first deploy) after release $2 failed, and
+# `previous` as it was before the deploy ($3).
 restore() {
   if [ -n "$1" ]; then
     switch_to "$1"
@@ -89,6 +117,7 @@ restore() {
     rm -f "$BASE/current"
     "$BIN/ensure-api.sh" stop || true
   fi
+  set_previous "$3"
   rm -rf -- "${BASE:?}/$2"
 }
 
@@ -108,12 +137,11 @@ prune() {
 }
 
 deploy() {
-  local commit=$1 id dir upload port web_dir prev f
+  local commit=$1 id dir upload web_dir prev old_previous f
   [[ $commit =~ ^[0-9a-f]{7,40}$ ]] || die "the release must be named by a commit hash"
   lock
   # Everything that does not depend on the upload is checked first.
-  port=$(conf "$BASE/shared/.env" PORT)
-  [[ $port =~ ^[0-9]+$ ]] || die "PORT in shared/.env must be a number"
+  api_port > /dev/null
   web_dir=$(conf "$BASE/shared/deploy.conf" WEB_DIR)
   [ -f "$web_dir/.weatherhub-deploy" ] || die "no .weatherhub-deploy marker in WEB_DIR"
   rm -rf -- "$BASE"/releases/.incoming-*
@@ -124,33 +152,31 @@ deploy() {
   trap "rm -rf -- $(printf '%q ' "$dir" "$upload")" EXIT
   mkdir "$dir"
   # A stalled client must not hold the deploy lock for ever.
-  timeout 300 head -c "$((MAX_UPLOAD_BYTES + 1))" > "$upload" || die "could not read the upload"
+  timeout "$UPLOAD_TIMEOUT" head -c "$((MAX_UPLOAD_BYTES + 1))" > "$upload" || die "could not read the upload"
   [ "$(stat -c %s "$upload")" -le "$MAX_UPLOAD_BYTES" ] || die "the upload is larger than $MAX_UPLOAD_BYTES bytes"
   tar -xzf "$upload" -C "$dir" --no-same-owner || die "the upload is not a valid tarball"
   rm -f -- "$upload"
   for f in api/dist/main.js api/package.json web/index.html web/200.html web/.htaccess; do
     [ -f "$dir/$f" ] || die "the release has no $f"
   done
+  # sync_web fills in the port when it publishes the front.
   grep -q '__API_PORT__' "$dir/web/.htaccess" || die "web/.htaccess has no __API_PORT__ placeholder"
-  sed -i "s/__API_PORT__/$port/g" "$dir/web/.htaccess"
   [ ! -e "$BASE/releases/$id" ] || die "release $id already exists"
   mv "$dir" "$BASE/releases/$id"
   trap - EXIT
 
   prev=$(current_release)
+  old_previous=$(previous_release)
+  # `previous` before the switch: a deploy cut off half-way can be rolled back.
+  set_previous "$prev"
   switch_to "releases/$id"
   if ! "$BIN/ensure-api.sh" restart; then
-    restore "$prev" "releases/$id"
+    restore "$prev" "releases/$id" "$old_previous"
     die "the new API did not start; ${prev:+kept ${prev#releases/}}"
   fi
   if ! sync_web "releases/$id"; then
-    restore "$prev" "releases/$id"
+    restore "$prev" "releases/$id" "$old_previous"
     die "could not publish the new front; ${prev:+kept ${prev#releases/}}"
-  fi
-  if [ -n "$prev" ]; then
-    printf '%s\n' "$prev" > "$BASE/previous"
-  else
-    rm -f "$BASE/previous"
   fi
   prune
   echo "deployed $id"
@@ -188,7 +214,9 @@ status() {
     echo "release: none"
   fi
   "$BIN/ensure-api.sh" status
-  if crontab -l 2> /dev/null | grep -q '^[^#].*ensure-api\.sh check'; then
+  local cron
+  cron=$(crontab -l 2> /dev/null || true)
+  if grep -q '^[^#].*ensure-api\.sh check' <<< "$cron"; then
     echo "cron: present"
   else
     echo "cron: missing"

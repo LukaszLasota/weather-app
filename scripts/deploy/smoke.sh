@@ -11,7 +11,9 @@ base=${base%/}
   exit 1
 }
 ATTEMPTS=${SMOKE_ATTEMPTS:-5}
+RETRY_DELAY=${SMOKE_RETRY_DELAY:-3}
 reason=''
+asset=''
 
 # One request: the response headers, a blank line, then the body.
 fetch() {
@@ -39,20 +41,40 @@ check_home() {
   status_is "$r" 200 && has "$r" 'WeatherHub' &&
     has "$r" '^strict-transport-security: max-age=' &&
     has "$r" '^x-content-type-options: nosniff' &&
-    has "$r" '^cache-control: no-cache'
+    has "$r" '^cache-control: no-cache' || return 1
+  asset=$(grep -o '/_nuxt/[A-Za-z0-9._-]*\.js' <<< "$r" | head -n 1 || true)
+  [ -n "$asset" ] || {
+    reason="no /_nuxt/ script in the page"
+    return 1
+  }
+}
+
+# Build assets: cached for a year when they exist, a plain 404 when not (so
+# Nuxt reloads a stale page, and no error is cached).
+check_assets() {
+  local r
+  r=$(fetch "$base$asset") || { reason="request failed"; return 1; }
+  status_is "$r" 200 && has "$r" '^cache-control: .*immutable' || return 1
+  r=$(fetch "$base/_nuxt/smoke-missing.js") || { reason="request failed"; return 1; }
+  status_is "$r" 404 || return 1
+  if grep -qi '^cache-control: .*immutable' <<< "$r"; then
+    reason="a missing asset is cached as immutable"
+    return 1
+  fi
 }
 
 check_deep_link() {
   local r
   r=$(fetch "$base/miejsce/nie-istnieje") || { reason="request failed"; return 1; }
-  status_is "$r" 200 && has "$r" 'WeatherHub'
+  status_is "$r" 200 && has "$r" 'WeatherHub' && has "$r" '^cache-control: no-cache'
 }
 
 check_health() {
   local r
   r=$(fetch "$base/api/health") || { reason="request failed"; return 1; }
   status_is "$r" 200 && has "$r" '"status":"ok"' &&
-    has "$r" '^strict-transport-security: max-age='
+    has "$r" '^strict-transport-security: max-age=' &&
+    has "$r" '^x-content-type-options: nosniff'
 }
 
 # A bare /api goes to the API (its JSON 404), not to the app shell.
@@ -72,7 +94,7 @@ check_https_redirect() {
   }
 }
 
-for check in check_home check_deep_link check_health check_bare_api check_https_redirect; do
+for check in check_home check_assets check_deep_link check_health check_bare_api check_https_redirect; do
   for ((attempt = 1; ; attempt++)); do
     reason=''
     if "$check"; then
@@ -82,7 +104,7 @@ for check in check_home check_deep_link check_health check_bare_api check_https_
       echo "smoke: $check failed: $reason" >&2
       exit 1
     fi
-    sleep 3
+    sleep "$RETRY_DELAY"
   done
 done
 echo "smoke: $base OK"

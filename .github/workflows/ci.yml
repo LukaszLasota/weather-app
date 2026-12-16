@@ -125,39 +125,12 @@ jobs:
       # error rather than advisories, and re-running the job is the fix.
       - run: pnpm audit --audit-level=high
 
-  # Deploys run for pushes to main that change the app or how it is built and
-  # deployed, and for "Run workflow" on main. Docs-only merges skip them.
-  changes:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      deploy: ${{ steps.diff.outputs.deploy }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - id: diff
-        env:
-          EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          deploy=true
-          # A push whose base is unknown (first push, force push) deploys too.
-          if [ "$EVENT" = push ] && git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then
-            # --no-renames: a file moved out of apps/ counts under both paths.
-            files=$(git diff --no-renames --name-only "$BEFORE" "$GITHUB_SHA")
-            printf '%s\n' "$files"
-            pattern='^(apps/|packages/|scripts/deploy/|\.github/workflows/ci\.yml$|\.github/actions/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|tsconfig\.base\.json$|\.node-version$)'
-            grep -qE "$pattern" <<< "$files" || deploy=false
-          fi
-          echo "deploy=$deploy" | tee -a "$GITHUB_OUTPUT"
-
-  # Builds the release tarball. No secrets here: this job runs dependency code.
+  # Builds the release tarball for pushes to main and "Run workflow" on main.
+  # push.sh deploys it only when something it is built from changed since the
+  # deployed commit (docs-only merges skip), or always for "Run workflow".
+  # No secrets here: this job runs dependency code.
   package:
-    needs: changes
-    if: needs.changes.outputs.deploy == 'true'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -193,9 +166,12 @@ jobs:
           sparse-checkout: scripts/deploy
           # push.sh compares the commit with the deployed one.
           fetch-depth: 0
+      # Outside the workspace: the artifact comes from a job that ran
+      # dependency code and must not replace scripts/deploy.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
+          path: ${{ runner.temp }}/release
       - name: Deploy
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
@@ -204,7 +180,9 @@ jobs:
           SSH_KEY: ${{ secrets.SSH_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
           DEPLOY_BASE_URL: ${{ secrets.DEPLOY_BASE_URL }}
+          DEPLOY_FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+          DEPLOY_EXPECT_FORCED_COMMAND: '1'
         run: |
           export SSH_KEY_FILE="$RUNNER_TEMP/deploy_key" SSH_KNOWN_HOSTS_FILE="$RUNNER_TEMP/known_hosts"
           (umask 077 && printf '%s\n' "$SSH_KEY" > "$SSH_KEY_FILE" && printf '%s\n' "$SSH_KNOWN_HOSTS" > "$SSH_KNOWN_HOSTS_FILE")
-          scripts/deploy/push.sh weatherhub-release.tgz "$GITHUB_SHA"
+          scripts/deploy/push.sh "$RUNNER_TEMP/release/weatherhub-release.tgz" "$GITHUB_SHA"

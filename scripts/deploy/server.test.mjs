@@ -482,7 +482,118 @@ test('check rotates the log above the size limit', async () => {
   assert.ok(statSync(log).size < 100)
 })
 
-/** A git repository with two commits, and a fake ssh that runs remote.sh. */
+test('a start survives a lot of output after the listening line', async () => {
+  const { home, port } = await makeHome()
+  const chatty = `
+    import http from 'node:http'
+    http
+      .createServer((req, res) => res.end('{"status":"ok","tag":"chatty"}'))
+      .listen(port, '127.0.0.1', () => {
+        console.log('Listening on 127.0.0.1:' + port + ' (pid ' + process.pid + ')')
+        for (let i = 0; i < 4000; i++) console.log('x'.repeat(100))
+      })
+    process.on('SIGTERM', () => process.exit(0))`
+  const result = deploy(home, 'A', 1, { api: chatty })
+  assert.equal(result.code, 0, result.err)
+  assert.equal(await healthTag(port), 'chatty')
+})
+
+test('the API ignores PORT from the environment that starts it', async () => {
+  const { home, port } = await makeHome()
+  const other = await freePort()
+  const result = deploy(home, 'A', 1, { env: { PORT: String(other), NODE_OPTIONS: '--bogus' } })
+  assert.equal(result.code, 0, result.err)
+  assert.equal(await healthTag(port), 'A')
+})
+
+test('a rollback or a failed deploy publishes the port of the current shared/.env', async () => {
+  const { home, web } = await makeHome()
+  assert.equal(deploy(home, 'A', 1).code, 0)
+  const port = await freePort()
+  writeFileSync(
+    join(home, 'shared', '.env'),
+    `PORT=${port}\nDATABASE_URL=mysql://u:p@127.0.0.1:1/db\n`
+  )
+  const proxy = () => readFileSync(join(web, '.htaccess'), 'utf8')
+  assert.notEqual(deploy(home, 'B', 2, { api: 'process.exit(1)' }).code, 0)
+  assert.ok(proxy().includes(`http://127.0.0.1:${port}/api$1`))
+  assert.equal(await healthTag(port), 'A')
+  assert.equal(deploy(home, 'C', 3).code, 0)
+  const next = await freePort()
+  writeFileSync(
+    join(home, 'shared', '.env'),
+    `PORT=${next}\nDATABASE_URL=mysql://u:p@127.0.0.1:1/db\n`
+  )
+  assert.equal(run(home, 'remote.sh', ['rollback']).code, 0)
+  assert.ok(proxy().includes(`http://127.0.0.1:${next}/api$1`))
+  assert.equal(await healthTag(next), 'A')
+})
+
+test('a deploy cut off after the switch can still be rolled back', async () => {
+  const { home, port } = await makeHome()
+  assert.equal(deploy(home, 'A', 1).code, 0)
+  const first = readlinkSync(join(home, 'current'))
+  const slow = `
+    import http from 'node:http'
+    setTimeout(() => {
+      http
+        .createServer((req, res) => res.end('{"status":"ok","tag":"slow"}'))
+        .listen(port, '127.0.0.1', () =>
+          console.log('Listening on 127.0.0.1:' + port + ' (pid ' + process.pid + ')')
+        )
+    }, 2000)
+    process.on('SIGTERM', () => process.exit(0))`
+  const child = spawn('bash', [join(home, 'bin', 'remote.sh'), 'deploy', commit(2)], {
+    env: { ...process.env, WEATHERHUB_HOME: home, WEATHERHUB_START_TIMEOUT: '10' },
+    stdio: ['pipe', 'ignore', 'ignore']
+  })
+  child.stdin.end(makeRelease('B', { api: slow }))
+  await waitFor(() => readlinkSync(join(home, 'current')) !== first)
+  child.kill('SIGKILL')
+  const result = run(home, 'remote.sh', ['rollback'])
+  assert.equal(result.code, 0, result.err)
+  assert.equal(readlinkSync(join(home, 'current')), first)
+  assert.equal(await healthTag(port), 'A')
+})
+
+test('a stalled upload is given up and leaves nothing behind', async () => {
+  const { home } = await makeHome()
+  const child = spawn('bash', [join(home, 'bin', 'remote.sh'), 'deploy', commit(1)], {
+    env: { ...process.env, WEATHERHUB_HOME: home, WEATHERHUB_UPLOAD_TIMEOUT: '1' },
+    stdio: ['pipe', 'ignore', 'pipe']
+  })
+  let err = ''
+  child.stderr.on('data', (chunk) => (err += chunk))
+  child.stdin.write(makeRelease('A').subarray(0, 100))
+  const code = await new Promise((resolve) => child.on('exit', resolve))
+  child.stdin.destroy()
+  assert.notEqual(code, 0)
+  assert.match(err, /could not read the upload/)
+  assert.deepEqual(readdirSync(join(home, 'releases')), [])
+})
+
+test('a PID file naming another process never gets that process stopped', async () => {
+  const { home, port } = await makeHome()
+  assert.equal(deploy(home, 'A', 1).code, 0)
+  const foreign = spawn('sleep', ['30'])
+  strangers.push(foreign)
+  writeFileSync(join(home, 'run', 'api.pid'), `${foreign.pid}\n`)
+  assert.equal(run(home, 'ensure-api.sh', ['stop']).code, 0)
+  assert.deepEqual(apiProcesses(home), [])
+  writeFileSync(join(home, 'run', 'api.pid'), `${foreign.pid}\n`)
+  assert.equal(run(home, 'ensure-api.sh', ['restart']).code, 0)
+  writeFileSync(join(home, 'run', 'api.pid'), `${foreign.pid}\n`)
+  assert.equal(run(home, 'ensure-api.sh', ['check']).code, 0)
+  assert.equal(foreign.exitCode, null)
+  assert.equal(foreign.signalCode, null)
+  assert.equal(await healthTag(port), 'A')
+  assert.equal(apiProcesses(home).length, 1)
+})
+
+/**
+ * A git repository (older and newer change the app, docs changes only the
+ * README) and a fake ssh that runs remote.sh as the forced command does.
+ */
 async function makePushSetup() {
   const server = await makeHome()
   const repo = mkdtempSync(join(tmpdir(), 'weatherhub-repo-'))
@@ -492,71 +603,106 @@ async function makePushSetup() {
       cwd: repo,
       encoding: 'utf8'
     }).trim()
+  const change = (file, message) => {
+    mkdirSync(join(repo, file, '..'), { recursive: true })
+    appendFileSync(join(repo, file), `${message}\n`)
+    git('add', '-A')
+    git('commit', '-q', '-m', message)
+    return git('rev-parse', 'HEAD')
+  }
   git('init', '-q')
-  git('commit', '-q', '--allow-empty', '-m', 'one')
-  const older = git('rev-parse', 'HEAD')
-  git('commit', '-q', '--allow-empty', '-m', 'two')
-  const newer = git('rev-parse', 'HEAD')
-  const bin = join(repo, '.bin')
-  mkdirSync(bin)
+  const older = change('apps/web/a.txt', 'one')
+  const newer = change('apps/web/a.txt', 'two')
+  const docs = change('README.md', 'three')
+  const forced = join(repo, '.bin')
+  const open = join(repo, '.bin-open')
+  for (const dir of [forced, open]) mkdirSync(dir)
   // The last argument is the command line, as the forced command sees it.
   writeFileSync(
-    join(bin, 'ssh'),
+    join(forced, 'ssh'),
     '#!/usr/bin/env bash\nSSH_ORIGINAL_COMMAND="${@: -1}" exec bash "$WEATHERHUB_HOME/bin/remote.sh"\n',
     { mode: 0o755 }
   )
+  // A key without the forced command runs whatever it is sent.
+  writeFileSync(join(open, 'ssh'), '#!/usr/bin/env bash\nexec bash -c "${@: -1}"\n', {
+    mode: 0o755
+  })
   const tarball = join(repo, 'release.tgz')
-  const push = (commitHash, tag, smoke = 'true') => {
+  const push = (commitHash, tag, { smoke = 'true', env = {}, ssh = forced } = {}) => {
     writeFileSync(tarball, makeRelease(tag))
     const result = spawnSync('bash', [join(here, 'push.sh'), tarball, commitHash], {
       cwd: repo,
       encoding: 'utf8',
       env: {
         ...process.env,
-        PATH: `${bin}:${process.env.PATH}`,
+        PATH: `${ssh}:${process.env.PATH}`,
         WEATHERHUB_HOME: server.home,
         WEATHERHUB_START_TIMEOUT: '10',
         SSH_HOST: 'host',
         SSH_PORT: '22',
         SSH_USER: 'user',
         DEPLOY_BASE_URL: 'https://example.invalid',
-        DEPLOY_SMOKE: smoke
+        DEPLOY_SMOKE: smoke,
+        ...env
       }
     })
     return { code: result.status, out: result.stdout, err: result.stderr }
   }
-  return { ...server, older, newer, push }
+  return { ...server, older, newer, docs, push, open }
 }
 
 test('push deploys through the forced command and warns about a missing cron line', async () => {
   const { port, newer, push } = await makePushSetup()
-  const result = push(newer, 'N')
+  const result = push(newer, 'N', { env: { DEPLOY_EXPECT_FORCED_COMMAND: '1' } })
   assert.equal(result.code, 0, result.err)
   assert.match(result.out, /^deployed /m)
   assert.match(result.err, /cron line is missing/)
   assert.equal(await healthTag(port), 'N')
 })
 
+test('push refuses a deploy key that can run any command', async () => {
+  const { port, newer, push, open } = await makePushSetup()
+  const result = push(newer, 'N', { ssh: open, env: { DEPLOY_EXPECT_FORCED_COMMAND: '1' } })
+  assert.notEqual(result.code, 0)
+  assert.match(result.err, /can run any command/)
+  assert.equal(await fetch(`http://127.0.0.1:${port}/api/health`).catch(() => 'down'), 'down')
+})
+
 test('push rolls back when the smoke test fails', async () => {
   const { port, older, newer, push } = await makePushSetup()
   assert.equal(push(older, 'O').code, 0)
-  const result = push(newer, 'N', 'false')
+  const result = push(newer, 'N', { smoke: 'false' })
   assert.notEqual(result.code, 0)
   assert.match(result.err, /smoke test failed, rolling back/)
   assert.match(result.out, /rolled back to /)
   assert.equal(await healthTag(port), 'O')
 })
 
-test('push does not put an older commit over a newer one', async () => {
-  const { port, older, newer, push } = await makePushSetup()
+test('push does not put an older commit over a newer one, even with old scripts', async () => {
+  const { home, port, older, newer, push } = await makePushSetup()
   assert.equal(push(newer, 'N').code, 0)
+  const script = join(home, 'bin', 'ensure-api.sh')
+  const installed = readFileSync(script)
+  appendFileSync(script, '# a newer version\n')
   const result = push(older, 'O')
+  writeFileSync(script, installed)
   assert.equal(result.code, 0, result.err)
   assert.match(result.out, /already contains/)
   assert.equal(await healthTag(port), 'N')
-  // The same commit again (a manual redeploy) goes through.
-  assert.match(push(newer, 'N2').out, /^deployed /m)
-  assert.equal(await healthTag(port), 'N2')
+})
+
+test('push skips a commit that changes nothing deployable, unless forced', async () => {
+  const { port, newer, docs, push } = await makePushSetup()
+  assert.equal(push(newer, 'N').code, 0)
+  for (const commitHash of [docs, newer]) {
+    const result = push(commitHash, 'D')
+    assert.equal(result.code, 0, result.err)
+    assert.match(result.out, /nothing deployable changed/)
+  }
+  assert.equal(await healthTag(port), 'N')
+  const forced = push(docs, 'D', { env: { DEPLOY_FORCE: '1' } })
+  assert.match(forced.out, /^deployed /m)
+  assert.equal(await healthTag(port), 'D')
 })
 
 test('push refuses to deploy when the server scripts differ from the repo', async () => {

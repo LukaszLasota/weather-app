@@ -5,8 +5,10 @@
 #
 # Usage: scripts/deploy/push.sh <release.tgz> <commit>   (run inside the repo)
 # Env: SSH_HOST, SSH_PORT, SSH_USER, DEPLOY_BASE_URL (https://<host>);
-#      optional SSH_KEY_FILE, SSH_KNOWN_HOSTS_FILE, and DEPLOY_SMOKE (the
-#      check to run instead of smoke.sh, for tests).
+#      optional SSH_KEY_FILE, SSH_KNOWN_HOSTS_FILE;
+#      DEPLOY_FORCE=1 deploys even when nothing deployable changed;
+#      DEPLOY_EXPECT_FORCED_COMMAND=1 (CI) refuses a key that can run any
+#      command; DEPLOY_SMOKE runs instead of smoke.sh (tests).
 set -euo pipefail
 
 tarball=${1:?usage: push.sh <release.tgz> <commit>}
@@ -14,6 +16,14 @@ commit=${2:?usage: push.sh <release.tgz> <commit>}
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 smoke=${DEPLOY_SMOKE:-$here/smoke.sh}
 : "${SSH_HOST:?}" "${SSH_PORT:?}" "${SSH_USER:?}" "${DEPLOY_BASE_URL:?}"
+[ -f "$tarball" ] || {
+  echo "push: $tarball is not a file" >&2
+  exit 1
+}
+# What a release is built from; a change anywhere else (docs, editor
+# settings) does not need a deploy.
+DEPLOY_PATHS=(apps packages scripts/deploy .github/workflows/ci.yml .github/actions
+  package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json .node-version)
 
 ssh_opts=(-p "$SSH_PORT" -o BatchMode=yes -o ConnectTimeout=20)
 if [ -n "${SSH_KEY_FILE:-}" ]; then
@@ -27,6 +37,39 @@ remote() {
   ssh "${ssh_opts[@]}" "$SSH_USER@$SSH_HOST" "weatherhub/bin/remote.sh $*"
 }
 
+warn() {
+  if [ "${GITHUB_ACTIONS:-}" = true ]; then
+    echo "::warning::$*"
+  else
+    echo "push: warning: $*" >&2
+  fi
+}
+
+# The deploy key must be limited to remote.sh: with the forced command in
+# place, `true` reaches remote.sh as an unknown command and fails.
+if [ "${DEPLOY_EXPECT_FORCED_COMMAND:-}" = 1 ] &&
+  ssh "${ssh_opts[@]}" "$SSH_USER@$SSH_HOST" true > /dev/null 2>&1; then
+  echo "push: the deploy key can run any command; restore its forced command in authorized_keys" >&2
+  exit 1
+fi
+
+status=$(remote status)
+deployed=$(sed -n 's/^release: [0-9T.]*Z-\([0-9a-f]*\)$/\1/p' <<< "$status")
+if [ -n "$deployed" ] && git cat-file -e "$deployed^{commit}" 2> /dev/null; then
+  # A re-run of an older workflow must not put an older commit over a newer one.
+  if [ "$deployed" != "$commit" ] && git merge-base --is-ancestor "$commit" "$deployed"; then
+    echo "push: $deployed is deployed and already contains $commit; nothing to do"
+    exit 0
+  fi
+  if [ "${DEPLOY_FORCE:-}" != 1 ] && git diff --quiet "$deployed" "$commit" -- "${DEPLOY_PATHS[@]}"; then
+    echo "push: nothing deployable changed since $deployed; nothing to do"
+    exit 0
+  fi
+fi
+if ! grep -q '^cron: present$' <<< "$status"; then
+  warn "the ensure-api.sh cron line is missing on the server"
+fi
+
 # CI cannot update the server scripts, so a change to them must be installed
 # (install-server.sh) before it is deployed.
 expected=$(cd -- "$here/server" && sha256sum remote.sh ensure-api.sh)
@@ -34,18 +77,6 @@ actual=$(remote version)
 if [ "$expected" != "$actual" ]; then
   echo "push: the server scripts differ from scripts/deploy/server; run install-server.sh first" >&2
   exit 1
-fi
-
-# A re-run of an older workflow must not put an older commit over a newer one.
-status=$(remote status)
-deployed=$(sed -n 's/^release: [0-9T.]*Z-\([0-9a-f]*\)$/\1/p' <<< "$status")
-if [ -n "$deployed" ] && [ "$deployed" != "$commit" ] &&
-  git merge-base --is-ancestor "$commit" "$deployed" 2> /dev/null; then
-  echo "push: $deployed is deployed and already contains $commit; nothing to do"
-  exit 0
-fi
-if ! grep -q '^cron: present$' <<< "$status"; then
-  echo "push: warning: the ensure-api.sh cron line is missing on the server" >&2
 fi
 
 remote deploy "$commit" < "$tarball"

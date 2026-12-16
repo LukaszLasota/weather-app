@@ -282,6 +282,7 @@ Wartości: `name: weatherhub`, `type: generic`, `webserver_type: generic`, `node
 - Q11: log `~/weatherhub/logs/api.log`, rotacja przy 5 MB, 2 kopie.
 - Q12: watchdog z crona co minutę, z `flock`; istniejące wpisy crona nietknięte.
 - Q13: klucz deployu, sekrety, środowisko `production` i ochronę `main` ustawia Claude (`gh`), za zgodą.
+- Baza (2026-12-16): założona w panelu; jej użytkownik ma dostęp tylko z `localhost`, więc API łączy się przez socket (`?socketPath=/var/lib/mysql/mysql.sock` w `DATABASE_URL`), nie przez 127.0.0.1. Kodowanie bazy ustawione na `utf8mb4_general_ci`.
 - Po review Fable (2026-12-16): proces API rozpoznawany po linii poleceń (`--env-file=…/shared/.env dist/main.js`), start liczy się dopiero po linii „Listening on 127.0.0.1:PORT (pid N)” z `main.ts` (port wspólny z innymi kontami), restart przy RSS > 256 MB, rsync z `-c --delay-updates --delete-after` i z pominięciem `/.well-known/` (odnawianie certyfikatu).
 - Q14: nowe API nie wstaje → `remote.sh` przywraca poprzednie; `smoke.sh` nie przechodzi → CI wywołuje `rollback` i job jest czerwony.
 - Q15: kolejność: API (restart i health), potem front.

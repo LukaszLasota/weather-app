@@ -16,6 +16,11 @@ describe('loadConfig', () => {
     expect(loadConfig({ DATABASE_URL: url }).databaseUrl).toBe(url)
   })
 
+  it('accepts a socket path for a user that may connect from localhost only', () => {
+    const url = 'mysql://user:pw@localhost/weather?socketPath=/var/lib/mysql/mysql.sock'
+    expect(loadConfig({ DATABASE_URL: url }).databaseUrl).toBe(url)
+  })
+
   it.each([
     ['a raw # in the password', 'mysql://user:Zp4#SECRETpw@db:3306/weather'],
     ['a stray % in the password', 'mysql://user:SECRET%zz@db:3306/weather'],

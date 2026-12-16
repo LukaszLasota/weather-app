@@ -4,6 +4,10 @@ import { AppModule } from './app.module.js'
 import { loadConfig } from './config/config.js'
 import { configureApp } from './configure-app.js'
 
+// On the server stdout and stderr go to a log file. A full disk must not take
+// the API down: an unhandled write error would end the process.
+for (const stream of [process.stdout, process.stderr]) stream.on('error', () => {})
+
 const config = loadConfig(process.env)
 const app = await NestFactory.create(AppModule.forRoot(config))
 configureApp(app)

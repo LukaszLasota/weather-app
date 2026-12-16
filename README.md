@@ -44,10 +44,10 @@ The site is at https://weatherhub.ddev.site. If ports 80 and 443 are taken on yo
 
 Production is a shared host (CloudLinux, LiteSpeed, DirectAdmin) that also runs other sites under the same account. The front end is static files in the subdomain's document root; the API is one `node` process on `127.0.0.1:$PORT`, reached through a proxy rule in `.htaccess` (`scripts/deploy/htaccess`).
 
-Every push to `main` that changes the app or its build (and "Run workflow" on `main`) runs CI, then:
+Every push to `main` (and "Run workflow" on `main`) runs CI, then:
 
 1. `package` builds `weatherhub-release.tgz` with `scripts/deploy/pack.sh`: `api/` (`pnpm deploy --prod`) and `web/` (`nuxt generate` plus the `.htaccess` templates). It builds in the working tree, like `pnpm build`.
-2. `deploy` sends it with `scripts/deploy/push.sh`, unless the server already runs a newer commit (a re-run of an old workflow). On the server `remote.sh deploy` unpacks it into `~/weatherhub/releases/<time>-<commit>/`, points `current` at it, restarts the API and waits until the new process logs that it listens and `/api/health` answers (200, or 503 while the database is down), then copies the front into the document root. If either step fails, the previous release comes back.
+2. `deploy` sends it with `scripts/deploy/push.sh`, unless the server already runs a newer commit (a re-run of an old workflow) or nothing the release is built from changed since the deployed commit (a docs-only merge). "Run workflow" deploys anyway. On the server `remote.sh deploy` unpacks it into `~/weatherhub/releases/<time>-<commit>/`, points `current` at it, restarts the API and waits until the new process logs that it listens and `/api/health` answers (200, or 503 while the database is down), then copies the front into the document root. If either step fails, the previous release comes back.
 3. `scripts/deploy/smoke.sh` checks the live site: pages, deep links, `/api/health` with `"status":"ok"`, the HTTPS redirect and the security headers. If it fails, `remote.sh rollback` restores the previous release and the job fails.
 
 The deploy secrets live in the GitHub environment `production` (Settings → Environments, deployment branches: `main` only), not in repository secrets: the repository is public. They are `SSH_HOST`, `SSH_PORT`, `SSH_USER`, `SSH_KEY` (the CI deploy key), `SSH_KNOWN_HOSTS` (the output of `ssh-keyscan -p <port> <host>`, so lines start with `[host]:port`) and `DEPLOY_BASE_URL` (`https://<host>`). The deploy key may run `remote.sh` only. A release still runs as the account's user, so the key is as sensitive as the account.
@@ -66,16 +66,16 @@ The deploy secrets live in the GitHub environment `production` (Settings → Env
 
 `ensure-api.sh check` runs from cron every minute. It starts the API when it is not running, and restarts it after three checks without an answer or when it uses more than 256 MB. It never starts the API while something else answers on the port: the loopback interface is shared with other accounts.
 
-`shared/.env` and `shared/deploy.conf` are plain `KEY=value` lines, read without a shell: no quotes, no `export`, no comments after a value. After changing `PORT`, deploy again: the port is written into `.htaccess` at deploy time.
+`shared/.env` and `shared/deploy.conf` are plain `KEY=value` lines, read without a shell: no quotes, no `export`, no comments after a value. After changing `PORT`, deploy again ("Run workflow", or `DEPLOY_FORCE=1` by hand): the proxy rule in `.htaccess` gets the port when a front is published, and the watchdog moves the API to the new port within three minutes.
 
 ### One-time setup
 
 With your own SSH key (`SSH_HOST`, `SSH_PORT`, `SSH_USER` set):
 
-1. Create the database and its user in the panel, then set its character set: `ALTER DATABASE <name> CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci` (the server default is utf8mb3).
+1. Create the database and its user in the panel, then set its character set: `ALTER DATABASE <name> CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci` (the server default is utf8mb3). A user the panel creates for `localhost` only connects through the socket: see `apps/api/.env.example`.
 2. `scripts/deploy/install-server.sh` creates `~/weatherhub/` and installs the server scripts. Run it again whenever `scripts/deploy/server/` changes: CI checks that the installed scripts match the repo and refuses to deploy otherwise.
 3. Write `~/weatherhub/shared/.env` and `~/weatherhub/shared/deploy.conf` (see `apps/api/.env.example`) and create an empty `.weatherhub-deploy` file in the document root. `remote.sh` refuses to sync into a directory without it.
 4. Add the cron line `* * * * * $HOME/weatherhub/bin/ensure-api.sh check >/dev/null 2>&1`, with `$HOME` written out. DirectAdmin keeps the crontab in sync both ways on this host, so `crontab -e` and the panel's cron page both work; `remote.sh status` reports whether the line is there, and `push.sh` warns when it is not.
 5. Add the CI deploy key to `~/.ssh/authorized_keys` as `restrict,command="$HOME/weatherhub/bin/remote.sh" ssh-ed25519 <key>`, with `$HOME` written out.
 
-A manual deploy, for example the first one, is `scripts/deploy/pack.sh release.tgz` followed by `DEPLOY_BASE_URL=https://<host> scripts/deploy/push.sh release.tgz "$(git rev-parse HEAD)"`.
+A manual deploy, for example the first one, is `scripts/deploy/pack.sh release.tgz` followed by `DEPLOY_BASE_URL=https://<host> scripts/deploy/push.sh release.tgz "$(git rev-parse HEAD)"`; add `DEPLOY_FORCE=1` to deploy a commit that is already deployed.
