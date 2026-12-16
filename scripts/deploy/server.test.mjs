@@ -135,6 +135,17 @@ function deploy(home, tag, n, options) {
   })
 }
 
+/** A deploy that passed smoke.sh, as push.sh records it. */
+function deployChecked(home, tag, n) {
+  const result = deploy(home, tag, n)
+  assert.equal(result.code, 0, result.err)
+  const id = result.out.match(/^deployed (\S+)$/m)[1]
+  assert.equal(run(home, 'remote.sh', ['confirm', id]).code, 0)
+  return id
+}
+
+const statusOf = (home) => run(home, 'remote.sh', ['status']).out
+
 async function healthTag(port) {
   const response = await fetch(`http://127.0.0.1:${port}/api/health`)
   return (await response.json()).tag
@@ -208,7 +219,7 @@ test('the API process does not keep the deploy or ensure-api lock', async () => 
 
 test('a release whose API does not start leaves the previous release running', async () => {
   const { home, port, web } = await makeHome()
-  assert.equal(deploy(home, 'A', 1).code, 0)
+  deployChecked(home, 'A', 1)
   const before = releases(home)
   const result = deploy(home, 'B', 2, { api: 'process.exit(1)' })
   assert.notEqual(result.code, 0)
@@ -217,6 +228,8 @@ test('a release whose API does not start leaves the previous release running', a
   assert.match(page(web), /WeatherHub A/)
   assert.deepEqual(releases(home), before)
   assert.ok(!existsSync(join(home, 'previous')))
+  // The restore may not have finished cleanly: the next push deploys again.
+  assert.match(statusOf(home), /^checked: no$/m)
 })
 
 test('a start counts only when the API logs that it listens', async () => {
@@ -299,7 +312,7 @@ test('a rollback whose API does not start keeps the current release', async () =
 
 test('keeps the three newest releases and always the current one', async () => {
   const { home, port } = await makeHome()
-  for (let n = 1; n <= 5; n++) assert.equal(deploy(home, `R${n}`, n).code, 0)
+  for (let n = 1; n <= 5; n++) deployChecked(home, `R${n}`, n)
   let kept = releases(home).sort()
   assert.equal(kept.length, 3)
   assert.deepEqual(
@@ -311,7 +324,7 @@ test('keeps the three newest releases and always the current one', async () => {
   for (const n of [7, 8, 9]) {
     mkdirSync(join(home, 'releases', `20991231T000000.00${n}Z-${commit(n)}`))
   }
-  assert.equal(deploy(home, 'R6', 6).code, 0)
+  deployChecked(home, 'R6', 6)
   kept = releases(home)
   assert.ok(
     kept.some((id) => id.endsWith(commit(6))),
@@ -570,6 +583,42 @@ test('install-server.sh installs a script only when it arrived whole', () => {
   assert.notEqual(cut.status, 0)
   for (const script of ['remote.sh', 'ensure-api.sh'])
     assert.equal(installed(script), source(script))
+})
+
+test('only the current release can be confirmed, and status reports it', async () => {
+  const { home } = await makeHome()
+  const a = deployChecked(home, 'A', 1)
+  assert.match(statusOf(home), /^checked: yes$/m)
+  assert.equal(deploy(home, 'B', 2).code, 0)
+  assert.match(statusOf(home), /^checked: no$/m)
+  const result = run(home, 'remote.sh', ['confirm', a])
+  assert.notEqual(result.code, 0)
+  assert.match(result.err, /is not the current release/)
+  assert.match(statusOf(home), /^checked: no$/m)
+})
+
+test('a rollback that does not finish leaves nothing checked', async () => {
+  const { home, port, web } = await makeHome()
+  deployChecked(home, 'A', 1)
+  assert.equal(deploy(home, 'B', 2).code, 0)
+  mkdirSync(join(web, '.htaccess.new'))
+  const result = run(home, 'remote.sh', ['rollback'])
+  assert.notEqual(result.code, 0)
+  assert.match(result.err, /could not publish the previous front/)
+  assert.equal(await healthTag(port), 'A')
+  assert.match(statusOf(home), /^checked: no$/m)
+})
+
+test('a release that never passed smoke.sh is no rollback target', async () => {
+  const { home, port } = await makeHome()
+  deployChecked(home, 'A', 1)
+  // B fails smoke.sh and its rollback never happens; B again, then a fix C.
+  assert.equal(deploy(home, 'B', 2).code, 0)
+  assert.equal(deploy(home, 'B2', 2).code, 0)
+  assert.equal(deploy(home, 'C', 3).code, 0)
+  const result = run(home, 'remote.sh', ['rollback'])
+  assert.equal(result.code, 0, result.err)
+  assert.equal(await healthTag(port), 'A')
 })
 
 test('a start survives a lot of output after the listening line', async () => {

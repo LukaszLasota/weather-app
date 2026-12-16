@@ -102,6 +102,11 @@ sync_web() {
     mv -f "$web_dir/.htaccess.new" "$web_dir/.htaccess"
 }
 
+# True when release $1 (releases/<id>) is the one that last passed smoke.sh.
+is_checked() {
+  [ -n "$1" ] && [ "$(cat "$BASE/checked" 2> /dev/null)" = "${1#releases/}" ]
+}
+
 # Points `previous` at $1, or removes it when $1 is empty.
 set_previous() {
   if [ -n "$1" ]; then
@@ -115,6 +120,7 @@ set_previous() {
 # Brings back release $1 (none: a first deploy) after release $2 failed, and
 # `previous` as it was before the deploy ($3).
 restore() {
+  rm -f "$BASE/checked"
   if [ -n "$1" ]; then
     switch_to "$1"
     "$BIN/ensure-api.sh" restart || echo "remote: the previous release did not start either" >&2
@@ -174,7 +180,13 @@ deploy() {
   prev=$(current_release)
   old_previous=$(previous_release)
   # `previous` before the switch: a deploy cut off half-way can be rolled back.
-  set_previous "$prev"
+  # A current release that never passed smoke.sh (a red deploy whose rollback
+  # failed) is no rollback target while an older one is there.
+  if [ -n "$old_previous" ] && ! is_checked "$prev"; then
+    set_previous "$old_previous"
+  else
+    set_previous "$prev"
+  fi
   switch_to "releases/$id"
   if ! "$BIN/ensure-api.sh" restart; then
     restore "$prev" "releases/$id" "$old_previous"
@@ -194,6 +206,8 @@ rollback() {
   prev=$(previous_release)
   [ -n "$prev" ] || die "no previous release to go back to"
   cur=$(current_release)
+  # Until it finishes, the site may mix two releases: nothing is checked.
+  rm -f "$BASE/checked"
   switch_to "$prev"
   if ! "$BIN/ensure-api.sh" restart; then
     # Back to the release that was running: a dead API helps nobody.
@@ -226,7 +240,9 @@ restart() {
   lock
   cur=$(current_release)
   [ -n "$cur" ] || die "no current release"
-  "$BIN/ensure-api.sh" restart || die "the API did not start"
+  rm -f "$BASE/checked"
+  "$BIN/ensure-api.sh" restart ||
+    die "the API did not start (is PORT free?); fix shared/.env and run restart again"
   sync_web "$cur" || die "could not publish the front"
   echo "restarted ${cur#releases/}"
 }
@@ -240,7 +256,7 @@ status() {
     echo "release: none"
   fi
   # push.sh skips a deploy only for a release that passed smoke.sh.
-  if [ -n "$cur" ] && [ "$(cat "$BASE/checked" 2> /dev/null)" = "${cur#releases/}" ]; then
+  if is_checked "$cur"; then
     echo "checked: yes"
   else
     echo "checked: no"

@@ -62,7 +62,8 @@ if ! grep -q '^cron: present$' <<< "$status"; then
   warn "the ensure-api.sh cron line is missing on the server"
 fi
 deployed=$(sed -n 's/^release: [0-9T.]*Z-\([0-9a-f]*\)$/\1/p' <<< "$status")
-if [ -n "$deployed" ] && deployed=$(git rev-parse --verify --quiet "$deployed^{commit}"); then
+# 2> /dev/null: in a partial clone git may try to fetch an unknown commit.
+if [ -n "$deployed" ] && deployed=$(git rev-parse --verify --quiet "$deployed^{commit}" 2> /dev/null); then
   # A re-run of an older workflow must not put an older commit over a newer one.
   if [ "$deployed" != "$commit" ] && git merge-base --is-ancestor "$commit" "$deployed"; then
     echo "push: $deployed is deployed and already contains $commit; nothing to do"
@@ -93,4 +94,7 @@ if ! $smoke "$DEPLOY_BASE_URL"; then
   remote rollback || echo "push: the rollback failed too" >&2
   exit 1
 fi
-remote confirm "$id"
+remote confirm "$id" || {
+  echo "push: deployed and passed the smoke test, but could not record it; the next run deploys again" >&2
+  exit 1
+}

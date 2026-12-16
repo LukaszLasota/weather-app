@@ -89,7 +89,8 @@ is_ours() {
 
 # Best effort: without the file, our_pid() finds the API by its command line.
 write_pid() {
-  { printf '%s\n' "$1" > "$PIDFILE.new" && mv -f "$PIDFILE.new" "$PIDFILE"; } 2> /dev/null || true
+  { printf '%s\n' "$1" > "$PIDFILE.new" && mv -f "$PIDFILE.new" "$PIDFILE"; } 2> /dev/null ||
+    rm -f "$PIDFILE.new" 2> /dev/null || true
 }
 
 # Prints the PID of our API process, or fails when it is not running. Finds it
@@ -222,7 +223,11 @@ check() {
       exit 0
     fi
     failures=$(($(cat "$FAILFILE" 2> /dev/null || echo 0) + 1))
-    printf '%s\n' "$failures" > "$FAILFILE" 2> /dev/null || true
+    # A count that cannot be kept (full disk) would never reach 3.
+    if ! { printf '%s\n' "$failures" > "$FAILFILE.new" && mv -f "$FAILFILE.new" "$FAILFILE"; } 2> /dev/null; then
+      rm -f "$FAILFILE.new" 2> /dev/null || true
+      failures=3
+    fi
     if [ "$failures" -lt 3 ]; then
       log "API does not answer ($failures/3)"
       exit 0
