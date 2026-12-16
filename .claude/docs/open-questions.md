@@ -313,7 +313,7 @@ bazy i ustawienia WordPressa nietknięte. Host, login, port SSH, ścieżki w kat
 | # | Pytanie | Status |
 |---|---|---|
 | A1 | Dostęp SSH | ustalone: logowanie kluczem działa |
-| A2 | Pytania do supportu | otwarte: czy stały proces Node jest dozwolony i co się z nim dzieje po restarcie serwera |
+| A2 | Pytania do supportu | ustalone (czat z supportem, 2026-12-16): stały proces Node w tle jest dozwolony w limitach pakietu (CPU, RAM, liczba procesów); porty 35100–35599 właściwe, ale nierezerwowane, wspólne dla kont na serwerze; po restarcie lub migracji serwera proces trzeba uruchomić ponownie, cron jest do tego dobry; cron co minutę działa, ale go nie zalecają (watchdog przestawiony na co 15 minut), z `flock` przeciw dublowaniu; zadanie cron maks. 60 min; brak stałych limitów połączeń wychodzących |
 | A3 | Adres i certyfikat | ustalone: subdomena `weatherhub.<konto>.vot.pl` (darmowa domena vot.pl przypisana do konta, własna strefa DNS w panelu); Let's Encrypt przez auto_Keeper (aktywny na koncie, bez dopłaty), certyfikat wydany 2026-12-16 |
 | A5 | Próba na serwerze | ustalone: fakty niżej; w zadaniu 9 wybrany wariant B (proces w tle z watchdogiem w cronie) |
 

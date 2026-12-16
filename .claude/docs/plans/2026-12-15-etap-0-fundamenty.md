@@ -52,7 +52,7 @@
 ## Zadania dla Łukasza i próba na serwerze (A1 i A5 blokują zadania 7–9, A3 i A4 także zadanie 9)
 
 - [x] **A1. Dostęp SSH do istniejącego konta cyber_Folks** (pakiet RUN!, wspólny ze stroną WordPress; bez zakupu; po A5: wp_UP_v2_0, dwie strony WordPress). W DirectAdmin dodajesz klucz publiczny `~/.ssh/id_ed25519.pub` z tego komputera i podajesz host, login i port SSH (to nie hasła, ale do repo nie trafiają). Hasła nie podajesz.
-- [ ] **A2. Pytania do supportu:** tylko to, czego nie sprawdzimy na serwerze (wiadomość w załączniku na końcu). Odpowiedzi wpisujemy do `open-questions.md`.
+- [x] **A2. Pytania do supportu:** tylko to, czego nie sprawdzimy na serwerze (wiadomość w załączniku na końcu). Odpowiedzi wpisujemy do `open-questions.md`. Wynik (2026-12-16): stały proces dozwolony, po restarcie serwera wznawia go cron; na prośbę supportu watchdog co 15 minut zamiast co minutę. Szczegóły w `open-questions.md` (A2).
 - [x] **A3. Adres:** subdomena domeny Łukasza (np. `weatherhub.<domena>`), od razu docelowa. Certyfikat SSL: Let's Encrypt przez auto_Keeper, jeśli konto go ma (sprawdzamy w A5). Jeśli nie ma: decyzja Łukasza przed zadaniem 9 (dodatek ok. 122 zł brutto rocznie albo inny certyfikat), bo bez HTTPS nie ma wydania: wymagają go logowanie OAuth i ciasteczka `Secure`. Wynik: `weatherhub.<konto>.vot.pl`, auto_Keeper aktywny, certyfikat wydany 2026-12-16.
 - [x] **A4. GitHub:** sekrety deployu w środowisku `production` (tylko `main`): `SSH_HOST`, `SSH_PORT`, `SSH_USER`, `SSH_KEY` (osobny klucz deployu wygenerowany tylko dla CI, nie Twój osobisty z A1), `SSH_KNOWN_HOSTS`, `DEPLOY_BASE_URL` (adres dla `smoke.sh`); ochrona gałęzi `main` (wymagany zielony CI). Po Q13 ustawia Claude przez `gh`, za Twoją zgodą; ścieżki na serwerze zna `shared/deploy.conf`, więc `DEPLOY_PATH_*` odpadły. Wynik (2026-12-16): środowisko `production` z regułą „tylko `main`”, 6 sekretów, klucz CI tylko z wymuszoną komendą (`status` działa, `true`, `id` i przekierowanie portów odrzucone), lokalna kopia klucza prywatnego usunięta; ochrona `main` z wymaganymi `lint`, `unit`, `build`, `audit`.
 
@@ -280,7 +280,7 @@ Wartości: `name: weatherhub`, `type: generic`, `webserver_type: generic`, `node
 - Q9: wydania w `~/weatherhub/releases/<czas>-<commit>/`, symlink `current`, 3 ostatnie, wycofanie o jedno wydanie.
 - Q10: port tylko w `shared/.env`; `remote.sh` wstawia go w `.htaccess` w miejsce `__API_PORT__`.
 - Q11: log `~/weatherhub/logs/api.log`, rotacja przy 5 MB, 2 kopie.
-- Q12: watchdog z crona co minutę, z `flock`; istniejące wpisy crona nietknięte.
+- Q12: watchdog z crona co minutę, z `flock`; istniejące wpisy crona nietknięte. Po odpowiedzi supportu (A2): co 15 minut.
 - Q13: klucz deployu, sekrety, środowisko `production` i ochronę `main` ustawia Claude (`gh`), za zgodą.
 - Baza (2026-12-16): założona w panelu; jej użytkownik ma dostęp tylko z `localhost`, więc API łączy się przez socket (`?socketPath=/var/lib/mysql/mysql.sock` w `DATABASE_URL`), nie przez 127.0.0.1. Kodowanie bazy ustawione na `utf8mb4_general_ci`.
 - Po review Fable (2026-12-16): proces API rozpoznawany po linii poleceń (`--env-file=…/shared/.env dist/main.js`), start liczy się dopiero po linii „Listening on 127.0.0.1:PORT (pid N)” z `main.ts` (port wspólny z innymi kontami), restart przy RSS > 256 MB, rsync z `-c --delay-updates --delete-after` i z pominięciem `/.well-known/` (odnawianie certyfikatu).
