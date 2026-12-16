@@ -229,7 +229,7 @@ Wartości w `nuxt.config.ts`: `compatibilityDate` z dnia instalacji, `css: ['~/a
 - Nowe: `.ddev/config.yaml`, sekcja „Uruchomienie lokalne” w `README.md`
 - Modyfikacja: `apps/web/nuxt.config.ts` (`vite.server.allowedHosts`, bo Vite odrzuca obcy host kodem 403), `.prettierignore` (pliki generowane przez DDEV)
 
-Wartości: `name: weatherhub`, `type: generic`, `webserver_type: generic`, `nodejs_version: "24"`, `corepack_enable: true`, `database: { type: <silnik z A5>, version: "<wersja z A5>" }`, `web_extra_daemons` tylko dla `pnpm --filter @weatherhub/web dev --host 0.0.0.0 --port 3000` (demon API dochodzi w zadaniu 8), `web_extra_exposed_ports` z `container_port: 3000` na `http_port: 80` / `https_port: 443`, `web_environment: [DATABASE_URL=mysql://db:db@db:3306/db, PORT=3001]` (domyślne, lokalne dane DDEV, nie sekret).
+Wartości: `name: weatherhub`, `type: generic`, `webserver_type: generic`, `nodejs_version: "24"`, `corepack_enable: true`, `database: { type: <silnik z A5>, version: "<wersja z A5>" }`, `web_extra_daemons` tylko dla `pnpm --filter @weatherhub/web dev --host 0.0.0.0 --port 3000` (demon API dochodzi w zadaniu 8), `web_extra_exposed_ports` z `container_port: 3000` na `http_port: 80` / `https_port: 443`, `web_environment: [DATABASE_URL=mysql://db:db@db:3306/db, NUXT_LOCK=0]` (domyślne, lokalne dane DDEV, nie sekret; `NUXT_LOCK=0`, bo `nuxt.lock` z PID-em z kontenera mógłby sprawić, że `nuxt dev` na hoście zabije obcy proces). `PORT=3001` nie trafia do wspólnego środowiska, bo Nuxt też czyta `PORT`; ustawia go demon API w zadaniu 8.
 
 - [x] **Krok 1:** konfiguracja, `ddev start`.
 - [x] **Krok 2:** weryfikacja: `https://weatherhub.ddev.site` pokazuje stronę z zadania 6; `ddev mysql -e "SELECT VERSION()"` zwraca wersję z A5. Wynik: strona i HMR działają, baza `10.6.28-MariaDB` (`utf8mb4`). Gdy porty 80/443 są zajęte, DDEV wybiera inne (`ddev describe`).
@@ -241,7 +241,7 @@ Wartości: `name: weatherhub`, `type: generic`, `webserver_type: generic`, `node
 
 **Pliki:**
 - Nowe: `apps/api/package.json`, `apps/api/nest-cli.json`, `apps/api/tsconfig.json`, `apps/api/tsconfig.build.json`, `apps/api/vitest.config.ts` (z `unplugin-swc`), `apps/api/src/main.ts`, `apps/api/src/app.module.ts`, `apps/api/src/config/config.ts`, `apps/api/src/config/config.spec.ts`, `apps/api/src/db/database.module.ts`, `apps/api/src/db/db-health.ts`, `apps/api/src/db/db-health.spec.ts`, `apps/api/src/db/db-health.int-spec.ts`, `apps/api/src/health/health.controller.ts`, `apps/api/test/health.e2e-spec.ts`, `apps/api/eslint.config.mjs`
-- Modyfikacja: `.github/workflows/ci.yml` (usługa `services.db` z obrazem silnika i wersji z A5; krok `pnpm test:int` z `DATABASE_URL`), `.ddev/config.yaml` (demon `pnpm --filter @weatherhub/api start:dev`)
+- Modyfikacja: `.github/workflows/ci.yml` (usługa `services.db` z obrazem silnika i wersji z A5; krok `pnpm test:int` z `DATABASE_URL`), `.ddev/config.yaml` (demon `PORT=3001 pnpm --filter @weatherhub/api start:dev`)
 
 **Interfejsy:**
 - Konsumuje: `HealthResponse`, `healthFromDb` z `@weatherhub/shared`.

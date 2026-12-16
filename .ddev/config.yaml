@@ -19,7 +19,10 @@ web_extra_exposed_ports:
     container_port: 3000
     http_port: 80
     https_port: 443
-# Local DDEV credentials (db/db/db), not a secret.
 web_environment:
+  # Local DDEV credentials (db/db/db), not a secret.
   - DATABASE_URL=mysql://db:db@db:3306/db
-  - PORT=3001
+  # No nuxt.lock: it would hold a container PID, and a `nuxt dev` started on
+  # the host would take it for a running dev server and stop whichever host
+  # process has that PID.
+  - NUXT_LOCK=0
