@@ -24,8 +24,8 @@ export class DatabaseModule implements OnApplicationShutdown {
       providers: [
         {
           provide: POOL,
-          // A few connections are plenty on shared hosting. A short connect
-          // timeout frees a connection that a stalled server never answers.
+          // A few connections are plenty on shared hosting. connectTimeout
+          // bounds only connecting and the handshake, not a stalled query.
           useFactory: () =>
             createPool({
               uri: databaseUrl,
