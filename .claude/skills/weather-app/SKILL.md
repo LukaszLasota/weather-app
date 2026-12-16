@@ -25,6 +25,7 @@ Monorepo pnpm (`apps/*`, `packages/*`). Komendy z katalogu głównego:
 | Skrypty paczek | `pnpm check:workspace` | każda paczka z globów w `pnpm-workspace.yaml` musi mieć `type-check`, `test` i `build` (`pnpm -r` pomija paczki bez skryptu) |
 | Type-check | `pnpm type-check` | najpierw build `packages/shared`, potem `tsc --noEmit` / `nuxt typecheck` w każdej paczce |
 | Testy | `pnpm test` | Vitest w każdej paczce, bez bazy |
+| Testy z bazą | `ddev exec pnpm test:int` | `*.int-spec.ts` w `apps/api`; w CI z usługą MariaDB 10.6 |
 | Pokrycie | `pnpm test:coverage` | `test` każdej paczki z `--coverage` (`@vitest/coverage-v8`), raport w `<paczka>/coverage/`; bez progu do etapu 1 |
 | Testy skryptów repo | `pnpm test:scripts` | `node --test scripts/**/*.test.mjs` w bashu z `failglob` (błąd, gdy testy znikną); review DeepSeek i skrypty CI |
 | Build | `pnpm build` | w kolejności zależności (`packages/shared` przed aplikacjami) |
@@ -34,15 +35,16 @@ Monorepo pnpm (`apps/*`, `packages/*`). Komendy z katalogu głównego:
 ## Weryfikacja przed commitem
 
 `pnpm check:workspace`, `pnpm lint`, `pnpm format:check`, `pnpm type-check`, `pnpm test:coverage`, `pnpm build`,
-`pnpm test:scripts` i `pnpm audit --audit-level=high` (lista w `.ai/agentic.config.json`, te same sprawdzenia co w CI),
+`pnpm test:scripts` i `pnpm audit --audit-level=high` (lista w `.ai/agentic.config.json`; CI robi to samo, a do tego
+`pnpm --filter @weatherhub/api test:int` z MariaDB i start API z `dist`; lokalnie: `ddev exec pnpm test:int`),
 a przy zmianach w interfejsie także ręczne sprawdzenie w przeglądarce ścieżki, której dotyczy zmiana. Wynik raportuj
 zgodnie z prawdą: jeśli czegoś nie uruchomiłeś, napisz to.
 
 ## CI
 
 `.github/workflows/ci.yml` na każdym PR i pushu na `main`: joby `lint` (`pnpm check:workspace`, `pnpm lint`,
-`pnpm format:check`, `pnpm type-check`), `unit` (`pnpm test:coverage`, testy skryptów repo, raport pokrycia jako
-artefakt), `build` i `audit` (`pnpm audit --audit-level=high`). Przygotowanie jobów w `.github/actions/setup`: pnpm
+`pnpm format:check`, `pnpm type-check`), `unit` (`pnpm test:coverage`, `pnpm --filter @weatherhub/api test:int` z usługą
+MariaDB 10.6, testy skryptów repo, raport pokrycia jako artefakt), `build` (z próbą startu API z `dist`) i `audit` (`pnpm audit --audit-level=high`). Przygotowanie jobów w `.github/actions/setup`: pnpm
 i Node zawsze, cache i `pnpm install --frozen-lockfile` tylko przy `install: 'true'` (domyślnie; `audit` czyta sam
 lockfile). Nowsze pushe przerywają starsze przebiegi tylko w PR-ach; push na `main` ma własną grupę `concurrency` (po SHA),
 bo przy wspólnej grupie GitHub anuluje oczekujący przebieg, gdy w kolejce stanie trzeci, i commit nie dostałby wyniku.

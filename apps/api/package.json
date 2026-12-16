@@ -1,0 +1,35 @@
+{
+  "name": "@weatherhub/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "nest build",
+    "start": "node dist/main.js",
+    "start:dev": "nest start --watch",
+    "type-check": "tsc --noEmit",
+    "test": "vitest run --project unit",
+    "test:int": "vitest run --project int"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.7.1",
+    "@nestjs/core": "^12.7.1",
+    "@nestjs/platform-express": "^12.7.1",
+    "@weatherhub/shared": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "mysql2": "^3.27.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^12.0.15",
+    "@nestjs/testing": "^12.7.1",
+    "@swc/core": "^1.16.31",
+    "@types/node": "^24.19.5",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
+    "typescript": "catalog:",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "catalog:"
+  }
+}

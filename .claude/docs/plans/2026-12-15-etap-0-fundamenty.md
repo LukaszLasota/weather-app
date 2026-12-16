@@ -240,7 +240,7 @@ Wartości: `name: weatherhub`, `type: generic`, `webserver_type: generic`, `node
 **Gałąź:** `feat/api-skeleton`. Po zadaniu 7.
 
 **Pliki:**
-- Nowe: `apps/api/package.json`, `apps/api/nest-cli.json`, `apps/api/tsconfig.json`, `apps/api/tsconfig.build.json`, `apps/api/vitest.config.ts` (z `unplugin-swc`), `apps/api/src/main.ts`, `apps/api/src/app.module.ts`, `apps/api/src/config/config.ts`, `apps/api/src/config/config.spec.ts`, `apps/api/src/db/database.module.ts`, `apps/api/src/db/db-health.ts`, `apps/api/src/db/db-health.spec.ts`, `apps/api/src/db/db-health.int-spec.ts`, `apps/api/src/health/health.controller.ts`, `apps/api/test/health.e2e-spec.ts`, `apps/api/eslint.config.mjs`
+- Nowe: `apps/api/package.json`, `apps/api/nest-cli.json`, `apps/api/tsconfig.json`, `apps/api/tsconfig.build.json`, `apps/api/vitest.config.ts` (z `unplugin-swc`), `apps/api/src/main.ts`, `apps/api/src/app.module.ts`, `apps/api/src/config/config.ts`, `apps/api/src/config/config.spec.ts`, `apps/api/src/db/database.module.ts`, `apps/api/src/db/db-health.ts`, `apps/api/src/db/db-health.spec.ts`, `apps/api/src/db/db-health.int-spec.ts`, `apps/api/src/health/health.controller.ts`, `apps/api/test/health.e2e-spec.ts` (bez osobnego `apps/api/eslint.config.mjs`: wystarcza główny `eslint.config.mjs` z regułami z typami)
 - Modyfikacja: `.github/workflows/ci.yml` (usługa `services.db` z obrazem silnika i wersji z A5; krok `pnpm test:int` z `DATABASE_URL`), `.ddev/config.yaml` (demon `PORT=3001 pnpm --filter @weatherhub/api start:dev`)
 
 **Interfejsy:**
@@ -253,16 +253,16 @@ Wartości: `name: weatherhub`, `type: generic`, `webserver_type: generic`, `node
   - `GET /api/health` → 200 z `HealthResponse`, gdy baza działa; 503 z tym samym kształtem i `status: 'degraded'`, gdy nie
   - globalny prefiks `api` w `main.ts`, nasłuch na `127.0.0.1:${port}`
 
-- [ ] **Krok 1:** testy `config.spec.ts`:
+- [x] **Krok 1:** testy `config.spec.ts`:
   - brak `DATABASE_URL` → `loadConfig` rzuca błąd zawierający `DATABASE_URL`
   - brak `PORT` → `port === 3001`
   - `PORT=abc` → błąd zawierający `PORT`
-- [ ] **Krok 2:** test `health.e2e-spec.ts` (supertest, `DbHealth` podmieniony): `check()` → `true` daje 200 i `status: 'ok'`; `false` daje 503 i `status: 'degraded'`.
-- [ ] **Krok 3:** test `db-health.spec.ts` (bez bazy): `execute` odrzuca promise → `check()` daje `false`; `execute` nigdy się nie kończy, `vi.useFakeTimers()`, przesunięcie o 2000 ms → `check()` daje `false` (ścieżka limitu czasu).
-- [ ] **Krok 3a:** test `db-health.int-spec.ts` (tylko `test:int`): przy prawdziwym `DATABASE_URL` `check()` zwraca `true`; przy `mysql://x:y@127.0.0.1:1/none` (odmowa połączenia) zwraca `false` w mniej niż 3 s.
-- [ ] **Krok 4:** `pnpm --filter @weatherhub/api test` → FAIL.
-- [ ] **Krok 5:** implementacja według interfejsów.
-- [ ] **Krok 6:** `pnpm test` zielone bez bazy; `ddev exec pnpm test:int` zielone; `https://weatherhub.ddev.site` pokazuje „API działa”, a po `ddev stop` samej bazy (lub złym `DATABASE_URL`) „API niedostępne”.
+- [x] **Krok 2:** test `health.e2e-spec.ts` (supertest, `DbHealth` podmieniony): `check()` → `true` daje 200 i `status: 'ok'`; `false` daje 503 i `status: 'degraded'`.
+- [x] **Krok 3:** test `db-health.spec.ts` (bez bazy): `execute` odrzuca promise → `check()` daje `false`; `execute` nigdy się nie kończy, `vi.useFakeTimers()`, przesunięcie o 2000 ms → `check()` daje `false` (ścieżka limitu czasu).
+- [x] **Krok 3a:** test `db-health.int-spec.ts` (tylko `test:int`): przy prawdziwym `DATABASE_URL` `check()` zwraca `true`; przy `mysql://x:y@127.0.0.1:1/none` (odmowa połączenia) zwraca `false` w mniej niż 3 s.
+- [x] **Krok 4:** `pnpm --filter @weatherhub/api test` → FAIL.
+- [x] **Krok 5:** implementacja według interfejsów.
+- [x] **Krok 6:** `pnpm test` zielone bez bazy; `ddev exec pnpm test:int` zielone; `https://weatherhub.ddev.site` pokazuje „API działa”, a po `ddev stop` samej bazy (lub złym `DATABASE_URL`) „API niedostępne”. Wynik: `/api/health` przez proxy Nuxta 200 `ok`; po zatrzymaniu kontenera bazy 503 `degraded` (0,2 s), po jej starcie znowu 200. Platforma HTTP: Express.
 - [ ] **Krok 7:** `pnpm lint && pnpm type-check && pnpm test && pnpm build`, CI na PR zielony (z usługą bazy). Commit `feat(api): add NestJS skeleton with database health check`, PR.
 
 ### Zadanie 9: Pierwszy deploy na cyber_Folks

@@ -1,0 +1,18 @@
+import { NestFactory } from '@nestjs/core'
+import { AppModule } from './app.module.js'
+import { loadConfig } from './config/config.js'
+import { configureApp } from './configure-app.js'
+
+const config = loadConfig(process.env)
+const app = await NestFactory.create(AppModule.forRoot(config))
+configureApp(app)
+// On SIGTERM/SIGINT Nest closes the server and the database pool, but it waits
+// for open requests and queries; a stalled database would keep the process
+// alive. Give it 3 s, then exit anyway. Other signals keep their defaults.
+const shutdownSignals = ['SIGTERM', 'SIGINT'] as const
+for (const signal of shutdownSignals) {
+  process.once(signal, () => setTimeout(() => process.exit(1), 3000).unref())
+}
+app.enableShutdownHooks([...shutdownSignals])
+// Loopback only: the web server in front of it proxies /api here.
+await app.listen(config.port, '127.0.0.1')

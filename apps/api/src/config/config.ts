@@ -1,0 +1,54 @@
+import { createRequire } from 'node:module'
+
+export interface AppConfig {
+  databaseUrl: string
+  port: number
+  /** The API package version, reported by GET /api/health. */
+  version: string
+}
+
+/** Injection token for the AppConfig that main.ts builds at startup. */
+export const APP_CONFIG = Symbol('APP_CONFIG')
+
+// package.json sits two levels up from both src/config and dist/config.
+const { version } = createRequire(import.meta.url)('../../package.json') as { version: string }
+
+/**
+ * Reads the API settings from environment variables. Throws an error that
+ * names the variable when one is missing or invalid; values are never echoed
+ * (DATABASE_URL holds a password).
+ */
+export function loadConfig(env: Record<string, string | undefined>): AppConfig {
+  const databaseUrl = env.DATABASE_URL
+  if (!databaseUrl) throw new Error('DATABASE_URL is not set')
+  assertMysqlUrl(databaseUrl)
+  return { databaseUrl, port: parsePort(env.PORT), version }
+}
+
+/**
+ * The checks mysql2 makes later, done here so that its error (which quotes the
+ * whole URL, password included) never reaches the log.
+ */
+function assertMysqlUrl(value: string): void {
+  const invalid = new Error(
+    'DATABASE_URL must be mysql://user:password@host/database, with special characters in the password percent-encoded'
+  )
+  let url: URL
+  try {
+    url = new URL(value)
+    for (const part of [url.username, url.password, url.hostname, url.pathname])
+      decodeURIComponent(part)
+  } catch {
+    throw invalid
+  }
+  const complete =
+    url.protocol === 'mysql:' && url.username && url.hostname && url.pathname.length > 1
+  if (!complete || url.hash) throw invalid
+}
+
+function parsePort(value: string | undefined): number {
+  if (value === undefined) return 3001
+  const port = /^\d+$/.test(value) ? Number(value) : Number.NaN
+  if (!(port >= 1 && port <= 65535)) throw new Error('PORT must be a whole number from 1 to 65535')
+  return port
+}
