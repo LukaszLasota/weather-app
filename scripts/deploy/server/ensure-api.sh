@@ -87,9 +87,9 @@ is_ours() {
   [[ $args == *"$SIGNATURE" ]]
 }
 
+# Best effort: without the file, our_pid() finds the API by its command line.
 write_pid() {
-  printf '%s\n' "$1" > "$PIDFILE.new"
-  mv -f "$PIDFILE.new" "$PIDFILE"
+  { printf '%s\n' "$1" > "$PIDFILE.new" && mv -f "$PIDFILE.new" "$PIDFILE"; } 2> /dev/null || true
 }
 
 # Prints the PID of our API process, or fails when it is not running. Finds it
@@ -153,7 +153,12 @@ start() {
     die "port $PORT answers, but not from our process; not starting (another account may hold it)"
   fi
   rotate_log
-  log "starting ${release#"$BASE"/releases/}"
+  # The start is confirmed by a line in the log: on a full disk, make room.
+  if ! printf '%s [ensure-api] starting %s\n' "$(date -u +%FT%TZ)" "${release#"$BASE"/releases/}" \
+    >> "$LOG" 2> /dev/null; then
+    : > "$LOG" 2> /dev/null || true
+    log "starting ${release#"$BASE"/releases/} (log emptied: no space left)"
+  fi
   offset=$(stat -c %s "$LOG" 2> /dev/null || echo 0)
   # setsid gives the API its own session, so it outlives the SSH session or
   # cron job that started it (checked on the server). env -i: the same
@@ -217,7 +222,7 @@ check() {
       exit 0
     fi
     failures=$(($(cat "$FAILFILE" 2> /dev/null || echo 0) + 1))
-    printf '%s\n' "$failures" > "$FAILFILE"
+    printf '%s\n' "$failures" > "$FAILFILE" 2> /dev/null || true
     if [ "$failures" -lt 3 ]; then
       log "API does not answer ($failures/3)"
       exit 0

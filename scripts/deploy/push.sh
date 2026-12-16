@@ -20,6 +20,10 @@ smoke=${DEPLOY_SMOKE:-$here/smoke.sh}
   echo "push: $tarball is not a file" >&2
   exit 1
 }
+commit=$(git rev-parse --verify --quiet "$commit^{commit}") || {
+  echo "push: $2 is not a commit in this repository" >&2
+  exit 1
+}
 # What a release is built from; a change anywhere else (docs, editor
 # settings) does not need a deploy.
 DEPLOY_PATHS=(apps packages scripts/deploy .github/workflows/ci.yml .github/actions
@@ -54,20 +58,22 @@ if [ "${DEPLOY_EXPECT_FORCED_COMMAND:-}" = 1 ] &&
 fi
 
 status=$(remote status)
+if ! grep -q '^cron: present$' <<< "$status"; then
+  warn "the ensure-api.sh cron line is missing on the server"
+fi
 deployed=$(sed -n 's/^release: [0-9T.]*Z-\([0-9a-f]*\)$/\1/p' <<< "$status")
-if [ -n "$deployed" ] && git cat-file -e "$deployed^{commit}" 2> /dev/null; then
+if [ -n "$deployed" ] && deployed=$(git rev-parse --verify --quiet "$deployed^{commit}"); then
   # A re-run of an older workflow must not put an older commit over a newer one.
   if [ "$deployed" != "$commit" ] && git merge-base --is-ancestor "$commit" "$deployed"; then
     echo "push: $deployed is deployed and already contains $commit; nothing to do"
     exit 0
   fi
-  if [ "${DEPLOY_FORCE:-}" != 1 ] && git diff --quiet "$deployed" "$commit" -- "${DEPLOY_PATHS[@]}"; then
+  # Only a release that passed smoke.sh: after a red deploy, try again.
+  if [ "${DEPLOY_FORCE:-}" != 1 ] && grep -q '^checked: yes$' <<< "$status" &&
+    git diff --quiet "$deployed" "$commit" -- "${DEPLOY_PATHS[@]}"; then
     echo "push: nothing deployable changed since $deployed; nothing to do"
     exit 0
   fi
-fi
-if ! grep -q '^cron: present$' <<< "$status"; then
-  warn "the ensure-api.sh cron line is missing on the server"
 fi
 
 # CI cannot update the server scripts, so a change to them must be installed
@@ -79,9 +85,12 @@ if [ "$expected" != "$actual" ]; then
   exit 1
 fi
 
-remote deploy "$commit" < "$tarball"
+result=$(remote deploy "$commit" < "$tarball")
+echo "$result"
+id=$(sed -n 's/^deployed //p' <<< "$result")
 if ! $smoke "$DEPLOY_BASE_URL"; then
   echo "push: the smoke test failed, rolling back" >&2
   remote rollback || echo "push: the rollback failed too" >&2
   exit 1
 fi
+remote confirm "$id"

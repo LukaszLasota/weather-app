@@ -47,8 +47,8 @@ Production is a shared host (CloudLinux, LiteSpeed, DirectAdmin) that also runs 
 Every push to `main` (and "Run workflow" on `main`) runs CI, then:
 
 1. `package` builds `weatherhub-release.tgz` with `scripts/deploy/pack.sh`: `api/` (`pnpm deploy --prod`) and `web/` (`nuxt generate` plus the `.htaccess` templates). It builds in the working tree, like `pnpm build`.
-2. `deploy` sends it with `scripts/deploy/push.sh`, unless the server already runs a newer commit (a re-run of an old workflow) or nothing the release is built from changed since the deployed commit (a docs-only merge). "Run workflow" deploys anyway. On the server `remote.sh deploy` unpacks it into `~/weatherhub/releases/<time>-<commit>/`, points `current` at it, restarts the API and waits until the new process logs that it listens and `/api/health` answers (200, or 503 while the database is down), then copies the front into the document root. If either step fails, the previous release comes back.
-3. `scripts/deploy/smoke.sh` checks the live site: pages, deep links, `/api/health` with `"status":"ok"`, the HTTPS redirect and the security headers. If it fails, `remote.sh rollback` restores the previous release and the job fails.
+2. `deploy` sends it with `scripts/deploy/push.sh`, unless the server already runs a newer commit (a re-run of an old workflow) or nothing the release is built from changed since the deployed commit (a docs-only merge) and that release passed the smoke test. "Run workflow" deploys anyway. On the server `remote.sh deploy` unpacks it into `~/weatherhub/releases/<time>-<commit>/`, points `current` at it, restarts the API and waits until the new process logs that it listens and `/api/health` answers (200, or 503 while the database is down), then copies the front into the document root. If either step fails, the previous release comes back.
+3. `scripts/deploy/smoke.sh` checks the live site: pages, deep links, `/api/health` with `"status":"ok"`, the HTTPS redirect and the security headers. If it passes, `remote.sh confirm` records the release as checked; if it fails, `remote.sh rollback` restores the previous release and the job fails.
 
 The deploy secrets live in the GitHub environment `production` (Settings → Environments, deployment branches: `main` only), not in repository secrets: the repository is public. They are `SSH_HOST`, `SSH_PORT`, `SSH_USER`, `SSH_KEY` (the CI deploy key), `SSH_KNOWN_HOSTS` (the output of `ssh-keyscan -p <port> <host>`, so lines start with `[host]:port`) and `DEPLOY_BASE_URL` (`https://<host>`). The deploy key may run `remote.sh` only. A release still runs as the account's user, so the key is as sensitive as the account.
 
@@ -66,7 +66,7 @@ The deploy secrets live in the GitHub environment `production` (Settings → Env
 
 `ensure-api.sh check` runs from cron every minute. It starts the API when it is not running, and restarts it after three checks without an answer or when it uses more than 256 MB. It never starts the API while something else answers on the port: the loopback interface is shared with other accounts.
 
-`shared/.env` and `shared/deploy.conf` are plain `KEY=value` lines, read without a shell: no quotes, no `export`, no comments after a value. After changing `PORT`, deploy again ("Run workflow", or `DEPLOY_FORCE=1` by hand): the proxy rule in `.htaccess` gets the port when a front is published, and the watchdog moves the API to the new port within three minutes.
+`shared/.env` and `shared/deploy.conf` are plain `KEY=value` lines, read without a shell: no quotes, no `export`, no comments after a value. After changing `PORT`, run `weatherhub/bin/remote.sh restart` with your own key: it restarts the API on the new port and writes the new port into `.htaccess`. Until then the proxy points at the old port.
 
 ### One-time setup
 

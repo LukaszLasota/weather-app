@@ -371,8 +371,19 @@ test('the forced command takes its words from SSH_ORIGINAL_COMMAND only', async 
     const result = status(command)
     assert.equal(result.status, 0, result.stderr)
     assert.match(result.stdout, /^release: none$/m)
+    assert.match(result.stdout, /^checked: no$/m)
   }
-  for (const command of ['', 'sh -c id', 'status; id', 'deploy', '$(id)', 'rollback x']) {
+  for (const command of [
+    '',
+    'sh -c id',
+    'status; id',
+    'deploy',
+    '$(id)',
+    'rollback x',
+    'confirm',
+    'confirm ../x',
+    'restart now'
+  ]) {
     const result = status(command)
     assert.notEqual(result.status, 0, command)
     assert.doesNotMatch(result.stdout, /uid=/)
@@ -480,6 +491,85 @@ test('check rotates the log above the size limit', async () => {
   assert.equal(result.code, 0, result.err)
   assert.equal(readFileSync(`${log}.1`, 'utf8').length, 500)
   assert.ok(statSync(log).size < 100)
+})
+
+test('a failed .htaccess write brings back the previous release', async () => {
+  const { home, port, web } = await makeHome()
+  assert.equal(deploy(home, 'A', 1).code, 0)
+  const before = readFileSync(join(web, '.htaccess'), 'utf8')
+  mkdirSync(join(web, '.htaccess.new'))
+  const result = deploy(home, 'B', 2)
+  assert.notEqual(result.code, 0)
+  assert.match(result.err, /could not publish the new front/)
+  assert.equal(readFileSync(join(web, '.htaccess'), 'utf8'), before)
+  assert.equal(await healthTag(port), 'A')
+  rmSync(join(web, '.htaccess.new'), { recursive: true })
+  assert.equal(deploy(home, 'C', 3).code, 0)
+  assert.equal(await healthTag(port), 'C')
+})
+
+test('restart moves the API and the proxy rule to a new PORT', async () => {
+  const { home, web } = await makeHome()
+  assert.equal(deploy(home, 'A', 1).code, 0)
+  const next = await freePort()
+  writeFileSync(
+    join(home, 'shared', '.env'),
+    `PORT=${next}\nDATABASE_URL=mysql://u:p@127.0.0.1:1/db\n`
+  )
+  const result = run(home, 'remote.sh', ['restart'])
+  assert.equal(result.code, 0, result.err)
+  assert.match(result.out, /^restarted /m)
+  assert.ok(readFileSync(join(web, '.htaccess'), 'utf8').includes(`127.0.0.1:${next}/api$1`))
+  assert.equal(await healthTag(next), 'A')
+  assert.equal(apiProcesses(home).length, 1)
+})
+
+test('a deploy is refused before the upload when PORT is out of range', async () => {
+  const { home, web } = await makeHome()
+  writeFileSync(join(home, 'shared', '.env'), 'PORT=80\nDATABASE_URL=mysql://u:p@127.0.0.1:1/db\n')
+  const result = deploy(home, 'A', 1)
+  assert.notEqual(result.code, 0)
+  assert.match(result.err, /^remote: PORT in shared\/.env must be a number from 1024 to 65535/m)
+  assert.ok(!existsSync(join(home, 'logs')), 'the API was started')
+  assert.deepEqual(readdirSync(join(home, 'releases')), [])
+  assert.ok(existsSync(join(web, 'left-over.html')))
+})
+
+test('install-server.sh installs a script only when it arrived whole', () => {
+  const home = mkdtempSync(join(tmpdir(), 'weatherhub-install-'))
+  temps.push(home)
+  const bin = join(home, '.fake-bin')
+  mkdirSync(bin)
+  // Runs the command in $home, with stdin cut to FAKE_TRUNCATE bytes.
+  writeFileSync(
+    join(bin, 'ssh'),
+    '#!/usr/bin/env bash\ncd "$FAKE_HOME" && head -c "${FAKE_TRUNCATE:-1000000000}" | bash -c "${@: -1}"\n',
+    { mode: 0o755 }
+  )
+  const install = (env = {}) =>
+    spawnSync('bash', [join(here, 'install-server.sh')], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH}`,
+        FAKE_HOME: home,
+        SSH_HOST: 'host',
+        SSH_PORT: '22',
+        SSH_USER: 'user',
+        ...env
+      }
+    })
+  const installed = (script) => readFileSync(join(home, 'weatherhub', 'bin', script), 'utf8')
+  const source = (script) => readFileSync(join(here, 'server', script), 'utf8')
+  const first = install()
+  assert.equal(first.status, 0, first.stderr)
+  for (const script of ['remote.sh', 'ensure-api.sh'])
+    assert.equal(installed(script), source(script))
+  assert.equal(statSync(join(home, 'weatherhub', 'bin', 'remote.sh')).mode & 0o777, 0o700)
+  const cut = install({ FAKE_TRUNCATE: '100' })
+  assert.notEqual(cut.status, 0)
+  for (const script of ['remote.sh', 'ensure-api.sh'])
+    assert.equal(installed(script), source(script))
 })
 
 test('a start survives a lot of output after the listening line', async () => {
@@ -666,6 +756,27 @@ test('push refuses a deploy key that can run any command', async () => {
   assert.notEqual(result.code, 0)
   assert.match(result.err, /can run any command/)
   assert.equal(await fetch(`http://127.0.0.1:${port}/api/health`).catch(() => 'down'), 'down')
+})
+
+test('push deploys again after a red deploy, even with nothing deployable changed', async () => {
+  const { port, newer, docs, push } = await makePushSetup()
+  // A first release that fails smoke.sh has no release to roll back to.
+  const red = push(newer, 'N', { smoke: 'false' })
+  assert.notEqual(red.code, 0)
+  assert.match(red.err, /the rollback failed too/)
+  const again = push(docs, 'D')
+  assert.equal(again.code, 0, again.err)
+  assert.match(again.out, /^deployed /m)
+  assert.equal(await healthTag(port), 'D')
+  const skipped = push(docs, 'D2')
+  assert.match(skipped.out, /nothing deployable changed/)
+})
+
+test('push refuses a commit that is not in the repository', async () => {
+  const { push } = await makePushSetup()
+  const result = push('0123456789abcdef0123456789abcdef01234567', 'X')
+  assert.notEqual(result.code, 0)
+  assert.match(result.err, /is not a commit in this repository/)
 })
 
 test('push rolls back when the smoke test fails', async () => {

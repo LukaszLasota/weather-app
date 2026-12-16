@@ -6,7 +6,11 @@
 #   deploy <commit>   read a release tarball (api/, web/) from stdin, start its
 #                     API, then publish its front; on failure keep the old one
 #   rollback          go back to the release before the current one, once
-#   status            print the current release and the API state
+#   confirm <id>      record that the current release <id> passed smoke.sh
+#   restart           restart the API and republish the current front (after
+#                     a PORT change in shared/.env)
+#   status            print the current release, whether it passed smoke.sh,
+#                     the API state and whether the cron line is there
 #   version           print the checksums of the installed server scripts
 #
 # scripts/deploy/install-server.sh installs this file with your own key; a
@@ -15,6 +19,7 @@
 # Layout under $WEATHERHUB_HOME (default ~/weatherhub), see README "Deployment":
 #   bin/ (this script, ensure-api.sh)   releases/<UTC time>-<commit>/{api,web}
 #   current -> releases/<id>   previous (the release before current)
+#   checked (the last release that passed smoke.sh)
 #   shared/.env (PORT, DATABASE_URL)   shared/deploy.conf (WEB_DIR, NODE_BIN)
 set -euo pipefail
 umask 077
@@ -68,7 +73,9 @@ switch_to() {
 api_port() {
   local port
   port=$(conf "$BASE/shared/.env" PORT)
-  [[ $port =~ ^[0-9]+$ ]] || die "PORT in shared/.env must be a number"
+  # The same rule as ensure-api.sh, so a deploy fails before the upload.
+  [[ $port =~ ^[0-9]+$ ]] && [ "$port" -ge 1024 ] && [ "$port" -le 65535 ] ||
+    die "PORT in shared/.env must be a number from 1024 to 65535"
   printf '%s\n' "$port"
 }
 
@@ -105,7 +112,6 @@ set_previous() {
   fi
 }
 
-# Goes back to $1 (may be empty: first deploy) after release $2 failed.
 # Brings back release $1 (none: a first deploy) after release $2 failed, and
 # `previous` as it was before the deploy ($3).
 restore() {
@@ -205,6 +211,26 @@ rollback() {
   echo "rolled back to ${prev#releases/}"
 }
 
+# Records that release $1, the current one, passed smoke.sh.
+confirm() {
+  [[ $1 =~ $ID_PATTERN ]] || die "usage: confirm <release id>"
+  lock
+  [ "$(current_release)" = "releases/$1" ] || die "$1 is not the current release"
+  printf '%s\n' "$1" > "$BASE/checked.new"
+  mv -f "$BASE/checked.new" "$BASE/checked"
+}
+
+# Restarts the API and republishes the current front with today's PORT.
+restart() {
+  local cur
+  lock
+  cur=$(current_release)
+  [ -n "$cur" ] || die "no current release"
+  "$BIN/ensure-api.sh" restart || die "the API did not start"
+  sync_web "$cur" || die "could not publish the front"
+  echo "restarted ${cur#releases/}"
+}
+
 status() {
   local cur
   cur=$(current_release)
@@ -212,6 +238,12 @@ status() {
     echo "release: ${cur#releases/}"
   else
     echo "release: none"
+  fi
+  # push.sh skips a deploy only for a release that passed smoke.sh.
+  if [ -n "$cur" ] && [ "$(cat "$BASE/checked" 2> /dev/null)" = "${cur#releases/}" ]; then
+    echo "checked: yes"
+  else
+    echo "checked: no"
   fi
   "$BIN/ensure-api.sh" status
   local cron
@@ -242,11 +274,15 @@ main() {
       [ $# -eq 2 ] || die "usage: deploy <commit>"
       deploy "$2"
       ;;
-    rollback | status | version)
+    confirm)
+      [ $# -eq 2 ] || die "usage: confirm <release id>"
+      confirm "$2"
+      ;;
+    rollback | restart | status | version)
       [ $# -eq 1 ] || die "usage: $1"
       "$1"
       ;;
-    *) die "unknown command; use deploy <commit>, rollback, status or version" ;;
+    *) die "unknown command; use deploy <commit>, rollback, confirm <id>, restart, status or version" ;;
   esac
 }
 
