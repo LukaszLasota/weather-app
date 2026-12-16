@@ -1,6 +1,6 @@
 # Local environment for WeatherHub. The database matches production
-# (cyber_Folks: MariaDB 10.6). The Nuxt dev server runs inside the web
-# container and is served at https://weatherhub.ddev.site.
+# (cyber_Folks: MariaDB 10.6). The Nuxt dev server and the NestJS API run
+# inside the web container; the site is at https://weatherhub.ddev.site.
 name: weatherhub
 type: generic
 webserver_type: generic
@@ -13,6 +13,10 @@ database:
 web_extra_daemons:
   - name: web
     command: pnpm --filter @weatherhub/web dev --host 0.0.0.0 --port 3000
+    directory: /var/www/html
+  # The NestJS API; the Nuxt dev server proxies /api to it.
+  - name: api
+    command: PORT=3001 pnpm --filter @weatherhub/api start:dev
     directory: /var/www/html
 web_extra_exposed_ports:
   - name: web

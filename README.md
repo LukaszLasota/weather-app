@@ -7,7 +7,7 @@ Work in progress. The first version (Vue 3 SPA with Firebase and OpenWeatherMap,
 ## Stack
 
 - `apps/web`: Nuxt 4 with Tailwind CSS 4, built as a static site
-- `apps/api`: NestJS with MySQL/MariaDB through Drizzle (coming next)
+- `apps/api`: NestJS (Express) with MySQL/MariaDB through Drizzle
 - `packages/shared`: types and helpers shared by both
 - Weather data from [Open-Meteo](https://open-meteo.com/), no API keys
 
@@ -23,13 +23,13 @@ pnpm test
 pnpm build
 ```
 
-Run the front end at http://localhost:3000 with `pnpm --filter @weatherhub/web dev`. It proxies `/api` to the API on port 3001; until the API exists, the start page reports it as unavailable.
+Run the front end at http://localhost:3000 with `pnpm --filter @weatherhub/web dev`. It proxies `/api` to the API on port 3001 (`pnpm --filter @weatherhub/api start:dev`, which needs `DATABASE_URL`); without the API the start page reports it as unavailable.
 
 The apps use the built `packages/shared` (`dist/`). `pnpm install` builds it; after changing `packages/shared`, rebuild it with `pnpm --filter @weatherhub/shared build`.
 
 ### Local environment (DDEV)
 
-[DDEV](https://ddev.com/) runs the front end together with MariaDB 10.6, the database version used in production. Install the dependencies first, then start it:
+[DDEV](https://ddev.com/) runs the front end and the API together with MariaDB 10.6, the database version used in production. Install the dependencies first, then start it:
 
 ```sh
 pnpm install
@@ -38,4 +38,4 @@ ddev start
 
 Dependencies are installed on the host (Linux or WSL, x64) and shared with the container; if DDEV was started before `pnpm install`, run `ddev restart`. Do not run `pnpm --filter @weatherhub/web dev` on the host while DDEV is running: both would use the same `apps/web/.nuxt`.
 
-The site is at https://weatherhub.ddev.site. If ports 80 and 443 are taken on your machine, DDEV uses other ports; `ddev describe` shows the URL. `ddev mysql` opens the database shell.
+The site is at https://weatherhub.ddev.site. If ports 80 and 443 are taken on your machine, DDEV uses other ports; `ddev describe` shows the URL. `ddev mysql` opens the database shell, and `ddev exec pnpm test:int` runs the tests that need the database.

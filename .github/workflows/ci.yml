@@ -37,12 +37,30 @@ jobs:
   unit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # MariaDB 10.6, the production version (cyber_Folks: 10.6.28), for `pnpm test:int`.
+    services:
+      db:
+        image: mariadb:10.6@sha256:75079c0fb96894284d00d035bc4bef94234814f6f6c28b79877bc69d3285d760
+        env:
+          # Throwaway CI database, not a secret.
+          MARIADB_DATABASE: weatherhub
+          MARIADB_USER: weatherhub
+          MARIADB_PASSWORD: weatherhub
+          MARIADB_RANDOM_ROOT_PASSWORD: '1'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm test:coverage
+      - run: pnpm test:int
+        env:
+          DATABASE_URL: mysql://weatherhub:weatherhub@127.0.0.1:3306/weatherhub
       # Fails if the test files move, instead of running zero tests.
       - run: pnpm test:scripts
       # No coverage threshold until stage 1, when there is real code to measure.

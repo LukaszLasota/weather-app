@@ -25,6 +25,7 @@ Monorepo pnpm (`apps/*`, `packages/*`). Komendy z katalogu głównego:
 | Skrypty paczek | `pnpm check:workspace` | każda paczka z globów w `pnpm-workspace.yaml` musi mieć `type-check`, `test` i `build` (`pnpm -r` pomija paczki bez skryptu) |
 | Type-check | `pnpm type-check` | najpierw build `packages/shared`, potem `tsc --noEmit` / `nuxt typecheck` w każdej paczce |
 | Testy | `pnpm test` | Vitest w każdej paczce, bez bazy |
+| Testy z bazą | `ddev exec pnpm test:int` | `*.int-spec.ts` w `apps/api`; w CI z usługą MariaDB 10.6 |
 | Pokrycie | `pnpm test:coverage` | `test` każdej paczki z `--coverage` (`@vitest/coverage-v8`), raport w `<paczka>/coverage/`; bez progu do etapu 1 |
 | Testy skryptów repo | `pnpm test:scripts` | `node --test scripts/**/*.test.mjs` w bashu z `failglob` (błąd, gdy testy znikną); review DeepSeek i skrypty CI |
 | Build | `pnpm build` | w kolejności zależności (`packages/shared` przed aplikacjami) |

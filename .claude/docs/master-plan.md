@@ -18,7 +18,7 @@ wyłącznie z darmowych API, które nie wymagają klucza ani rejestracji.
 | Główne źródło danych | Open-Meteo (prognoza, archiwum, jakość powietrza, geokodowanie) |
 | Zasięg | cały świat; dla miejsc w Polsce dodatki: ostrzeżenia IMGW, stany rzek, jakość powietrza ze stacji GIOŚ |
 | Architektura | Nuxt 4 + osobne API w Node, monorepo ze wspólnymi typami |
-| Framework API | NestJS |
+| Framework API | NestJS z Express (decyzja 2026-12-16: domyślna platforma, najwięcej przykładów, pasuje do logowania w etapie 5) |
 | Baza danych | MySQL/MariaDB (hosting współdzielony cyber_Folks nie ma PostgreSQL). Lokalnie w DDEV ten sam silnik i wersja co na produkcji (sprawdzimy przez SSH w etapie 0, A5). ORM Drizzle (sterownik `mysql2`) |
 | Biblioteki | pnpm workspaces, Pinia, `@nuxtjs/i18n`, MapLibre GL, ECharts, Tailwind 4 (przez `@tailwindcss/vite`), Reka UI, Drizzle |
 | Wersje | Nuxt 4 (stabilny; Nuxt 5 dopiero po wydaniu stabilnym), TypeScript 6.0.x w całym monorepo (vue-tsc i NestJS nie obsługują jeszcze TS 7), Node 24 (build Nuxta wymaga ≥ 24.15) |
