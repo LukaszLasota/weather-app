@@ -327,9 +327,9 @@ bazy i ustawienia WordPressa nietknięte. Host, login, port SSH, ścieżki w kat
 - Selektor Node CloudLinux (`cloudlinux-selector`, z niego korzysta moduł „Aplikacje Node.js” w panelu) ma włączone
   wersje 12–24, w tym 24.24.0, i aktywnego Passengera. Informacja asystenta AI cyber_Folks o Node najwyżej 20.14
   była błędna.
-- Baza: **MariaDB 10.6.28**. Serwer domyślnie używa utf8mb3, więc bazę WeatherHub trzeba założyć w utf8mb4 i to
-  sprawdzić, a połączenie ustawić jawnie na utf8mb4. Zrobione w zadaniu 9: baza w `utf8mb4_general_ci`, pula łączy się przez socket i ustawia tę samą kolację.
-  DDEV i CI używają tej samej wersji.
+- Baza: **MariaDB 10.6.28** (DDEV i CI używają tej samej wersji). Serwer domyślnie używa utf8mb3, więc bazę
+  WeatherHub trzeba założyć w utf8mb4 i to sprawdzić, a połączenie ustawić jawnie na utf8mb4. Zrobione w zadaniu 9:
+  baza w `utf8mb4_general_ci`, pula łączy się przez socket i ustawia to samo collation.
 - Porty dla własnych procesów: 35100–35599 (według asystenta AI cyber_Folks).
 - Nowa subdomena przez ok. godzinę nie dostaje certyfikatu („No domains pointing to this server”), bo resolwery
   serwera pamiętają wcześniejszą odpowiedź NXDOMAIN. Wystarczy odczekać.
