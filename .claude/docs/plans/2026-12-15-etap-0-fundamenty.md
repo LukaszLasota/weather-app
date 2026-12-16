@@ -291,7 +291,7 @@ Wartości: `name: weatherhub`, `type: generic`, `webserver_type: generic`, `node
 
 **Pliki:**
 - Nowe: `scripts/deploy/htaccess` (szablon: przekierowanie na HTTPS, proxy `^api(/.*)?$` → `/api$1`, fallback na `/200.html` poza `/_nuxt/`, nagłówki, `no-cache` dla HTML), `scripts/deploy/htaccess-assets` (`_nuxt/.htaccess`: rok cache dla plików z hashem), `scripts/deploy/pack.sh`, `scripts/deploy/push.sh` (porównuje sumy skryptów na serwerze z repo, pomija commit starszy od wdrożonego, deploy, smoke, rollback), `scripts/deploy/smoke.sh`, `scripts/deploy/install-server.sh` (instalacja skryptów serwera własnym kluczem; CI tego nie może), `scripts/deploy/server/remote.sh`, `scripts/deploy/server/ensure-api.sh`, `scripts/deploy/server.test.mjs` (prawdziwe skrypty w katalogu tymczasowym), `apps/api/.env.example`, sekcja „Deployment” w `README.md`
-- Modyfikacja: `.github/workflows/ci.yml` (joby `changes`, `package`, `deploy`; `workflow_dispatch`), `apps/api/package.json` (`files: ["dist"]` dla `pnpm deploy`), `apps/api/src/db/database.module.ts` (`charset`), `apps/api/src/db/db-health.int-spec.ts` (test kodowania)
+- Modyfikacja: `.github/workflows/ci.yml` (joby `package`, `deploy`; `workflow_dispatch`; co się zmieniło, sprawdza `push.sh`), `apps/api/package.json` (`files: ["dist"]` dla `pnpm deploy`), `apps/api/src/db/database.module.ts` (`charset`), `apps/api/src/db/db-health.int-spec.ts` (test kodowania)
 
 `scripts/deploy/smoke.sh` sprawdza i kończy się kodem ≠ 0 przy błędzie: `GET /` (200, „WeatherHub”, HSTS, `nosniff`, `Cache-Control: no-cache`), głęboki link (200, powłoka aplikacji), `GET /api/health` (200, `"status":"ok"`, HSTS), samo `/api` (JSON z API, nie powłoka), `http://` → 301 na `https://`.
 

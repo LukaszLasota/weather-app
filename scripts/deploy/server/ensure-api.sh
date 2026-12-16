@@ -210,8 +210,8 @@ check() {
   lock 0 || exit 0
   rotate_log
   [ -e "$BASE/current" ] || exit 0
-  if pid=$(our_pid); then
-    rss=$(ps -o rss= -p "$pid" | tr -d ' ')
+  # The API can die between being found and its memory use being read.
+  if pid=$(our_pid) && rss=$(ps -o rss= -p "$pid" 2> /dev/null | tr -d ' '); then
     if [ "${rss:-0}" -gt "$MAX_RSS_KB" ]; then
       log "API uses ${rss} kB, over ${MAX_RSS_KB} kB, restarting"
       stop

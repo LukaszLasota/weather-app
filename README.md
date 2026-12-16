@@ -79,4 +79,4 @@ With your own SSH key (`SSH_HOST`, `SSH_PORT`, `SSH_USER` set):
 4. Add the cron line `* * * * * $HOME/weatherhub/bin/ensure-api.sh check >/dev/null 2>&1`, with `$HOME` written out. DirectAdmin keeps the crontab in sync both ways on this host, so `crontab -e` and the panel's cron page both work; `remote.sh status` reports whether the line is there, and `push.sh` warns when it is not.
 5. Add the CI deploy key to `~/.ssh/authorized_keys` as `restrict,command="$HOME/weatherhub/bin/remote.sh" ssh-ed25519 <key>`, with `$HOME` written out.
 
-A manual deploy, for example the first one, is `scripts/deploy/pack.sh release.tgz` followed by `DEPLOY_BASE_URL=https://<host> scripts/deploy/push.sh release.tgz "$(git rev-parse HEAD)"`; add `DEPLOY_FORCE=1` to deploy a commit that is already deployed.
+A manual deploy, for example the first one, is `scripts/deploy/pack.sh release.tgz` followed by, with the same `SSH_*` variables, `DEPLOY_BASE_URL=https://<host> scripts/deploy/push.sh release.tgz "$(git rev-parse HEAD)"`; add `DEPLOY_FORCE=1` to deploy a commit that is already deployed.

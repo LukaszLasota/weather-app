@@ -89,7 +89,7 @@ fi
 result=$(remote deploy "$commit" < "$tarball")
 echo "$result"
 id=$(sed -n 's/^deployed //p' <<< "$result")
-if ! $smoke "$DEPLOY_BASE_URL"; then
+if ! "$smoke" "$DEPLOY_BASE_URL"; then
   echo "push: the smoke test failed, rolling back" >&2
   remote rollback || echo "push: the rollback failed too" >&2
   exit 1

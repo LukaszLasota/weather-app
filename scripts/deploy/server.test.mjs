@@ -492,6 +492,34 @@ test('check restarts the API when it uses more memory than allowed', async () =>
   assert.match(readFileSync(join(home, 'logs', 'api.log'), 'utf8'), /over 1 kB, restarting/)
 })
 
+test('check starts the API again when it dies during the check', async () => {
+  const { home, port } = await makeHome()
+  assert.equal(deploy(home, 'A', 1).code, 0)
+  const first = pid(home)
+  const bin = join(home, 'fake-ps')
+  mkdirSync(bin)
+  // The API dies between ensure-api finding it and reading its memory use.
+  writeFileSync(
+    join(bin, 'ps'),
+    `#!/usr/bin/env bash
+real=$(PATH=/usr/bin:/bin command -v ps)
+if [ "$1 $2 $3" = "-o rss= -p" ]; then
+  kill -KILL "$4"
+  for _ in $(seq 50); do "$real" -p "$4" > /dev/null || break; sleep 0.1; done
+fi
+exec "$real" "$@"
+`,
+    { mode: 0o755 }
+  )
+  const result = run(home, 'ensure-api.sh', ['check'], {
+    env: { PATH: `${bin}:${process.env.PATH}` }
+  })
+  assert.equal(result.code, 0, result.err)
+  assert.notEqual(pid(home), first)
+  assert.equal(await healthTag(port), 'A')
+  assert.match(readFileSync(join(home, 'logs', 'api.log'), 'utf8'), /API is not running/)
+})
+
 test('check does nothing while another ensure-api run holds the lock', async () => {
   const { home } = await makeHome()
   assert.equal(deploy(home, 'A', 1).code, 0)
