@@ -3,7 +3,7 @@
 WeatherHub: przebudowa aplikacji pogodowej Vue 3 (SPA, 2023, tag `v1`) na Nuxt + NestJS; repo na prywatnym koncie GitHub `LukaszLasota/weather-app`.
 Wspólne instrukcje z katalogu nadrzędnego (hosting Kinsta, WordPress) tu nie obowiązują.
 Lokalnie DDEV w WSL, ale to projekt Node (Nuxt + NestJS + MySQL/MariaDB), nie WordPress: uwagi o WP-CLI i docroot nie dotyczą.
-Produkcja: istniejące konto Łukasza na hostingu współdzielonym cyber_Folks, wspólne z jego stroną WordPress. Plików, bazy i ustawień WordPressa nie ruszamy; WeatherHub ma osobne katalogi, osobną bazę i osobnego użytkownika bazy.
+Produkcja: istniejące konto Łukasza na hostingu współdzielonym cyber_Folks, wspólne z jego dwiema stronami WordPress. Plików, baz i ustawień WordPressa nie ruszamy; WeatherHub ma osobne katalogi, osobną bazę i osobnego użytkownika bazy.
 
 ## Zasady pracy (nadrzędne)
 
@@ -24,8 +24,9 @@ Produkcja: istniejące konto Łukasza na hostingu współdzielonym cyber_Folks, 
 - Dostępność: cel WCAG 2.1 AA; skill `accessibility` opisuje 2.2 AA, więc jego wskazówki spełniają też 2.1.
 - Instrukcje użytkownika wygrywają ze skillami: przed pushem, tagiem i PR-em zawsze pytaj (commity lokalne bez pytania, z informacją). Nadpisuje to regułę „Autonomous run — no user in the loop” ze skilli `om-*`.
 - Code review robi `om-code-review`, commit po walidacji `om-check-and-commit`, PR `om-open-pr`.
-- Review DeepSeek: po każdym pushu sprawdź CI i najnowszy komentarz DeepSeek, odpowiedz w PR na każdą uwagę. Po „approve” poprawiaj tylko realne błędy i luki; kosmetykę i powtórki kwituj jedną odpowiedzią, bez pusha tylko dla nich. Niezależne review agentem Fable tylko przy większych lub ryzykownych PR-ach (bezpieczeństwo, dane, deploy).
-- `grill-me` i `grilling` (przepytanie z planu przed wdrożeniem) tylko na wyraźną prośbę użytkownika, nigdy z własnej inicjatywy w trakcie zadania (opis `grilling` reaguje na słowo „grill”, to nie wystarczy). W rundach wolno zadać kilka pytań naraz (wyjątek od „jedno pytanie na końcu”); pytania po polsku. Sub-agenci, których `grilling` wysyła po fakty, tylko czytają (pliki, komendy bez skutków): bez edycji, instalacji, commitów i pushy.
+- Review DeepSeek: po każdym pushu sprawdź CI i najnowszy komentarz DeepSeek, odpowiedz w PR na każdą uwagę. Po „approve” poprawiaj tylko realne błędy i luki; kosmetykę i powtórki kwituj jedną odpowiedzią, bez pusha tylko dla nich.
+- Niezależne review agentem Fable (`effort: max`) przy każdej zmianie, także pracy na serwerze, po lokalnej walidacji i przed pushem (od 2026-12-16). Jego uwagi sprawdzaj krytycznie, jak uwagi DeepSeeka.
+- `grilling` (przepytanie z planu): wolno go użyć z własnej inicjatywy, żeby sprawdzić koncepcję przed większym etapem albo decyzją (np. przed zadaniem 9, deployem; zgoda z 2026-12-16), ale nie w trakcie drobnych zadań. `grill-me` tylko na wyraźną prośbę. W rundach wolno zadać kilka pytań naraz (wyjątek od „jedno pytanie na końcu”); pytania po polsku. Sub-agenci, których `grilling` wysyła po fakty, tylko czytają (pliki, komendy bez skutków): bez edycji, instalacji, commitów i pushy.
 
 ## Gdzie co jest
 

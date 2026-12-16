@@ -1,6 +1,6 @@
 # Otwarte pytania
 
-Stan na 2026-12-15. Omawiamy je po kolei, jedno na raz. Po odpowiedzi status zmienia się na „ustalone”,
+Stan na 2026-12-16. Omawiamy je po kolei, jedno na raz. Po odpowiedzi status zmienia się na „ustalone”,
 a decyzja trafia do tabeli w [master-plan.md](master-plan.md). Kolejność: najpierw pytania, od których zależy najwięcej.
 
 | # | Pytanie | Status |
@@ -17,7 +17,7 @@ a decyzja trafia do tabeli w [master-plan.md](master-plan.md). Kolejność: najp
 | 10 | Aktywności w planerze | na później (planer zdjęty z etapów, G3) |
 | 11 | ORM | ustalone: Drizzle |
 | 12 | Metoda logowania | zmienione (E2): tylko Google + GitHub |
-| 13 | Hosting | ustalone: istniejące konto cyber_Folks (wspólne ze stroną WordPress, G11), lokalnie DDEV |
+| 13 | Hosting | ustalone: istniejące konto cyber_Folks (wspólne z dwiema stronami WordPress, G11, A5), lokalnie DDEV |
 | 14 | `.claude/` w publicznym repo | ustalone: commitujemy |
 | 15 | Nazwa aplikacji | ustalone: WeatherHub |
 | 16 | Stara wersja na vot.pl | ustalone: zostaje do wydania nowej (po E3: po etapie 3) |
@@ -160,6 +160,7 @@ Do sprawdzenia w etapie 0 (wpływa na architekturę): czy pakiet ma Redis, limit
 Node naraz), wersje Node i PostgreSQL, liczba baz Postgres. Bez Redisa kolejka i cache idą na Postgres (pg-boss).
 Aktualizacja po R1: Redis niepotrzebny, na produkcji tylko jeden proces Node. Po V1: baza MySQL/MariaDB, kolejka jako tabela zadań.
 Aktualizacja po G11: istniejące konto Łukasza (pakiet RUN!, wspólne ze stroną WordPress), bez zakupu i bez VPS.
+Aktualizacja po A5 (2026-12-16): pakiet to wp_UP_v2_0 (2 rdzenie, 2 GB RAM), a na koncie są dwie strony WordPress; szczegóły w sekcji „Próba na serwerze”.
 
 ## 14. `.claude/` w publicznym repo
 
@@ -272,27 +273,27 @@ Przepytanie z planu skillem `grilling`. Fakty o hostingu zebrał agent z dokumen
 | G3 | Planer aktywności | ustalone: na później |
 | G4 | Awaryjne pobieranie prognozy przez przeglądarkę | ustalone: na później; zostaje licznik wywołań i dane z cache z godziną pobrania |
 | G5 | Dodatki dla Polski w etapie 2 | ustalone: przeniesione do etapu 4, razem z mapą |
-| G6 | Rundy review DeepSeek | ustalone: po „approve” poprawiamy tylko realne błędy, resztę kwitujemy jedną odpowiedzią bez pusha; niezależne review agentem Fable przy PR-ach o bezpieczeństwie, danych i deployu |
+| G6 | Rundy review DeepSeek | ustalone: po „approve” poprawiamy tylko realne błędy, resztę kwitujemy jedną odpowiedzią bez pusha; niezależne review agentem Fable (`effort: max`) przy każdej zmianie przed pushem (od 2026-12-16; wcześniej tylko przy PR-ach o bezpieczeństwie, danych i deployu) |
 | G7 | Archiwum klimatu od 1940 | ustalone: etap 4, razem z kolejką zadań i cronem; w etapie 3 „dziś na tle 30 lat” i odchylenia od normy |
 | G8 | Zakres mapy | ustalone: NASA GIBS i IMERG na później; radar tylko po udanym teście nad Polską |
 | G9 | Kolejność reszty etapu 0 | ustalone: teraz zadanie 6 (Nuxt), zadania 7–9 po próbie na serwerze (A5) |
 | G10 | Publiczny Storybook | ustalone: od wydania po etapie 3, pod `/storybook/`, link w README |
-| G11 | VPS czy hosting współdzielony | ustalone: istniejące konto Łukasza na cyber_Folks (pakiet RUN!, wspólne ze stroną WordPress), bez VPS |
+| G11 | VPS czy hosting współdzielony | ustalone: istniejące konto Łukasza na cyber_Folks (pakiet RUN!, wspólne ze stroną WordPress; po A5: wp_UP_v2_0 i dwie strony WordPress), bez VPS |
 | G12 | Domena razem z hostingiem | nieaktualne po G11, zastąpione przez G14 |
 | G13 | Dostęp SSH dla Claude'a | ustalone: logowanie kluczem; Claude sam sprawdza fakty na serwerze (A5), do supportu tylko 2 pytania |
-| G14 | Adres | ustalone: subdomena domeny Łukasza |
+| G14 | Adres | ustalone: subdomena darmowej domeny vot.pl konta, `weatherhub.<konto>.vot.pl` (A3) |
 | G15 | Współdzielenie z WordPressem | ustalone: osobna baza i osobny użytkownik bazy, limit pamięci Node ok. 256 MB, API nie czyta plików wskazanych w zapytaniach; gdy WordPress zwalnia, API na VPS |
 
-**G15, bezpieczeństwo (dopisane po review PR #9):** obie strony działają jako ten sam użytkownik systemu, więc uprawnienia
+**G15, bezpieczeństwo (dopisane po review PR #9):** WeatherHub i strony WordPress działają jako ten sam użytkownik systemu, więc uprawnienia
 plików ich nie rozdzielają: przejęcie WordPressa przez wtyczkę daje dostęp do `.env` API, a dziura w API do `wp-config.php`.
 Ryzyko przyjęte, z ograniczeniami: `.env` poza katalogiem publicznym, w nim tylko sekrety WeatherHub, użytkownik bazy
 WeatherHub z prawami tylko do własnej bazy. Hasła (`~/private/connection-details.txt`) i prywatny klucz SSH zostają na
 komputerze Łukasza, na serwer trafia tylko klucz publiczny. Przejęcie którejś ze stron to, obok spowolnienia, drugi powód
-przeniesienia API na VPS. Do ponownej oceny przed etapem 5, gdy w `.env` dojdą sekrety klientów OAuth.
+przeniesienia API na VPS. Do ponownej oceny przed etapem 5, gdy w `.env` dojdą sekrety klientów OAuth, razem ze wspólnym interfejsem loopback (A5).
 
 ## Fakty o cyber_Folks z dokumentacji (2026-12-15)
 
-- Node.js we wszystkich pakietach, SSH od RUN! wzwyż (START! bez SSH). RUN!: 1,5 rdzenia, 1 GB RAM, 20 procesów;
+- Node.js we wszystkich pakietach, SSH od RUN! wzwyż (START! bez SSH). Konto Łukasza ma inny pakiet (A5). RUN!: 1,5 rdzenia, 1 GB RAM, 20 procesów;
   SPRINT!: 2 rdzenie, 2 GB RAM. Wszystkie: I/O 10 MB/s, limit czasu HTTP 300 s ([parametry](https://cyberfolks.pl/parametry-techniczne/)).
 - Node: moduł „Aplikacje Node.js” w DirectAdmin (Passenger) albo `nohup` przez SSH z proxy `RewriteRule … [P,L]`
   w `.htaccess`; instalacja własnego Node 24 w katalogu domowym jest opisana. Przykłady w CommonJS, o ESM nic. Artykuł
@@ -301,3 +302,67 @@ przeniesienia API na VPS. Do ponownej oceny przed etapem 5, gdy w `.env` dojdą 
 - Cron co minutę, zadanie maks. 60 min. Let's Encrypt na DirectAdmin tylko z płatnym dodatkiem auto_Keeper.
 - Nic o usypianiu procesów ani o SSE: sprawdzamy na serwerze (A5).
 - Najtańszy VPS (vroot_START!): 1 vCPU, 2 GB RAM, ok. 603 zł brutto rocznie; plan awaryjny dla API.
+
+---
+
+# Próba na serwerze (A5, 2026-12-16)
+
+Claude przez SSH (klucz). Poza katalogiem próby i regułą proxy w katalogu subdomeny WeatherHub tylko odczyt; pliki,
+bazy i ustawienia WordPressa nietknięte. Host, login, port SSH, ścieżki w katalogu konta i prawdziwy adres subdomeny są w notatkach lokalnych, nie w repo.
+
+| # | Pytanie | Status |
+|---|---|---|
+| A1 | Dostęp SSH | ustalone: logowanie kluczem działa |
+| A2 | Pytania do supportu | otwarte: czy stały proces Node jest dozwolony i co się z nim dzieje po restarcie serwera |
+| A3 | Adres i certyfikat | ustalone: subdomena `weatherhub.<konto>.vot.pl` (darmowa domena vot.pl przypisana do konta, własna strefa DNS w panelu); Let's Encrypt przez auto_Keeper (aktywny na koncie, bez dopłaty), certyfikat wydany 2026-12-16 |
+| A5 | Próba na serwerze | ustalone: fakty niżej; wariant uruchamiania API wybieramy w zadaniu 9 |
+
+## Fakty z serwera
+
+- Pakiet **wp_UP_v2_0**, nie RUN!, jak zakładał plan. Limity LVE: CPU 200% (2 rdzenie), RAM 2 GB, 100 procesów,
+  20 procesów wejściowych, I/O 40 MB/s, 4096 IOPS, dysk 5 GB, bazy bez limitu. Na koncie są dwie strony WordPress
+  (nie jedna) i darmowa domena vot.pl.
+- CloudLinux (LVE, CageFS), serwer WWW LiteSpeed, panel DirectAdmin. Node w `/opt/alt/alt-nodejs*`, w tym Node 24
+  (24.24.0); `node`, `npm` i `pnpm` nie ma w `PATH`. Dostępne git, rsync, screen, tmux i nohup.
+- Selektor Node CloudLinux (`cloudlinux-selector`, z niego korzysta moduł „Aplikacje Node.js” w panelu) ma włączone
+  wersje 12–24, w tym 24.24.0, i aktywnego Passengera. Informacja asystenta AI cyber_Folks o Node najwyżej 20.14
+  była błędna.
+- Baza: **MariaDB 10.6.28**. Serwer domyślnie używa utf8mb3, więc bazę WeatherHub trzeba założyć w utf8mb4 i to
+  sprawdzić, a połączenie ustawić jawnie na utf8mb4 (zadanie 9; baza na serwerze jeszcze nie istnieje).
+  DDEV i CI używają tej samej wersji.
+- Porty dla własnych procesów: 35100–35599 (według asystenta AI cyber_Folks).
+- Nowa subdomena przez ok. godzinę nie dostaje certyfikatu („No domains pointing to this server”), bo resolwery
+  serwera pamiętają wcześniejszą odpowiedź NXDOMAIN. Wystarczy odczekać.
+
+## Wynik próby (wariant B: `nohup` + proxy w `.htaccess`)
+
+- „Hello world” w Node 24 (ESM) uruchomiony przez `nohup setsid` na `127.0.0.1` i reguła `RewriteRule … [P,L]`
+  w `.htaccess` subdomeny: `/api/…` przechodzi razem z parametrami zapytania. SSE przechodzi bez buforowania
+  (zdarzenie co 1 s, po HTTP i HTTPS).
+- Proces przeżył zamknięcie sesji SSH. Po 30 min bez ruchu działał (RSS 58 MB z `--max-old-space-size=96`).
+  Po 3 h bez ruchu nadal działał (RSS 29 MB) i odpowiadał przez proxy; usypiania procesów nie widać. Potem próbę
+  usunęliśmy (2026-12-16): proces zatrzymany, `.htaccess` subdomeny przywrócony, katalog próby skasowany.
+- Pamięć NestJS z zadania 8 (pomiar lokalny): ok. 244 MB RSS bez flag, ok. 100 MB
+  z `--max-old-space-size=128 --max-semi-space-size=2`. W limicie z G15 (ok. 256 MB) mieści się tylko z tymi
+  flagami, więc są obowiązkowe.
+- Wariant A (Passenger z panelu) niesprawdzony. Node 24 jest w selektorze (wyżej). `dist/main.js` używa `await`
+  na najwyższym poziomie, więc `require()` kończy się błędem `ERR_REQUIRE_ASYNC_MODULE` i potrzebny jest plik
+  `app.cjs` z `import()`.
+
+## Uwagi z review Fable (do zadania 9 i etapu 5)
+
+- Brak nagłówka HSTS. Przekierowania HTTP → HTTPS na początku nie było; po 3 h serwer już je robił (301, poza
+  `.htaccess`, źródło nieustalone). W zadaniu 9 dodajemy własną regułę przekierowania i HSTS, a `smoke.sh` sprawdza oba.
+- Reguła `^api/(.*)$` nie łapie samego `/api`. W zadaniu 9: `RewriteRule ^api(/.*)?$ http://127.0.0.1:<port>/api$1 [P,L]`
+  (cel `/api$1`, bez ukośnika po `api`, inaczej API dostaje `//`).
+- `vot.pl` nie jest na Public Suffix List: inne strony `*.vot.pl` są dla przeglądarki tą samą stroną (same-site)
+  i mogą ustawiać ciasteczka dla `vot.pl`; `SameSite` ich nie zatrzyma. Dlatego w etapie 5: ciasteczka (sesja i `state`
+  OAuth) z prefiksem `__Host-`, a zapytania zmieniające dane przechodzą tylko z `Sec-Fetch-Site: same-origin` albo
+  z `Origin` równym dokładnie adresowi WeatherHub (`same-site` nie wystarcza). Alternatywa przed etapem 5: własna domena.
+- Interfejs loopback jest wspólny dla kont na serwerze: inne konto może wywołać API na `127.0.0.1` albo zająć jego
+  port, gdy API nie działa. API nie ufa adresowi `127.0.0.1` ani nagłówkom `X-Forwarded-*`. Watchdog w wariancie B
+  sprawdza, czy port trzyma proces z jego pliku PID, a nie tylko odpowiedź `curl`; w A2 pytamy, czy port jest
+  zarezerwowany dla konta. Wariant A (Passenger) może tego portu nie potrzebować.
+- ModSecurity odrzuca POST bez `Content-Length` (406). LiteSpeed normalizuje ścieżki (`a%2Fb` → `a/b`, `//` → `/`),
+  więc API nie może polegać na zakodowanym ukośniku w ścieżce.
+- Proces próby był publiczny i zdradzał wersję Node: usunięty 2026-12-16.
