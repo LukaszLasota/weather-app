@@ -24,8 +24,15 @@ export class DatabaseModule implements OnApplicationShutdown {
       providers: [
         {
           provide: POOL,
-          // A few connections are plenty on shared hosting.
-          useFactory: () => createPool({ uri: databaseUrl, connectionLimit: 5 })
+          // A few connections are plenty on shared hosting. The limits keep a
+          // stalled database from piling up waiting requests.
+          useFactory: () =>
+            createPool({
+              uri: databaseUrl,
+              connectionLimit: 5,
+              connectTimeout: 2000,
+              queueLimit: 20
+            })
         },
         {
           provide: DRIZZLE,

@@ -36,6 +36,6 @@ pnpm install
 ddev start
 ```
 
-Dependencies are installed on the host (Linux or WSL, x64) and shared with the container; if DDEV was started before `pnpm install`, run `ddev restart`. Do not run `pnpm --filter @weatherhub/web dev` on the host while DDEV is running: both would use the same `apps/web/.nuxt`.
+Dependencies are installed on the host (Linux or WSL, x64) and shared with the container; if DDEV was started before `pnpm install`, run `ddev restart`. Do not run the dev servers on the host while DDEV is running (`pnpm --filter @weatherhub/web dev` or `pnpm --filter @weatherhub/api start:dev`): they would share `apps/web/.nuxt` and `apps/api/dist` with the container.
 
 The site is at https://weatherhub.ddev.site. If ports 80 and 443 are taken on your machine, DDEV uses other ports; `ddev describe` shows the URL. `ddev mysql` opens the database shell, and `ddev exec pnpm test:int` runs the tests that need the database.

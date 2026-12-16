@@ -6,6 +6,8 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [swc.vite()],
   test: {
+    // Count files no test loads (main.ts, modules), not only the tested ones.
+    coverage: { include: ['src/**/*.ts'] },
     projects: [
       {
         extends: true,

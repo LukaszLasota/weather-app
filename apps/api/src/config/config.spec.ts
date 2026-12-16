@@ -11,6 +11,29 @@ describe('loadConfig', () => {
     expect(config.version).toMatch(/^\d+\.\d+\.\d+/)
   })
 
+  it('accepts a percent-encoded password', () => {
+    const url = 'mysql://user:Zp4%23pw@db:3306/weather'
+    expect(loadConfig({ DATABASE_URL: url }).databaseUrl).toBe(url)
+  })
+
+  it.each([
+    ['a raw # in the password', 'mysql://user:Zp4#SECRETpw@db:3306/weather'],
+    ['a stray % in the password', 'mysql://user:SECRET%zz@db:3306/weather'],
+    ['another protocol', 'postgres://user:SECRETpw@db:5432/weather'],
+    ['no database name', 'mysql://user:SECRETpw@db:3306/'],
+    ['no user', 'mysql://db:3306/weather'],
+    ['not a URL', 'SECRET']
+  ])('rejects DATABASE_URL with %s, without echoing it', (_case, url) => {
+    let message = ''
+    try {
+      loadConfig({ DATABASE_URL: url })
+    } catch (error) {
+      message = (error as Error).message
+    }
+    expect(message).toMatch(/DATABASE_URL/)
+    expect(message).not.toMatch(/SECRET/)
+  })
+
   it('throws a named error when DATABASE_URL is missing', () => {
     expect(() => loadConfig({})).toThrow(/DATABASE_URL/)
     expect(() => loadConfig({ DATABASE_URL: '' })).toThrow(/DATABASE_URL/)
@@ -18,6 +41,10 @@ describe('loadConfig', () => {
 
   it('defaults the port to 3001', () => {
     expect(loadConfig({ DATABASE_URL }).port).toBe(3001)
+  })
+
+  it.each([1, 65535])('accepts PORT=%i', (port) => {
+    expect(loadConfig({ DATABASE_URL, PORT: String(port) }).port).toBe(port)
   })
 
   it.each(['abc', '0', '65536', '3001.5', ' 3001', '3e3'])(

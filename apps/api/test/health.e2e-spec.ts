@@ -3,25 +3,29 @@ import { Test } from '@nestjs/testing'
 import type { HealthResponse } from '@weatherhub/shared'
 import request from 'supertest'
 import { afterEach, describe, expect, it } from 'vitest'
-import { APP_CONFIG, type AppConfig } from '../src/config/config.js'
+import { AppModule } from '../src/app.module.js'
+import type { AppConfig } from '../src/config/config.js'
+import { configureApp } from '../src/configure-app.js'
 import { DbHealth } from '../src/db/db-health.js'
-import { HealthController } from '../src/health/health.controller.js'
 
 /** The HTTP server type supertest accepts. */
 type App = Parameters<typeof request>[0]
 
-const config: AppConfig = { databaseUrl: 'mysql://unused', port: 3001, version: '9.9.9' }
+// The pool connects lazily, so the real AppModule starts without a database.
+const config: AppConfig = {
+  databaseUrl: 'mysql://x:y@127.0.0.1:1/none',
+  port: 3001,
+  version: '9.9.9'
+}
 
+/** The real AppModule and app setup, with only the database check stubbed. */
 async function createApp(dbUp: boolean): Promise<INestApplication<App>> {
-  const moduleRef = await Test.createTestingModule({
-    controllers: [HealthController],
-    providers: [
-      { provide: DbHealth, useValue: { check: () => Promise.resolve(dbUp) } },
-      { provide: APP_CONFIG, useValue: config }
-    ]
-  }).compile()
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] })
+    .overrideProvider(DbHealth)
+    .useValue({ check: () => Promise.resolve(dbUp) })
+    .compile()
   const app = moduleRef.createNestApplication<INestApplication<App>>()
-  app.setGlobalPrefix('api')
+  configureApp(app)
   await app.init()
   return app
 }

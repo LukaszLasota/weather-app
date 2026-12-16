@@ -21,7 +21,29 @@ const { version } = createRequire(import.meta.url)('../../package.json') as { ve
 export function loadConfig(env: Record<string, string | undefined>): AppConfig {
   const databaseUrl = env.DATABASE_URL
   if (!databaseUrl) throw new Error('DATABASE_URL is not set')
+  assertMysqlUrl(databaseUrl)
   return { databaseUrl, port: parsePort(env.PORT), version }
+}
+
+/**
+ * The checks mysql2 makes later, done here so that its error (which quotes the
+ * whole URL, password included) never reaches the log.
+ */
+function assertMysqlUrl(value: string): void {
+  const invalid = new Error(
+    'DATABASE_URL must be mysql://user:password@host/database, with special characters in the password percent-encoded'
+  )
+  let url: URL
+  try {
+    url = new URL(value)
+    decodeURIComponent(url.username)
+    decodeURIComponent(url.password)
+  } catch {
+    throw invalid
+  }
+  const complete =
+    url.protocol === 'mysql:' && url.username && url.hostname && url.pathname.length > 1
+  if (!complete || url.hash) throw invalid
 }
 
 function parsePort(value: string | undefined): number {

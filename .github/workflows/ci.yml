@@ -58,7 +58,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm test:coverage
-      - run: pnpm test:int
+      # Filtered, not `pnpm -r --if-present`: that passes when the script is missing.
+      - run: pnpm --filter @weatherhub/api test:int
         env:
           DATABASE_URL: mysql://weatherhub:weatherhub@127.0.0.1:3306/weatherhub
       # Fails if the test files move, instead of running zero tests.
@@ -85,6 +86,20 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm build
+      # Tests run SWC-compiled sources; this starts the tsc build that ships.
+      # There is no database here, so the expected answer is "degraded".
+      - name: API starts from dist
+        run: |
+          DATABASE_URL=mysql://ci:ci@127.0.0.1:1/none PORT=3999 node apps/api/dist/main.js &
+          pid=$!
+          body=''
+          for _ in $(seq 1 20); do
+            body=$(curl -s http://127.0.0.1:3999/api/health) && break
+            sleep 0.5
+          done
+          kill "$pid"
+          echo "$body"
+          grep -q '"status":"degraded"' <<< "$body"
 
   audit:
     runs-on: ubuntu-latest
