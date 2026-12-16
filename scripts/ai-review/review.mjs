@@ -3,7 +3,8 @@
 //
 // Usage: node scripts/ai-review/review.mjs <pr-number> [--dry-run]
 // Env:   DEEPSEEK_API_KEY (required for a real review), DEEPSEEK_MODEL
-//        (default deepseek-flash), DEEPSEEK_BASE_URL (default
+//        (default deepseek-flash), DEEPSEEK_REASONING_EFFORT (low, high or max;
+//        unset keeps the API default), DEEPSEEK_BASE_URL (default
 //        https://api.deepseek.com), GITHUB_REPOSITORY (owner/name), GH_TOKEN.
 
 import { execFileSync } from 'node:child_process'
@@ -13,16 +14,20 @@ import { fileURLToPath } from 'node:url'
 import { gitAuthEnv, localDiff } from './git-diff.mjs'
 import {
   buildMessages,
+  fileContext,
   filterDiff,
   formatComment,
   formatSkipComment,
   isUsableApiKey,
-  parseCompletion,
+  parseStream,
   redactSecrets,
+  selectDiscussion,
   vendoredSkillPrefixes
 } from './lib.mjs'
 
-const REQUEST_TIMEOUT_MS = 5 * 60 * 1000
+// A large pull request with full files and high reasoning effort can take
+// several minutes; the job itself allows 20.
+const REQUEST_TIMEOUT_MS = 12 * 60 * 1000
 
 function gh(args, input) {
   return execFileSync('gh', args, {
@@ -50,6 +55,9 @@ if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) exitWith(`Invalid repository name: ${repo}
 
 const model = process.env.DEEPSEEK_MODEL || 'deepseek-flash'
 if (!/^[\w.-]+$/.test(model)) exitWith(`Invalid model name: ${model}`, 2)
+const reasoningEffort = process.env.DEEPSEEK_REASONING_EFFORT?.trim() || ''
+if (reasoningEffort && !/^(low|high|max)$/.test(reasoningEffort))
+  exitWith(`Invalid reasoning effort: ${reasoningEffort} (use low, high or max)`, 2)
 
 const baseUrl = (process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com').replace(/\/+$/, '')
 // A trailing newline from pasting the secret is harmless; trim it before validating.
@@ -62,7 +70,12 @@ async function askDeepSeek(messages) {
   const response = await fetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model, messages, stream: false }),
+    body: JSON.stringify({
+      model,
+      messages,
+      stream: true,
+      ...(reasoningEffort && { reasoning_effort: reasoningEffort })
+    }),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
   })
   const raw = await response.text()
@@ -75,7 +88,7 @@ async function askDeepSeek(messages) {
     }
     throw new Error(`HTTP ${response.status}${detail ? `: ${detail}` : ''}`)
   }
-  return parseCompletion(raw)
+  return parseStream(raw)
 }
 
 function publish(body) {
@@ -149,7 +162,7 @@ if (existsSync(thirdPartyPath) && skipPrefixes.length === 0) {
   )
 }
 console.error(`Leaving out ${skipPrefixes.length} third-party skill folders.`)
-const { text, skipped, truncated } = filterDiff(rawDiff, { skipPrefixes })
+const { text, skipped, truncated, kept } = filterDiff(rawDiff, { skipPrefixes })
 if (!text.trim()) {
   publish(
     formatSkipComment({
@@ -159,6 +172,59 @@ if (!text.trim()) {
   )
   process.exit(0)
 }
+
+// Context beyond the diff: the full changed files, the repository's file list
+// and the earlier discussion. Each part is optional; a failure only means the
+// model sees less, and the review still runs.
+function tryOrWarn(what, fn, fallback) {
+  try {
+    return fn()
+  } catch (error) {
+    console.error(`Could not read ${what}: ${redact(error.message)}`)
+    return fallback
+  }
+}
+
+const treeData = tryOrWarn(
+  'the repository tree',
+  () => JSON.parse(gh(['api', `repos/${repo}/git/trees/${commit}?recursive=1`])),
+  null
+)
+const { files, omittedFiles, paths, pathsComplete } = fileContext({
+  treeData,
+  kept,
+  shownDiff: text,
+  skipPrefixes,
+  fetchBlob: (sha, path) =>
+    tryOrWarn(
+      path,
+      () =>
+        gh([
+          'api',
+          '-H',
+          'Accept: application/vnd.github.raw+json',
+          `repos/${repo}/git/blobs/${sha}`
+        ]),
+      null
+    )
+})
+
+function readComments() {
+  const all = []
+  for (let page = 1; page <= 20; page++) {
+    const batch = JSON.parse(
+      gh(['api', `repos/${repo}/issues/${prNumber}/comments?per_page=100&page=${page}`])
+    )
+    all.push(...batch)
+    if (batch.length < 100) break
+  }
+  return all
+}
+const discussion = selectDiscussion(tryOrWarn('the earlier comments', readComments, []))
+console.error(
+  `Context: ${files.length} full files, ${omittedFiles.length} omitted, ${paths.length} paths` +
+    `${pathsComplete ? '' : ' (incomplete)'}, ${discussion.entries.length} discussion entries.`
+)
 
 const instructions = readFileSync(
   join(dirname(fileURLToPath(import.meta.url)), 'prompt.md'),
@@ -173,7 +239,12 @@ const messages = buildMessages({
   body: pr.body,
   diff: text,
   skipped,
-  truncated
+  truncated,
+  files,
+  omittedFiles,
+  paths,
+  pathsComplete,
+  discussion
 })
 
 let review

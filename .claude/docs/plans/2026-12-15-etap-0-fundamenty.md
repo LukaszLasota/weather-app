@@ -61,7 +61,7 @@
   - Czy panel wymaga, żeby `node_modules` było symlinkiem do środowiska wirtualnego (CloudLinux)? Jeśli tak, zależności instalujemy na serwerze, a rsync nie wysyła `node_modules`.
   - Czy aplikację da się podpiąć pod ścieżkę `/api`, czy SSE przechodzi i czy proces żyje po 30 min i po kilku godzinach bez ruchu.
   Wyniki wpisujemy do `open-questions.md`; od nich zależy wariant w zadaniu 9. Wynik (2026-12-16): sekcja „Próba na serwerze” w `open-questions.md`; `nohup` z Node 24, proxy `/api` i SSE działają, wariant A (panel) niesprawdzony, ale selektor ma Node 24. Proces próby usunięty 2026-12-16.
-- [x] **A6. Klucz DeepSeek (przed zadaniem 3):** w ustawieniach repo (Settings → Secrets and variables → Actions) sekret `DEEPSEEK_API_KEY`. Wpisujesz Ty; klucza nie wklejamy do czatu ani do plików. Opcjonalnie zmienna `DEEPSEEK_MODEL` (domyślnie `deepseek-flash`).
+- [x] **A6. Klucz DeepSeek (przed zadaniem 3):** w ustawieniach repo (Settings → Secrets and variables → Actions) sekret `DEEPSEEK_API_KEY`. Wpisujesz Ty; klucza nie wklejamy do czatu ani do plików. Opcjonalnie zmienne `DEEPSEEK_MODEL` (domyślnie `deepseek-flash`) i `DEEPSEEK_REASONING_EFFORT` (`low`, `high` albo `max`; pusta zostawia domyślne `high` po stronie API).
 
 Zadania 1–6 nie czekają na hosting. Zadania 7–9 czekają na A1 i A5 (silnik i wersja bazy, sposób uruchamiania Node).
 
