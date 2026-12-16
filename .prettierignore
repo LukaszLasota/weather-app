@@ -5,3 +5,6 @@ pnpm-lock.yaml
 **/.output/
 # Markdown is prose (plans, skills, prompts): keep it as written.
 *.md
+# DDEV generates everything in .ddev/ except config.yaml.
+.ddev/*
+!.ddev/config.yaml
