@@ -7,6 +7,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # "Run workflow" on main: every check, then a deploy (README "Deployment").
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -90,7 +92,7 @@ jobs:
       # There is no database here, so the expected answer is "degraded".
       - name: API starts from dist
         run: |
-          DATABASE_URL=mysql://ci:ci@127.0.0.1:1/none PORT=3999 node apps/api/dist/main.js &
+          DATABASE_URL=mysql://ci:ci@127.0.0.1:1/none PORT=3999 NO_COLOR=1 node apps/api/dist/main.js > api.log 2>&1 &
           pid=$!
           body=''
           for _ in $(seq 1 20); do
@@ -101,9 +103,23 @@ jobs:
           status=0
           wait "$pid" || status=$?
           echo "$body"
+          cat api.log
           grep -q '"status":"degraded"' <<< "$body"
+          # The server's watchdog waits for this line (ensure-api.sh).
+          grep -qF "Listening on 127.0.0.1:3999 (pid $pid)" api.log
           # 143: SIGTERM went through Nest's shutdown hooks and ended the process.
           [ "$status" -eq 143 ]
+          # A full disk must not end the API: it ignores log write errors.
+          DATABASE_URL=mysql://ci:ci@127.0.0.1:1/none PORT=3998 node apps/api/dist/main.js > /dev/full 2>&1 &
+          full=$!
+          code=000
+          for _ in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3998/api/health) && break
+            sleep 0.5
+          done
+          kill -0 "$full"
+          kill "$full"
+          [ "$code" = 503 ]
 
   audit:
     runs-on: ubuntu-latest
@@ -119,3 +135,67 @@ jobs:
       # Needs the npm advisory endpoint: if it is down, the log shows a request
       # error rather than advisories, and re-running the job is the fix.
       - run: pnpm audit --audit-level=high
+
+  # Builds the release tarball for pushes to main and "Run workflow" on main.
+  # push.sh deploys it only when something it is built from changed since the
+  # deployed commit (docs-only merges skip), or always for "Run workflow".
+  # No secrets here: this job runs dependency code.
+  package:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: scripts/deploy/pack.sh weatherhub-release.tgz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: weatherhub-release.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  # The only job with the deploy secrets (environment "production", main only).
+  # It installs and runs no dependency code: it sends the tarball built above
+  # with the deploy key, which may run remote.sh only, then runs smoke.sh and
+  # rolls back when it fails.
+  deploy:
+    # Also guarded here, not only through package and the environment's branch rule.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [lint, unit, build, audit, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    # One deploy at a time; a newer pending deploy replaces an older pending one.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/deploy
+          # push.sh compares the commit with the deployed one.
+          fetch-depth: 0
+      # Outside the workspace: the artifact comes from a job that ran
+      # dependency code and must not replace scripts/deploy.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      - name: Deploy
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          DEPLOY_BASE_URL: ${{ secrets.DEPLOY_BASE_URL }}
+          DEPLOY_FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+          DEPLOY_EXPECT_FORCED_COMMAND: '1'
+        run: |
+          export SSH_KEY_FILE="$RUNNER_TEMP/deploy_key" SSH_KNOWN_HOSTS_FILE="$RUNNER_TEMP/known_hosts"
+          (umask 077 && printf '%s\n' "$SSH_KEY" > "$SSH_KEY_FILE" && printf '%s\n' "$SSH_KNOWN_HOSTS" > "$SSH_KNOWN_HOSTS_FILE")
+          scripts/deploy/push.sh "$RUNNER_TEMP/release/weatherhub-release.tgz" "$GITHUB_SHA"

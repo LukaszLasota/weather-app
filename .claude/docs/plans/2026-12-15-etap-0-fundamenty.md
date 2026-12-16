@@ -54,7 +54,7 @@
 - [x] **A1. Dostęp SSH do istniejącego konta cyber_Folks** (pakiet RUN!, wspólny ze stroną WordPress; bez zakupu; po A5: wp_UP_v2_0, dwie strony WordPress). W DirectAdmin dodajesz klucz publiczny `~/.ssh/id_ed25519.pub` z tego komputera i podajesz host, login i port SSH (to nie hasła, ale do repo nie trafiają). Hasła nie podajesz.
 - [ ] **A2. Pytania do supportu:** tylko to, czego nie sprawdzimy na serwerze (wiadomość w załączniku na końcu). Odpowiedzi wpisujemy do `open-questions.md`.
 - [x] **A3. Adres:** subdomena domeny Łukasza (np. `weatherhub.<domena>`), od razu docelowa. Certyfikat SSL: Let's Encrypt przez auto_Keeper, jeśli konto go ma (sprawdzamy w A5). Jeśli nie ma: decyzja Łukasza przed zadaniem 9 (dodatek ok. 122 zł brutto rocznie albo inny certyfikat), bo bez HTTPS nie ma wydania: wymagają go logowanie OAuth i ciasteczka `Secure`. Wynik: `weatherhub.<konto>.vot.pl`, auto_Keeper aktywny, certyfikat wydany 2026-12-16.
-- [ ] **A4. GitHub:** sekrety deployu (`SSH_HOST`, `SSH_PORT`, `SSH_USER`, `SSH_KEY` (osobny klucz deployu wygenerowany tylko dla CI, nie Twój osobisty z A1), `SSH_KNOWN_HOSTS`, `DEPLOY_PATH_WEB`, `DEPLOY_PATH_API`, `DEPLOY_BASE_URL` (adres dla `smoke.sh`)) i ochrona gałęzi `main` (wymagany zielony CI). Wpisujesz Ty, w ustawieniach repo.
+- [x] **A4. GitHub:** sekrety deployu w środowisku `production` (tylko `main`): `SSH_HOST`, `SSH_PORT`, `SSH_USER`, `SSH_KEY` (osobny klucz deployu wygenerowany tylko dla CI, nie Twój osobisty z A1), `SSH_KNOWN_HOSTS`, `DEPLOY_BASE_URL` (adres dla `smoke.sh`); ochrona gałęzi `main` (wymagany zielony CI). Po Q13 ustawia Claude przez `gh`, za Twoją zgodą; ścieżki na serwerze zna `shared/deploy.conf`, więc `DEPLOY_PATH_*` odpadły. Wynik (2026-12-16): środowisko `production` z regułą „tylko `main`”, 6 sekretów, klucz CI tylko z wymuszoną komendą (`status` działa, `true`, `id` i przekierowanie portów odrzucone), lokalna kopia klucza prywatnego usunięta; ochrona `main` z wymaganymi `lint`, `unit`, `build`, `audit`.
 
 - [x] **A5. Próba na serwerze (Claude przez SSH, zaraz po A1, przed zadaniem 7).** W osobnym katalogu, bez zmian w plikach i bazie WordPressa, bez zatrzymywania i restartu czegokolwiek poza własnym procesem próby, bez commita. Najpierw fakty: pakiet i limity, wersje Node w panelu (albo własny Node 24 w katalogu domowym, jak w dokumentacji cyber_Folks), silnik i wersja bazy, limit baz, certyfikat dla subdomeny, zużycie pamięci próbnego procesu Node. Potem ręcznie wgrany „hello world” w Node; sprawdzamy, co może wywrócić warianty deployu:
   - NestJS 12 jest paczką ESM (`"type": "module"`). Czy „Aplikacje Node.js” uruchamiają plik startowy ESM? Jeśli ładują go przez `require()`, potrzebny plik `app.cjs` z `import('./dist/main.js')`.
@@ -267,27 +267,39 @@ Wartości: `name: weatherhub`, `type: generic`, `webserver_type: generic`, `node
 
 ### Zadanie 9: Pierwszy deploy na cyber_Folks
 
-**Gałąź:** `chore/deploy`. **Czeka na:** A1–A5 i zadanie 8.
+**Gałąź:** `chore/deploy`. **Czeka na:** A1, A3, A5 i zadanie 8; A2 nie blokuje (Q8 niżej).
 
-Wariant uruchamiania API wybieramy po próbie (A5) i odpowiedzi supportu (A2), a przed startem zadania koncepcję sprawdzamy skillem `grilling`. W obu proces Node ma limit pamięci, bo konto dzieli 2 GB RAM z dwiema stronami WordPress; sposób i wartość rozstrzygamy w tym zadaniu (pomiary w `open-questions.md`, sekcja A5). Z próby i review do tego zadania: własna reguła przekierowania HTTP → HTTPS i nagłówek HSTS, reguła proxy `^api(/.*)?$` z celem `/api$1`, baza w utf8mb4 i `charset` w puli połączeń (szczegóły w `open-questions.md`, sekcja A5; proces próby usunięty 2026-12-16):
-- **A (preferowany): „Aplikacje Node.js” w DirectAdmin** (Passenger), Node 24 z selektora, aplikacja podpięta pod ścieżkę `/api` domeny, plik startowy `app.cjs` z `import('./dist/main.js')` (ESM z `await` na najwyższym poziomie), restart przez `tmp/restart.txt`. Bez proxy w `.htaccess`.
-- **B: `nohup` + watchdog z crona** co 5 min (`scripts/ensure-api.sh`: `curl -sS http://127.0.0.1:$PORT/api/health`; 503 przy niedostępnej bazie znaczy, że API żyje, więc ponowny start tylko wtedy, gdy procesu z pliku PID nie ma albo nic nie odpowiada; sprawdza też, czy port trzyma proces z pliku PID, bo loopback jest wspólny dla kont), proxy `/api` w `.htaccess` do `127.0.0.1:$PORT`.
+**Ustalenia (`grilling`, 2026-12-16).** Przed zadaniem: badanie `lsnode.js` (LiteSpeed uruchamia aplikacje z panelu przez `require()`, wyłącza je po bezczynności, nadpisuje `.htaccess` w katalogu strony) i fakty z serwera (brak `rrsync` i dostępu do `/proc/net/tcp`; są `tar`, `flock`, `rsync`, `curl`, bash 4.4; baza na `127.0.0.1:3306`).
+- Q1: klucz CI z wymuszoną komendą (`restrict,command=…remote.sh`): wysyła tylko paczkę `tar` i wywołuje `deploy`, `rollback`, `status`, `version`. Bez powłoki, ale wgrane wydanie działa jako użytkownik konta, więc ryzyko jak w G15. Sekrety tylko w jobie, który nie uruchamia kodu zależności, i tylko w środowisku GitHub `production` (gałąź `main`).
+- Q2–Q3: HSTS `max-age=86400` do wydania po etapie 3, potem rok; bez `includeSubDomains` i `preload`. Do tego `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`; CSP w etapie 3.
+- Q4: baza `utf8mb4` / `utf8mb4_general_ci` jak w DDEV i CI (sprawdzone); test integracyjny sprawdza zestaw znaków. Bazę i użytkownika zakłada Łukasz w panelu, kodowanie ustawia Claude przez SSH.
+- Q5: flagi `--max-old-space-size=128 --max-semi-space-size=2` obowiązkowe; pomiar pod obciążeniem w etapie 1.
+- Q6: wariant B (`nohup` + watchdog); A (panel, `lsnode`) tylko gdy support zabroni stałego procesu.
+- Q7: deploy po zielonym CI na `main`, gdy zmieniły się `apps/`, `packages/`, pliki budowania albo deployu, oraz przyciskiem „Run workflow”.
+- Q8: start bez czekania na odpowiedź supportu (A2).
+- Q9: wydania w `~/weatherhub/releases/<czas>-<commit>/`, symlink `current`, 3 ostatnie, wycofanie o jedno wydanie.
+- Q10: port tylko w `shared/.env`; `remote.sh` wstawia go w `.htaccess` w miejsce `__API_PORT__`.
+- Q11: log `~/weatherhub/logs/api.log`, rotacja przy 5 MB, 2 kopie.
+- Q12: watchdog z crona co minutę, z `flock`; istniejące wpisy crona nietknięte.
+- Q13: klucz deployu, sekrety, środowisko `production` i ochronę `main` ustawia Claude (`gh`), za zgodą.
+- Baza (2026-12-16): założona w panelu; jej użytkownik ma dostęp tylko z `localhost`, więc API łączy się przez socket (`?socketPath=/var/lib/mysql/mysql.sock` w `DATABASE_URL`), nie przez 127.0.0.1. Kodowanie bazy ustawione na `utf8mb4_general_ci`.
+- Po review Fable (2026-12-16): proces API rozpoznawany po linii poleceń (`--env-file=…/shared/.env dist/main.js`), start liczy się dopiero po linii „Listening on 127.0.0.1:PORT (pid N)” z `main.ts` (port wspólny z innymi kontami), restart przy RSS > 256 MB, rsync z `-c --delay-updates --delete-after` i z pominięciem `/.well-known/` (odnawianie certyfikatu).
+- Q14: nowe API nie wstaje → `remote.sh` przywraca poprzednie; `smoke.sh` nie przechodzi → CI wywołuje `rollback` i job jest czerwony.
+- Q15: kolejność: API (restart i health), potem front.
+- Q16: stare pliki JS frontu usuwa `rsync --delete`; Nuxt sam przeładowuje stronę przy błędzie ładowania fragmentu.
+- Q17: hasło bazy z `~/private/connection-details.txt` (`weatherhub/db`); Claude zapisuje `shared/.env` (600) przez SSH, bez pokazywania hasła.
 
 **Pliki:**
-- Nowe: `apps/web/public/.htaccess` (fallback na `/200.html` dla nieistniejących plików i katalogów, z wyjątkiem `^/api(/|$)`; reguła przekierowania na HTTPS i nagłówek HSTS; w wariancie B także reguła proxy), `scripts/deploy.sh` (rsync przez SSH: `apps/web/.output/public/` → `$DEPLOY_PATH_WEB`, wynik `pnpm --filter @weatherhub/api deploy --prod` → `$DEPLOY_PATH_API`, potem restart; `rsync --delete` z wykluczeniami `.env`, `tmp/`, `.weatherhub-deploy`, w wariancie A także `.htaccess` w katalogu API (zapisuje go selektor, ma ścieżki konta), a jeśli A5 tak wykaże, także `node_modules`; przed każdym rsync skrypt sprawdza przez SSH `test -f <katalog docelowy>/.weatherhub-deploy` i przerywa, gdy pliku-znacznika nie ma, żeby źle ustawiona ścieżka nie skasowała plików WordPressa), `scripts/smoke.sh <base-url>`, `.github/workflows/deploy.yml` (po zielonym CI na `main`, sekrety z A4; klucz hosta z `SSH_KNOWN_HOSTS`, bez wyłączania weryfikacji hosta), `.env.example` (nazwy zmiennych bez wartości), sekcja „Wdrożenie” w `README.md`
-- Wariant B: `scripts/ensure-api.sh`
+- Nowe: `scripts/deploy/htaccess` (szablon: przekierowanie na HTTPS, proxy `^api(/.*)?$` → `/api$1`, fallback na `/200.html` poza `/_nuxt/`, nagłówki, `no-cache` dla HTML), `scripts/deploy/htaccess-assets` (`_nuxt/.htaccess`: rok cache dla plików z hashem), `scripts/deploy/pack.sh`, `scripts/deploy/push.sh` (porównuje sumy skryptów na serwerze z repo, pomija commit starszy od wdrożonego, deploy, smoke, rollback), `scripts/deploy/smoke.sh`, `scripts/deploy/install-server.sh` (instalacja skryptów serwera własnym kluczem; CI tego nie może), `scripts/deploy/server/remote.sh`, `scripts/deploy/server/ensure-api.sh`, `scripts/deploy/server.test.mjs` (prawdziwe skrypty w katalogu tymczasowym), `apps/api/.env.example`, sekcja „Deployment” w `README.md`
+- Modyfikacja: `.github/workflows/ci.yml` (joby `package`, `deploy`; `workflow_dispatch`; co się zmieniło, sprawdza `push.sh`), `apps/api/package.json` (`files: ["dist"]` dla `pnpm deploy`), `apps/api/src/db/database.module.ts` (`charset`), `apps/api/src/db/db-health.int-spec.ts` (test kodowania)
 
-`scripts/smoke.sh` sprawdza i kończy się kodem ≠ 0 przy błędzie:
-- `GET /` → 200 i w treści „WeatherHub”
-- `GET /miejsce/nie-istnieje` → 200 i ta sama powłoka aplikacji (fallback `200.html`)
-- `GET /api/health` → 200 i JSON z `"status":"ok"`
-- `GET http://…/` → 301 na `https://`, a odpowiedzi HTTPS mają nagłówek `Strict-Transport-Security`
+`scripts/deploy/smoke.sh` sprawdza i kończy się kodem ≠ 0 przy błędzie: `GET /` (200, „WeatherHub”, HSTS, `nosniff`, `Cache-Control: no-cache`), głęboki link (200, powłoka aplikacji), `GET /api/health` (200, `"status":"ok"`, HSTS), samo `/api` (JSON z API, nie powłoka), `http://` → 301 na `https://`.
 
-- [ ] **Krok 1:** na serwerze (raz, ręcznie przez SSH): osobna baza w utf8mb4 (sprawdzenie po wybraniu tej bazy: `SELECT @@character_set_database, @@collation_database`, ta sama collation co w DDEV) i osobny użytkownik bazy w panelu (nie te z WordPressa), plik `.env` z `DATABASE_URL` poza katalogiem publicznym, klucz publiczny deployu w `~/.ssh/authorized_keys`, puste pliki-znaczniki `.weatherhub-deploy` w `$DEPLOY_PATH_WEB` i `$DEPLOY_PATH_API`. Hasła do panelu i SSH tylko lokalnie, na komputerze Łukasza, w `~/private/connection-details.txt`; na serwerze nie zakładamy pliku z hasłami, jedynym sekretem jest hasło bazy WeatherHub w `.env`.
-- [ ] **Krok 2:** pierwszy deploy ręcznie: `scripts/deploy.sh`, potem `scripts/smoke.sh https://<adres z A3>` → wszystkie sprawdzenia OK.
-- [ ] **Krok 3:** test uśpienia: po 30 min bez ruchu `scripts/smoke.sh` znowu OK (Review Focus 4).
-- [ ] **Krok 4:** `deploy.yml`, merge do `main` uruchamia deploy i `smoke.sh` w CI. CI ma osobny klucz deployu; czy da się go dodatkowo ograniczyć w `authorized_keys` (np. `rrsync`), rozstrzygamy w tym zadaniu po A5.
-- [ ] **Krok 5:** commit `chore: add deployment to cyber_Folks`, PR. Wyniki próby (A5), odpowiedzi supportu i wybrany wariant dopisane do `master-plan.md`.
+- [x] **Krok 1:** kod i testy (`server.test.mjs`: deploy, nieudane wydanie, pierwsze nieudane wydanie, wycofanie, przycinanie wydań, znacznik, złe dane wejściowe, wymuszona komenda, zgodność sum, watchdog: restart po śmierci, po 3 brakach odpowiedzi, cudzy proces na porcie, rotacja logu, blokady nietrzymane przez API).
+- [x] **Krok 2:** review Fable, potem serwer przez SSH: `install-server.sh`, `shared/deploy.conf`, znacznik w katalogu subdomeny, linia crona (kopia crontaba przed zmianą), klucz deployu w `authorized_keys`; baza od Łukasza, kodowanie bazy i `shared/.env`. Wynik: 6 rund Fable (ostatnia bez uwag); crontab miał tylko `MAILTO` i `PATH`, dopisana jedna linia; zabity proces API wrócił z crona w 16 s. Wrapper CageFS dla `crontab` nie działa przy ustawionym `SSH_ORIGINAL_COMMAND`, więc `remote.sh` usuwa tę zmienną po odczycie.
+- [x] **Krok 3:** pierwszy deploy ręcznie (`pack.sh`, `push.sh`), `smoke.sh` OK; sprawdzenie, czy nagłówki z `.htaccess` trafiają do odpowiedzi API (jeśli nie, ustawia je API). Wynik: `smoke.sh` OK; LiteSpeed dodaje nagłówki z `.htaccess` także do odpowiedzi API, więc API ich nie ustawia; `/api/health` 200 z `db: up` (socket); RSS API 98 MB.
+- [ ] **Krok 4:** środowisko `production` z sekretami, ochrona `main`; PR, CI, DeepSeek, merge; deploy z CI i `smoke.sh` zielone.
+- [ ] **Krok 5:** test uśpienia: po 30 min bez ruchu `smoke.sh` OK (Review Focus 4). Wybrany wariant dopisany do `master-plan.md`.
 
 **Etap 0 skończony, gdy:** CI na `main` jest zielony, a `scripts/smoke.sh` przechodzi na cyber_Folks.
 

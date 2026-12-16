@@ -16,6 +16,22 @@ describe('loadConfig', () => {
     expect(loadConfig({ DATABASE_URL: url }).databaseUrl).toBe(url)
   })
 
+  it('accepts a socket path for a user that may connect from localhost only', () => {
+    const url = 'mysql://user:pw@localhost/weather?socketPath=/var/lib/mysql/mysql.sock'
+    expect(loadConfig({ DATABASE_URL: url }).databaseUrl).toBe(url)
+  })
+
+  it.each([
+    ['a misspelt socket option', '?socketpath=/var/lib/mysql/mysql.sock'],
+    ['a relative socket path', '?socketPath=mysql.sock'],
+    ['another connection option', '?multipleStatements=true'],
+    ['a second option', '?socketPath=/var/lib/mysql/mysql.sock&debug=true']
+  ])('rejects DATABASE_URL with %s, without echoing it', (_case, query) => {
+    const url = `mysql://user:SECRETpw@localhost/weather${query}`
+    expect(() => loadConfig({ DATABASE_URL: url })).toThrow(/DATABASE_URL/)
+    expect(() => loadConfig({ DATABASE_URL: url })).not.toThrow(/SECRET/)
+  })
+
   it.each([
     ['a raw # in the password', 'mysql://user:Zp4#SECRETpw@db:3306/weather'],
     ['a stray % in the password', 'mysql://user:SECRET%zz@db:3306/weather'],

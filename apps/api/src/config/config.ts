@@ -44,6 +44,13 @@ function assertMysqlUrl(value: string): void {
   const complete =
     url.protocol === 'mysql:' && url.username && url.hostname && url.pathname.length > 1
   if (!complete || url.hash) throw invalid
+  // mysql2 turns every query parameter into a connection option. Only the
+  // socket is needed (a database user allowed from localhost only); a typo
+  // would silently fall back to TCP and fail as a wrong password.
+  for (const [key, option] of url.searchParams) {
+    if (key !== 'socketPath' || !option.startsWith('/'))
+      throw new Error('DATABASE_URL may only carry ?socketPath=/absolute/path')
+  }
 }
 
 function parsePort(value: string | undefined): number {

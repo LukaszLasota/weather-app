@@ -1,0 +1,141 @@
+// Tests for smoke.sh against a fake curl that serves canned responses.
+import { test, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const here = import.meta.dirname
+const dirs = []
+after(() => {
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
+})
+
+const page = '<title>WeatherHub</title><script type="module" src="/_nuxt/App.js"></script>'
+const secure = 'strict-transport-security: max-age=86400\r\nx-content-type-options: nosniff\r\n'
+
+/** Responses of a healthy site, by path; `changes` replaces some of them. */
+function site(changes = {}) {
+  return {
+    '/': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\n${page}`,
+    '/_nuxt/App.js': `HTTP/2 200\r\ncache-control: public, max-age=31536000, immutable\r\n\r\n`,
+    '/_nuxt/smoke-missing.js': `HTTP/2 404\r\n${secure}\r\nNot Found`,
+    '/miejsce/nie-istnieje': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\n${page}`,
+    '/api/health': `HTTP/2 200\r\n${secure}content-type: application/json\r\n\r\n{"status":"ok"}`,
+    '/api': `HTTP/2 404\r\n${secure}content-type: application/json; charset=utf-8\r\n\r\n{}`,
+    redirect: '301 https://x.test/',
+    ...changes
+  }
+}
+
+/**
+ * Runs smoke.sh with a fake curl. A response given as an array is served one
+ * element per request, the last one from then on.
+ */
+function smoke(responses) {
+  const dir = mkdtempSync(join(tmpdir(), 'weatherhub-smoke-'))
+  dirs.push(dir)
+  mkdirSync(join(dir, 'bin'))
+  for (const [path, response] of Object.entries(responses)) {
+    const list = Array.isArray(response) ? response : [response]
+    const key = path.replaceAll('/', '_')
+    writeFileSync(join(dir, `${key}.last`), String(list.length - 1))
+    list.forEach((body, i) => writeFileSync(join(dir, `${key}.${i}`), body))
+  }
+  writeFileSync(
+    join(dir, 'bin', 'curl'),
+    `#!/usr/bin/env bash
+dir=${dir}
+url=\${@: -1}
+if [[ " $* " == *" -w "* ]]; then key=redirect; else key=/\${url#https://x.test/}; fi
+key=\${key//\\//_}
+n=$(cat "$dir/$key.count" 2> /dev/null || echo 0)
+echo $((n + 1)) > "$dir/$key.count"
+last=$(cat "$dir/$key.last")
+cat "$dir/$key.$((n < last ? n : last))"
+`,
+    { mode: 0o755 }
+  )
+  const result = spawnSync('bash', [join(here, 'smoke.sh'), 'https://x.test'], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
+      SMOKE_ATTEMPTS: '2',
+      SMOKE_RETRY_DELAY: '0'
+    }
+  })
+  return { code: result.status, out: result.stdout, err: result.stderr }
+}
+
+test('passes a healthy site', () => {
+  const result = smoke(site())
+  assert.equal(result.code, 0, result.err)
+  assert.match(result.out, /OK/)
+})
+
+test('retries a check that fails once', () => {
+  const result = smoke(site({ '/api/health': ['HTTP/2 502\r\n\r\nbad', site()['/api/health']] }))
+  assert.equal(result.code, 0, result.err)
+})
+
+for (const [name, changes, reason] of [
+  [
+    'a page without HSTS',
+    { '/': `HTTP/2 200\r\ncache-control: no-cache\r\n\r\n${page}` },
+    /check_home/
+  ],
+  [
+    'a page without a build script',
+    { '/': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\nx WeatherHub` },
+    /no \/_nuxt\/ script/
+  ],
+  ['an asset without a long cache', { '/_nuxt/App.js': 'HTTP/2 200\r\n\r\n' }, /check_assets/],
+  [
+    'a missing asset served as the app',
+    { '/_nuxt/smoke-missing.js': `HTTP/2 200\r\n\r\n${page}` },
+    /check_assets/
+  ],
+  [
+    'a cached missing asset',
+    {
+      '/_nuxt/smoke-missing.js': 'HTTP/2 404\r\ncache-control: max-age=31536000, immutable\r\n\r\n'
+    },
+    /cached as immutable/
+  ],
+  [
+    'a deep link without the app shell',
+    { '/miejsce/nie-istnieje': 'HTTP/2 404\r\n\r\n' },
+    /check_deep_link/
+  ],
+  [
+    'a cached deep link',
+    { '/miejsce/nie-istnieje': `HTTP/2 200\r\n${secure}\r\n${page}` },
+    /check_deep_link.*no-cache/
+  ],
+  [
+    'an API response without nosniff',
+    {
+      '/api/health': 'HTTP/2 200\r\nstrict-transport-security: max-age=86400\r\n\r\n{"status":"ok"}'
+    },
+    /check_health.*nosniff/
+  ],
+  [
+    'an API that is down',
+    { '/api/health': 'HTTP/2 503\r\n\r\n{"status":"degraded"}' },
+    /check_health/
+  ],
+  [
+    'a bare /api that gets the app shell',
+    { '/api': `HTTP/2 200\r\ncontent-type: text/html\r\n\r\n${page}` },
+    /check_bare_api/
+  ],
+  ['no HTTPS redirect', { redirect: '200 ' }, /check_https_redirect/]
+]) {
+  test(`fails on ${name}`, () => {
+    const result = smoke(site(changes))
+    assert.notEqual(result.code, 0)
+    assert.match(result.err, reason)
+  })
+}

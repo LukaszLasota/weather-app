@@ -1,0 +1,9 @@
+# Copied to _nuxt/.htaccess by pack.sh. Build assets have content hashes in
+# their names, so they never change under the same URL.
+<IfModule mod_headers.c>
+  Header set Cache-Control "public, max-age=31536000, immutable"
+  # builds/latest.json names the newest build and keeps its name: no cache.
+  <FilesMatch "^latest\.json$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
