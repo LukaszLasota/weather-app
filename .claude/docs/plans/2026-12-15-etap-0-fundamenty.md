@@ -51,16 +51,16 @@
 
 ## Zadania dla Łukasza i próba na serwerze (A1 i A5 blokują zadania 7–9, A3 i A4 także zadanie 9)
 
-- [ ] **A1. Dostęp SSH do istniejącego konta cyber_Folks** (pakiet RUN!, wspólny ze stroną WordPress; bez zakupu). W DirectAdmin dodajesz klucz publiczny `~/.ssh/id_ed25519.pub` z tego komputera i podajesz host, login i port SSH (to nie są sekrety). Hasła nie podajesz.
+- [x] **A1. Dostęp SSH do istniejącego konta cyber_Folks** (pakiet RUN!, wspólny ze stroną WordPress; bez zakupu; po A5: wp_UP_v2_0, dwie strony WordPress). W DirectAdmin dodajesz klucz publiczny `~/.ssh/id_ed25519.pub` z tego komputera i podajesz host, login i port SSH (to nie są sekrety). Hasła nie podajesz.
 - [ ] **A2. Pytania do supportu:** tylko to, czego nie sprawdzimy na serwerze (wiadomość w załączniku na końcu). Odpowiedzi wpisujemy do `open-questions.md`.
-- [ ] **A3. Adres:** subdomena domeny Łukasza (np. `weatherhub.<domena>`), od razu docelowa. Certyfikat SSL: Let's Encrypt przez auto_Keeper, jeśli konto go ma (sprawdzamy w A5). Jeśli nie ma: decyzja Łukasza przed zadaniem 9 (dodatek ok. 122 zł brutto rocznie albo inny certyfikat), bo bez HTTPS nie ma wydania: wymagają go logowanie OAuth i ciasteczka `Secure`.
+- [x] **A3. Adres:** subdomena domeny Łukasza (np. `weatherhub.<domena>`), od razu docelowa. Certyfikat SSL: Let's Encrypt przez auto_Keeper, jeśli konto go ma (sprawdzamy w A5). Jeśli nie ma: decyzja Łukasza przed zadaniem 9 (dodatek ok. 122 zł brutto rocznie albo inny certyfikat), bo bez HTTPS nie ma wydania: wymagają go logowanie OAuth i ciasteczka `Secure`. Wynik: `weatherhub.<konto>.vot.pl`, auto_Keeper aktywny, certyfikat wydany 2026-12-16.
 - [ ] **A4. GitHub:** sekrety deployu (`SSH_HOST`, `SSH_PORT`, `SSH_USER`, `SSH_KEY` (osobny klucz deployu wygenerowany tylko dla CI, nie Twój osobisty z A1), `SSH_KNOWN_HOSTS`, `DEPLOY_PATH_WEB`, `DEPLOY_PATH_API`) i ochrona gałęzi `main` (wymagany zielony CI). Wpisujesz Ty, w ustawieniach repo.
 
-- [ ] **A5. Próba na serwerze (Claude przez SSH, zaraz po A1, przed zadaniem 7).** W osobnym katalogu, bez zmian w plikach i bazie WordPressa, bez zatrzymywania i restartu czegokolwiek poza własnym procesem próby, bez commita. Najpierw fakty: pakiet i limity, wersje Node w panelu (albo własny Node 24 w katalogu domowym, jak w dokumentacji cyber_Folks), silnik i wersja bazy, limit baz, certyfikat dla subdomeny, zużycie pamięci próbnego procesu Node. Potem ręcznie wgrany „hello world” w Node; sprawdzamy, co może wywrócić warianty deployu:
+- [x] **A5. Próba na serwerze (Claude przez SSH, zaraz po A1, przed zadaniem 7).** W osobnym katalogu, bez zmian w plikach i bazie WordPressa, bez zatrzymywania i restartu czegokolwiek poza własnym procesem próby, bez commita. Najpierw fakty: pakiet i limity, wersje Node w panelu (albo własny Node 24 w katalogu domowym, jak w dokumentacji cyber_Folks), silnik i wersja bazy, limit baz, certyfikat dla subdomeny, zużycie pamięci próbnego procesu Node. Potem ręcznie wgrany „hello world” w Node; sprawdzamy, co może wywrócić warianty deployu:
   - NestJS 12 jest paczką ESM (`"type": "module"`). Czy „Aplikacje Node.js” uruchamiają plik startowy ESM? Jeśli ładują go przez `require()`, potrzebny plik `app.cjs` z `import('./dist/main.js')`.
   - Czy panel wymaga, żeby `node_modules` było symlinkiem do środowiska wirtualnego (CloudLinux)? Jeśli tak, zależności instalujemy na serwerze, a rsync nie wysyła `node_modules`.
   - Czy aplikację da się podpiąć pod ścieżkę `/api`, czy SSE przechodzi i czy proces żyje po 30 min i po kilku godzinach bez ruchu.
-  Wyniki wpisujemy do `open-questions.md`; od nich zależy wariant w zadaniu 9.
+  Wyniki wpisujemy do `open-questions.md`; od nich zależy wariant w zadaniu 9. Wynik (2026-12-16): sekcja „Próba na serwerze” w `open-questions.md`; `nohup` z Node 24, proxy `/api` i SSE działają, wariant A (panel) niesprawdzony.
 - [x] **A6. Klucz DeepSeek (przed zadaniem 3):** w ustawieniach repo (Settings → Secrets and variables → Actions) sekret `DEEPSEEK_API_KEY`. Wpisujesz Ty; klucza nie wklejamy do czatu ani do plików. Opcjonalnie zmienna `DEEPSEEK_MODEL` (domyślnie `deepseek-flash`).
 
 Zadania 1–6 nie czekają na hosting. Zadania 7–9 czekają na A1 i A5 (silnik i wersja bazy, sposób uruchamiania Node).
@@ -263,13 +263,13 @@ Wartości: `name: weatherhub`, `type: generic`, `webserver_type: generic`, `node
 - [x] **Krok 4:** `pnpm --filter @weatherhub/api test` → FAIL.
 - [x] **Krok 5:** implementacja według interfejsów.
 - [x] **Krok 6:** `pnpm test` zielone bez bazy; `ddev exec pnpm test:int` zielone; `https://weatherhub.ddev.site` pokazuje „API działa”, a po `ddev stop` samej bazy (lub złym `DATABASE_URL`) „API niedostępne”. Wynik: `/api/health` przez proxy Nuxta 200 `ok`; po zatrzymaniu kontenera bazy 503 `degraded` (0,2 s), po jej starcie znowu 200. Platforma HTTP: Express.
-- [ ] **Krok 7:** `pnpm lint && pnpm type-check && pnpm test && pnpm build`, CI na PR zielony (z usługą bazy). Commit `feat(api): add NestJS skeleton with database health check`, PR.
+- [x] **Krok 7:** `pnpm lint && pnpm type-check && pnpm test && pnpm build`, CI na PR zielony (z usługą bazy). Commit `feat(api): add NestJS skeleton with database health check`, PR. Wynik: PR #13 zmergowany; przed pushem 3 rundy review Fable (m.in. hasło z `DATABASE_URL` w logach, zamykanie przy zawieszonej bazie, testy na prawdziwym `AppModule`); CI uruchamia też `test:int` z MariaDB i start API z `dist`.
 
 ### Zadanie 9: Pierwszy deploy na cyber_Folks
 
 **Gałąź:** `chore/deploy`. **Czeka na:** A1–A5 i zadanie 8.
 
-Wariant uruchamiania API wybieramy po próbie (A5) i odpowiedzi supportu (A2). W obu proces Node ma limit pamięci, bo konto dzieli 1 GB RAM ze stroną WordPress; sposób i wartość rozstrzygamy w tym zadaniu po pomiarze w A5:
+Wariant uruchamiania API wybieramy po próbie (A5) i odpowiedzi supportu (A2), a przed startem zadania koncepcję sprawdzamy skillem `grilling`. W obu proces Node ma limit pamięci, bo konto dzieli 2 GB RAM z dwiema stronami WordPress; sposób i wartość rozstrzygamy w tym zadaniu (pomiary w `open-questions.md`, sekcja A5). Z próby i review do tego zadania: nagłówek HSTS i sprawdzenie przekierowania HTTP → HTTPS (serwer już je robi), reguła proxy `^api(/.*)?$`, usunięcie procesu próby:
 - **A (preferowany): „Aplikacje Node.js” w DirectAdmin** (Passenger), aplikacja podpięta pod ścieżkę `/api` domeny, plik startowy `dist/main.js`, restart przez `tmp/restart.txt`. Bez proxy w `.htaccess`.
 - **B: `nohup` + watchdog z crona** co 5 min (`scripts/ensure-api.sh`: `curl -fsS http://127.0.0.1:$PORT/api/health` albo ponowny start), proxy `/api` w `.htaccess` do `127.0.0.1:$PORT`.
 
@@ -296,8 +296,8 @@ Wariant uruchamiania API wybieramy po próbie (A5) i odpowiedzi supportu (A2). W
 
 Resztę sprawdzamy sami na serwerze (A5). W wiadomości tylko to, czego próba nie rozstrzygnie:
 
-> Dzień dobry, na koncie [LOGIN] (pakiet RUN!) chcę uruchomić API w Node.js jako stale działający proces startowany przez SSH (`nohup`, nasłuch na porcie lokalnym, proxy `RewriteRule … [P,L]` w `.htaccess`), tak jak w Państwa artykule o aplikacjach Node.js. Proszę o informacje:
-> 1. Czy taki proces jest zgodny z regulaminem i nie będzie automatycznie zatrzymywany (np. po czasie bez ruchu)? Z jakiego zakresu portów mam korzystać? W artykule są dwa: 35100–35599 i 54xxx.
+> Dzień dobry, na koncie [LOGIN] (pakiet wp_UP_v2_0) chcę uruchomić API w Node.js 24 jako stale działający proces startowany przez SSH (`nohup`, nasłuch na porcie lokalnym, proxy `RewriteRule … [P,L]` w `.htaccess`), tak jak w Państwa artykule o aplikacjach Node.js. Proszę o informacje:
+> 1. Czy taki proces jest zgodny z regulaminem i nie będzie automatycznie zatrzymywany (np. po czasie bez ruchu)? Asystent w panelu wskazał porty 35100–35599: czy to właściwy zakres?
 > 2. Co dzieje się z procesem po restarcie lub migracji serwera? Czy wystarczy, że zadanie cron co kilka minut sprawdzi go i w razie potrzeby uruchomi ponownie?
 >
 > Dziękuję.

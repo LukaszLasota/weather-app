@@ -1,6 +1,6 @@
 # WeatherHub (Weather App 2.0): główny plan
 
-Stan na 2026-12-15. Ten plik zastępuje wcześniejszy `refactor-plan.md` (refaktor obecnej aplikacji Vue + Firebase).
+Stan na 2026-12-16. Ten plik zastępuje wcześniejszy `refactor-plan.md` (refaktor obecnej aplikacji Vue + Firebase).
 Decyzje z uzasadnieniem: [open-questions.md](open-questions.md). Opis obecnego kodu (v1): [project-overview.md](project-overview.md).
 
 ## Cel
@@ -19,13 +19,13 @@ wyłącznie z darmowych API, które nie wymagają klucza ani rejestracji.
 | Zasięg | cały świat; dla miejsc w Polsce dodatki: ostrzeżenia IMGW, stany rzek, jakość powietrza ze stacji GIOŚ |
 | Architektura | Nuxt 4 + osobne API w Node, monorepo ze wspólnymi typami |
 | Framework API | NestJS z Express (decyzja 2026-12-16: domyślna platforma, najwięcej przykładów, pasuje do logowania w etapie 5) |
-| Baza danych | MySQL/MariaDB (hosting współdzielony cyber_Folks nie ma PostgreSQL). Lokalnie w DDEV ten sam silnik i wersja co na produkcji (sprawdzimy przez SSH w etapie 0, A5). ORM Drizzle (sterownik `mysql2`) |
+| Baza danych | MariaDB 10.6 (hosting współdzielony cyber_Folks nie ma PostgreSQL; na serwerze 10.6.28, sprawdzone w A5). Serwer domyślnie ma utf8mb3, więc baza i połączenie jawnie w utf8mb4. Lokalnie w DDEV i w CI ta sama wersja. ORM Drizzle (sterownik `mysql2`) |
 | Biblioteki | pnpm workspaces, Pinia, `@nuxtjs/i18n`, MapLibre GL, ECharts, Tailwind 4 (przez `@tailwindcss/vite`), Reka UI, Drizzle |
 | Wersje | Nuxt 4 (stabilny; Nuxt 5 dopiero po wydaniu stabilnym), TypeScript 6.0.x w całym monorepo (vue-tsc i NestJS nie obsługują jeszcze TS 7), Node 24 (build Nuxta wymaga ≥ 24.15) |
 | Repozytorium | obecne `weather-app`; stan v1 jako tag `v1`; każda zmiana na nowej gałęzi z `main`, merge przez pull request |
-| Hosting | produkcja: istniejące konto Łukasza na hostingu współdzielonym cyber_Folks, bez zakupu (pakiet RUN!: 1,5 rdzenia, 1 GB RAM, SSH; do potwierdzenia przez SSH; serwer WWW LiteSpeed, panel DirectAdmin). Konto dzieli zasoby ze stroną WordPress: osobna baza i osobny użytkownik bazy dla WeatherHub, limit pamięci Node ok. 256 MB, API nie czyta plików wskazanych w zapytaniach; jeśli WordPress zacznie zwalniać albo któraś ze stron zostanie przejęta, API przenosimy na VPS (G11, G15). Lokalnie: DDEV w WSL |
-| Adres | subdomena domeny Łukasza (np. `weatherhub.<domena>`) od etapu 0; bez nowej domeny (G14) |
-| Wdrożenie | Nuxt budowany statycznie (`nuxt generate`, dynamiczne strony przez `200.html` i regułę w `.htaccess`). Na produkcji jeden proces Node: API NestJS (moduł „Aplikacje Node.js” w DirectAdmin albo `nohup` z watchdogiem w cronie, oba opisane w dokumentacji cyber_Folks; wybór po próbie na serwerze, A5). API nie zakłada, że działa bez przerwy: zadania cykliczne i kolejka (tabela zadań w bazie) uruchamiane systemowym cronem (zadanie maks. 60 min). Proxy `/api` w `.htaccess`. SSR można włączyć później (np. na VPS) zmianą konfiguracji |
+| Hosting | produkcja: istniejące konto Łukasza na hostingu współdzielonym cyber_Folks, bez zakupu (pakiet wp_UP_v2_0: 2 rdzenie, 2 GB RAM, 100 procesów, SSH, Node 24; sprawdzone w A5; CloudLinux, serwer WWW LiteSpeed, panel DirectAdmin). Konto dzieli zasoby z dwiema stronami WordPress: osobna baza i osobny użytkownik bazy dla WeatherHub, limit pamięci Node ok. 256 MB, API nie czyta plików wskazanych w zapytaniach; jeśli WordPress zacznie zwalniać albo któraś ze stron zostanie przejęta, API przenosimy na VPS (G11, G15). Lokalnie: DDEV w WSL |
+| Adres | subdomena `weatherhub.<konto>.vot.pl` na darmowej domenie vot.pl konta, od etapu 0; bez nowej domeny (G14, A3). Certyfikat Let's Encrypt (auto_Keeper) od 2026-12-16. `vot.pl` nie jest na Public Suffix List, więc ciasteczka sesji z prefiksem `__Host-` (etap 5) |
+| Wdrożenie | Nuxt budowany statycznie (`nuxt generate`, dynamiczne strony przez `200.html` i regułę w `.htaccess`). Na produkcji jeden proces Node: API NestJS (moduł „Aplikacje Node.js” w DirectAdmin albo `nohup` z watchdogiem w cronie, oba opisane w dokumentacji cyber_Folks; wybór w zadaniu 9: próba A5 potwierdziła `nohup` z Node 24 i proxy, także dla SSE, a panel ma według asystenta cyber_Folks Node najwyżej 20.14). API nie zakłada, że działa bez przerwy: zadania cykliczne i kolejka (tabela zadań w bazie) uruchamiane systemowym cronem (zadanie maks. 60 min). Proxy `/api` w `.htaccess`. SSR można włączyć później (np. na VPS) zmianą konfiguracji |
 | Wydanie | publiczna wersja na cyber_Folks po etapie 3 (z modułem klimatycznym) to gotowe portfolio: README ze zrzutami, audyt WCAG 2.1 AA, Lighthouse, testy e2e i publiczny Storybook (`/storybook/`, link w README) (G1, G10). Kolejne funkcje dokładane na żywo |
 | Stara wersja | v1 na vot.pl działa do publicznego wydania po etapie 3 |
 | `.claude/` | commitowany do publicznego repo (bez `settings.local.json` i bez sekretów) |
@@ -96,12 +96,12 @@ apps/api       NestJS (Node, TypeScript)     ─┼── packages/shared: typy 
 ```
 
 Lokalnie DDEV (`webserver_type: generic`, Node 24, `corepack_enable` dla pnpm, baza jak na produkcji), produkcja cyber_Folks.
-Dane na żywo przez SSE, jeśli serwer WWW hostingu je przepuści; w przeciwnym razie odpytywanie co kilka minut.
+Dane na żywo przez SSE: proxy LiteSpeed przepuszcza je bez buforowania (A5).
 
 ## Ustalenia techniczne (decyzje Claude'a, do korekty)
 
-- Adres API taki sam jak frontu (`/api` za proxy): proste ciasteczka sesji, brak CORS. Adres produkcyjny: subdomena domeny
-  Łukasza od etapu 0 (A3). Klienci OAuth (Google, GitHub) są do niej przypięci, a Google wymaga polityki prywatności pod tym adresem.
+- Adres API taki sam jak frontu (`/api` za proxy): proste ciasteczka sesji, brak CORS. Adres produkcyjny: subdomena
+  na domenie vot.pl konta od etapu 0 (A3). Klienci OAuth (Google, GitHub) są do niej przypięci, a Google wymaga polityki prywatności pod tym adresem.
 - Konta Google i GitHub z tym samym e-mailem łączone tylko ręcznie w ustawieniach po zalogowaniu, nigdy automatycznie
   (ochrona przed przejęciem konta).
 - Dodatki dla Polski: na stronie miejsca i jako warstwy mapy, razem w etapie 4 (G5). Ostrzeżenia meteo IMGW są per powiat
@@ -119,6 +119,8 @@ Dane na żywo przez SSE, jeśli serwer WWW hostingu je przepuści; w przeciwnym 
   - Cron odświeża z wyprzedzeniem popularne miejsca (np. miasta na mapie), więc użytkownicy trafiają w gotowe dane.
   - Nagłówki `Cache-Control`/`ETag` w odpowiedziach API; statyczne pliki frontu z hashem w nazwie i długim cache.
   - Implementacja (własny serwis na Drizzle albo `@nestjs/cache-manager` z magazynem w bazie): w projekcie etapu 1.
+- API nie ufa adresowi `127.0.0.1` ani nagłówkom `X-Forwarded-*`: interfejs loopback na hostingu jest wspólny dla kont
+  (A5). Ze względu na Public Suffix List zapytania zmieniające dane sprawdzają `Origin` lub `Sec-Fetch-Site` (etap 5).
 - Kolejka zadań: prosta tabela w bazie, obsługiwana skryptem z crona (`SELECT … FOR UPDATE SKIP LOCKED`). Wchodzi razem
   z pierwszymi funkcjami, które jej potrzebują, w etapie 4 (odświeżanie ostrzeżeń IMGW, archiwum klimatu).
 
