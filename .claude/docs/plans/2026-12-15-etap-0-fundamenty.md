@@ -219,7 +219,7 @@ Wartości w `nuxt.config.ts`: `compatibilityDate` z dnia instalacji, `css: ['~/a
 - [x] **Krok 2:** `pnpm --filter @weatherhub/web test` → FAIL.
 - [x] **Krok 3:** `HealthBadge.vue` i `index.vue` (nagłówek „WeatherHub”, podtytuł „Pogoda i klimat z otwartych danych publicznych”, `HealthBadge`).
 - [x] **Krok 4:** testy zielone; `pnpm --filter @weatherhub/web build` (skrypt `build` to `nuxt generate`) tworzy `apps/web/.output/public/index.html` i `200.html`.
-- [ ] **Krok 5:** `pnpm lint && pnpm type-check && pnpm test && pnpm build` z katalogu głównego → zielone. Commit `feat(web): add Nuxt skeleton with API health badge`, PR.
+- [x] **Krok 5:** `pnpm lint && pnpm type-check && pnpm test && pnpm build` z katalogu głównego → zielone. Commit `feat(web): add Nuxt skeleton with API health badge`, PR.
 
 ### Zadanie 7: DDEV z bazą jak na produkcji
 
@@ -227,11 +227,12 @@ Wartości w `nuxt.config.ts`: `compatibilityDate` z dnia instalacji, `css: ['~/a
 
 **Pliki:**
 - Nowe: `.ddev/config.yaml`, sekcja „Uruchomienie lokalne” w `README.md`
+- Modyfikacja: `apps/web/nuxt.config.ts` (`vite.server.allowedHosts`, bo Vite odrzuca obcy host kodem 403), `.prettierignore` (pliki generowane przez DDEV)
 
 Wartości: `name: weatherhub`, `type: generic`, `webserver_type: generic`, `nodejs_version: "24"`, `corepack_enable: true`, `database: { type: <silnik z A5>, version: "<wersja z A5>" }`, `web_extra_daemons` tylko dla `pnpm --filter @weatherhub/web dev --host 0.0.0.0 --port 3000` (demon API dochodzi w zadaniu 8), `web_extra_exposed_ports` z `container_port: 3000` na `http_port: 80` / `https_port: 443`, `web_environment: [DATABASE_URL=mysql://db:db@db:3306/db, PORT=3001]` (domyślne, lokalne dane DDEV, nie sekret).
 
-- [ ] **Krok 1:** konfiguracja, `ddev start`.
-- [ ] **Krok 2:** weryfikacja: `https://weatherhub.ddev.site` pokazuje stronę z zadania 6; `ddev mysql -e "SELECT VERSION()"` zwraca wersję z A5.
+- [x] **Krok 1:** konfiguracja, `ddev start`.
+- [x] **Krok 2:** weryfikacja: `https://weatherhub.ddev.site` pokazuje stronę z zadania 6; `ddev mysql -e "SELECT VERSION()"` zwraca wersję z A5. Wynik: strona i HMR działają, baza `10.6.28-MariaDB` (`utf8mb4`). Gdy porty 80/443 są zajęte, DDEV wybiera inne (`ddev describe`).
 - [ ] **Krok 3:** commit `chore: add DDEV config matching production database`, PR.
 
 ### Zadanie 8: Szkielet API `apps/api`

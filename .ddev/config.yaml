@@ -1,0 +1,25 @@
+# Local environment for WeatherHub. The database matches production
+# (cyber_Folks: MariaDB 10.6). The Nuxt dev server runs inside the web
+# container and is served at https://weatherhub.ddev.site.
+name: weatherhub
+type: generic
+webserver_type: generic
+docroot: ''
+nodejs_version: '24'
+corepack_enable: true
+database:
+  type: mariadb
+  version: '10.6'
+web_extra_daemons:
+  - name: web
+    command: pnpm --filter @weatherhub/web dev --host 0.0.0.0 --port 3000
+    directory: /var/www/html
+web_extra_exposed_ports:
+  - name: web
+    container_port: 3000
+    http_port: 80
+    https_port: 443
+# Local DDEV credentials (db/db/db), not a secret.
+web_environment:
+  - DATABASE_URL=mysql://db:db@db:3306/db
+  - PORT=3001

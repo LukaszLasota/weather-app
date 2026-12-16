@@ -12,7 +12,10 @@ export default defineNuxtConfig({
     }
   },
   vite: {
-    plugins: [tailwindcss()]
+    plugins: [tailwindcss()],
+    // Dev server only: DDEV serves it at weatherhub.ddev.site, which Vite's
+    // host check would otherwise reject with 403.
+    server: { allowedHosts: ['weatherhub.ddev.site'] }
   },
   nitro: {
     // Local only: the NestJS API listens on port 3001 (stage 0, task 8).
