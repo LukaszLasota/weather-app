@@ -13,6 +13,8 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 RewriteRule ^api(/.*)?$ http://127.0.0.1:__API_PORT__/api$1 [P,L]
 
 # Deep links of the static app (e.g. /miejsce/krakow) get the app shell.
+# Missing build assets stay 404, so Nuxt notices a stale page and reloads.
+RewriteCond %{REQUEST_URI} !^/_nuxt/
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^ /200.html [L]
@@ -25,4 +27,9 @@ RewriteRule ^ /200.html [L]
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set X-Frame-Options "DENY"
+  # Pages are revalidated on every visit, so a deploy shows up at once.
+  # Build assets have hashed names: _nuxt/.htaccess caches them for a year.
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
 </IfModule>

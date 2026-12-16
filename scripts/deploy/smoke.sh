@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Checks a deployed WeatherHub from the outside. Exits non-zero on the first
-# failed check. Usage: scripts/deploy/smoke.sh https://<host>
+# Checks a deployed WeatherHub from the outside and exits non-zero on the first
+# check that still fails after a few attempts.
+# Usage: scripts/deploy/smoke.sh https://<host>
 set -euo pipefail
 
 base=${1:?usage: smoke.sh https://<host>}
@@ -9,39 +10,79 @@ base=${base%/}
   echo "smoke: the base URL must start with https://" >&2
   exit 1
 }
-curl_opts=(-sS --max-time 15 --retry 3 --retry-delay 2 --retry-all-errors --proto =https,http)
+ATTEMPTS=${SMOKE_ATTEMPTS:-5}
+reason=''
 
-fail() {
-  echo "smoke: $*" >&2
-  exit 1
-}
-
-# Prints the response headers and body of one request.
+# One request: the response headers, a blank line, then the body.
 fetch() {
-  curl "${curl_opts[@]}" -D - "$@"
+  curl -sS --max-time 15 --proto =https,http -D - "$@"
 }
 
-page=$(fetch "$base/") || fail "GET / failed"
-grep -q '^HTTP/[0-9.]* 200' <<< "$page" || fail "GET / is not 200"
-grep -q 'WeatherHub' <<< "$page" || fail "GET / does not look like WeatherHub"
-grep -qi '^strict-transport-security: max-age=' <<< "$page" || fail "GET / has no HSTS header"
-grep -qi '^x-content-type-options: nosniff' <<< "$page" || fail "GET / has no X-Content-Type-Options"
+# Fails with $reason set unless the response in $1 has status $2.
+status_is() {
+  grep -q "^HTTP/[0-9.]* $2" <<< "$1" || {
+    reason="expected HTTP $2, got: $(head -n 1 <<< "$1")"
+    return 1
+  }
+}
 
-deep=$(fetch "$base/miejsce/nie-istnieje") || fail "GET a deep link failed"
-grep -q '^HTTP/[0-9.]* 200' <<< "$deep" || fail "a deep link does not get the app shell (200.html)"
-grep -q 'WeatherHub' <<< "$deep" || fail "a deep link does not get the app shell"
+has() {
+  grep -qi -- "$2" <<< "$1" || {
+    reason="no match for: $2"
+    return 1
+  }
+}
 
-health=$(fetch "$base/api/health") || fail "GET /api/health failed"
-grep -q '^HTTP/[0-9.]* 200' <<< "$health" || fail "/api/health is not 200: $(tail -n 1 <<< "$health")"
-grep -q '"status":"ok"' <<< "$health" || fail "/api/health is not ok: $(tail -n 1 <<< "$health")"
-grep -qi '^strict-transport-security: max-age=' <<< "$health" || fail "/api/health has no HSTS header"
+check_home() {
+  local r
+  r=$(fetch "$base/") || { reason="request failed"; return 1; }
+  status_is "$r" 200 && has "$r" 'WeatherHub' &&
+    has "$r" '^strict-transport-security: max-age=' &&
+    has "$r" '^x-content-type-options: nosniff' &&
+    has "$r" '^cache-control: no-cache'
+}
+
+check_deep_link() {
+  local r
+  r=$(fetch "$base/miejsce/nie-istnieje") || { reason="request failed"; return 1; }
+  status_is "$r" 200 && has "$r" 'WeatherHub'
+}
+
+check_health() {
+  local r
+  r=$(fetch "$base/api/health") || { reason="request failed"; return 1; }
+  status_is "$r" 200 && has "$r" '"status":"ok"' &&
+    has "$r" '^strict-transport-security: max-age='
+}
 
 # A bare /api goes to the API (its JSON 404), not to the app shell.
-bare=$(fetch "$base/api") || fail "GET /api failed"
-grep -qi '^content-type: application/json' <<< "$bare" || fail "GET /api is not answered by the API"
+check_bare_api() {
+  local r
+  r=$(fetch "$base/api") || { reason="request failed"; return 1; }
+  has "$r" '^content-type: application/json'
+}
 
-plain=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code} %{redirect_url}' "http://${base#https://}/") ||
-  fail "GET http:// failed"
-[ "$plain" = "301 $base/" ] || fail "http:// does not redirect to https:// (got: $plain)"
+check_https_redirect() {
+  local r
+  r=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code} %{redirect_url}' "http://${base#https://}/") ||
+    { reason="request failed"; return 1; }
+  [ "$r" = "301 $base/" ] || {
+    reason="got: $r"
+    return 1
+  }
+}
 
+for check in check_home check_deep_link check_health check_bare_api check_https_redirect; do
+  for ((attempt = 1; ; attempt++)); do
+    reason=''
+    if "$check"; then
+      break
+    fi
+    if [ "$attempt" -ge "$ATTEMPTS" ]; then
+      echo "smoke: $check failed: $reason" >&2
+      exit 1
+    fi
+    sleep 3
+  done
+done
 echo "smoke: $base OK"

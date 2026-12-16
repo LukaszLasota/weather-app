@@ -26,8 +26,9 @@ export class DatabaseModule implements OnApplicationShutdown {
           provide: POOL,
           // A few connections are plenty on shared hosting. connectTimeout
           // bounds only connecting and the handshake, not a stalled query.
-          // The production server defaults to utf8mb3, so the connection asks
-          // for utf8mb4 itself, with the collation DDEV and CI use.
+          // mysql2 asks for utf8mb4 with utf8mb4_unicode_ci by default; this
+          // keeps the connection on the collation of the database (DDEV, CI
+          // and production: utf8mb4_general_ci).
           useFactory: () =>
             createPool({
               uri: databaseUrl,

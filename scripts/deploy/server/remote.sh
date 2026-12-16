@@ -24,6 +24,7 @@ mkdir -p "$BASE/run" "$BASE/releases"
 BASE=$(cd -- "$BASE" && pwd -P)
 BIN=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 MAX_UPLOAD_BYTES=${WEATHERHUB_MAX_UPLOAD_BYTES:-$((200 * 1024 * 1024))}
+LOCK_WAIT=${WEATHERHUB_LOCK_WAIT:-120}
 KEEP_RELEASES=3
 ID_PATTERN='^[0-9]{8}T[0-9]{6}[.][0-9]{3}Z-[0-9a-f]{7,40}$'
 
@@ -42,7 +43,7 @@ conf() {
 
 lock() {
   exec 8> "$BASE/run/deploy.lock"
-  flock -w 120 8 || die "another deploy is running"
+  flock -w "$LOCK_WAIT" 8 || die "another deploy is running"
 }
 
 # Prints releases/<id> of the current release, or nothing.
@@ -63,7 +64,9 @@ switch_to() {
 }
 
 # Publishes a release's front. Refuses a WEB_DIR without our marker file, so a
-# wrong path can never wipe another site.
+# wrong path can never wipe another site. Checksums, not size and time: two
+# builds can produce same-size files within one second. New files go in
+# together at the end; /.well-known/ holds the certificate renewal challenges.
 sync_web() {
   local web_dir
   web_dir=$(conf "$BASE/shared/deploy.conf" WEB_DIR)
@@ -71,8 +74,8 @@ sync_web() {
     echo "remote: no .weatherhub-deploy marker in WEB_DIR, not touching it" >&2
     return 1
   fi
-  rsync -a --delete --chmod=D755,F644 \
-    --exclude=/.weatherhub-deploy --exclude=/cgi-bin/ \
+  rsync -a -c --delete-after --delay-updates --chmod=D755,F644 \
+    --exclude=/.weatherhub-deploy --exclude=/cgi-bin/ --exclude=/.well-known/ \
     "$BASE/$1/web/" "$web_dir/"
 }
 
@@ -117,30 +120,22 @@ deploy() {
   id="$(date -u +%Y%m%dT%H%M%S.%3NZ)-$commit"
   dir="$BASE/releases/.incoming-$id"
   upload="$dir.tgz"
+  # Until the release is in place, any exit removes what was unpacked.
+  trap "rm -rf -- $(printf '%q ' "$dir" "$upload")" EXIT
   mkdir "$dir"
-  head -c "$((MAX_UPLOAD_BYTES + 1))" > "$upload"
-  if [ "$(stat -c %s "$upload")" -gt "$MAX_UPLOAD_BYTES" ]; then
-    rm -rf -- "$dir" "$upload"
-    die "the upload is larger than $MAX_UPLOAD_BYTES bytes"
-  fi
-  if ! tar -xzf "$upload" -C "$dir" --no-same-owner; then
-    rm -rf -- "$dir" "$upload"
-    die "the upload is not a valid tarball"
-  fi
+  # A stalled client must not hold the deploy lock for ever.
+  timeout 300 head -c "$((MAX_UPLOAD_BYTES + 1))" > "$upload" || die "could not read the upload"
+  [ "$(stat -c %s "$upload")" -le "$MAX_UPLOAD_BYTES" ] || die "the upload is larger than $MAX_UPLOAD_BYTES bytes"
+  tar -xzf "$upload" -C "$dir" --no-same-owner || die "the upload is not a valid tarball"
   rm -f -- "$upload"
   for f in api/dist/main.js api/package.json web/index.html web/200.html web/.htaccess; do
-    [ -f "$dir/$f" ] || {
-      rm -rf -- "$dir"
-      die "the release has no $f"
-    }
+    [ -f "$dir/$f" ] || die "the release has no $f"
   done
-  grep -q '__API_PORT__' "$dir/web/.htaccess" || {
-    rm -rf -- "$dir"
-    die "web/.htaccess has no __API_PORT__ placeholder"
-  }
+  grep -q '__API_PORT__' "$dir/web/.htaccess" || die "web/.htaccess has no __API_PORT__ placeholder"
   sed -i "s/__API_PORT__/$port/g" "$dir/web/.htaccess"
   [ ! -e "$BASE/releases/$id" ] || die "release $id already exists"
   mv "$dir" "$BASE/releases/$id"
+  trap - EXIT
 
   prev=$(current_release)
   switch_to "releases/$id"
@@ -168,10 +163,17 @@ rollback() {
   [ -n "$prev" ] || die "no previous release to go back to"
   cur=$(current_release)
   switch_to "$prev"
-  "$BIN/ensure-api.sh" restart || die "the previous release did not start"
+  if ! "$BIN/ensure-api.sh" restart; then
+    # Back to the release that was running: a dead API helps nobody.
+    if [ -n "$cur" ]; then
+      switch_to "$cur"
+      "$BIN/ensure-api.sh" restart || true
+    fi
+    die "the previous release did not start; kept ${cur#releases/}"
+  fi
   sync_web "$prev" || die "could not publish the previous front"
   rm -f "$BASE/previous"
-  if [ -n "$cur" ] && [ "$cur" != "$prev" ]; then
+  if [[ ${cur#releases/} =~ $ID_PATTERN ]] && [ "$cur" != "$prev" ]; then
     rm -rf -- "${BASE:?}/$cur"
   fi
   echo "rolled back to ${prev#releases/}"
@@ -186,6 +188,11 @@ status() {
     echo "release: none"
   fi
   "$BIN/ensure-api.sh" status
+  if crontab -l 2> /dev/null | grep -q '^[^#].*ensure-api\.sh check'; then
+    echo "cron: present"
+  else
+    echo "cron: missing"
+  fi
 }
 
 version() {

@@ -92,7 +92,7 @@ jobs:
       # There is no database here, so the expected answer is "degraded".
       - name: API starts from dist
         run: |
-          DATABASE_URL=mysql://ci:ci@127.0.0.1:1/none PORT=3999 node apps/api/dist/main.js &
+          DATABASE_URL=mysql://ci:ci@127.0.0.1:1/none PORT=3999 NO_COLOR=1 node apps/api/dist/main.js > api.log 2>&1 &
           pid=$!
           body=''
           for _ in $(seq 1 20); do
@@ -103,7 +103,10 @@ jobs:
           status=0
           wait "$pid" || status=$?
           echo "$body"
+          cat api.log
           grep -q '"status":"degraded"' <<< "$body"
+          # The server's watchdog waits for this line (ensure-api.sh).
+          grep -qF "Listening on 127.0.0.1:3999 (pid $pid)" api.log
           # 143: SIGTERM went through Nest's shutdown hooks and ended the process.
           [ "$status" -eq 143 ]
 
@@ -143,9 +146,10 @@ jobs:
           deploy=true
           # A push whose base is unknown (first push, force push) deploys too.
           if [ "$EVENT" = push ] && git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then
-            files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+            # --no-renames: a file moved out of apps/ counts under both paths.
+            files=$(git diff --no-renames --name-only "$BEFORE" "$GITHUB_SHA")
             printf '%s\n' "$files"
-            pattern='^(apps/|packages/|scripts/deploy/|\.github/workflows/ci\.yml$|\.github/actions/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.node-version$)'
+            pattern='^(apps/|packages/|scripts/deploy/|\.github/workflows/ci\.yml$|\.github/actions/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|tsconfig\.base\.json$|\.node-version$)'
             grep -qE "$pattern" <<< "$files" || deploy=false
           fi
           echo "deploy=$deploy" | tee -a "$GITHUB_OUTPUT"
@@ -187,6 +191,8 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: scripts/deploy
+          # push.sh compares the commit with the deployed one.
+          fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release

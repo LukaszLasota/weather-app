@@ -282,16 +282,17 @@ Wartości: `name: weatherhub`, `type: generic`, `webserver_type: generic`, `node
 - Q11: log `~/weatherhub/logs/api.log`, rotacja przy 5 MB, 2 kopie.
 - Q12: watchdog z crona co minutę, z `flock`; istniejące wpisy crona nietknięte.
 - Q13: klucz deployu, sekrety, środowisko `production` i ochronę `main` ustawia Claude (`gh`), za zgodą.
+- Po review Fable (2026-12-16): proces API rozpoznawany po linii poleceń (`--env-file=…/shared/.env dist/main.js`), start liczy się dopiero po linii „Listening on 127.0.0.1:PORT (pid N)” z `main.ts` (port wspólny z innymi kontami), restart przy RSS > 256 MB, rsync z `-c --delay-updates --delete-after` i z pominięciem `/.well-known/` (odnawianie certyfikatu).
 - Q14: nowe API nie wstaje → `remote.sh` przywraca poprzednie; `smoke.sh` nie przechodzi → CI wywołuje `rollback` i job jest czerwony.
 - Q15: kolejność: API (restart i health), potem front.
 - Q16: stare pliki JS frontu usuwa `rsync --delete`; Nuxt sam przeładowuje stronę przy błędzie ładowania fragmentu.
 - Q17: hasło bazy z `~/private/connection-details.txt` (`weatherhub/db`); Claude zapisuje `shared/.env` (600) przez SSH, bez pokazywania hasła.
 
 **Pliki:**
-- Nowe: `scripts/deploy/htaccess` (szablon: przekierowanie na HTTPS, proxy `^api(/.*)?$` → `/api$1`, fallback na `/200.html`, nagłówki), `scripts/deploy/pack.sh`, `scripts/deploy/push.sh` (porównuje sumy skryptów na serwerze z repo, deploy, smoke, rollback), `scripts/deploy/smoke.sh`, `scripts/deploy/install-server.sh` (instalacja skryptów serwera własnym kluczem; CI tego nie może), `scripts/deploy/server/remote.sh`, `scripts/deploy/server/ensure-api.sh`, `scripts/deploy/server.test.mjs` (prawdziwe skrypty w katalogu tymczasowym), `apps/api/.env.example`, sekcja „Deployment” w `README.md`
+- Nowe: `scripts/deploy/htaccess` (szablon: przekierowanie na HTTPS, proxy `^api(/.*)?$` → `/api$1`, fallback na `/200.html` poza `/_nuxt/`, nagłówki, `no-cache` dla HTML), `scripts/deploy/htaccess-assets` (`_nuxt/.htaccess`: rok cache dla plików z hashem), `scripts/deploy/pack.sh`, `scripts/deploy/push.sh` (porównuje sumy skryptów na serwerze z repo, pomija commit starszy od wdrożonego, deploy, smoke, rollback), `scripts/deploy/smoke.sh`, `scripts/deploy/install-server.sh` (instalacja skryptów serwera własnym kluczem; CI tego nie może), `scripts/deploy/server/remote.sh`, `scripts/deploy/server/ensure-api.sh`, `scripts/deploy/server.test.mjs` (prawdziwe skrypty w katalogu tymczasowym), `apps/api/.env.example`, sekcja „Deployment” w `README.md`
 - Modyfikacja: `.github/workflows/ci.yml` (joby `changes`, `package`, `deploy`; `workflow_dispatch`), `apps/api/package.json` (`files: ["dist"]` dla `pnpm deploy`), `apps/api/src/db/database.module.ts` (`charset`), `apps/api/src/db/db-health.int-spec.ts` (test kodowania)
 
-`scripts/deploy/smoke.sh` sprawdza i kończy się kodem ≠ 0 przy błędzie: `GET /` (200, „WeatherHub”, HSTS, `nosniff`), głęboki link (200, powłoka aplikacji), `GET /api/health` (200, `"status":"ok"`, HSTS), samo `/api` (JSON z API, nie powłoka), `http://` → 301 na `https://`.
+`scripts/deploy/smoke.sh` sprawdza i kończy się kodem ≠ 0 przy błędzie: `GET /` (200, „WeatherHub”, HSTS, `nosniff`, `Cache-Control: no-cache`), głęboki link (200, powłoka aplikacji), `GET /api/health` (200, `"status":"ok"`, HSTS), samo `/api` (JSON z API, nie powłoka), `http://` → 301 na `https://`.
 
 - [x] **Krok 1:** kod i testy (`server.test.mjs`: deploy, nieudane wydanie, pierwsze nieudane wydanie, wycofanie, przycinanie wydań, znacznik, złe dane wejściowe, wymuszona komenda, zgodność sum, watchdog: restart po śmierci, po 3 brakach odpowiedzi, cudzy proces na porcie, rotacja logu, blokady nietrzymane przez API).
 - [ ] **Krok 2:** review Fable, potem serwer przez SSH: `install-server.sh`, `shared/deploy.conf`, znacznik w katalogu subdomeny, linia crona (kopia crontaba przed zmianą), klucz deployu w `authorized_keys`; baza od Łukasza, kodowanie bazy i `shared/.env`.

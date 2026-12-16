@@ -40,3 +40,6 @@ coverage
 
 # pnpm store, if pnpm ever runs inside the DDEV container
 .pnpm-store/
+
+# Release tarballs (scripts/deploy/pack.sh)
+*.tgz

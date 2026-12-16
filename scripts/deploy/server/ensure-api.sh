@@ -3,17 +3,18 @@
 # minute; remote.sh runs `restart` on every deploy.
 #
 #   check     start the API when it is not running; restart it after three
-#             checks in a row without an answer
+#             checks in a row without an answer, or when it uses too much memory
 #   restart   stop the API and start the current release
 #   stop      stop the API
 #   status    print whether the API runs and what /api/health answers
 #
 # The API is a plain `node` process listening on 127.0.0.1:$PORT behind the
 # `.htaccess` proxy. The loopback interface and its ports are shared by every
-# account on the server, so an answer on the port proves nothing: a process is
-# ours only when the PID file names it and its working directory is one of our
-# releases. The script never starts the API while something else answers on
-# the port.
+# account on the server, so an answer on the port proves nothing:
+# - a process is ours only when its command line is the one start() runs;
+# - a start counts only when the new process logs that it listens (main.ts),
+#   which it can do only while it holds the port;
+# - the API is never started while something else answers on the port.
 #
 # Layout under $WEATHERHUB_HOME (default ~/weatherhub), see README "Deployment":
 #   current -> releases/<id>   shared/.env   shared/deploy.conf   run/   logs/
@@ -27,9 +28,15 @@ PIDFILE=$BASE/run/api.pid
 FAILFILE=$BASE/run/api.failures
 LOG=$BASE/logs/api.log
 MAX_LOG_BYTES=${WEATHERHUB_MAX_LOG_BYTES:-$((5 * 1024 * 1024))}
+# G15: about 256 MB for the API. The heap flags below cap only the JS heap.
+MAX_RSS_KB=${WEATHERHUB_MAX_RSS_KB:-$((256 * 1024))}
 START_TIMEOUT=${WEATHERHUB_START_TIMEOUT:-30}
+LOCK_WAIT=${WEATHERHUB_LOCK_WAIT:-60}
 # Heap limits measured for the shared 2 GB account (open-questions.md, A5).
 NODE_FLAGS=(--max-old-space-size=128 --max-semi-space-size=2)
+# How start() runs the API, and how our_pid() recognises it.
+API_ARGS=("--env-file=$BASE/shared/.env" dist/main.js)
+SIGNATURE=" ${API_ARGS[*]}"
 
 log() {
   printf '%s [ensure-api] %s\n' "$(date -u +%FT%TZ)" "$*" >> "$LOG"
@@ -57,22 +64,43 @@ port() {
   printf '%s\n' "$value"
 }
 
-# True while the process exists and is not a zombie (a node started by this
-# run stays our child until the script exits).
-running() {
-  local state
-  state=$(ps -o stat= -p "$1" 2> /dev/null) || return 1
-  [[ $state != Z* ]]
+lock() {
+  exec 9> "$BASE/run/ensure-api.lock"
+  flock -w "$1" 9
 }
 
-# Prints the PID of our API process, or fails when it is not running.
+# True while $1 runs our API: alive, not a zombie, started by start().
+is_ours() {
+  local state args
+  [[ $1 =~ ^[0-9]+$ ]] || return 1
+  state=$(ps -o stat= -p "$1" 2> /dev/null) || return 1
+  [[ $state != Z* ]] || return 1
+  args=$(ps -o args= -p "$1" 2> /dev/null) || return 1
+  [[ $args == *"$SIGNATURE" ]]
+}
+
+write_pid() {
+  printf '%s\n' "$1" > "$PIDFILE.new"
+  mv -f "$PIDFILE.new" "$PIDFILE"
+}
+
+# Prints the PID of our API process, or fails when it is not running. Finds it
+# by its command line when the PID file is missing or stale.
 our_pid() {
-  local pid cwd
-  pid=$(cat "$PIDFILE" 2> /dev/null) || return 1
-  [[ $pid =~ ^[0-9]+$ ]] && running "$pid" || return 1
-  cwd=$(readlink "/proc/$pid/cwd" 2> /dev/null) || return 1
-  [[ $cwd == "$BASE"/releases/*/api ]] || return 1
-  printf '%s\n' "$pid"
+  local pid args
+  pid=$(cat "$PIDFILE" 2> /dev/null || true)
+  if is_ours "$pid"; then
+    printf '%s\n' "$pid"
+    return 0
+  fi
+  while read -r pid args; do
+    if [[ $args == *"$SIGNATURE" ]] && is_ours "$pid"; then
+      write_pid "$pid"
+      printf '%s\n' "$pid"
+      return 0
+    fi
+  done < <(ps -u "$(id -u)" -o pid=,args=)
+  return 1
 }
 
 # The HTTP status of /api/health, or 000 when nothing answers.
@@ -96,50 +124,58 @@ rotate_log() {
   : > "$LOG"
 }
 
+# Stops process $1: SIGTERM, then SIGKILL after 10 s.
+kill_pid() {
+  local i
+  kill -TERM "$1" 2> /dev/null || return 0
+  # main.ts exits at most 3 s after SIGTERM.
+  for ((i = 0; i < 20; i++)); do
+    is_ours "$1" || return 0
+    sleep 0.5
+  done
+  kill -KILL "$1" 2> /dev/null || true
+}
+
 start() {
-  local release node pid i
+  local release node pid offset i
   release=$(cd -P -- "$BASE/current/api" 2> /dev/null && pwd) || die "no current release to start"
   node=$(conf "$BASE/shared/deploy.conf" NODE_BIN)
   if answers; then
     die "port $PORT answers, but not from our process; not starting (another account may hold it)"
   fi
+  rotate_log
   log "starting ${release#"$BASE"/releases/}"
-  # setsid and nohup exec in place, so $! is the node process itself. Closing
-  # fds 8 and 9 matters: they hold the deploy and ensure-api locks, which the
-  # API would otherwise keep for as long as it runs.
+  offset=$(stat -c %s "$LOG")
+  # setsid gives the API its own session, so it outlives the SSH session or
+  # cron job that started it (checked on the server). Closing fds 8 and 9
+  # matters: they hold the deploy and ensure-api locks, which the API would
+  # otherwise keep for as long as it runs.
   (cd -- "$release" &&
-    exec setsid nohup "$node" "${NODE_FLAGS[@]}" --env-file="$BASE/shared/.env" dist/main.js \
+    NO_COLOR=1 exec setsid "$node" "${NODE_FLAGS[@]}" "${API_ARGS[@]}" \
       >> "$LOG" 2>&1 < /dev/null 8>&- 9>&-) &
   pid=$!
-  printf '%s\n' "$pid" > "$PIDFILE"
+  write_pid "$pid"
   for ((i = 0; i < START_TIMEOUT * 2; i++)); do
     sleep 0.5
-    running "$pid" || die "the API exited while starting (see $LOG)"
-    if answers; then
-      our_pid > /dev/null || die "pid $pid is not a WeatherHub release"
+    is_ours "$pid" || die "the API exited while starting (see $LOG)"
+    # main.ts logs this line only once it holds the port.
+    if tail -c +"$((offset + 1))" "$LOG" | grep -qF "Listening on 127.0.0.1:$PORT (pid $pid)" && answers; then
       rm -f "$FAILFILE"
-      log "API is up (HTTP $(health))"
+      log "API is up (pid $pid, HTTP $(health))"
       return 0
     fi
   done
-  stop
-  die "the API did not answer within ${START_TIMEOUT}s"
+  kill_pid "$pid"
+  rm -f "$PIDFILE"
+  die "the API did not start listening within ${START_TIMEOUT}s"
 }
 
 stop() {
   local pid i
-  if ! pid=$(our_pid); then
-    rm -f "$PIDFILE"
-    return 0
+  if pid=$(our_pid); then
+    log "stopping pid $pid"
+    kill_pid "$pid"
   fi
-  log "stopping pid $pid"
-  kill -TERM "$pid" 2> /dev/null || true
-  # main.ts exits at most 3 s after SIGTERM.
-  for ((i = 0; i < 20; i++)); do
-    running "$pid" || break
-    sleep 0.5
-  done
-  kill -KILL "$pid" 2> /dev/null || true
   rm -f "$PIDFILE"
   # Wait for the port to close, so start() does not take our old process
   # for a stranger.
@@ -150,12 +186,18 @@ stop() {
 }
 
 check() {
-  local failures
-  exec 9> "$BASE/run/ensure-api.lock"
-  flock -n 9 || exit 0
+  local pid failures rss
+  lock 0 || exit 0
   rotate_log
   [ -e "$BASE/current" ] || exit 0
-  if our_pid > /dev/null; then
+  if pid=$(our_pid); then
+    rss=$(ps -o rss= -p "$pid" | tr -d ' ')
+    if [ "${rss:-0}" -gt "$MAX_RSS_KB" ]; then
+      log "API uses ${rss} kB, over ${MAX_RSS_KB} kB, restarting"
+      stop
+      start
+      exit 0
+    fi
     if answers; then
       rm -f "$FAILFILE"
       exit 0
@@ -174,13 +216,6 @@ check() {
   start
 }
 
-restart() {
-  exec 9> "$BASE/run/ensure-api.lock"
-  flock -w 60 9 || die "another ensure-api run holds the lock"
-  stop
-  start
-}
-
 status() {
   local pid
   if pid=$(our_pid); then
@@ -193,8 +228,15 @@ status() {
 PORT=$(port)
 case "${1:-check}" in
   check) check ;;
-  restart) restart ;;
-  stop) stop ;;
+  restart)
+    lock "$LOCK_WAIT" || die "another ensure-api run holds the lock"
+    stop
+    start
+    ;;
+  stop)
+    lock "$LOCK_WAIT" || die "another ensure-api run holds the lock"
+    stop
+    ;;
   status) status ;;
   *) die "usage: ensure-api.sh [check|restart|stop|status]" ;;
 esac

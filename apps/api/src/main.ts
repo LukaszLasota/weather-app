@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { AppModule } from './app.module.js'
 import { loadConfig } from './config/config.js'
@@ -16,3 +17,6 @@ for (const signal of shutdownSignals) {
 app.enableShutdownHooks([...shutdownSignals])
 // Loopback only: the web server in front of it proxies /api here.
 await app.listen(config.port, '127.0.0.1')
+// The server's watchdog (scripts/deploy/server/ensure-api.sh) waits for this
+// exact line: only the process that holds the port can log it.
+new Logger('Bootstrap').log(`Listening on 127.0.0.1:${config.port} (pid ${process.pid})`)
