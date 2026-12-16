@@ -59,6 +59,25 @@ describe('DbHealth against MariaDB', () => {
     }
   })
 
+  it('sets the connection collation from the pool options', async (ctx) => {
+    const app = await startWith(process.env.DATABASE_URL!)
+    try {
+      const db = app.get<MySql2Database>(DRIZZLE)
+      const [rows] = await db.execute(
+        sql`SELECT @@collation_connection AS collation, @@init_connect AS initConnect`
+      )
+      const [{ collation, initConnect }] = rows as unknown as [
+        { collation: string; initConnect: string }
+      ]
+      // DDEV's init_connect overrides it; CI's MariaDB has none, so CI checks it.
+      if (initConnect) ctx.skip('init_connect sets the connection collation')
+      // Without the pool's charset option mysql2 picks utf8mb4_unicode_ci.
+      expect(collation).toBe('utf8mb4_general_ci')
+    } finally {
+      await app.close()
+    }
+  })
+
   it('is down within 3 seconds when the server refuses the connection', async () => {
     const started = Date.now()
     await expect(checkWith('mysql://x:y@127.0.0.1:1/none')).resolves.toBe(false)

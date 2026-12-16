@@ -872,6 +872,8 @@ async function makePushSetup() {
         SSH_USER: 'user',
         DEPLOY_BASE_URL: 'https://example.invalid',
         DEPLOY_SMOKE: smoke,
+        // Tests run in GitHub Actions too, where warnings go to stdout.
+        GITHUB_ACTIONS: '',
         ...env
       }
     })
@@ -887,6 +889,9 @@ test('push deploys through the forced command and warns about a missing cron lin
   assert.match(result.out, /^deployed /m)
   assert.match(result.err, /cron line is missing/)
   assert.equal(await healthTag(port), 'N')
+  const inActions = push(newer, 'N2', { env: { GITHUB_ACTIONS: 'true', DEPLOY_FORCE: '1' } })
+  assert.equal(inActions.code, 0, inActions.err)
+  assert.match(inActions.out, /^::warning::the ensure-api.sh cron line is missing/m)
 })
 
 test('push refuses a deploy key that can run any command', async () => {

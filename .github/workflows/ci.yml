@@ -162,6 +162,8 @@ jobs:
   # with the deploy key, which may run remote.sh only, then runs smoke.sh and
   # rolls back when it fails.
   deploy:
+    # Also guarded here, not only through package and the environment's branch rule.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [lint, unit, build, audit, package]
     runs-on: ubuntu-latest
     timeout-minutes: 10
