@@ -20,7 +20,7 @@
 - Bez kont w zewnętrznych usługach (wyjątki: hosting cyber_Folks, później klienci OAuth Google i GitHub).
 - Każda zmiana na nowej gałęzi z `main`, merge przez pull request. Commit i PR dopiero po lokalnym `lint` + `type-check` + `build` + testach.
 - Kod, komentarze, commity i opisy PR po angielsku. Rozmowa i dokumenty w `.claude/` po polsku.
-- Hasła i klucze nigdy w repo. `.env` i `.claude/settings.local.json` w `.gitignore`. Sekrety deployu tylko w GitHub Secrets (wpisuje Łukasz).
+- Hasła i klucze nigdy w repo. Host, login i port SSH, ścieżki na koncie, prawdziwy adres subdomeny (zawiera login) i nazwy stron WordPress też nie: w repo `weatherhub.<konto>.vot.pl` i zmienne z GitHub Secrets. `.env` i `.claude/settings.local.json` w `.gitignore`. Sekrety deployu tylko w GitHub Secrets (wpisuje Łukasz).
 - Przed każdą akcją, która coś zmienia (instalacja, push, tag, PR), Claude pyta o zgodę. Commity lokalne bez pytania, z informacją, jaki i po co.
 
 ## Decyzje Claude'a w tym planie (do korekty)
@@ -51,16 +51,16 @@
 
 ## Zadania dla Łukasza i próba na serwerze (A1 i A5 blokują zadania 7–9, A3 i A4 także zadanie 9)
 
-- [x] **A1. Dostęp SSH do istniejącego konta cyber_Folks** (pakiet RUN!, wspólny ze stroną WordPress; bez zakupu; po A5: wp_UP_v2_0, dwie strony WordPress). W DirectAdmin dodajesz klucz publiczny `~/.ssh/id_ed25519.pub` z tego komputera i podajesz host, login i port SSH (to nie są sekrety). Hasła nie podajesz.
+- [x] **A1. Dostęp SSH do istniejącego konta cyber_Folks** (pakiet RUN!, wspólny ze stroną WordPress; bez zakupu; po A5: wp_UP_v2_0, dwie strony WordPress). W DirectAdmin dodajesz klucz publiczny `~/.ssh/id_ed25519.pub` z tego komputera i podajesz host, login i port SSH (to nie hasła, ale do repo nie trafiają). Hasła nie podajesz.
 - [ ] **A2. Pytania do supportu:** tylko to, czego nie sprawdzimy na serwerze (wiadomość w załączniku na końcu). Odpowiedzi wpisujemy do `open-questions.md`.
 - [x] **A3. Adres:** subdomena domeny Łukasza (np. `weatherhub.<domena>`), od razu docelowa. Certyfikat SSL: Let's Encrypt przez auto_Keeper, jeśli konto go ma (sprawdzamy w A5). Jeśli nie ma: decyzja Łukasza przed zadaniem 9 (dodatek ok. 122 zł brutto rocznie albo inny certyfikat), bo bez HTTPS nie ma wydania: wymagają go logowanie OAuth i ciasteczka `Secure`. Wynik: `weatherhub.<konto>.vot.pl`, auto_Keeper aktywny, certyfikat wydany 2026-12-16.
-- [ ] **A4. GitHub:** sekrety deployu (`SSH_HOST`, `SSH_PORT`, `SSH_USER`, `SSH_KEY` (osobny klucz deployu wygenerowany tylko dla CI, nie Twój osobisty z A1), `SSH_KNOWN_HOSTS`, `DEPLOY_PATH_WEB`, `DEPLOY_PATH_API`) i ochrona gałęzi `main` (wymagany zielony CI). Wpisujesz Ty, w ustawieniach repo.
+- [ ] **A4. GitHub:** sekrety deployu (`SSH_HOST`, `SSH_PORT`, `SSH_USER`, `SSH_KEY` (osobny klucz deployu wygenerowany tylko dla CI, nie Twój osobisty z A1), `SSH_KNOWN_HOSTS`, `DEPLOY_PATH_WEB`, `DEPLOY_PATH_API`, `DEPLOY_BASE_URL` (adres dla `smoke.sh`)) i ochrona gałęzi `main` (wymagany zielony CI). Wpisujesz Ty, w ustawieniach repo.
 
 - [x] **A5. Próba na serwerze (Claude przez SSH, zaraz po A1, przed zadaniem 7).** W osobnym katalogu, bez zmian w plikach i bazie WordPressa, bez zatrzymywania i restartu czegokolwiek poza własnym procesem próby, bez commita. Najpierw fakty: pakiet i limity, wersje Node w panelu (albo własny Node 24 w katalogu domowym, jak w dokumentacji cyber_Folks), silnik i wersja bazy, limit baz, certyfikat dla subdomeny, zużycie pamięci próbnego procesu Node. Potem ręcznie wgrany „hello world” w Node; sprawdzamy, co może wywrócić warianty deployu:
   - NestJS 12 jest paczką ESM (`"type": "module"`). Czy „Aplikacje Node.js” uruchamiają plik startowy ESM? Jeśli ładują go przez `require()`, potrzebny plik `app.cjs` z `import('./dist/main.js')`.
   - Czy panel wymaga, żeby `node_modules` było symlinkiem do środowiska wirtualnego (CloudLinux)? Jeśli tak, zależności instalujemy na serwerze, a rsync nie wysyła `node_modules`.
   - Czy aplikację da się podpiąć pod ścieżkę `/api`, czy SSE przechodzi i czy proces żyje po 30 min i po kilku godzinach bez ruchu.
-  Wyniki wpisujemy do `open-questions.md`; od nich zależy wariant w zadaniu 9. Wynik (2026-12-16): sekcja „Próba na serwerze” w `open-questions.md`; `nohup` z Node 24, proxy `/api` i SSE działają, wariant A (panel) niesprawdzony.
+  Wyniki wpisujemy do `open-questions.md`; od nich zależy wariant w zadaniu 9. Wynik (2026-12-16): sekcja „Próba na serwerze” w `open-questions.md`; `nohup` z Node 24, proxy `/api` i SSE działają, wariant A (panel) niesprawdzony, ale selektor ma Node 24. Proces próby usunięty 2026-12-16.
 - [x] **A6. Klucz DeepSeek (przed zadaniem 3):** w ustawieniach repo (Settings → Secrets and variables → Actions) sekret `DEEPSEEK_API_KEY`. Wpisujesz Ty; klucza nie wklejamy do czatu ani do plików. Opcjonalnie zmienna `DEEPSEEK_MODEL` (domyślnie `deepseek-flash`).
 
 Zadania 1–6 nie czekają na hosting. Zadania 7–9 czekają na A1 i A5 (silnik i wersja bazy, sposób uruchamiania Node).
@@ -233,7 +233,7 @@ Wartości: `name: weatherhub`, `type: generic`, `webserver_type: generic`, `node
 
 - [x] **Krok 1:** konfiguracja, `ddev start`.
 - [x] **Krok 2:** weryfikacja: `https://weatherhub.ddev.site` pokazuje stronę z zadania 6; `ddev mysql -e "SELECT VERSION()"` zwraca wersję z A5. Wynik: strona i HMR działają, baza `10.6.28-MariaDB` (`utf8mb4`). Gdy porty 80/443 są zajęte, DDEV wybiera inne (`ddev describe`).
-- [ ] **Krok 3:** commit `chore: add DDEV config matching production database`, PR.
+- [x] **Krok 3:** commit `chore: add DDEV config matching production database`, PR. Wynik: PR #12.
 
 ### Zadanie 8: Szkielet API `apps/api`
 
@@ -269,21 +269,22 @@ Wartości: `name: weatherhub`, `type: generic`, `webserver_type: generic`, `node
 
 **Gałąź:** `chore/deploy`. **Czeka na:** A1–A5 i zadanie 8.
 
-Wariant uruchamiania API wybieramy po próbie (A5) i odpowiedzi supportu (A2), a przed startem zadania koncepcję sprawdzamy skillem `grilling`. W obu proces Node ma limit pamięci, bo konto dzieli 2 GB RAM z dwiema stronami WordPress; sposób i wartość rozstrzygamy w tym zadaniu (pomiary w `open-questions.md`, sekcja A5). Z próby i review do tego zadania: nagłówek HSTS i sprawdzenie przekierowania HTTP → HTTPS (serwer już je robi), reguła proxy `^api(/.*)?$`, usunięcie procesu próby:
-- **A (preferowany): „Aplikacje Node.js” w DirectAdmin** (Passenger), aplikacja podpięta pod ścieżkę `/api` domeny, plik startowy `dist/main.js`, restart przez `tmp/restart.txt`. Bez proxy w `.htaccess`.
-- **B: `nohup` + watchdog z crona** co 5 min (`scripts/ensure-api.sh`: `curl -fsS http://127.0.0.1:$PORT/api/health` albo ponowny start), proxy `/api` w `.htaccess` do `127.0.0.1:$PORT`.
+Wariant uruchamiania API wybieramy po próbie (A5) i odpowiedzi supportu (A2), a przed startem zadania koncepcję sprawdzamy skillem `grilling`. W obu proces Node ma limit pamięci, bo konto dzieli 2 GB RAM z dwiema stronami WordPress; sposób i wartość rozstrzygamy w tym zadaniu (pomiary w `open-questions.md`, sekcja A5). Z próby i review do tego zadania: własna reguła przekierowania HTTP → HTTPS i nagłówek HSTS, reguła proxy `^api(/.*)?$` z celem `/api$1`, baza w utf8mb4 i `charset` w puli połączeń (szczegóły w `open-questions.md`, sekcja A5; proces próby usunięty 2026-12-16):
+- **A (preferowany): „Aplikacje Node.js” w DirectAdmin** (Passenger), Node 24 z selektora, aplikacja podpięta pod ścieżkę `/api` domeny, plik startowy `app.cjs` z `import('./dist/main.js')` (ESM z `await` na najwyższym poziomie), restart przez `tmp/restart.txt`. Bez proxy w `.htaccess`.
+- **B: `nohup` + watchdog z crona** co 5 min (`scripts/ensure-api.sh`: `curl -fsS http://127.0.0.1:$PORT/api/health` albo ponowny start; sprawdza też, czy port trzyma proces z pliku PID, bo loopback jest wspólny dla kont), proxy `/api` w `.htaccess` do `127.0.0.1:$PORT`.
 
 **Pliki:**
-- Nowe: `apps/web/public/.htaccess` (fallback na `/200.html` dla nieistniejących plików i katalogów, z wyjątkiem `^/api/`; w wariancie B także reguła proxy), `scripts/deploy.sh` (rsync przez SSH: `apps/web/.output/public/` → `$DEPLOY_PATH_WEB`, wynik `pnpm --filter @weatherhub/api deploy --prod` → `$DEPLOY_PATH_API`, potem restart; `rsync --delete` z wykluczeniami `.env`, `tmp/`, a jeśli A5 tak wykaże, także `node_modules`; przed każdym rsync skrypt sprawdza przez SSH `test -f <katalog docelowy>/.weatherhub-deploy` i przerywa, gdy pliku-znacznika nie ma, żeby źle ustawiona ścieżka nie skasowała plików WordPressa), `scripts/smoke.sh <base-url>`, `.github/workflows/deploy.yml` (po zielonym CI na `main`, sekrety z A4; klucz hosta z `SSH_KNOWN_HOSTS`, bez wyłączania weryfikacji hosta), `.env.example` (nazwy zmiennych bez wartości), sekcja „Wdrożenie” w `README.md`
+- Nowe: `apps/web/public/.htaccess` (fallback na `/200.html` dla nieistniejących plików i katalogów, z wyjątkiem `^/api(/|$)`; reguła przekierowania na HTTPS i nagłówek HSTS; w wariancie B także reguła proxy), `scripts/deploy.sh` (rsync przez SSH: `apps/web/.output/public/` → `$DEPLOY_PATH_WEB`, wynik `pnpm --filter @weatherhub/api deploy --prod` → `$DEPLOY_PATH_API`, potem restart; `rsync --delete` z wykluczeniami `.env`, `tmp/`, a jeśli A5 tak wykaże, także `node_modules`; przed każdym rsync skrypt sprawdza przez SSH `test -f <katalog docelowy>/.weatherhub-deploy` i przerywa, gdy pliku-znacznika nie ma, żeby źle ustawiona ścieżka nie skasowała plików WordPressa), `scripts/smoke.sh <base-url>`, `.github/workflows/deploy.yml` (po zielonym CI na `main`, sekrety z A4; klucz hosta z `SSH_KNOWN_HOSTS`, bez wyłączania weryfikacji hosta), `.env.example` (nazwy zmiennych bez wartości), sekcja „Wdrożenie” w `README.md`
 - Wariant B: `scripts/ensure-api.sh`
 
 `scripts/smoke.sh` sprawdza i kończy się kodem ≠ 0 przy błędzie:
 - `GET /` → 200 i w treści „WeatherHub”
 - `GET /miejsce/nie-istnieje` → 200 i ta sama powłoka aplikacji (fallback `200.html`)
 - `GET /api/health` → 200 i JSON z `"status":"ok"`
+- `GET http://…/` → 301 na `https://`, a odpowiedzi HTTPS mają nagłówek `Strict-Transport-Security`
 
-- [ ] **Krok 1:** na serwerze (raz, ręcznie przez SSH): osobna baza i osobny użytkownik bazy w panelu (nie te z WordPressa), plik `.env` z `DATABASE_URL` poza katalogiem publicznym, klucz publiczny deployu w `~/.ssh/authorized_keys`, puste pliki-znaczniki `.weatherhub-deploy` w `$DEPLOY_PATH_WEB` i `$DEPLOY_PATH_API`. Hasła do panelu i SSH tylko lokalnie, na komputerze Łukasza, w `~/private/connection-details.txt`; na serwerze nie zakładamy pliku z hasłami, jedynym sekretem jest hasło bazy WeatherHub w `.env`.
-- [ ] **Krok 2:** pierwszy deploy ręcznie: `scripts/deploy.sh`, potem `scripts/smoke.sh https://<adres z A3>` → wszystkie trzy sprawdzenia OK.
+- [ ] **Krok 1:** na serwerze (raz, ręcznie przez SSH): osobna baza w utf8mb4 (sprawdzenie `SELECT @@character_set_database`) i osobny użytkownik bazy w panelu (nie te z WordPressa), plik `.env` z `DATABASE_URL` poza katalogiem publicznym, klucz publiczny deployu w `~/.ssh/authorized_keys`, puste pliki-znaczniki `.weatherhub-deploy` w `$DEPLOY_PATH_WEB` i `$DEPLOY_PATH_API`. Hasła do panelu i SSH tylko lokalnie, na komputerze Łukasza, w `~/private/connection-details.txt`; na serwerze nie zakładamy pliku z hasłami, jedynym sekretem jest hasło bazy WeatherHub w `.env`.
+- [ ] **Krok 2:** pierwszy deploy ręcznie: `scripts/deploy.sh`, potem `scripts/smoke.sh https://<adres z A3>` → wszystkie sprawdzenia OK.
 - [ ] **Krok 3:** test uśpienia: po 30 min bez ruchu `scripts/smoke.sh` znowu OK (Review Focus 4).
 - [ ] **Krok 4:** `deploy.yml`, merge do `main` uruchamia deploy i `smoke.sh` w CI. CI ma osobny klucz deployu; czy da się go dodatkowo ograniczyć w `authorized_keys` (np. `rrsync`), rozstrzygamy w tym zadaniu po A5.
 - [ ] **Krok 5:** commit `chore: add deployment to cyber_Folks`, PR. Wyniki próby (A5), odpowiedzi supportu i wybrany wariant dopisane do `master-plan.md`.
@@ -297,7 +298,7 @@ Wariant uruchamiania API wybieramy po próbie (A5) i odpowiedzi supportu (A2), a
 Resztę sprawdzamy sami na serwerze (A5). W wiadomości tylko to, czego próba nie rozstrzygnie:
 
 > Dzień dobry, na koncie [LOGIN] (pakiet wp_UP_v2_0) chcę uruchomić API w Node.js 24 jako stale działający proces startowany przez SSH (`nohup`, nasłuch na porcie lokalnym, proxy `RewriteRule … [P,L]` w `.htaccess`), tak jak w Państwa artykule o aplikacjach Node.js. Proszę o informacje:
-> 1. Czy taki proces jest zgodny z regulaminem i nie będzie automatycznie zatrzymywany (np. po czasie bez ruchu)? Asystent w panelu wskazał porty 35100–35599: czy to właściwy zakres?
+> 1. Czy taki proces jest zgodny z regulaminem i nie będzie automatycznie zatrzymywany (np. po czasie bez ruchu)? Asystent w panelu wskazał porty 35100–35599: czy to właściwy zakres i czy port jest zarezerwowany dla konta, czy wspólny dla wszystkich kont na serwerze?
 > 2. Co dzieje się z procesem po restarcie lub migracji serwera? Czy wystarczy, że zadanie cron co kilka minut sprawdzi go i w razie potrzeby uruchomi ponownie?
 >
 > Dziękuję.

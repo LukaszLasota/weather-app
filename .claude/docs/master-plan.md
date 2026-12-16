@@ -19,15 +19,15 @@ wyłącznie z darmowych API, które nie wymagają klucza ani rejestracji.
 | Zasięg | cały świat; dla miejsc w Polsce dodatki: ostrzeżenia IMGW, stany rzek, jakość powietrza ze stacji GIOŚ |
 | Architektura | Nuxt 4 + osobne API w Node, monorepo ze wspólnymi typami |
 | Framework API | NestJS z Express (decyzja 2026-12-16: domyślna platforma, najwięcej przykładów, pasuje do logowania w etapie 5) |
-| Baza danych | MariaDB 10.6 (hosting współdzielony cyber_Folks nie ma PostgreSQL; na serwerze 10.6.28, sprawdzone w A5). Serwer domyślnie ma utf8mb3, więc baza i połączenie jawnie w utf8mb4. Lokalnie w DDEV i w CI ta sama wersja. ORM Drizzle (sterownik `mysql2`) |
+| Baza danych | MariaDB 10.6 (hosting współdzielony cyber_Folks nie ma PostgreSQL; na serwerze 10.6.28, sprawdzone w A5). Serwer domyślnie ma utf8mb3, więc bazę zakładamy w utf8mb4, a połączenie ustawiamy jawnie na utf8mb4 (zadanie 9). Lokalnie w DDEV i w CI ta sama wersja. ORM Drizzle (sterownik `mysql2`) |
 | Biblioteki | pnpm workspaces, Pinia, `@nuxtjs/i18n`, MapLibre GL, ECharts, Tailwind 4 (przez `@tailwindcss/vite`), Reka UI, Drizzle |
 | Wersje | Nuxt 4 (stabilny; Nuxt 5 dopiero po wydaniu stabilnym), TypeScript 6.0.x w całym monorepo (vue-tsc i NestJS nie obsługują jeszcze TS 7), Node 24 (build Nuxta wymaga ≥ 24.15) |
 | Repozytorium | obecne `weather-app`; stan v1 jako tag `v1`; każda zmiana na nowej gałęzi z `main`, merge przez pull request |
 | Hosting | produkcja: istniejące konto Łukasza na hostingu współdzielonym cyber_Folks, bez zakupu (pakiet wp_UP_v2_0: 2 rdzenie, 2 GB RAM, 100 procesów, SSH, Node 24; sprawdzone w A5; CloudLinux, serwer WWW LiteSpeed, panel DirectAdmin). Konto dzieli zasoby z dwiema stronami WordPress: osobna baza i osobny użytkownik bazy dla WeatherHub, limit pamięci Node ok. 256 MB, API nie czyta plików wskazanych w zapytaniach; jeśli WordPress zacznie zwalniać albo któraś ze stron zostanie przejęta, API przenosimy na VPS (G11, G15). Lokalnie: DDEV w WSL |
 | Adres | subdomena `weatherhub.<konto>.vot.pl` na darmowej domenie vot.pl konta, od etapu 0; bez nowej domeny (G14, A3). Certyfikat Let's Encrypt (auto_Keeper) od 2026-12-16. `vot.pl` nie jest na Public Suffix List, więc ciasteczka sesji z prefiksem `__Host-` (etap 5) |
-| Wdrożenie | Nuxt budowany statycznie (`nuxt generate`, dynamiczne strony przez `200.html` i regułę w `.htaccess`). Na produkcji jeden proces Node: API NestJS (moduł „Aplikacje Node.js” w DirectAdmin albo `nohup` z watchdogiem w cronie, oba opisane w dokumentacji cyber_Folks; wybór w zadaniu 9: próba A5 potwierdziła `nohup` z Node 24 i proxy, także dla SSE, a panel ma według asystenta cyber_Folks Node najwyżej 20.14). API nie zakłada, że działa bez przerwy: zadania cykliczne i kolejka (tabela zadań w bazie) uruchamiane systemowym cronem (zadanie maks. 60 min). Proxy `/api` w `.htaccess`. SSR można włączyć później (np. na VPS) zmianą konfiguracji |
+| Wdrożenie | Nuxt budowany statycznie (`nuxt generate`, dynamiczne strony przez `200.html` i regułę w `.htaccess`). Na produkcji jeden proces Node: API NestJS (moduł „Aplikacje Node.js” w DirectAdmin albo `nohup` z watchdogiem w cronie, oba opisane w dokumentacji cyber_Folks; wybór w zadaniu 9: próba A5 potwierdziła `nohup` z Node 24 i proxy, także dla SSE, a selektor Node w panelu ma też Node 24; Passenger niesprawdzony, a ESM wymaga w nim pliku `app.cjs`). API nie zakłada, że działa bez przerwy: zadania cykliczne i kolejka (tabela zadań w bazie) uruchamiane systemowym cronem (zadanie maks. 60 min). Proxy `/api` w `.htaccess`. SSR można włączyć później (np. na VPS) zmianą konfiguracji |
 | Wydanie | publiczna wersja na cyber_Folks po etapie 3 (z modułem klimatycznym) to gotowe portfolio: README ze zrzutami, audyt WCAG 2.1 AA, Lighthouse, testy e2e i publiczny Storybook (`/storybook/`, link w README) (G1, G10). Kolejne funkcje dokładane na żywo |
-| Stara wersja | v1 na vot.pl działa do publicznego wydania po etapie 3 |
+| Stara wersja | v1 pod starym adresem na vot.pl (`project-overview.md`) działa do publicznego wydania po etapie 3 |
 | `.claude/` | commitowany do publicznego repo (bez `settings.local.json` i bez sekretów) |
 | Konto | opcjonalne: aplikacja działa w trybie gościa (dane w przeglądarce); konto dodaje synchronizację, ustawienia, pulpit i profile aktywności |
 | Logowanie | tylko „Zaloguj przez Google” i „Zaloguj przez GitHub”; pierwsze logowanie zakłada konto. Biblioteka do wyboru w etapie 5 (kandydat: Better Auth z adapterem Drizzle; moduły Passport dla Google/GitHub nieaktualizowane od lat). Jedna aplikacja OAuth na GitHubie wystarczy (do 10 adresów zwrotnych). Passkeys i hasło: na później |
@@ -96,7 +96,8 @@ apps/api       NestJS (Node, TypeScript)     ─┼── packages/shared: typy 
 ```
 
 Lokalnie DDEV (`webserver_type: generic`, Node 24, `corepack_enable` dla pnpm, baza jak na produkcji), produkcja cyber_Folks.
-Dane na żywo przez SSE: proxy LiteSpeed przepuszcza je bez buforowania (A5).
+Dane na żywo przez SSE: proxy LiteSpeed przepuszcza je bez buforowania (A5). Hosting ma limit czasu HTTP 300 s, więc
+klient wznawia połączenie; dopóki strumień dłuższy niż 5 min nie przejdzie testu, zostaje zapasowe odpytywanie co kilka minut.
 
 ## Ustalenia techniczne (decyzje Claude'a, do korekty)
 
@@ -120,7 +121,8 @@ Dane na żywo przez SSE: proxy LiteSpeed przepuszcza je bez buforowania (A5).
   - Nagłówki `Cache-Control`/`ETag` w odpowiedziach API; statyczne pliki frontu z hashem w nazwie i długim cache.
   - Implementacja (własny serwis na Drizzle albo `@nestjs/cache-manager` z magazynem w bazie): w projekcie etapu 1.
 - API nie ufa adresowi `127.0.0.1` ani nagłówkom `X-Forwarded-*`: interfejs loopback na hostingu jest wspólny dla kont
-  (A5). Ze względu na Public Suffix List zapytania zmieniające dane sprawdzają `Origin` lub `Sec-Fetch-Site` (etap 5).
+  (A5). Ze względu na Public Suffix List zapytania zmieniające dane przechodzą tylko z `Sec-Fetch-Site: same-origin`
+  albo z `Origin` równym dokładnie adresowi WeatherHub (etap 5).
 - Kolejka zadań: prosta tabela w bazie, obsługiwana skryptem z crona (`SELECT … FOR UPDATE SKIP LOCKED`). Wchodzi razem
   z pierwszymi funkcjami, które jej potrzebują, w etapie 4 (odświeżanie ostrzeżeń IMGW, archiwum klimatu).
 
@@ -131,7 +133,7 @@ Dane na żywo przez SSE: proxy LiteSpeed przepuszcza je bez buforowania (A5).
 | 0 | Fundamenty | dostęp SSH do istniejącego konta cyber_Folks i próba na serwerze (pakiet i limity, wersje Node i bazy, ESM, proxy `/api`, SSE, czy proces przetrwa); do supportu tylko: czy stały proces Node jest dozwolony (i zakres portów) oraz co z nim po restarcie serwera; branch, tag `v1`, commit `.claude/` (+ `settings.local.json` w `.gitignore`), monorepo, DDEV z bazą jak na produkcji, TypeScript 6, lint, testy, CI, pierwszy deploy szkieletu na subdomenę (SSH, docelowo z CI) | szkielet przechodzi CI i działa na cyber_Folks |
 | 1 | Backend: rdzeń | szkielet API, klient Open-Meteo + geokodowanie, wspólny model danych, cache (strategia z „Ustaleń technicznych”), budżet wywołań (przed limitem dane z cache z godziną pobrania), dokumentacja API, testy | API zwraca prognozę dla miejsca |
 | 2 | Front: rdzeń | layout, komponenty i design tokens, tryb ciemny, PL/EN (prototyp przekierowania języka), przełącznik jednostek, wyszukiwarka z podpowiedziami, strona miejsca: teraz, godzinowo, 16 dni, wykresy, strona „Źródła danych” i stopka | używalna aplikacja bez konta |
-| 3 | Klimat i wydanie | „dziś na tle 30 lat” dla każdego miejsca, odchylenia od normy; polityka prywatności; dopracowanie ścieżek z etapów 1–3: audyt WCAG 2.1 AA, Lighthouse, testy e2e (Playwright), publiczny Storybook, README do portfolio (zrzuty, architektura) | **wydanie publiczne** na cyber_Folks jako gotowe portfolio, koniec v1 na vot.pl |
+| 3 | Klimat i wydanie | „dziś na tle 30 lat” dla każdego miejsca, odchylenia od normy; polityka prywatności; dopracowanie ścieżek z etapów 1–3: audyt WCAG 2.1 AA, Lighthouse, testy e2e (Playwright), publiczny Storybook, README do portfolio (zrzuty, architektura) | **wydanie publiczne** na cyber_Folks jako gotowe portfolio, koniec v1 pod starym adresem |
 | 4 | Mapa i dane z Polski | MapLibre, znaczniki (miasta, ostrzeżenia IMGW, stacje GIOŚ, wodowskazy), prognoza po kliknięciu w punkt z nazwą miejsca (tabela GeoNames), dostępność mapy; dodatki dla Polski na stronie miejsca (ostrzeżenia IMGW, GIOŚ, wodowskaz; granice powiatów i zlewni z GUGiK); archiwum klimatu od 1940 dla stałej listy miast (pobierane partiami przez ok. tydzień), kolejka zadań i cron; radar tylko po udanym teście na żywo nad Polską | mapa z polskimi warstwami, archiwum klimatu |
 | 5 | Konta i pulpit | wybór biblioteki logowania, „Zaloguj przez Google” i „Zaloguj przez GitHub”, lista miejsc i ustawienia w bazie, przeniesienie danych gościa na konto, usunięcie konta i eksport danych, pulpit z kafelkami (układ zapisywany) | synchronizacja między urządzeniami, własny pulpit |
 | 6 | Dopracowanie | audyt WCAG 2.1 AA, Lighthouse i testy e2e dla mapy, kont i pulpitu; README uzupełnione o nowe funkcje | dopracowana wersja |
