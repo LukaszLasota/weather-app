@@ -1,0 +1,218 @@
+#!/usr/bin/env bash
+# WeatherHub deploy entry point on the server. The CI deploy key may run only
+# this script (forced command in ~/.ssh/authorized_keys, the client's command
+# arrives in SSH_ORIGINAL_COMMAND); with your own key you call it by path.
+#
+#   deploy <commit>   read a release tarball (api/, web/) from stdin, start its
+#                     API, then publish its front; on failure keep the old one
+#   rollback          go back to the release before the current one, once
+#   status            print the current release and the API state
+#   version           print the checksums of the installed server scripts
+#
+# scripts/deploy/install-server.sh installs this file with your own key; a
+# deploy changes the app, never this script.
+#
+# Layout under $WEATHERHUB_HOME (default ~/weatherhub), see README "Deployment":
+#   bin/ (this script, ensure-api.sh)   releases/<UTC time>-<commit>/{api,web}
+#   current -> releases/<id>   previous (the release before current)
+#   shared/.env (PORT, DATABASE_URL)   shared/deploy.conf (WEB_DIR, NODE_BIN)
+set -euo pipefail
+umask 077
+
+BASE=${WEATHERHUB_HOME:-$HOME/weatherhub}
+mkdir -p "$BASE/run" "$BASE/releases"
+BASE=$(cd -- "$BASE" && pwd -P)
+BIN=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+MAX_UPLOAD_BYTES=${WEATHERHUB_MAX_UPLOAD_BYTES:-$((200 * 1024 * 1024))}
+KEEP_RELEASES=3
+ID_PATTERN='^[0-9]{8}T[0-9]{6}[.][0-9]{3}Z-[0-9a-f]{7,40}$'
+
+die() {
+  echo "remote: $*" >&2
+  exit 1
+}
+
+# Reads KEY=value from a config file without sourcing it.
+conf() {
+  local value
+  value=$(sed -n "s/^$2=//p" "$1" 2> /dev/null | tail -n 1)
+  [ -n "$value" ] || die "$2 is not set in $1"
+  printf '%s\n' "$value"
+}
+
+lock() {
+  exec 8> "$BASE/run/deploy.lock"
+  flock -w 120 8 || die "another deploy is running"
+}
+
+# Prints releases/<id> of the current release, or nothing.
+current_release() {
+  readlink "$BASE/current" 2> /dev/null || true
+}
+
+previous_release() {
+  local prev
+  prev=$(cat "$BASE/previous" 2> /dev/null || true)
+  [[ ${prev#releases/} =~ $ID_PATTERN ]] && [ -d "$BASE/$prev" ] && printf '%s\n' "$prev"
+  return 0
+}
+
+switch_to() {
+  ln -sfn "$1" "$BASE/current.new"
+  mv -Tf "$BASE/current.new" "$BASE/current"
+}
+
+# Publishes a release's front. Refuses a WEB_DIR without our marker file, so a
+# wrong path can never wipe another site.
+sync_web() {
+  local web_dir
+  web_dir=$(conf "$BASE/shared/deploy.conf" WEB_DIR)
+  if [ ! -f "$web_dir/.weatherhub-deploy" ]; then
+    echo "remote: no .weatherhub-deploy marker in WEB_DIR, not touching it" >&2
+    return 1
+  fi
+  rsync -a --delete --chmod=D755,F644 \
+    --exclude=/.weatherhub-deploy --exclude=/cgi-bin/ \
+    "$BASE/$1/web/" "$web_dir/"
+}
+
+# Goes back to $1 (may be empty: first deploy) after release $2 failed.
+restore() {
+  if [ -n "$1" ]; then
+    switch_to "$1"
+    "$BIN/ensure-api.sh" restart || echo "remote: the previous release did not start either" >&2
+    sync_web "$1" || echo "remote: could not restore the previous front" >&2
+  else
+    rm -f "$BASE/current"
+    "$BIN/ensure-api.sh" stop || true
+  fi
+  rm -rf -- "${BASE:?}/$2"
+}
+
+# Keeps the newest $KEEP_RELEASES releases plus the current and previous one.
+prune() {
+  local cur prev id n=0
+  cur=$(current_release)
+  prev=$(previous_release)
+  while IFS= read -r id; do
+    [[ $id =~ $ID_PATTERN ]] || continue
+    if [ "releases/$id" = "$cur" ] || [ "releases/$id" = "$prev" ] || [ "$n" -lt "$KEEP_RELEASES" ]; then
+      n=$((n + 1))
+      continue
+    fi
+    rm -rf -- "${BASE:?}/releases/$id"
+  done < <(ls -1 "$BASE/releases" | sort -r)
+}
+
+deploy() {
+  local commit=$1 id dir upload port web_dir prev f
+  [[ $commit =~ ^[0-9a-f]{7,40}$ ]] || die "the release must be named by a commit hash"
+  lock
+  # Everything that does not depend on the upload is checked first.
+  port=$(conf "$BASE/shared/.env" PORT)
+  [[ $port =~ ^[0-9]+$ ]] || die "PORT in shared/.env must be a number"
+  web_dir=$(conf "$BASE/shared/deploy.conf" WEB_DIR)
+  [ -f "$web_dir/.weatherhub-deploy" ] || die "no .weatherhub-deploy marker in WEB_DIR"
+  rm -rf -- "$BASE"/releases/.incoming-*
+  id="$(date -u +%Y%m%dT%H%M%S.%3NZ)-$commit"
+  dir="$BASE/releases/.incoming-$id"
+  upload="$dir.tgz"
+  mkdir "$dir"
+  head -c "$((MAX_UPLOAD_BYTES + 1))" > "$upload"
+  if [ "$(stat -c %s "$upload")" -gt "$MAX_UPLOAD_BYTES" ]; then
+    rm -rf -- "$dir" "$upload"
+    die "the upload is larger than $MAX_UPLOAD_BYTES bytes"
+  fi
+  if ! tar -xzf "$upload" -C "$dir" --no-same-owner; then
+    rm -rf -- "$dir" "$upload"
+    die "the upload is not a valid tarball"
+  fi
+  rm -f -- "$upload"
+  for f in api/dist/main.js api/package.json web/index.html web/200.html web/.htaccess; do
+    [ -f "$dir/$f" ] || {
+      rm -rf -- "$dir"
+      die "the release has no $f"
+    }
+  done
+  grep -q '__API_PORT__' "$dir/web/.htaccess" || {
+    rm -rf -- "$dir"
+    die "web/.htaccess has no __API_PORT__ placeholder"
+  }
+  sed -i "s/__API_PORT__/$port/g" "$dir/web/.htaccess"
+  [ ! -e "$BASE/releases/$id" ] || die "release $id already exists"
+  mv "$dir" "$BASE/releases/$id"
+
+  prev=$(current_release)
+  switch_to "releases/$id"
+  if ! "$BIN/ensure-api.sh" restart; then
+    restore "$prev" "releases/$id"
+    die "the new API did not start; ${prev:+kept ${prev#releases/}}"
+  fi
+  if ! sync_web "releases/$id"; then
+    restore "$prev" "releases/$id"
+    die "could not publish the new front; ${prev:+kept ${prev#releases/}}"
+  fi
+  if [ -n "$prev" ]; then
+    printf '%s\n' "$prev" > "$BASE/previous"
+  else
+    rm -f "$BASE/previous"
+  fi
+  prune
+  echo "deployed $id"
+}
+
+rollback() {
+  local cur prev
+  lock
+  prev=$(previous_release)
+  [ -n "$prev" ] || die "no previous release to go back to"
+  cur=$(current_release)
+  switch_to "$prev"
+  "$BIN/ensure-api.sh" restart || die "the previous release did not start"
+  sync_web "$prev" || die "could not publish the previous front"
+  rm -f "$BASE/previous"
+  if [ -n "$cur" ] && [ "$cur" != "$prev" ]; then
+    rm -rf -- "${BASE:?}/$cur"
+  fi
+  echo "rolled back to ${prev#releases/}"
+}
+
+status() {
+  local cur
+  cur=$(current_release)
+  if [ -n "$cur" ]; then
+    echo "release: ${cur#releases/}"
+  else
+    echo "release: none"
+  fi
+  "$BIN/ensure-api.sh" status
+}
+
+version() {
+  cd -- "$BIN" && sha256sum remote.sh ensure-api.sh
+}
+
+main() {
+  local args
+  if [ $# -eq 0 ]; then
+    read -r -a args <<< "${SSH_ORIGINAL_COMMAND:-}"
+    set -- "${args[@]}"
+  fi
+  # Called by path (your own key) or through the forced command: same words.
+  if [ $# -gt 0 ] && [[ $1 == remote.sh || $1 == */remote.sh ]]; then
+    shift
+  fi
+  case "${1:-}" in
+    deploy)
+      [ $# -eq 2 ] || die "usage: deploy <commit>"
+      deploy "$2"
+      ;;
+    rollback | status | version)
+      [ $# -eq 1 ] || die "usage: $1"
+      "$1"
+      ;;
+    *) die "unknown command; use deploy <commit>, rollback, status or version" ;;
+  esac
+}
+
+main "$@"

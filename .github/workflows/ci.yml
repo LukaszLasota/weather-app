@@ -7,6 +7,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # "Run workflow" on main: every check, then a deploy (README "Deployment").
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -119,3 +121,84 @@ jobs:
       # Needs the npm advisory endpoint: if it is down, the log shows a request
       # error rather than advisories, and re-running the job is the fix.
       - run: pnpm audit --audit-level=high
+
+  # Deploys run for pushes to main that change the app or how it is built and
+  # deployed, and for "Run workflow" on main. Docs-only merges skip them.
+  changes:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      deploy: ${{ steps.diff.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          deploy=true
+          # A push whose base is unknown (first push, force push) deploys too.
+          if [ "$EVENT" = push ] && git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then
+            files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+            printf '%s\n' "$files"
+            pattern='^(apps/|packages/|scripts/deploy/|\.github/workflows/ci\.yml$|\.github/actions/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.node-version$)'
+            grep -qE "$pattern" <<< "$files" || deploy=false
+          fi
+          echo "deploy=$deploy" | tee -a "$GITHUB_OUTPUT"
+
+  # Builds the release tarball. No secrets here: this job runs dependency code.
+  package:
+    needs: changes
+    if: needs.changes.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: scripts/deploy/pack.sh weatherhub-release.tgz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: weatherhub-release.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  # The only job with the deploy secrets (environment "production", main only).
+  # It installs and runs no dependency code: it sends the tarball built above
+  # with the deploy key, which may run remote.sh only, then runs smoke.sh and
+  # rolls back when it fails.
+  deploy:
+    needs: [lint, unit, build, audit, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    # One deploy at a time; a newer pending deploy replaces an older pending one.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/deploy
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+      - name: Deploy
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          DEPLOY_BASE_URL: ${{ secrets.DEPLOY_BASE_URL }}
+        run: |
+          export SSH_KEY_FILE="$RUNNER_TEMP/deploy_key" SSH_KNOWN_HOSTS_FILE="$RUNNER_TEMP/known_hosts"
+          (umask 077 && printf '%s\n' "$SSH_KEY" > "$SSH_KEY_FILE" && printf '%s\n' "$SSH_KNOWN_HOSTS" > "$SSH_KNOWN_HOSTS_FILE")
+          scripts/deploy/push.sh weatherhub-release.tgz "$GITHUB_SHA"

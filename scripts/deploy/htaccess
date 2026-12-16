@@ -1,0 +1,28 @@
+# WeatherHub on the shared host: the static front plus a proxy to the API.
+# remote.sh replaces __API_PORT__ with PORT from the server's shared/.env on
+# every deploy, so the port lives in one place.
+
+RewriteEngine On
+
+# HTTPS only. The server redirects as well, but that rule is not ours to keep.
+RewriteCond %{HTTPS} !=on
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+# /api and everything under it go to the API on the loopback interface. The
+# target is /api$1, not /api/$1: $1 already starts with a slash.
+RewriteRule ^api(/.*)?$ http://127.0.0.1:__API_PORT__/api$1 [P,L]
+
+# Deep links of the static app (e.g. /miejsce/krakow) get the app shell.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ /200.html [L]
+
+<IfModule mod_headers.c>
+  # One day until the public release after stage 3, then a year
+  # (open-questions.md). No includeSubDomains or preload: the parent domain
+  # is not ours.
+  Header always set Strict-Transport-Security "max-age=86400"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set X-Frame-Options "DENY"
+</IfModule>

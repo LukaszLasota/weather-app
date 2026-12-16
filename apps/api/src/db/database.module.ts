@@ -26,9 +26,12 @@ export class DatabaseModule implements OnApplicationShutdown {
           provide: POOL,
           // A few connections are plenty on shared hosting. connectTimeout
           // bounds only connecting and the handshake, not a stalled query.
+          // The production server defaults to utf8mb3, so the connection asks
+          // for utf8mb4 itself, with the collation DDEV and CI use.
           useFactory: () =>
             createPool({
               uri: databaseUrl,
+              charset: 'UTF8MB4_GENERAL_CI',
               connectionLimit: 5,
               connectTimeout: 2000
             })
