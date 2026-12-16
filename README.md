@@ -59,7 +59,7 @@ The deploy secrets live in the GitHub environment `production` (Settings → Env
   bin/remote.sh, bin/ensure-api.sh   installed by scripts/deploy/install-server.sh
   shared/.env                        PORT=<35100-35599> and DATABASE_URL (chmod 600)
   shared/deploy.conf                 WEB_DIR=<document root> and NODE_BIN=<node 24 binary>
-  releases/<time>-<commit>/          the newest 3 releases
+  releases/<time>-<commit>/          the newest 3 releases (.passed: passed smoke.sh once)
   current -> releases/...            the running release; previous names the one before
   checked                            the last release that passed smoke.sh
   logs/api.log                       API and watchdog log, rotated at 5 MB

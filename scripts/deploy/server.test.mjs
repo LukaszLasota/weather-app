@@ -111,7 +111,11 @@ function makeRelease(tag, { api, files } = {}) {
       if (content === null) rmSync(join(dir, name))
       else writeFileSync(join(dir, name), content)
     }
-    return spawnSync('tar', ['-czf', '-', '-C', dir, 'api', 'web']).stdout
+    // Extra top-level files go into the tarball too.
+    const extra = Object.entries(files ?? {})
+      .filter(([name, content]) => !name.includes('/') && content !== null)
+      .map(([name]) => name)
+    return spawnSync('tar', ['-czf', '-', '-C', dir, 'api', 'web', ...extra]).stdout
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -619,6 +623,68 @@ test('a release that never passed smoke.sh is no rollback target', async () => {
   const result = run(home, 'remote.sh', ['rollback'])
   assert.equal(result.code, 0, result.err)
   assert.equal(await healthTag(port), 'A')
+})
+
+test('a restored release stays the rollback target', async () => {
+  const { home, port } = await makeHome()
+  deployChecked(home, 'A', 1)
+  deployChecked(home, 'B', 2)
+  // C does not start: B comes back and is no longer `checked`.
+  assert.notEqual(deploy(home, 'C', 3, { api: 'process.exit(1)' }).code, 0)
+  // D fails smoke.sh: the rollback returns to B, not to A.
+  assert.equal(deploy(home, 'D', 4).code, 0)
+  assert.equal(run(home, 'remote.sh', ['rollback']).code, 0)
+  assert.equal(await healthTag(port), 'B')
+})
+
+test('a restarted release stays the rollback target', async () => {
+  const { home, port } = await makeHome()
+  deployChecked(home, 'A', 1)
+  deployChecked(home, 'B', 2)
+  assert.equal(run(home, 'remote.sh', ['restart']).code, 0)
+  assert.equal(deploy(home, 'C', 3).code, 0)
+  assert.equal(run(home, 'remote.sh', ['rollback']).code, 0)
+  assert.equal(await healthTag(port), 'B')
+})
+
+test('a release kept by a failed rollback stays the rollback target', async () => {
+  const { home, port } = await makeHome()
+  deployChecked(home, 'A', 1)
+  deployChecked(home, 'B', 2)
+  // A no longer starts: the rollback keeps B.
+  writeFileSync(join(home, 'run', 'refuse-A'), '')
+  assert.notEqual(run(home, 'remote.sh', ['rollback']).code, 0)
+  assert.equal(await healthTag(port), 'B')
+  // C fails smoke.sh: the rollback returns to B.
+  assert.equal(deploy(home, 'C', 3).code, 0)
+  assert.equal(run(home, 'remote.sh', ['rollback']).code, 0)
+  assert.equal(await healthTag(port), 'B')
+})
+
+test('a release confirmed by older scripts, without the marker, counts as passed', async () => {
+  const { home, port } = await makeHome()
+  assert.equal(deploy(home, 'A', 1).code, 0)
+  assert.equal(deploy(home, 'B', 2).code, 0)
+  // Older scripts wrote only `checked`.
+  writeFileSync(
+    join(home, 'checked'),
+    `${readlinkSync(join(home, 'current')).replace('releases/', '')}\n`
+  )
+  assert.equal(deploy(home, 'C', 3).code, 0)
+  assert.equal(run(home, 'remote.sh', ['rollback']).code, 0)
+  assert.equal(await healthTag(port), 'B')
+})
+
+test('a release cannot bring its own passed marker', async () => {
+  const { home } = await makeHome()
+  deployChecked(home, 'A', 1)
+  // B ships .passed, fails smoke.sh and is never confirmed; C follows.
+  const result = run(home, 'remote.sh', ['deploy', commit(2)], {
+    input: makeRelease('B', { files: { '.passed': '' } })
+  })
+  assert.equal(result.code, 0, result.err)
+  assert.equal(deploy(home, 'C', 3).code, 0)
+  assert.match(readFileSync(join(home, 'previous'), 'utf8'), new RegExp(commit(1)))
 })
 
 test('a start survives a lot of output after the listening line', async () => {

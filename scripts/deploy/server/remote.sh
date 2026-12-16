@@ -107,6 +107,13 @@ is_checked() {
   [ -n "$1" ] && [ "$(cat "$BASE/checked" 2> /dev/null)" = "${1#releases/}" ]
 }
 
+# True when release $1 (releases/<id>) passed smoke.sh at some time. Unlike
+# `checked`, a restore, rollback or restart does not take this away. Releases
+# confirmed before the .passed marker existed count through `checked`.
+passed() {
+  [ -n "$1" ] && { [ -e "$BASE/$1/.passed" ] || is_checked "$1"; }
+}
+
 # Points `previous` at $1, or removes it when $1 is empty.
 set_previous() {
   if [ -n "$1" ]; then
@@ -167,6 +174,8 @@ deploy() {
   timeout "$UPLOAD_TIMEOUT" head -c "$((MAX_UPLOAD_BYTES + 1))" > "$upload" || die "could not read the upload"
   [ "$(stat -c %s "$upload")" -le "$MAX_UPLOAD_BYTES" ] || die "the upload is larger than $MAX_UPLOAD_BYTES bytes"
   tar -xzf "$upload" -C "$dir" --no-same-owner || die "the upload is not a valid tarball"
+  # Only confirm() marks a release as passed.
+  rm -f -- "$dir/.passed"
   rm -f -- "$upload"
   for f in api/dist/main.js api/package.json web/index.html web/200.html web/.htaccess; do
     [ -f "$dir/$f" ] || die "the release has no $f"
@@ -182,7 +191,7 @@ deploy() {
   # `previous` before the switch: a deploy cut off half-way can be rolled back.
   # A current release that never passed smoke.sh (a red deploy whose rollback
   # failed) is no rollback target while an older one is there.
-  if [ -n "$old_previous" ] && ! is_checked "$prev"; then
+  if [ -n "$old_previous" ] && ! passed "$prev"; then
     set_previous "$old_previous"
   else
     set_previous "$prev"
@@ -230,6 +239,7 @@ confirm() {
   [[ $1 =~ $ID_PATTERN ]] || die "usage: confirm <release id>"
   lock
   [ "$(current_release)" = "releases/$1" ] || die "$1 is not the current release"
+  : > "$BASE/releases/$1/.passed"
   printf '%s\n' "$1" > "$BASE/checked.new"
   mv -f "$BASE/checked.new" "$BASE/checked"
 }
