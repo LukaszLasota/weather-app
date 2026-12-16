@@ -8,13 +8,22 @@ import { Logger } from '@nestjs/common'
 export class DbHealth {
   private readonly logger = new Logger(DbHealth.name)
   private lastUp: boolean | undefined
+  private inFlight: Promise<boolean> | undefined
 
   constructor(
     private readonly execute: () => Promise<unknown>,
     private readonly timeoutMs = 2000
   ) {}
 
-  async check(): Promise<boolean> {
+  /** Concurrent callers share one probe, so a burst of requests runs one query. */
+  check(): Promise<boolean> {
+    this.inFlight ??= this.probe().finally(() => {
+      this.inFlight = undefined
+    })
+    return this.inFlight
+  }
+
+  private async probe(): Promise<boolean> {
     let timer: NodeJS.Timeout | undefined
     let failure = `no answer within ${this.timeoutMs} ms`
     const timedOut = new Promise<false>((resolve) => {

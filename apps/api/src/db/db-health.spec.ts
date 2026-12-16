@@ -55,6 +55,22 @@ describe('DbHealth', () => {
     await expect(result).resolves.toBe(false)
   })
 
+  it('runs one query for concurrent checks, and a new one afterwards', async () => {
+    let calls = 0
+    const health = new DbHealth(() => {
+      calls++
+      return Promise.resolve([])
+    })
+    await expect(Promise.all([health.check(), health.check(), health.check()])).resolves.toEqual([
+      true,
+      true,
+      true
+    ])
+    expect(calls).toBe(1)
+    await health.check()
+    expect(calls).toBe(2)
+  })
+
   it('logs only state changes, with the driver error code under the Drizzle wrapper', async () => {
     const driverError = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })
     const refused = new Error('Failed query: SELECT 1', { cause: driverError })

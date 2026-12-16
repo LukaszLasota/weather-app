@@ -59,7 +59,7 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm test:coverage
       # Filtered, not `pnpm -r --if-present`: that passes when the script is missing.
-      - run: pnpm --filter @weatherhub/api test:int
+      - run: pnpm --filter @weatherhub/api --fail-if-no-match test:int
         env:
           DATABASE_URL: mysql://weatherhub:weatherhub@127.0.0.1:3306/weatherhub
       # Fails if the test files move, instead of running zero tests.
@@ -98,8 +98,12 @@ jobs:
             sleep 0.5
           done
           kill "$pid"
+          status=0
+          wait "$pid" || status=$?
           echo "$body"
           grep -q '"status":"degraded"' <<< "$body"
+          # 143: SIGTERM went through Nest's shutdown hooks and ended the process.
+          [ "$status" -eq 143 ]
 
   audit:
     runs-on: ubuntu-latest

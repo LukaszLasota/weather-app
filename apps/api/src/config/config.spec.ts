@@ -22,6 +22,7 @@ describe('loadConfig', () => {
     ['another protocol', 'postgres://user:SECRETpw@db:5432/weather'],
     ['no database name', 'mysql://user:SECRETpw@db:3306/'],
     ['no user', 'mysql://db:3306/weather'],
+    ['a stray % in the database name', 'mysql://user:SECRETpw@db:3306/wea%zzther'],
     ['not a URL', 'SECRET']
   ])('rejects DATABASE_URL with %s, without echoing it', (_case, url) => {
     let message = ''

@@ -36,8 +36,8 @@ function assertMysqlUrl(value: string): void {
   let url: URL
   try {
     url = new URL(value)
-    decodeURIComponent(url.username)
-    decodeURIComponent(url.password)
+    for (const part of [url.username, url.password, url.hostname, url.pathname])
+      decodeURIComponent(part)
   } catch {
     throw invalid
   }
