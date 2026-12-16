@@ -273,7 +273,7 @@ Przepytanie z planu skillem `grilling`. Fakty o hostingu zebrał agent z dokumen
 | G3 | Planer aktywności | ustalone: na później |
 | G4 | Awaryjne pobieranie prognozy przez przeglądarkę | ustalone: na później; zostaje licznik wywołań i dane z cache z godziną pobrania |
 | G5 | Dodatki dla Polski w etapie 2 | ustalone: przeniesione do etapu 4, razem z mapą |
-| G6 | Rundy review DeepSeek | ustalone: po „approve” poprawiamy tylko realne błędy, resztę kwitujemy jedną odpowiedzią bez pusha; niezależne review agentem Fable (`effort: max`) przy każdej zmianie przed pushem (od 2026-12-16; wcześniej tylko przy PR-ach o bezpieczeństwie, danych i deployu) |
+| G6 | Rundy review DeepSeek | ustalone: po „approve” poprawiamy tylko realne błędy, resztę kwitujemy jedną odpowiedzią bez pusha; niezależne review agentem Fable przy każdej zmianie przed pushem, `effort: max`/`high` dla kodu, serwera i deployu, `medium` dla prostych zmian (od 2026-12-16; wcześniej tylko przy PR-ach o bezpieczeństwie, danych i deployu) |
 | G7 | Archiwum klimatu od 1940 | ustalone: etap 4, razem z kolejką zadań i cronem; w etapie 3 „dziś na tle 30 lat” i odchylenia od normy |
 | G8 | Zakres mapy | ustalone: NASA GIBS i IMERG na później; radar tylko po udanym teście nad Polską |
 | G9 | Kolejność reszty etapu 0 | ustalone: teraz zadanie 6 (Nuxt), zadania 7–9 po próbie na serwerze (A5) |
