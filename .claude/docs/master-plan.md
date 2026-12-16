@@ -24,7 +24,7 @@ wyłącznie z darmowych API, które nie wymagają klucza ani rejestracji.
 | Wersje | Nuxt 4 (stabilny; Nuxt 5 dopiero po wydaniu stabilnym), TypeScript 6.0.x w całym monorepo (vue-tsc i NestJS nie obsługują jeszcze TS 7), Node 24 (build Nuxta wymaga ≥ 24.15) |
 | Repozytorium | obecne `weather-app`; stan v1 jako tag `v1`; każda zmiana na nowej gałęzi z `main`, merge przez pull request |
 | Hosting | produkcja: istniejące konto Łukasza na hostingu współdzielonym cyber_Folks, bez zakupu (pakiet wp_UP_v2_0: 2 rdzenie, 2 GB RAM, 100 procesów, SSH, Node 24; sprawdzone w A5; CloudLinux, serwer WWW LiteSpeed, panel DirectAdmin). Konto dzieli zasoby z dwiema stronami WordPress: osobna baza i osobny użytkownik bazy dla WeatherHub, limit pamięci Node ok. 256 MB, API nie czyta plików wskazanych w zapytaniach; jeśli WordPress zacznie zwalniać albo któraś ze stron zostanie przejęta, API przenosimy na VPS (G11, G15). Lokalnie: DDEV w WSL |
-| Adres | subdomena `weatherhub.<konto>.vot.pl` na darmowej domenie vot.pl konta, od etapu 0; bez nowej domeny (G14, A3). Certyfikat Let's Encrypt (auto_Keeper) od 2026-12-16. `vot.pl` nie jest na Public Suffix List, więc ciasteczka sesji z prefiksem `__Host-` (etap 5) |
+| Adres | subdomena `weatherhub.<konto>.vot.pl` na darmowej domenie vot.pl konta, od etapu 0; bez nowej domeny (G14, A3). Certyfikat Let's Encrypt (auto_Keeper) od 2026-12-16. `vot.pl` nie jest na Public Suffix List, więc ciasteczka sesji i `state` OAuth z prefiksem `__Host-` (etap 5) |
 | Wdrożenie | Nuxt budowany statycznie (`nuxt generate`, dynamiczne strony przez `200.html` i regułę w `.htaccess`). Na produkcji jeden proces Node: API NestJS (moduł „Aplikacje Node.js” w DirectAdmin albo `nohup` z watchdogiem w cronie, oba opisane w dokumentacji cyber_Folks; wybór w zadaniu 9: próba A5 potwierdziła `nohup` z Node 24 i proxy, także dla SSE, a selektor Node w panelu ma też Node 24; Passenger niesprawdzony, a ESM wymaga w nim pliku `app.cjs`). API nie zakłada, że działa bez przerwy: zadania cykliczne i kolejka (tabela zadań w bazie) uruchamiane systemowym cronem (zadanie maks. 60 min). Proxy `/api` w `.htaccess`. SSR można włączyć później (np. na VPS) zmianą konfiguracji |
 | Wydanie | publiczna wersja na cyber_Folks po etapie 3 (z modułem klimatycznym) to gotowe portfolio: README ze zrzutami, audyt WCAG 2.1 AA, Lighthouse, testy e2e i publiczny Storybook (`/storybook/`, link w README) (G1, G10). Kolejne funkcje dokładane na żywo |
 | Stara wersja | v1 pod starym adresem na vot.pl (`project-overview.md`) działa do publicznego wydania po etapie 3 |
@@ -96,7 +96,7 @@ apps/api       NestJS (Node, TypeScript)     ─┼── packages/shared: typy 
 ```
 
 Lokalnie DDEV (`webserver_type: generic`, Node 24, `corepack_enable` dla pnpm, baza jak na produkcji), produkcja cyber_Folks.
-Dane na żywo przez SSE: proxy LiteSpeed przepuszcza je bez buforowania (A5). Hosting ma limit czasu HTTP 300 s, więc
+Dane na żywo przez SSE: proxy LiteSpeed przepuszcza je bez buforowania (A5). Hosting ma według dokumentacji limit czasu HTTP 300 s (na tym koncie niesprawdzone), więc
 klient wznawia połączenie; dopóki strumień dłuższy niż 5 min nie przejdzie testu, zostaje zapasowe odpytywanie co kilka minut.
 
 ## Ustalenia techniczne (decyzje Claude'a, do korekty)
