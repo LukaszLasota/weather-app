@@ -291,6 +291,9 @@ main() {
     read -r -a args <<< "${SSH_ORIGINAL_COMMAND:-}"
     set -- "${args[@]}"
   fi
+  # Read: no child needs it, and CloudLinux's crontab wrapper fails while it
+  # is set (checked on the server).
+  unset SSH_ORIGINAL_COMMAND
   # Called by path (your own key) or through the forced command: same words.
   if [ $# -gt 0 ] && [[ $1 == remote.sh || $1 == */remote.sh ]]; then
     shift

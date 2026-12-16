@@ -407,6 +407,30 @@ test('the forced command takes its words from SSH_ORIGINAL_COMMAND only', async 
   }
 })
 
+test('status sees the cron line through the forced command', async () => {
+  const { home } = await makeHome()
+  const bin = join(home, 'fake-bin')
+  mkdirSync(bin)
+  // Like CloudLinux's crontab wrapper, which fails under a forced command.
+  writeFileSync(
+    join(bin, 'crontab'),
+    '#!/usr/bin/env bash\n[ -z "${SSH_ORIGINAL_COMMAND+x}" ] || { echo "Invalid argument" >&2; exit 1; }\n' +
+      `echo '* * * * * ${home}/bin/ensure-api.sh check >/dev/null 2>&1'\n`,
+    { mode: 0o755 }
+  )
+  const result = spawnSync('bash', [join(home, 'bin', 'remote.sh')], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      WEATHERHUB_HOME: home,
+      SSH_ORIGINAL_COMMAND: 'weatherhub/bin/remote.sh status'
+    }
+  })
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /^cron: present$/m)
+})
+
 test('version prints the checksums push.sh compares with the repo', async () => {
   const { home } = await makeHome()
   const result = run(home, 'remote.sh', ['version'])
