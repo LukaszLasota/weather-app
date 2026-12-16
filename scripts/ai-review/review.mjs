@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 import { gitAuthEnv, localDiff } from './git-diff.mjs'
 import {
   buildMessages,
-  changedTextPaths,
+  filesToSend,
   filterDiff,
   formatComment,
   formatSkipComment,
@@ -27,7 +27,9 @@ import {
   vendoredSkillPrefixes
 } from './lib.mjs'
 
-const REQUEST_TIMEOUT_MS = 5 * 60 * 1000
+// A large pull request with full files and high reasoning effort can take
+// several minutes; the job itself allows 20.
+const REQUEST_TIMEOUT_MS = 12 * 60 * 1000
 
 function gh(args, input) {
   return execFileSync('gh', args, {
@@ -162,7 +164,7 @@ if (existsSync(thirdPartyPath) && skipPrefixes.length === 0) {
   )
 }
 console.error(`Leaving out ${skipPrefixes.length} third-party skill folders.`)
-const { text, skipped, truncated } = filterDiff(rawDiff, { skipPrefixes })
+const { text, skipped, truncated, kept } = filterDiff(rawDiff, { skipPrefixes })
 if (!text.trim()) {
   publish(
     formatSkipComment({
@@ -185,32 +187,54 @@ function tryOrWarn(what, fn, fallback) {
   }
 }
 
-const tree = tryOrWarn(
+const treeData = tryOrWarn(
   'the repository tree',
-  () => JSON.parse(gh(['api', `repos/${repo}/git/trees/${commit}?recursive=1`])).tree ?? [],
-  []
+  () => JSON.parse(gh(['api', `repos/${repo}/git/trees/${commit}?recursive=1`])),
+  null
 )
-const sizes = new Map(tree.filter((e) => e.type === 'blob').map((e) => [e.path, e.size]))
-const plan = planFiles(changedTextPaths(text).map((path) => ({ path, size: sizes.get(path) })))
 const files = []
-const omittedFiles = [...plan.omitted]
-for (const path of plan.included) {
-  const encoded = path.split('/').map(encodeURIComponent).join('/')
-  const content = tryOrWarn(
-    path,
-    () =>
-      gh([
-        'api',
-        '-H',
-        'Accept: application/vnd.github.raw+json',
-        `repos/${repo}/contents/${encoded}?ref=${commit}`
-      ]),
-    null
+const omittedFiles = []
+let paths = []
+let pathsComplete = true
+// Without the tree nothing is known about the files: send only the diff,
+// rather than claim that changed files are missing.
+if (treeData) {
+  const blobs = new Map(
+    (treeData.tree ?? []).filter((e) => e.type === 'blob').map((e) => [e.path, e])
   )
-  if (content === null) omittedFiles.push({ path, reason: 'could not be read' })
-  else files.push({ path, text: content })
+  const plan = planFiles(
+    filesToSend(kept, text).map((path) => ({
+      path,
+      size: blobs.get(path)?.size,
+      sha: blobs.get(path)?.sha
+    }))
+  )
+  omittedFiles.push(...plan.omitted)
+  for (const { path, sha } of plan.included) {
+    // The blob by its id: exactly the size the plan counted, and a symlink
+    // stays the link text instead of the file it points to.
+    const content = /^[0-9a-f]{40}$/.test(sha)
+      ? tryOrWarn(
+          path,
+          () =>
+            gh([
+              'api',
+              '-H',
+              'Accept: application/vnd.github.raw+json',
+              `repos/${repo}/git/blobs/${sha}`
+            ]),
+          null
+        )
+      : null
+    if (content === null) omittedFiles.push({ path, reason: 'could not be read' })
+    else if (content.includes('\u0000')) omittedFiles.push({ path, reason: 'binary' })
+    else files.push({ path, text: content })
+  }
+  ;({ paths, complete: pathsComplete } = repoPaths(treeData.tree ?? [], {
+    skipPrefixes,
+    treeTruncated: Boolean(treeData.truncated)
+  }))
 }
-const paths = repoPaths(tree, { skipPrefixes })
 
 function readComments() {
   const all = []
@@ -225,8 +249,8 @@ function readComments() {
 }
 const discussion = selectDiscussion(tryOrWarn('the earlier comments', readComments, []))
 console.error(
-  `Context: ${files.length} full files, ${omittedFiles.length} omitted, ${paths.length} paths, ` +
-    `${discussion.text.length} characters of discussion.`
+  `Context: ${files.length} full files, ${omittedFiles.length} omitted, ${paths.length} paths` +
+    `${pathsComplete ? '' : ' (incomplete)'}, ${discussion.entries.length} discussion entries.`
 )
 
 const instructions = readFileSync(
@@ -246,6 +270,7 @@ const messages = buildMessages({
   files,
   omittedFiles,
   paths,
+  pathsComplete,
   discussion
 })
 
