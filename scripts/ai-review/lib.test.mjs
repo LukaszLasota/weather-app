@@ -568,3 +568,23 @@ test('parseStream fails on a malformed event or a review cut at the token limit'
 test('unquoteGitPath keeps raw non-BMP characters whole', () => {
   assert.equal(unquoteGitPath('"a\\tb\u{1F600}.md"'), 'a\tb\u{1F600}.md')
 })
+
+test('filterDiff leaves out files that may hold secrets, but keeps templates', () => {
+  const paths = [
+    '.env',
+    'apps/api/.env.production',
+    '.npmrc',
+    '.claude/settings.local.json',
+    'deploy/server.key',
+    'certs/site.PEM',
+    'keys/id_ed25519',
+    'apps/api/.env.example',
+    'src/env.ts'
+  ]
+  const { kept, skipped } = filterDiff(paths.map((path) => fileDiff(path)).join(''))
+  assert.deepEqual(
+    kept.map((chunk) => chunk.path),
+    ['apps/api/.env.example', 'src/env.ts']
+  )
+  assert.equal(skipped.length, 7)
+})

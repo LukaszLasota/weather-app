@@ -15,6 +15,18 @@ const SKIP_PATTERNS = [
   /(^|\/)dist\//
 ]
 
+// Files that may hold secrets: never sent to the model, not even their diff.
+// .env.example and similar templates stay in, they hold no values.
+const SECRET_PATTERNS = [
+  /(^|\/)\.env$/,
+  /(^|\/)\.env\.(?!example$|sample$|template$)[^/]+$/,
+  /(^|\/)\.npmrc$/,
+  /(^|\/)settings\.local\.json$/,
+  /\.(pem|key|p12|pfx)$/i,
+  /(^|\/)id_(rsa|ecdsa|ed25519)$/,
+  /(^|\/)connection-details\.txt$/
+]
+
 /**
  * Undo git's C-style quoting of a path ("a/za\305\274\303\263\305\202\304\207.md"):
  * octal escapes are UTF-8 bytes. Unquoted paths come back unchanged.
@@ -97,7 +109,7 @@ export function filterDiff(diff, { maxChars = 200_000, skipPrefixes = [] } = {})
   const kept = []
   for (const { path, text } of splitDiff(diff)) {
     if (
-      SKIP_PATTERNS.some((pattern) => pattern.test(path)) ||
+      [...SKIP_PATTERNS, ...SECRET_PATTERNS].some((pattern) => pattern.test(path)) ||
       skipPrefixes.some((prefix) => path.startsWith(prefix))
     )
       skipped.push(path)
