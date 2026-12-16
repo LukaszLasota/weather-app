@@ -4,17 +4,20 @@ import { readdirSync, readFileSync } from 'node:fs'
 import {
   REVIEW_MARKER,
   buildMessages,
+  fileContext,
   filesToSend,
   filterDiff,
   formatComment,
   isUsableApiKey,
   neutralizeMentions,
   parseCompletion,
+  parseStream,
   planFiles,
   redactSecrets,
   repoPaths,
   selectDiscussion,
   summarizePaths,
+  unquoteGitPath,
   vendoredSkillPrefixes
 } from './lib.mjs'
 
@@ -449,4 +452,114 @@ test('buildMessages adds no context blocks when there is no context', () => {
     nonce: 'n0nce'
   })
   assert.doesNotMatch(user.content, /<<<(FILES|OMITTED|PATHS|DISCUSSION) /)
+})
+
+test('unquoteGitPath decodes git quoting and leaves plain paths alone', () => {
+  assert.equal(
+    unquoteGitPath('"docs/za\\305\\274\\303\\263\\305\\202\\304\\207.md"'),
+    'docs/zażółć.md'
+  )
+  assert.equal(unquoteGitPath('"a\\"b\\\\c\\td"'), 'a"b\\c\td')
+  assert.equal(unquoteGitPath('src/a.ts'), 'src/a.ts')
+})
+
+test('filterDiff names quoted paths and paths with " b/" correctly', () => {
+  const quoted =
+    'diff --git "a/docs/za\\305\\274\\303\\263\\305\\202\\304\\207.md" "b/docs/za\\305\\274\\303\\263\\305\\202\\304\\207.md"\nindex 111..222 100644\n--- "a/docs/za\\305\\274\\303\\263\\305\\202\\304\\207.md"\n+++ "b/docs/za\\305\\274\\303\\263\\305\\202\\304\\207.md"\n@@ -1 +1 @@\n-a\n+b\n'
+  const spaced =
+    'diff --git a/x b/y.ts b/x b/y.ts\nindex 111..222 100644\n--- a/x b/y.ts\n+++ b/x b/y.ts\n@@ -1 +1 @@\n-a\n+b\n'
+  const quotedBinary =
+    'diff --git "a/img/\\305\\274.png" "b/img/\\305\\274.png"\nnew file mode 100644\nindex 000..111\nBinary files /dev/null and "b/img/\\305\\274.png" differ\n'
+  const { kept } = filterDiff(quoted + spaced + quotedBinary + deletedDiff)
+  assert.deepEqual(
+    kept.map((chunk) => chunk.path),
+    ['docs/zażółć.md', 'x b/y.ts', 'img/ż.png', 'old.ts']
+  )
+})
+
+test('parseStream joins the content deltas and ignores reasoning and keep-alives', () => {
+  const raw = [
+    ': keep-alive',
+    '',
+    'data: {"choices":[{"delta":{"reasoning_content":"thinking"}}]}',
+    'data: {"choices":[{"delta":{"content":"**Verdict:** "}}]}',
+    'data: {"choices":[{"delta":{"content":"approve"}}]}',
+    'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}',
+    'data: [DONE]',
+    ''
+  ].join('\n')
+  assert.equal(parseStream(raw), '**Verdict:** approve')
+})
+
+test('parseStream fails on an error event, a cut-off stream or no text', () => {
+  assert.throws(
+    () => parseStream('data: {"error":{"message":"busy"}}\n'),
+    /DeepSeek API error: busy/
+  )
+  assert.throws(
+    () => parseStream('data: {"choices":[{"delta":{"content":"half"}}]}\n'),
+    /ended early/
+  )
+  assert.throws(() => parseStream('data: [DONE]\n'), /no review text/)
+})
+
+const sha = (n) => String(n).repeat(40).slice(0, 40)
+
+test('fileContext sends nothing about files without a tree', () => {
+  const { kept, text } = filterDiff(fileDiff('src/a.ts'))
+  assert.deepEqual(fileContext({ treeData: null, kept, shownDiff: text, fetchBlob: () => 'x' }), {
+    files: [],
+    omittedFiles: [],
+    paths: [],
+    pathsComplete: true
+  })
+})
+
+test('fileContext fetches planned blobs and names what it cannot send', () => {
+  const diff = ['src/a.ts', 'src/bin.dat', 'src/gone.ts', 'src/bad.ts', 'src/missing.ts']
+    .map((path) => fileDiff(path))
+    .join('')
+  const { kept, text } = filterDiff(diff)
+  const tree = [
+    { path: 'src/a.ts', type: 'blob', size: 10, sha: sha(1) },
+    { path: 'src/bin.dat', type: 'blob', size: 10, sha: sha(2) },
+    { path: 'src/gone.ts', type: 'blob', size: 10, sha: sha(3) },
+    { path: 'src/bad.ts', type: 'blob', size: 10, sha: 'not-a-sha' },
+    { path: 'README.md', type: 'blob', size: 10, sha: sha(4) }
+  ]
+  const fetched = []
+  const blobs = { [sha(1)]: 'const a = 1\n', [sha(2)]: 'PK\u0000\u0001', [sha(3)]: null }
+  const context = fileContext({
+    treeData: { tree, truncated: false },
+    kept,
+    shownDiff: text,
+    fetchBlob: (id) => {
+      fetched.push(id)
+      return blobs[id]
+    }
+  })
+  assert.deepEqual(fetched, [sha(1), sha(2), sha(3)])
+  assert.deepEqual(context.files, [{ path: 'src/a.ts', text: 'const a = 1\n' }])
+  assert.deepEqual(context.omittedFiles, [
+    { path: 'src/missing.ts', reason: 'not in the tree' },
+    { path: 'src/bin.dat', reason: 'binary' },
+    { path: 'src/gone.ts', reason: 'could not be read' },
+    { path: 'src/bad.ts', reason: 'could not be read' }
+  ])
+  assert.equal(context.pathsComplete, true)
+  assert.ok(context.paths.includes('README.md'))
+})
+
+test('fileContext does not call a file missing when the tree was truncated', () => {
+  const { kept, text } = filterDiff(fileDiff('src/deep.ts'))
+  const context = fileContext({
+    treeData: { tree: [{ path: 'a.ts', type: 'blob', size: 1, sha: sha(1) }], truncated: true },
+    kept,
+    shownDiff: text,
+    fetchBlob: () => 'x'
+  })
+  assert.deepEqual(context.omittedFiles, [
+    { path: 'src/deep.ts', reason: 'size unknown, the tree was truncated' }
+  ])
+  assert.equal(context.pathsComplete, false)
 })

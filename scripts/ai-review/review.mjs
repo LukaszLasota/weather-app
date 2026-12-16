@@ -14,15 +14,13 @@ import { fileURLToPath } from 'node:url'
 import { gitAuthEnv, localDiff } from './git-diff.mjs'
 import {
   buildMessages,
-  filesToSend,
+  fileContext,
   filterDiff,
   formatComment,
   formatSkipComment,
   isUsableApiKey,
-  parseCompletion,
-  planFiles,
+  parseStream,
   redactSecrets,
-  repoPaths,
   selectDiscussion,
   vendoredSkillPrefixes
 } from './lib.mjs'
@@ -75,7 +73,7 @@ async function askDeepSeek(messages) {
     body: JSON.stringify({
       model,
       messages,
-      stream: false,
+      stream: true,
       ...(reasoningEffort && { reasoning_effort: reasoningEffort })
     }),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
@@ -90,7 +88,7 @@ async function askDeepSeek(messages) {
     }
     throw new Error(`HTTP ${response.status}${detail ? `: ${detail}` : ''}`)
   }
-  return parseCompletion(raw)
+  return parseStream(raw)
 }
 
 function publish(body) {
@@ -192,49 +190,24 @@ const treeData = tryOrWarn(
   () => JSON.parse(gh(['api', `repos/${repo}/git/trees/${commit}?recursive=1`])),
   null
 )
-const files = []
-const omittedFiles = []
-let paths = []
-let pathsComplete = true
-// Without the tree nothing is known about the files: send only the diff,
-// rather than claim that changed files are missing.
-if (treeData) {
-  const blobs = new Map(
-    (treeData.tree ?? []).filter((e) => e.type === 'blob').map((e) => [e.path, e])
-  )
-  const plan = planFiles(
-    filesToSend(kept, text).map((path) => ({
-      path,
-      size: blobs.get(path)?.size,
-      sha: blobs.get(path)?.sha
-    }))
-  )
-  omittedFiles.push(...plan.omitted)
-  for (const { path, sha } of plan.included) {
-    // The blob by its id: exactly the size the plan counted, and a symlink
-    // stays the link text instead of the file it points to.
-    const content = /^[0-9a-f]{40}$/.test(sha)
-      ? tryOrWarn(
-          path,
-          () =>
-            gh([
-              'api',
-              '-H',
-              'Accept: application/vnd.github.raw+json',
-              `repos/${repo}/git/blobs/${sha}`
-            ]),
-          null
-        )
-      : null
-    if (content === null) omittedFiles.push({ path, reason: 'could not be read' })
-    else if (content.includes('\u0000')) omittedFiles.push({ path, reason: 'binary' })
-    else files.push({ path, text: content })
-  }
-  ;({ paths, complete: pathsComplete } = repoPaths(treeData.tree ?? [], {
-    skipPrefixes,
-    treeTruncated: Boolean(treeData.truncated)
-  }))
-}
+const { files, omittedFiles, paths, pathsComplete } = fileContext({
+  treeData,
+  kept,
+  shownDiff: text,
+  skipPrefixes,
+  fetchBlob: (sha) =>
+    tryOrWarn(
+      `blob ${sha}`,
+      () =>
+        gh([
+          'api',
+          '-H',
+          'Accept: application/vnd.github.raw+json',
+          `repos/${repo}/git/blobs/${sha}`
+        ]),
+      null
+    )
+})
 
 function readComments() {
   const all = []

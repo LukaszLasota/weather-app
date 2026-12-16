@@ -15,13 +15,60 @@ const SKIP_PATTERNS = [
   /(^|\/)dist\//
 ]
 
+/**
+ * Undo git's C-style quoting of a path ("a/za\305\274\303\263\305\202\304\207.md"):
+ * octal escapes are UTF-8 bytes. Unquoted paths come back unchanged.
+ */
+export function unquoteGitPath(value) {
+  if (!(value.length >= 2 && value.startsWith('"') && value.endsWith('"'))) return value
+  const bytes = []
+  const simple = { n: 10, t: 9, r: 13, '"': 34, '\\': 92, a: 7, b: 8, f: 12, v: 11 }
+  const body = value.slice(1, -1)
+  for (let i = 0; i < body.length; i++) {
+    const char = body[i]
+    if (char !== '\\') {
+      bytes.push(...Buffer.from(char, 'utf8'))
+      continue
+    }
+    const octal = body.slice(i + 1, i + 4)
+    if (/^[0-7]{3}$/.test(octal)) {
+      bytes.push(Number.parseInt(octal, 8))
+      i += 3
+    } else if (body[i + 1] in simple) {
+      bytes.push(simple[body[i + 1]])
+      i += 1
+    } else bytes.push(92)
+  }
+  return Buffer.from(bytes).toString('utf8')
+}
+
+/**
+ * The path of a file chunk after the change. The "+++" and "rename to" lines
+ * hold it unambiguously; the header is the fallback (mode-only and binary
+ * changes have no "+++" line), and its " b/" split can be wrong for paths
+ * that contain " b/" themselves.
+ */
+function chunkPath(text, header) {
+  const line = (prefix) => text.match(new RegExp(`^${prefix}(.+)$`, 'm'))?.[1]
+  const plus = line('\\+\\+\\+ ')
+  if (plus && plus !== '/dev/null')
+    return unquoteGitPath(plus.replace(/\t$/, '')).replace(/^b\//, '')
+  const renamed = line('rename to ')
+  if (renamed) return unquoteGitPath(renamed)
+  const minus = line('--- ')
+  if (minus && minus !== '/dev/null')
+    return unquoteGitPath(minus.replace(/\t$/, '')).replace(/^a\//, '')
+  const quoted = header.match(/^diff --git "a\/(?:[^"\\]|\\.)*" ("b\/(?:[^"\\]|\\.)*")$/)
+  if (quoted) return unquoteGitPath(quoted[1]).replace(/^b\//, '')
+  return header.match(/^diff --git a\/.+? b\/(.+)$/)?.[1] ?? header
+}
+
 /** Split a unified git diff into one chunk per file. */
 function splitDiff(diff) {
   const chunks = diff.split(/^(?=diff --git )/m).filter((chunk) => chunk.startsWith('diff --git '))
   return chunks.map((text) => {
     const header = text.slice(0, text.indexOf('\n') === -1 ? text.length : text.indexOf('\n'))
-    const match = header.match(/^diff --git a\/.+? b\/(.+)$/)
-    return { path: match ? match[1] : header, text }
+    return { path: chunkPath(text, header), text }
   })
 }
 
@@ -88,14 +135,19 @@ export function filesToSend(kept, shownDiff) {
  */
 export function planFiles(
   files,
-  { maxChars = 300_000, maxFileChars = 60_000, maxFiles = 40 } = {}
+  {
+    maxChars = 300_000,
+    maxFileChars = 60_000,
+    maxFiles = 40,
+    missingReason = 'not in the tree'
+  } = {}
 ) {
   const included = []
   const omitted = []
   let total = 0
   for (const file of files) {
     const { path, size } = file
-    if (typeof size !== 'number') omitted.push({ path, reason: 'not in the tree' })
+    if (typeof size !== 'number') omitted.push({ path, reason: missingReason })
     else if (size > maxFileChars) omitted.push({ path, reason: 'too large' })
     else if (included.length >= maxFiles) omitted.push({ path, reason: 'over the file limit' })
     else if (total + size > maxChars) omitted.push({ path, reason: 'over the size budget' })
@@ -127,6 +179,45 @@ export function repoPaths(
     total += path.length + 1
   }
   return { paths, complete: !treeTruncated && paths.length === all.length }
+}
+
+/**
+ * Decide the file context from the repository tree: which changed files go in
+ * full (fetched through fetchBlob(sha), which returns the text or null), which
+ * are only named, and the path list. Without a tree nothing is known about the
+ * files, so only the diff goes out rather than a claim that files are missing.
+ * @param {{ treeData: { tree?: { path: string, type: string, size?: number, sha?: string }[],
+ *   truncated?: boolean } | null, kept: { path: string, text: string }[], shownDiff: string,
+ *   skipPrefixes?: string[], fetchBlob: (sha: string) => string | null }} input
+ */
+export function fileContext({ treeData, kept, shownDiff, skipPrefixes = [], fetchBlob }) {
+  const context = { files: [], omittedFiles: [], paths: [], pathsComplete: true }
+  if (!treeData) return context
+  const tree = treeData.tree ?? []
+  const truncated = Boolean(treeData.truncated)
+  const blobs = new Map(tree.filter((e) => e.type === 'blob').map((e) => [e.path, e]))
+  const plan = planFiles(
+    filesToSend(kept, shownDiff).map((path) => ({
+      path,
+      size: blobs.get(path)?.size,
+      sha: blobs.get(path)?.sha
+    })),
+    { missingReason: truncated ? 'size unknown, the tree was truncated' : 'not in the tree' }
+  )
+  context.omittedFiles.push(...plan.omitted)
+  for (const { path, sha } of plan.included) {
+    // The blob by its id: exactly the size the plan counted, and a symlink
+    // stays the link text instead of the file it points to.
+    const content = typeof sha === 'string' && /^[0-9a-f]{40}$/.test(sha) ? fetchBlob(sha) : null
+    if (typeof content !== 'string')
+      context.omittedFiles.push({ path, reason: 'could not be read' })
+    else if (content.includes('\u0000')) context.omittedFiles.push({ path, reason: 'binary' })
+    else context.files.push({ path, text: content })
+  }
+  const listed = repoPaths(tree, { skipPrefixes, treeTruncated: truncated })
+  context.paths = listed.paths
+  context.pathsComplete = listed.complete
+  return context
 }
 
 const TRUSTED_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
@@ -270,6 +361,32 @@ export function parseCompletion(raw) {
   const content = data.choices?.[0]?.message?.content
   if (typeof content !== 'string' || !content.trim())
     throw new Error('DeepSeek returned no review text')
+  return content.trim()
+}
+
+/**
+ * Join the review text from a streamed chat completion (server-sent events:
+ * "data: {json}" lines, ": keep-alive" comments, "data: [DONE]"). Streaming
+ * keeps bytes flowing while the model thinks, so Node's fetch does not hit
+ * its own 300-second header and idle timeouts. Reasoning text is ignored.
+ */
+export function parseStream(raw) {
+  let content = ''
+  let done = false
+  for (const line of raw.split(/\r?\n/)) {
+    if (!line.startsWith('data:')) continue
+    const payload = line.slice(5).trim()
+    if (payload === '[DONE]') {
+      done = true
+      continue
+    }
+    const data = JSON.parse(payload)
+    if (data.error) throw new Error(`DeepSeek API error: ${data.error.message ?? 'unknown error'}`)
+    const piece = data.choices?.[0]?.delta?.content
+    if (typeof piece === 'string') content += piece
+  }
+  if (!done) throw new Error('the DeepSeek stream ended early')
+  if (!content.trim()) throw new Error('DeepSeek returned no review text')
   return content.trim()
 }
 
