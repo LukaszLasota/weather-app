@@ -60,6 +60,85 @@ export function filterDiff(diff, { maxChars = 200_000, skipPrefixes = [] } = {})
 }
 
 /**
+ * Paths in a (filtered) diff that still exist after the change and are text:
+ * deleted and binary files are left out.
+ */
+export function changedTextPaths(diff) {
+  return splitDiff(diff)
+    .filter(
+      ({ text }) =>
+        !/^deleted file mode /m.test(text) &&
+        !/^(Binary files .* differ|GIT binary patch)$/m.test(text)
+    )
+    .map(({ path }) => path)
+}
+
+/**
+ * Pick which changed files to send in full, in diff order, by their size in
+ * the repository tree. Files over maxFileChars, or past the total budget,
+ * are listed as omitted so the model knows what it did not see.
+ * @param {{ path: string, size?: number }[]} files
+ */
+export function planFiles(files, { maxChars = 300_000, maxFileChars = 60_000 } = {}) {
+  const included = []
+  const omitted = []
+  let total = 0
+  for (const { path, size } of files) {
+    if (typeof size !== 'number') omitted.push({ path, reason: 'not in the tree' })
+    else if (size > maxFileChars) omitted.push({ path, reason: 'too large' })
+    else if (total + size > maxChars) omitted.push({ path, reason: 'over the size budget' })
+    else {
+      included.push(path)
+      total += size
+    }
+  }
+  return { included, omitted }
+}
+
+/** Repository paths for the model, without third-party skill folders. */
+export function repoPaths(treeEntries, { skipPrefixes = [] } = {}) {
+  return treeEntries
+    .filter((entry) => entry.type === 'blob')
+    .map((entry) => entry.path)
+    .filter((path) => !skipPrefixes.some((prefix) => path.startsWith(prefix)))
+}
+
+const TRUSTED_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
+
+/**
+ * The earlier conversation on the pull request that the model should know:
+ * previous DeepSeek reviews (posted by the Actions bot) and replies from people
+ * with write access. Anyone can comment on a public repository, so comments
+ * from others are left out. Oldest first; the oldest are dropped past maxChars.
+ * @param {{ user?: { login?: string, type?: string }, author_association?: string,
+ *   body?: string, created_at?: string }[]} comments
+ */
+export function selectDiscussion(comments, { maxChars = 60_000 } = {}) {
+  const entries = []
+  for (const comment of comments) {
+    const body = comment.body ?? ''
+    const bot = comment.user?.type === 'Bot' && comment.user?.login === 'github-actions[bot]'
+    let who
+    if (bot && body.startsWith(REVIEW_MARKER)) {
+      // A review that could not run says nothing about the code.
+      if (/^## DeepSeek review\n\nSkipped for commit /m.test(body)) continue
+      who = 'earlier DeepSeek review'
+    } else if (!bot && TRUSTED_ASSOCIATIONS.has(comment.author_association)) {
+      who = `reply by ${comment.user?.login ?? 'unknown'} (${comment.author_association.toLowerCase()})`
+    } else continue
+    entries.push(
+      `--- ${comment.created_at ?? ''} ${who}\n${body.replace(REVIEW_MARKER, '').trim()}`
+    )
+  }
+  let omitted = 0
+  while (entries.length && entries.join('\n\n').length > maxChars) {
+    entries.shift()
+    omitted += 1
+  }
+  return { text: entries.join('\n\n'), omitted }
+}
+
+/**
  * A path as inline code. Paths come from the pull request, and a backtick in
  * one would close the code span and let the rest render as live Markdown.
  */
@@ -83,6 +162,10 @@ export function buildMessages({
   diff,
   skipped,
   truncated,
+  files = [],
+  omittedFiles = [],
+  paths = [],
+  discussion = { text: '', omitted: 0 },
   nonce = randomUUID()
 }) {
   const system = projectRules?.trim()
@@ -103,6 +186,31 @@ export function buildMessages({
     )
   }
   if (truncated) parts.push('The diff was truncated; review only what you can see and say so.')
+  if (files.length) {
+    const shown = files.map(({ path, text }) => `=== ${path} ===\n${text}`).join('\n\n')
+    parts.push(
+      `Full text of changed files after the change:\n<<<FILES ${nonce}\n${shown}\nFILES ${nonce}>>>`
+    )
+  }
+  if (omittedFiles.length) {
+    const list = omittedFiles.map(({ path, reason }) => `${path} (${reason})`).join('\n')
+    parts.push(
+      `Changed files not sent in full; you see only their diff:\n<<<OMITTED ${nonce}\n${list}\nOMITTED ${nonce}>>>`
+    )
+  }
+  if (paths.length) {
+    parts.push(
+      `All files in the repository at the pull request head (third-party skill folders left out):\n<<<PATHS ${nonce}\n${paths.join('\n')}\nPATHS ${nonce}>>>`
+    )
+  }
+  if (discussion.text) {
+    const note = discussion.omitted
+      ? ` The ${discussion.omitted} oldest comments were left out for size.`
+      : ''
+    parts.push(
+      `Earlier discussion on this pull request, oldest first: previous DeepSeek reviews and replies from people with write access.${note}\n<<<DISCUSSION ${nonce}\n${discussion.text}\nDISCUSSION ${nonce}>>>`
+    )
+  }
   const user = parts.join('\n\n')
 
   return [
