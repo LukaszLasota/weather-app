@@ -313,7 +313,7 @@ bazy i ustawienia WordPressa nietknięte. Host, login, port SSH, ścieżki w kat
 | # | Pytanie | Status |
 |---|---|---|
 | A1 | Dostęp SSH | ustalone: logowanie kluczem działa |
-| A2 | Pytania do supportu | otwarte: czy stały proces Node jest dozwolony i co się z nim dzieje po restarcie serwera |
+| A2 | Pytania do supportu | ustalone (czat z supportem, 2026-12-16): stały proces Node w tle jest dozwolony w limitach pakietu (CPU, RAM, liczba procesów); porty 35100–35599 właściwe, ale nierezerwowane, wspólne dla kont na serwerze; po restarcie lub migracji serwera proces trzeba uruchomić ponownie, cron jest do tego dobry; cron co minutę działa, ale go nie zalecają (decyzja: watchdog co 15 minut, więc martwy proces wraca do 15 min, zawieszony do 45 min), z `flock` przeciw dublowaniu; zadanie cron maks. 60 min; brak stałych limitów połączeń wychodzących; kopie baz codziennie w nocy, rotacja 4x4 (4 ostatnie dni i po jednej z 4 ostatnich tygodni, maks. 28 dni wstecz), przywracanie samodzielnie w panelu (wg supportu, jeszcze niesprawdzone) |
 | A3 | Adres i certyfikat | ustalone: subdomena `weatherhub.<konto>.vot.pl` (darmowa domena vot.pl przypisana do konta, własna strefa DNS w panelu); Let's Encrypt przez auto_Keeper (aktywny na koncie, bez dopłaty), certyfikat wydany 2026-12-16 |
 | A5 | Próba na serwerze | ustalone: fakty niżej; w zadaniu 9 wybrany wariant B (proces w tle z watchdogiem w cronie) |
 
@@ -361,8 +361,8 @@ bazy i ustawienia WordPressa nietknięte. Host, login, port SSH, ścieżki w kat
   z `Origin` równym dokładnie adresowi WeatherHub (`same-site` nie wystarcza). Alternatywa przed etapem 5: własna domena.
 - Interfejs loopback jest wspólny dla kont na serwerze: inne konto może wywołać API na `127.0.0.1` albo zająć jego
   port, gdy API nie działa. API nie ufa adresowi `127.0.0.1` ani nagłówkom `X-Forwarded-*`. Watchdog w wariancie B
-  sprawdza, czy port trzyma proces z jego pliku PID, a nie tylko odpowiedź `curl`; w A2 pytamy, czy port jest
-  zarezerwowany dla konta. Wariant A (Passenger) może tego portu nie potrzebować.
+  sprawdza, czy port trzyma proces z jego pliku PID, a nie tylko odpowiedź `curl`; port nie jest zarezerwowany
+  dla konta, jest wspólny dla kont na serwerze (A2). Wariant A (Passenger) może tego portu nie potrzebować.
 - ModSecurity odrzuca POST bez `Content-Length` (406). LiteSpeed normalizuje ścieżki (`a%2Fb` → `a/b`, `//` → `/`),
   więc API nie może polegać na zakodowanym ukośniku w ścieżce.
 - Proces próby był publiczny i zdradzał wersję Node: usunięty 2026-12-16.
