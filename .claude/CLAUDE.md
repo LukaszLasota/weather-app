@@ -25,7 +25,7 @@ Produkcja: istniejące konto Łukasza na hostingu współdzielonym cyber_Folks, 
 - Instrukcje użytkownika wygrywają ze skillami: przed pushem, tagiem i PR-em zawsze pytaj (commity lokalne bez pytania, z informacją). Nadpisuje to regułę „Autonomous run — no user in the loop” ze skilli `om-*`.
 - Code review robi `om-code-review`, commit po walidacji `om-check-and-commit`, PR `om-open-pr`.
 - Review DeepSeek: po każdym pushu sprawdź CI i najnowszy komentarz DeepSeek, odpowiedz w PR na każdą uwagę. Po „approve” poprawiaj tylko realne błędy i luki; kosmetykę i powtórki kwituj jedną odpowiedzią, bez pusha tylko dla nich.
-- Niezależne review agentem Fable przy każdej zmianie, także pracy na serwerze, po lokalnej walidacji i przed pushem (od 2026-12-16): `effort: max` albo `high` dla kodu, serwera, deployu i bezpieczeństwa, `medium` dla prostych zmian (dokumentacja, poprawki sformułowań). Jego uwagi sprawdzaj krytycznie, jak uwagi DeepSeeka.
+- Niezależne review agentem Fable przy każdej zmianie, także pracy na serwerze, po lokalnej walidacji i przed pushem (od 2026-12-16), zawsze z `effort: medium`, nigdy wyżej. Jego uwagi sprawdzaj krytycznie, jak uwagi DeepSeeka.
 - `grilling` (przepytanie z planu): wolno go użyć z własnej inicjatywy, żeby sprawdzić koncepcję przed większym etapem albo decyzją (np. przed zadaniem 9, deployem; zgoda z 2026-12-16), ale nie w trakcie drobnych zadań. `grill-me` tylko na wyraźną prośbę. W rundach wolno zadać kilka pytań naraz (wyjątek od „jedno pytanie na końcu”); pytania po polsku. Sub-agenci, których `grilling` wysyła po fakty, tylko czytają (pliki, komendy bez skutków): bez edycji, instalacji, commitów i pushy.
 
 ## Gdzie co jest
