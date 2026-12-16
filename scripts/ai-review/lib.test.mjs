@@ -10,7 +10,6 @@ import {
   formatComment,
   isUsableApiKey,
   neutralizeMentions,
-  parseCompletion,
   parseStream,
   planFiles,
   redactSecrets,
@@ -105,18 +104,6 @@ test('buildMessages works without project rules', () => {
     nonce: 'n'
   })
   assert.equal(system.content, 'Review.')
-})
-
-test('parseCompletion ignores keep-alive blank lines before the JSON body', () => {
-  assert.equal(parseCompletion('\n\n{"choices":[{"message":{"content":"ok"}}]}'), 'ok')
-})
-
-test('parseCompletion throws on an API error body or a missing message', () => {
-  assert.throws(
-    () => parseCompletion('{"error":{"message":"Insufficient Balance"}}'),
-    /Insufficient Balance/
-  )
-  assert.throws(() => parseCompletion('{"choices":[]}'), /no review text/)
 })
 
 test('formatComment starts with the marker and names model, commit and skipped files', () => {
@@ -562,4 +549,22 @@ test('fileContext does not call a file missing when the tree was truncated', () 
     { path: 'src/deep.ts', reason: 'size unknown, the tree was truncated' }
   ])
   assert.equal(context.pathsComplete, false)
+})
+
+test('parseStream fails on a malformed event or a review cut at the token limit', () => {
+  assert.throws(() => parseStream('data: {"choices":\ndata: [DONE]\n'), /stream was malformed/)
+  const cut =
+    'data: {"choices":[{"delta":{"content":"partial"}}]}\n' +
+    'data: {"choices":[{"delta":{},"finish_reason":"length"}]}\ndata: [DONE]\n'
+  assert.throws(() => parseStream(cut), /output token limit/)
+  assert.equal(
+    parseStream(
+      'data:\ndata: null\ndata: {"choices":[{"delta":{"content":"ok"}}]}\ndata: [DONE]\n'
+    ),
+    'ok'
+  )
+})
+
+test('unquoteGitPath keeps raw non-BMP characters whole', () => {
+  assert.equal(unquoteGitPath('"a\\tb\u{1F600}.md"'), 'a\tb\u{1F600}.md')
 })

@@ -195,9 +195,9 @@ const { files, omittedFiles, paths, pathsComplete } = fileContext({
   kept,
   shownDiff: text,
   skipPrefixes,
-  fetchBlob: (sha) =>
+  fetchBlob: (sha, path) =>
     tryOrWarn(
-      `blob ${sha}`,
+      path,
       () =>
         gh([
           'api',

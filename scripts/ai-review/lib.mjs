@@ -25,9 +25,11 @@ export function unquoteGitPath(value) {
   const simple = { n: 10, t: 9, r: 13, '"': 34, '\\': 92, a: 7, b: 8, f: 12, v: 11 }
   const body = value.slice(1, -1)
   for (let i = 0; i < body.length; i++) {
-    const char = body[i]
-    if (char !== '\\') {
+    if (body[i] !== '\\') {
+      // Whole code points, so a raw emoji is not split into surrogates.
+      const char = String.fromCodePoint(body.codePointAt(i))
       bytes.push(...Buffer.from(char, 'utf8'))
+      i += char.length - 1
       continue
     }
     const octal = body.slice(i + 1, i + 4)
@@ -188,7 +190,7 @@ export function repoPaths(
  * files, so only the diff goes out rather than a claim that files are missing.
  * @param {{ treeData: { tree?: { path: string, type: string, size?: number, sha?: string }[],
  *   truncated?: boolean } | null, kept: { path: string, text: string }[], shownDiff: string,
- *   skipPrefixes?: string[], fetchBlob: (sha: string) => string | null }} input
+ *   skipPrefixes?: string[], fetchBlob: (sha: string, path: string) => string | null }} input
  */
 export function fileContext({ treeData, kept, shownDiff, skipPrefixes = [], fetchBlob }) {
   const context = { files: [], omittedFiles: [], paths: [], pathsComplete: true }
@@ -208,7 +210,8 @@ export function fileContext({ treeData, kept, shownDiff, skipPrefixes = [], fetc
   for (const { path, sha } of plan.included) {
     // The blob by its id: exactly the size the plan counted, and a symlink
     // stays the link text instead of the file it points to.
-    const content = typeof sha === 'string' && /^[0-9a-f]{40}$/.test(sha) ? fetchBlob(sha) : null
+    const content =
+      typeof sha === 'string' && /^[0-9a-f]{40}$/.test(sha) ? fetchBlob(sha, path) : null
     if (typeof content !== 'string')
       context.omittedFiles.push({ path, reason: 'could not be read' })
     else if (content.includes('\u0000')) context.omittedFiles.push({ path, reason: 'binary' })
@@ -352,19 +355,6 @@ export function buildMessages({
 }
 
 /**
- * Extract the review text from a non-streaming chat completion response.
- * DeepSeek may send blank keep-alive lines before the JSON body.
- */
-export function parseCompletion(raw) {
-  const data = JSON.parse(raw.trim())
-  if (data.error) throw new Error(`DeepSeek API error: ${data.error.message ?? 'unknown error'}`)
-  const content = data.choices?.[0]?.message?.content
-  if (typeof content !== 'string' || !content.trim())
-    throw new Error('DeepSeek returned no review text')
-  return content.trim()
-}
-
-/**
  * Join the review text from a streamed chat completion (server-sent events:
  * "data: {json}" lines, ": keep-alive" comments, "data: [DONE]"). Streaming
  * keeps bytes flowing while the model thinks, so Node's fetch does not hit
@@ -373,20 +363,30 @@ export function parseCompletion(raw) {
 export function parseStream(raw) {
   let content = ''
   let done = false
+  let finishReason = null
   for (const line of raw.split(/\r?\n/)) {
     if (!line.startsWith('data:')) continue
     const payload = line.slice(5).trim()
+    if (!payload) continue
     if (payload === '[DONE]') {
       done = true
       continue
     }
-    const data = JSON.parse(payload)
-    if (data.error) throw new Error(`DeepSeek API error: ${data.error.message ?? 'unknown error'}`)
-    const piece = data.choices?.[0]?.delta?.content
-    if (typeof piece === 'string') content += piece
+    let data
+    try {
+      data = JSON.parse(payload)
+    } catch {
+      throw new Error('the DeepSeek stream was malformed')
+    }
+    if (data?.error) throw new Error(`DeepSeek API error: ${data.error.message ?? 'unknown error'}`)
+    const choice = data?.choices?.[0]
+    if (typeof choice?.delta?.content === 'string') content += choice.delta.content
+    if (choice?.finish_reason) finishReason = choice.finish_reason
   }
   if (!done) throw new Error('the DeepSeek stream ended early')
   if (!content.trim()) throw new Error('DeepSeek returned no review text')
+  // A review cut at the output limit may miss findings or the verdict.
+  if (finishReason === 'length') throw new Error('the review hit the output token limit')
   return content.trim()
 }
 
