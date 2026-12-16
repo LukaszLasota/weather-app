@@ -505,7 +505,13 @@ test('check starts the API again when it dies during the check', async () => {
 real=$(PATH=/usr/bin:/bin command -v ps)
 if [ "$1 $2 $3" = "-o rss= -p" ]; then
   kill -KILL "$4"
-  for _ in $(seq 50); do "$real" -p "$4" > /dev/null || break; sleep 0.1; done
+  # Gone, or a zombie where nothing reaps orphans (a container without an init).
+  for _ in $(seq 50); do
+    state=$("$real" -o stat= -p "$4") || break
+    [[ $state != Z* ]] || break
+    sleep 0.1
+  done
+  exit 1
 fi
 exec "$real" "$@"
 `,
