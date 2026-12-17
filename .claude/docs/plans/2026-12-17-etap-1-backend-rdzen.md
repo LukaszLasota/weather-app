@@ -204,10 +204,16 @@
   - `record(cost: number, now: Date): Promise<void>`: upsert we wszystkich czterech oknach
   - `block(until: Date): Promise<void>`, `cleanup(now: Date): Promise<void>`
 
-- [ ] **Krok 1:** testy `budget-windows.spec.ts`: początek i koniec okien dla `2026-12-31T23:59:59.500Z` (koniec miesiąca i roku); `blockedUntilFrom429('120', null, now)` = now + 120 s; `('Thu, 31 Dec 2026 23:00:00 GMT', null, now)` = ta data; `(null, 'Daily API request limit exceeded…', now)` = następna północ UTC; `(null, null, now)` = now + 1 h.
-- [ ] **Krok 2:** testy `budget.service.int-spec.ts`: `record(299.5)` w minucie, potem `reserve(1)` → `BudgetExhaustedError` z `retryAt` = koniec minuty; `reserve(0.5)` przechodzi; po `block(+10 min)` `reserve(1)` rzuca z tym `retryAt`; `cleanup` usuwa okna starsze niż 2 miesiące.
-- [ ] **Krok 3:** testy → FAIL; implementacja; testy zielone.
-- [ ] **Krok 4:** gate, Fable, commit `feat(api): count Open-Meteo calls against a call budget`, PR.
+- [x] **Krok 1:** testy `budget-windows.spec.ts`: początek i koniec okien dla `2026-12-31T23:59:59.500Z` (koniec miesiąca i roku); `blockedUntilFrom429('120', null, now)` = now + 120 s; `('Thu, 31 Dec 2026 23:00:00 GMT', null, now)` = ta data; `(null, 'Daily API request limit exceeded…', now)` = następna północ UTC; `(null, null, now)` = now + 1 h.
+- [x] **Krok 2:** testy `budget.service.int-spec.ts`: `record(299.5)` w minucie, potem `reserve(1)` → `BudgetExhaustedError` z `retryAt` = koniec minuty; `reserve(0.5)` przechodzi; po `block(+10 min)` `reserve(1)` rzuca z tym `retryAt`; `cleanup` usuwa okna starsze niż 2 miesiące.
+- [x] **Krok 3:** testy → FAIL; implementacja; testy zielone.
+- [x] **Krok 4:** gate, Fable, commit `feat(api): count Open-Meteo calls against a call budget`, PR. Wynik:
+  - `retryAt` to koniec pełnego okna, które kończy się najpóźniej (albo blokady, jeśli trwa dłużej): wcześniejsza próba i tak by nie przeszła.
+  - `blockedUntilFrom429` rozumie też „Monthly”, trzyma blokadę między 1 minutą a 31 dniami (zły nagłówek nie zatrzyma źródła na zawsze, a `Retry-After: 0` albo limit dzienny tuż przed północą nie puści od razu kolejnego 429); data w `Retry-After` musi kończyć się na `GMT` i być w przyszłości.
+  - `block` nie skraca dłuższej blokady (`GREATEST`).
+  - `cleanup(now, limit = 10 000)` zwraca liczbę usuniętych wierszy: okna minutowe i godzinowe po 2 dniach, dzienne i miesięczne sprzed miesiąca sprzed dwóch miesięcy (wierszy minutowych byłoby inaczej ok. 90 tys.).
+  - `record` i `reserve` odrzucają koszt ujemny, nieskończony albo większy niż próg miesięczny (`RangeError`), `block` nieprawidłową datę; koszt zapisywany z 4 miejscami po przecinku, a porównanie z progiem liczone w dziesięciotysięcznych, jak w kolumnie.
+  - `reserve` sprawdza wszystkie okna, także bez wiersza, więc sam szacunek ponad próg też jest odrzucany.
 
 ### Zadanie 6: Klient Open-Meteo
 
@@ -224,6 +230,7 @@
   - bieżące: `current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m&forecast_days=1`
   - prognoza: `hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m&forecast_hours=48&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,wind_speed_10m_max,uv_index_max&forecast_days=16` (sprawdzone 2026-12-17: 48 godzin, 16 dni, koszt 1,6)
   - wyszukiwanie: `https://geocoding-api.open-meteo.com/v1/search?name=<q>&count=10&language=<lang>&format=json`; brak pola `results` → `[]`
+- po review zadania 5: `X-RateLimit-Cost`, który nie jest liczbą od 0 do progu miesięcznego, zastępuje szacunek (inaczej `record` rzuci `RangeError`); przy 429 `block` musi się wykonać także wtedy, gdy `record` rzuci (`try`/`finally`); `StorageUnavailableError` z `record` po udanym pobraniu: dane tego wywołania wracają, ale klient trzyma niezapisany koszt w pamięci i każde następne wywołanie najpierw musi go zapisać, inaczej rzuca `StorageUnavailableError` bez `fetch` (baza, która czyta, a nie zapisuje, nie może otworzyć drogi do źródła bez liczenia); tak samo `blockedUntil` z 429 zostaje w pamięci, gdy `block` się nie zapisze. Test: `record` odrzuca raz → dane wracają, następne wywołanie nie woła `fetchFn`, dopóki `record` nie przejdzie
 - `mappers.ts`: czyste funkcje z surowego JSON (sprawdzanego schematem Zod surowej odpowiedzi) na kształty z `@weatherhub/shared`
 
 - [ ] **Krok 1:** testy `mappers.spec.ts` na nagraniach: 48 pozycji `hourly`, 16 `daily`, nazwy pól jak w `ForecastResponse`; wyszukiwanie „Kraków” po polsku zwraca miasto z `countryCode: 'PL'`; `search-empty` → `[]`.
