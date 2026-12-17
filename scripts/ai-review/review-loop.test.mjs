@@ -543,3 +543,25 @@ test('two passes: a failed pass or failed notes fall back to one pass; both fail
     /HTTP 400/
   )
 })
+
+test('a retry is dropped when the wait before it passes the deadline', async () => {
+  let clock = 0
+  const { ask, requests } = throwingAsk([
+    reply('', [callOf('c1')]),
+    new Error('terminated'),
+    reply(REVIEW)
+  ])
+  const result = await runReviewLoop({
+    messages: start,
+    ask,
+    tools,
+    toolDeadline: 100,
+    now: () => clock,
+    // The failure comes before the deadline, the end of the wait after it.
+    sleep: async () => {
+      clock = 200
+    }
+  })
+  assert.equal(result.review, REVIEW)
+  assert.deepEqual(choices(requests), ['investigate:auto', 'investigate:auto', 'final:none'])
+})

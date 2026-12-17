@@ -51,6 +51,8 @@ export function withRetry(
       log(`${options.phase} request failed (${String(error.message).slice(0, 200)}); trying again`)
       // Jitter, so two parallel passes do not hit a throttled API together again.
       await sleep(RETRY_DELAY_MS + Math.floor(Math.random() * 3_000))
+      // The wait itself may have used up the time the retry was allowed.
+      if (!canRetry()) throw error
       return ask(messages, options)
     }
   }
