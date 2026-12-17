@@ -1082,6 +1082,18 @@ test('migrations that hang are stopped and keep the current release', async () =
     env: { WEATHERHUB_MIGRATE_TIMEOUT: '1' }
   })
   assert.notEqual(result.code, 0)
+  assert.match(result.out, /^migrate: failed \(timeout\)$/m)
   assert.match(result.err, /migrations failed/)
   assert.equal(await healthTag(port), 'A')
+})
+
+test('a crashing migration keeps its stack out of the deploy output', async () => {
+  const { home } = await makeHome()
+  const result = deploy(home, 'A', 1, {
+    files: { 'api/dist/migrate.js': "throw new Error('stack with /home/someone')\n" }
+  })
+  assert.notEqual(result.code, 0)
+  assert.equal(result.err.trim(), 'remote: migrations failed')
+  assert.doesNotMatch(result.out + result.err, /someone/)
+  assert.match(readFileSync(join(home, 'logs', 'api.log'), 'utf8'), /stack with \/home\/someone/)
 })

@@ -189,7 +189,7 @@ deploy() {
   # trap removes the unpacked release.
   if ! "$BIN/ensure-api.sh" migrate "$dir"; then
     prev=$(current_release)
-    die "migrations failed; ${prev:+kept ${prev#releases/}}"
+    die "migrations failed${prev:+; kept ${prev#releases/}}"
   fi
   mv "$dir" "$BASE/releases/$id"
   trap - EXIT

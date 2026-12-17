@@ -247,17 +247,22 @@ check() {
 
 # Applies the migrations of release directory $1 with the API's node, heap
 # flags and shared/.env, in the same clean environment as start(). migrate.js
-# prints one line (no connection details), which reaches the deploy log.
+# prints one line (no connection details), which reaches the public deploy log;
+# node's own stderr (a crash, a stack with paths) goes to the API log instead.
 migrate() {
-  local dir node
+  local dir node code=0
   dir=$(cd -P -- "$1/api" 2> /dev/null && pwd) || die "no api/ in $1"
   [ -f "$dir/dist/migrate.js" ] || die "no api/dist/migrate.js in $1"
   node=$(conf "$BASE/shared/deploy.conf" NODE_BIN)
-  if ! (cd -- "$dir" &&
+  (cd -- "$dir" &&
     exec env -i HOME="$HOME" PATH=/usr/bin:/bin NO_COLOR=1 \
-      timeout "$MIGRATE_TIMEOUT" "$node" "${NODE_FLAGS[@]}" "--env-file=$BASE/shared/.env" \
-      dist/migrate.js < /dev/null 8>&- 9>&-); then
-    log "migrations failed for ${dir#"$BASE"/releases/}"
+      timeout -k 10 "$MIGRATE_TIMEOUT" "$node" "${NODE_FLAGS[@]}" \
+      "--env-file=$BASE/shared/.env" dist/migrate.js \
+      < /dev/null 2>> "$LOG" 8>&- 9>&-) || code=$?
+  if [ "$code" -ne 0 ]; then
+    # 124/137: timeout stopped it before migrate.js could print its line.
+    if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then echo "migrate: failed (timeout)"; fi
+    log "migrations failed (exit $code) for ${dir#"$BASE"/releases/}"
     return 1
   fi
   log "migrations applied for ${dir#"$BASE"/releases/}"
