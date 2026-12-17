@@ -14,7 +14,7 @@
     "type-check": "tsc --noEmit",
     "test": "vitest run --project unit",
     "test:int": "vitest run --project int",
-    "test:coverage:all": "vitest run --coverage",
+    "test:coverage:all": "vitest run --coverage --coverage.thresholds.lines=80",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node dist/migrate.js",
     "db:check": "drizzle-kit generate && git diff --exit-code -- drizzle && test -z \"$(git ls-files --others --exclude-standard -- drizzle)\" && node ../../scripts/ci/check-migrations.mjs drizzle"

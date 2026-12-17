@@ -39,6 +39,8 @@ Every error has the shape `{ statusCode, error, message }` (except the health ch
 - `source_error` (502): Open-Meteo sent something unusable;
 - `too_many_new_places` (429, with `Retry-After`).
 
+The per-address request limit answers 429 with `error: "Too Many Requests"` and `Retry-After`.
+
 Invalid queries get 400, never a guess: `lat=`, `lat=abc`, a repeated `lat` and `lat=91` are all rejected.
 
 ## Caching and call budget
