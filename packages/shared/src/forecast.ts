@@ -2,7 +2,10 @@ import { z } from 'zod'
 import { latitudeParam, longitudeParam } from './query.js'
 
 /** GET /api/forecast query. */
-export const forecastQuerySchema = z.object({ lat: latitudeParam, lon: longitudeParam })
+export const forecastQuerySchema = z.object({
+  lat: latitudeParam.meta({ description: 'Latitude, -90 to 90', example: '50.06' }),
+  lon: longitudeParam.meta({ description: 'Longitude, -180 to 180', example: '19.94' })
+})
 export type ForecastQuery = z.infer<typeof forecastQuerySchema>
 
 // A model can lack a value for a time or place: every measurement may be null.

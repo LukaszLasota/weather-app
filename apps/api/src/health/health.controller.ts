@@ -1,4 +1,5 @@
 import { Controller, Get, Header, Inject, ServiceUnavailableException } from '@nestjs/common'
+import { ApiOkResponse, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger'
 import { SkipThrottle } from '@nestjs/throttler'
 import { healthFromDb } from '@weatherhub/shared'
 import type { HealthResponse } from '@weatherhub/shared'
@@ -9,6 +10,7 @@ import { NO_STORE } from '../http/cache-headers.js'
 
 // Monitoring and the deploy smoke test poll it; it never calls the source.
 @SkipThrottle()
+@ApiTags('health')
 @Controller('health')
 export class HealthController {
   constructor(
@@ -18,6 +20,9 @@ export class HealthController {
 
   /** 200 when the database answers; 503 with the same body when it does not. */
   @Get()
+  @ApiOperation({ operationId: 'getHealth', summary: 'Whether the API and its database answer' })
+  @ApiOkResponse({ description: '`status: ok`, the database answers' })
+  @ApiResponse({ status: 503, description: '`status: degraded`, the database does not answer' })
   @Header('Cache-Control', NO_STORE)
   async check(): Promise<HealthResponse> {
     const dbUp = await this.db.check()

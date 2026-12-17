@@ -1,4 +1,5 @@
 import { type INestApplication, StandardSchemaValidationPipe } from '@nestjs/common'
+import { setupOpenApi } from './docs/openapi.js'
 import { ApiExceptionFilter } from './http/api-exception.filter.js'
 import { requestContextMiddleware } from './http/request-context.js'
 
@@ -10,4 +11,5 @@ export function configureApp(app: INestApplication): void {
   // Checks route arguments against the Zod schema in their decorator (@Query({ schema })).
   app.useGlobalPipes(new StandardSchemaValidationPipe())
   app.useGlobalFilters(new ApiExceptionFilter())
+  setupOpenApi(app)
 }

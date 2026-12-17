@@ -84,6 +84,25 @@ check_bare_api() {
   has "$r" '^content-type: application/json'
 }
 
+# The OpenAPI document lists both public routes. It needs no call to the
+# weather source: an outage there must not roll back a deploy.
+check_api_docs() {
+  local r
+  r=$(fetch "$base/api/docs-json") || { reason="request failed"; return 1; }
+  status_is "$r" 200 && has "$r" '^content-type: application/json' &&
+    has "$r" '"/api/forecast"' && has "$r" '"/api/places/search"'
+}
+
+# Query validation works: a latitude out of range is a 400, before any cache
+# or source lookup. The only check the request limit counts (60 a minute per
+# address, before validation): the runner's address sends nothing else, so a
+# 429 here means the limit itself broke.
+check_validation() {
+  local r
+  r=$(fetch "$base/api/forecast?lat=999&lon=0") || { reason="request failed"; return 1; }
+  status_is "$r" 400 && has "$r" '"statusCode":400'
+}
+
 check_https_redirect() {
   local r
   r=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code} %{redirect_url}' "http://${base#https://}/") ||
@@ -94,7 +113,8 @@ check_https_redirect() {
   }
 }
 
-for check in check_home check_assets check_deep_link check_health check_bare_api check_https_redirect; do
+for check in check_home check_assets check_deep_link check_health check_bare_api check_api_docs \
+  check_validation check_https_redirect; do
   for ((attempt = 1; ; attempt++)); do
     reason=''
     if "$check"; then

@@ -75,6 +75,8 @@ describe('normalizeQuery', () => {
     expect(normalizeQuery('  Nowy   SĄCZ ')).toBe('nowy sącz')
     expect(normalizeQuery('Krako\u0301w')).toBe(normalizeQuery('Kraków'))
     expect(normalizeQuery('Kra\u200Bków')).toBe('kraków')
+    // A pasted name can carry a soft hyphen or direction marks: one cache key still.
+    expect(normalizeQuery('\u200EKra\u00ADków\u200F')).toBe('kraków')
     // Lower case first: İ lowers to i + a combining dot, which NFC cannot compose.
     expect(normalizeQuery('İzmir')).toBe('i\u0307zmir')
   })

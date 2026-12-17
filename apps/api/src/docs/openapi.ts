@@ -1,0 +1,133 @@
+import { applyDecorators, type INestApplication } from '@nestjs/common'
+import { ApiOkResponse, ApiResponse, DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
+import {
+  apiErrorSchema,
+  forecastResponseSchema,
+  placeSearchResponseSchema
+} from '@weatherhub/shared'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { z } from 'zod'
+import { APP_CONFIG, type AppConfig } from '../config/config.js'
+import { NO_STORE } from '../http/cache-headers.js'
+
+/**
+ * Response bodies, documented once as components and referenced by the
+ * routes. Built from the shared Zod schemas the API and the front use, so the
+ * docs cannot drift from what the API checks and returns.
+ */
+const components = {
+  ForecastResponse: forecastResponseSchema,
+  PlaceSearchResponse: placeSearchResponseSchema,
+  ApiError: apiErrorSchema
+}
+type ComponentName = keyof typeof components
+
+function ref(name: ComponentName): { $ref: string } {
+  return { $ref: `#/components/schemas/${name}` }
+}
+
+/** A 200 response with a body from the shared schemas. */
+export function ApiOkBody(name: ComponentName, description: string): MethodDecorator {
+  return ApiOkResponse({ description, schema: ref(name) })
+}
+
+function retryAfter(description: string) {
+  return { 'Retry-After': { description, schema: { type: 'integer' as const, minimum: 1 } } }
+}
+
+/** The error responses of a route that may call the weather source. */
+export function ApiSourceErrors(): MethodDecorator {
+  const error = ref('ApiError')
+  return applyDecorators(
+    ApiResponse({ status: 400, description: 'Invalid query', schema: error }),
+    ApiResponse({
+      status: 429,
+      description:
+        'Too many requests from this address, or too many new places (`too_many_new_places`)',
+      schema: error,
+      headers: retryAfter('Seconds to wait; always sent')
+    }),
+    ApiResponse({
+      status: 502,
+      description: 'The weather source sent a bad response (`source_error`)',
+      schema: error
+    }),
+    ApiResponse({
+      status: 503,
+      description:
+        'The weather source or the cache is unavailable (`source_unavailable`), or the call budget is used up (`budget_exhausted`)',
+      schema: error,
+      headers: retryAfter('Seconds to wait; sent with `budget_exhausted` only')
+    })
+  )
+}
+
+const DOCS_PATH = 'docs'
+
+/**
+ * The paths under /api/docs that Swagger UI loads. SwaggerModule serves the
+ * whole swagger-ui-dist folder there; the rest (package.json, source maps,
+ * READMEs, other bundles) has no use and is a 404.
+ */
+const UI_FILES = new Set([
+  '/',
+  '/index.html',
+  '/swagger-ui-init.js',
+  '/swagger-ui.css',
+  '/swagger-ui-bundle.js',
+  '/swagger-ui-standalone-preset.js',
+  '/favicon-16x16.png',
+  '/favicon-32x32.png'
+])
+
+function onlyUiFiles(
+  req: IncomingMessage & { path: string },
+  res: ServerResponse,
+  next: () => void
+): void {
+  if (UI_FILES.has(req.path)) {
+    next()
+    return
+  }
+  res.statusCode = 404
+  res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  res.setHeader('Cache-Control', NO_STORE)
+  res.end(JSON.stringify({ statusCode: 404, error: 'Not Found', message: 'Not Found' }))
+}
+
+/**
+ * Serves Swagger UI at /api/docs and the OpenAPI document at /api/docs-json.
+ * Both are plain HTTP routes outside the controllers, so the throttler does
+ * not count them. The document is built on the first request, then kept.
+ */
+export function setupOpenApi(app: INestApplication): void {
+  app.use(`/api/${DOCS_PATH}`, onlyUiFiles)
+  const { version } = app.get<AppConfig>(APP_CONFIG)
+  const config = new DocumentBuilder()
+    .setTitle('WeatherHub API')
+    .setDescription(
+      'Weather forecasts and place search, served from a cache in front of Open-Meteo (CC BY 4.0). Units are metric.'
+    )
+    .setVersion(version)
+    .build()
+  SwaggerModule.setup(
+    DOCS_PATH,
+    app,
+    () => {
+      const document = SwaggerModule.createDocument(app, config)
+      document.components ??= {}
+      document.components.schemas = { ...document.components.schemas, ...componentSchemas() }
+      return document
+    },
+    { useGlobalPrefix: true, raw: ['json'], customSiteTitle: 'WeatherHub API' }
+  )
+}
+
+function componentSchemas(): Record<string, object> {
+  return Object.fromEntries(
+    Object.entries(components).map(([name, schema]) => [
+      name,
+      z.toJSONSchema(schema, { target: 'openapi-3.0', io: 'output' })
+    ])
+  )
+}

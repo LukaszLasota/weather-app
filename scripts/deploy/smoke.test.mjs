@@ -13,6 +13,7 @@ after(() => {
 })
 
 const page = '<title>WeatherHub</title><script type="module" src="/_nuxt/App.js"></script>'
+const docs = '{"openapi":"3.0.0","paths":{"/api/forecast":{},"/api/places/search":{}}}'
 const secure = 'strict-transport-security: max-age=86400\r\nx-content-type-options: nosniff\r\n'
 
 /** Responses of a healthy site, by path; `changes` replaces some of them. */
@@ -24,6 +25,8 @@ function site(changes = {}) {
     '/miejsce/nie-istnieje': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\n${page}`,
     '/api/health': `HTTP/2 200\r\n${secure}content-type: application/json\r\n\r\n{"status":"ok"}`,
     '/api': `HTTP/2 404\r\n${secure}content-type: application/json; charset=utf-8\r\n\r\n{}`,
+    '/api/docs-json': `HTTP/2 200\r\n${secure}content-type: application/json; charset=utf-8\r\n\r\n${docs}`,
+    '/api/forecast?lat=999&lon=0': `HTTP/2 400\r\n${secure}content-type: application/json\r\n\r\n{"statusCode":400,"error":"Bad Request","message":"x"}`,
     redirect: '301 https://x.test/',
     ...changes
   }
@@ -130,6 +133,23 @@ for (const [name, changes, reason] of [
     'a bare /api that gets the app shell',
     { '/api': `HTTP/2 200\r\ncontent-type: text/html\r\n\r\n${page}` },
     /check_bare_api/
+  ],
+  [
+    'docs without the forecast route',
+    {
+      '/api/docs-json': `HTTP/2 200\r\ncontent-type: application/json\r\n\r\n{"paths":{"/api/places/search":{}}}`
+    },
+    /check_api_docs.*\/api\/forecast/
+  ],
+  [
+    'docs served as the app shell',
+    { '/api/docs-json': `HTTP/2 200\r\ncontent-type: text/html\r\n\r\n${page}` },
+    /check_api_docs/
+  ],
+  [
+    'an invalid latitude that is not rejected',
+    { '/api/forecast?lat=999&lon=0': 'HTTP/2 200\r\ncontent-type: application/json\r\n\r\n{}' },
+    /check_validation.*HTTP 400/
   ],
   ['no HTTPS redirect', { redirect: '200 ' }, /check_https_redirect/]
 ]) {

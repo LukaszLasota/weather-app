@@ -3,9 +3,14 @@ import { z } from 'zod'
 export const languageSchema = z.enum(['pl', 'en'])
 export type Language = z.infer<typeof languageSchema>
 
-/** Removes characters that never belong in a place name and print as nothing. */
+/**
+ * Removes characters that never belong in a place name and print as nothing:
+ * zero-width spaces, soft hyphens, and direction marks, embeddings, overrides
+ * and isolates, which a pasted name can carry. Joiners (U+200C, U+200D) stay:
+ * some scripts need them in words.
+ */
 export function stripInvisible(q: string): string {
-  return q.replace(/[\u200B\u2060\uFEFF]/g, '')
+  return q.replace(/[\u00AD\u061C\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, '')
 }
 
 /** Control characters other than tab, line feed and carriage return. */
@@ -26,8 +31,9 @@ export const placeSearchQuerySchema = z.object({
     .refine((q) => !CONTROL.test(q), { message: 'Must not contain control characters' })
     .refine((q) => (q.match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= 2, {
       message: 'Expected 2 letters or digits at least'
-    }),
-  lang: languageSchema.default('en')
+    })
+    .meta({ description: 'Place name, 2 to 100 characters', example: 'Kraków' }),
+  lang: languageSchema.default('en').meta({ description: 'Language of the names', example: 'pl' })
 })
 export type PlaceSearchQuery = z.infer<typeof placeSearchQuerySchema>
 

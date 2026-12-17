@@ -1,5 +1,25 @@
 import { describe, expect, it } from 'vitest'
-import { placeSchema, placeSearchQuerySchema, placeSearchResponseSchema } from './places.js'
+import {
+  placeSchema,
+  placeSearchQuerySchema,
+  placeSearchResponseSchema,
+  stripInvisible
+} from './places.js'
+
+describe('stripInvisible', () => {
+  it('removes zero-width spaces, soft hyphens and direction marks', () => {
+    expect(stripInvisible('\u200EKra\u00ADk\u200B\u061Có\u2060w\uFEFF\u200F')).toBe('Kraków')
+    // Embeddings, overrides and isolates a right-to-left text wraps a name in.
+    expect(stripInvisible('\u202Aa\u202Bb\u202Cc\u202Dd\u202Ee\u2066f\u2067g\u2068h\u2069')).toBe(
+      'abcdefgh'
+    )
+  })
+
+  it('keeps the joiners some scripts need inside words', () => {
+    expect(stripInvisible('می\u200Cخواهم')).toBe('می\u200Cخواهم')
+    expect(stripInvisible('क्\u200Dष')).toBe('क्\u200Dष')
+  })
+})
 
 describe('placeSearchQuerySchema', () => {
   it('accepts tabs, digits and joiners inside real names', () => {
