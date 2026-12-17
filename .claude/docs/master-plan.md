@@ -140,6 +140,7 @@ klient wznawia połączenie; dopóki strumień dłuższy niż 5 min nie przejdzi
 
 Szczegółowe plany etapów są w [plans/](plans/): każdy pisany przed startem etapu, etapy wdrażane po kolei, jeden po drugim.
 Etap 0: [plans/2026-12-15-etap-0-fundamenty.md](plans/2026-12-15-etap-0-fundamenty.md).
+Etap 1: [plans/2026-12-17-etap-1-backend-rdzen.md](plans/2026-12-17-etap-1-backend-rdzen.md).
 Makiety ekranów (Start, Prognoza, Klimat, Mapa) zaakceptowane 2026-12-15: https://claude.ai/artifact/DUydnHSwC4VsaMcYJzQ6kp
 
 Kolejność etapów (2026-12-15, po ocenie zewnętrznej i raporcie z przeglądu): klimat jako „hero” i wydanie publiczne po nim (etap 3), potem mapa, konta.
