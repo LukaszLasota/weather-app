@@ -317,11 +317,13 @@ test('a rollback whose API does not start keeps the current release', async () =
 test('keeps the three newest releases and always the current one', async () => {
   const { home, port } = await makeHome()
   for (let n = 1; n <= 5; n++) deployChecked(home, `R${n}`, n)
-  let kept = releases(home).sort()
+  let kept = releases(home)
   assert.equal(kept.length, 3)
+  // Compare the commits as a set: release ids start with the wall-clock time,
+  // and a runner clock that steps back between two deploys reorders them.
   assert.deepEqual(
-    kept.map((id) => id.split('-')[1]),
-    [commit(3), commit(4), commit(5)]
+    kept.map((id) => id.split('-')[1]).sort(),
+    [commit(3), commit(4), commit(5)].sort()
   )
   assert.equal(await healthTag(port), 'R5')
   // Releases dated later than the current one (a clock that went back).
