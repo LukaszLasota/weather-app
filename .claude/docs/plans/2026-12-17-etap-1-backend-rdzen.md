@@ -48,7 +48,7 @@
 - Po nieudanym odświeżeniu w tle ten sam klucz nie jest odświeżany w tle przez 60 s, żeby każde trafienie w nieświeży wpis nie pytało znowu źródła, które nie działa.
 - Bez pamięci podręcznej w procesie (LRU) w etapie 1: odczyt z bazy po kluczu głównym wystarcza. Wraca, jeśli pomiar w zadaniu 11 pokaże potrzebę.
 - Baza niedostępna: budżetu nie da się sprawdzić, więc API nie pyta źródła (fail closed) i oddaje 503 `source_unavailable`. Throttler działa w pamięci, więc nadal chroni.
-- Wywołanie Open-Meteo: limit czasu 5 s (`AbortSignal.timeout`), jedna próba, bez ponawiania (każde ponowienie kosztuje budżet). Szacowany koszt przed wywołaniem: prognoza 2, bieżące 1, wyszukiwanie 1. Po odpowiedzi zapisujemy koszt z `X-RateLimit-Cost`; bez nagłówka, także po limicie czasu i błędzie sieci, zapisujemy szacunek (źródło mogło je policzyć).
+- Wywołanie Open-Meteo: limit czasu 5 s na całe wywołanie, z treścią odpowiedzi (`AbortController` z `setTimeout`), jedna próba, bez ponawiania (każde ponowienie kosztuje budżet). Szacowany koszt przed wywołaniem: prognoza 2, bieżące 1, wyszukiwanie 1. Po odpowiedzi zapisujemy koszt z `X-RateLimit-Cost`; bez nagłówka, także po limicie czasu i błędzie sieci, zapisujemy szacunek (źródło mogło je policzyć).
 - `reserve` to „sprawdź, potem wydaj”, bez blokady: równoległe zapytania mogą przekroczyć próg o kilka wywołań. Przy jednym procesie i 50% zapasu to akceptowalne; zapisane w komentarzu w kodzie.
 - Wyszukiwanie liczy się do tego samego budżetu co prognoza (wspólny licznik w Open-Meteo jest niesprawdzony, więc liczymy ostrożnie).
 - Drugi limit na IP, na pobrania ze źródła: 10 na minutę, 100 na godzinę, 300 na dobę. Jedno zapytanie zużywa najwyżej jedno pobranie, także prognoza z dwoma wpisami. Odświeżenie w tle też je zużywa; gdy limit jest wyczerpany, odświeżenie jest pomijane, a klient dostaje nieświeże dane. Rachunek przy koszcie nowej kratki 2,6 (zmierzony: 1 + 1,6) do 3 (szacunek: 1 + 2): bez limitu klient z 60 zapytaniami na minutę zużyłby godzinny budżet w ok. 14–16 minut, a dobowy w ok. 1–2 godziny (po progu godzinowym czeka na następne okno UTC); sam limit minutowy wydłużyłby to do ok. 3 godzin; z trzema oknami jedno IP to najwyżej 780–900 z 5000, czyli ok. 16–18% budżetu dobowego. Wielu adresów naraz to nie zatrzyma; wtedy działa budżet i dane z cache.
@@ -225,7 +225,7 @@
 **Interfejsy (produkuje):**
 - `class UpstreamError extends Error { kind: 'unavailable' | 'bad_response' }` (`unavailable`: sieć, limit czasu, 5xx; `bad_response`: 4xx inne niż 429 albo JSON niezgodny z oczekiwanym)
 - `class OpenMeteoClient { constructor(budget: BudgetService, fetchFn = fetch, clock = () => new Date()); current(lat: number, lon: number): Promise<{ location: ForecastLocation; current: ForecastCurrent }>; forecast(lat: number, lon: number): Promise<{ location: ForecastLocation; hourly: ForecastHour[]; daily: ForecastDay[] }>; searchPlaces(q: string, lang: 'pl' | 'en'): Promise<Place[]> }`
-- kolejność w każdym wywołaniu: `budget.reserve(szacunek)` → `fetch` z `AbortSignal.timeout(5000)` → `budget.record(X-RateLimit-Cost ?? szacunek)` zawsze po wysłaniu zapytania (także przy błędzie HTTP, limicie czasu i błędzie sieci) → 429: `budget.block(blockedUntilFrom429(...))` i `BudgetExhaustedError`
+- kolejność w każdym wywołaniu: `budget.reserve(szacunek)` → `fetch` z limitem 5 s (`AbortController`, obejmuje też treść) → `budget.record(X-RateLimit-Cost ?? szacunek)` zawsze po wysłaniu zapytania (także przy błędzie HTTP, limicie czasu i błędzie sieci) → 429: `budget.block(blockedUntilFrom429(...))` i `BudgetExhaustedError`
 - parametry (adres `https://api.open-meteo.com/v1/forecast`, zawsze `timezone=auto`):
   - bieżące: `current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m&forecast_days=1`
   - prognoza: `hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m&forecast_hours=48&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,wind_speed_10m_max,uv_index_max&forecast_days=16` (sprawdzone 2026-12-17: 48 godzin, 16 dni, koszt 1,6)
@@ -233,15 +233,21 @@
 - po review zadania 5: `X-RateLimit-Cost`, który nie jest liczbą od 0 do progu miesięcznego, zastępuje szacunek (inaczej `record` rzuci `RangeError`); przy 429 `block` musi się wykonać także wtedy, gdy `record` rzuci (`try`/`finally`); `StorageUnavailableError` z `record` po udanym pobraniu: dane tego wywołania wracają, ale klient trzyma niezapisany koszt w pamięci i każde następne wywołanie najpierw musi go zapisać, inaczej rzuca `StorageUnavailableError` bez `fetch` (baza, która czyta, a nie zapisuje, nie może otworzyć drogi do źródła bez liczenia); tak samo `blockedUntil` z 429 zostaje w pamięci, gdy `block` się nie zapisze. Test: `record` odrzuca raz → dane wracają, następne wywołanie nie woła `fetchFn`, dopóki `record` nie przejdzie
 - `mappers.ts`: czyste funkcje z surowego JSON (sprawdzanego schematem Zod surowej odpowiedzi) na kształty z `@weatherhub/shared`
 
-- [ ] **Krok 1:** testy `mappers.spec.ts` na nagraniach: 48 pozycji `hourly`, 16 `daily`, nazwy pól jak w `ForecastResponse`; wyszukiwanie „Kraków” po polsku zwraca miasto z `countryCode: 'PL'`; `search-empty` → `[]`.
-- [ ] **Krok 2:** testy `open-meteo.client.spec.ts` (podmieniony `fetchFn` i `BudgetService`):
+- [x] **Krok 1:** testy `mappers.spec.ts` na nagraniach: 48 pozycji `hourly`, 16 `daily`, nazwy pól jak w `ForecastResponse`; wyszukiwanie „Kraków” po polsku zwraca miasto z `countryCode: 'PL'`; `search-empty` → `[]`.
+- [x] **Krok 2:** testy `open-meteo.client.spec.ts` (podmieniony `fetchFn` i `BudgetService`):
   - koszt z nagłówka `X-RateLimit-Cost: 1.7142857` trafia do `record`; brak nagłówka → szacunek
   - 429 z `{"error":true,"reason":"Hourly API request limit exceeded…"}` → `block` do końca godziny i `BudgetExhaustedError`
   - 500 → `UpstreamError('unavailable')`; 400 → `UpstreamError('bad_response')`
   - `fetchFn`, który nigdy się nie kończy, przy sztucznych timerach po 5 s → `UpstreamError('unavailable')` i `record(szacunek)`
   - `reserve` rzuca → `fetchFn` nie zostaje wywołany
-- [ ] **Krok 3:** testy → FAIL; nagranie fikstur; implementacja; testy zielone.
-- [ ] **Krok 4:** gate, Fable, commit `feat(api): add Open-Meteo client with recorded fixtures`, PR.
+- [x] **Krok 3:** testy → FAIL; nagranie fikstur; implementacja; testy zielone.
+- [x] **Krok 4:** gate, Fable, commit `feat(api): add Open-Meteo client with recorded fixtures`, PR. Wynik:
+  - Nagrania z 2026-12-17: koszt bieżących 1,0, prognozy 1,6; geokodowanie nie wysyła `X-RateLimit-Cost`, więc liczy się szacunek 1.
+  - `location` w odpowiedzi to kratka, o którą pytamy (zaokrąglone `lat`, `lon`), a nie komórka modelu, do której źródło ją przesunęło (np. 50,111244), więc zgadza się z kluczem cache.
+  - Limit 5 s obejmuje też czytanie treści odpowiedzi (własny `AbortController` z `setTimeout` zamiast `AbortSignal.timeout`, więc działa też na sztucznych timerach w testach).
+  - Niezapisany koszt i blokada: równoległe wywołania czekają na jedną próbę spłaty, więc żadne nie wychodzi do źródła w trakcie. Po review DeepSeek zadania 5: `timeout` bazy jest niejednoznaczny (zapis może przejść później), więc spłata może policzyć jedno wywołanie dwa razy; to błąd w bezpieczną stronę (mniej wywołań, nie więcej), ograniczony do kosztu jednego wywołania.
+  - Po review Fable: `UpstreamError` niesie status HTTP (do logów, bez danych użytkownika); wyszukiwanie pomija pojedynczy wynik niezgodny ze schematem zamiast odrzucać całość, a puste pola miejsc przyjmuje także jako `null`; spłata długu powtarza się, dopóki wywołania w toku coś do niego dopisują.
+  - Pomocnik nagrań w `apps/api/test/open-meteo-fixtures.ts` (poza `src`, więc nie trafia do `dist`).
 
 ### Zadanie 7: Limity na IP i kontekst zapytania
 

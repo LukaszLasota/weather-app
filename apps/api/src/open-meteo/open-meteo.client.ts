@@ -1,0 +1,276 @@
+import { Logger } from '@nestjs/common'
+import type {
+  ForecastCurrent,
+  ForecastDay,
+  ForecastHour,
+  ForecastLocation,
+  Language,
+  Place
+} from '@weatherhub/shared'
+import { BUDGET_LIMITS, blockedUntilFrom429 } from '../budget/budget-windows.js'
+import { BudgetExhaustedError, type BudgetService } from '../budget/budget.service.js'
+import { StorageUnavailableError } from '../db/storage-error.js'
+import { mapCurrent, mapForecast, mapPlaces } from './mappers.js'
+
+/**
+ * The source failed. `unavailable`: network error, time limit or 5xx (worth
+ * trying later). `bad_response`: a 4xx other than 429, or a body that is not
+ * the JSON we expect.
+ */
+export class UpstreamError extends Error {
+  constructor(
+    readonly kind: 'unavailable' | 'bad_response',
+    /** The HTTP status, when the source answered. Safe to log (no user data). */
+    readonly status?: number,
+    options?: { cause?: unknown }
+  ) {
+    super(
+      `Open-Meteo ${kind === 'unavailable' ? 'unavailable' : 'sent a bad response'}` +
+        (status ? ` (HTTP ${status})` : ''),
+      options
+    )
+    this.name = 'UpstreamError'
+  }
+}
+
+const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
+const SEARCH_URL = 'https://geocoding-api.open-meteo.com/v1/search'
+/** The whole call, body included. One try: a retry costs budget too. */
+export const UPSTREAM_TIMEOUT_MS = 5000
+
+/** Cost counted before a call; the real one comes in X-RateLimit-Cost. */
+export const ESTIMATED_COST = { current: 1, forecast: 2, search: 1 } as const
+
+const CURRENT_FIELDS =
+  'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m'
+const HOURLY_FIELDS =
+  'temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m'
+const DAILY_FIELDS =
+  'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,wind_speed_10m_max,uv_index_max'
+
+/** A plain decimal, as Open-Meteo writes it ("1.0", "1.7142857"). */
+const COST_PATTERN = /^\d{1,9}(\.\d{1,12})?$/
+
+/**
+ * Calls Open-Meteo, counting every call against the BudgetService. Each call:
+ * `reserve` the estimate, fetch with a 5 s limit, then `record` the cost from
+ * X-RateLimit-Cost (the estimate without a usable header, and also after a
+ * time limit or network error, since the source may have counted the call).
+ * A 429 blocks further calls until the window it names ends.
+ *
+ * When the database fails to record a cost or a block after a call went out,
+ * the call's data still returns, but the client keeps what it owes in memory
+ * and pays it before the next call; until that succeeds no call goes out.
+ * A database that reads but does not write must not open the way to the
+ * source without counting. A `timeout` from the database is ambiguous (the
+ * write can still commit late), so paying it again may count one call twice:
+ * that errs towards calling the source less, never more. The debt lives in
+ * memory only: a restart loses it, like any in-flight request.
+ */
+export class OpenMeteoClient {
+  private readonly logger = new Logger(OpenMeteoClient.name)
+  /** Cost of calls made but not yet recorded. */
+  private unrecordedCost = 0
+  /** A block from a 429 that is not yet stored. */
+  private unstoredBlock: Date | undefined
+  /** The attempt to pay both, while one runs. */
+  private settling: Promise<void> | undefined
+
+  constructor(
+    private readonly budget: BudgetService,
+    private readonly fetchFn: typeof fetch = fetch,
+    private readonly clock: () => Date = () => new Date()
+  ) {}
+
+  /** Current conditions at a grid point. */
+  async current(
+    lat: number,
+    lon: number
+  ): Promise<{ location: ForecastLocation; current: ForecastCurrent }> {
+    const url = forecastUrl(lat, lon, { current: CURRENT_FIELDS, forecast_days: '1' })
+    return parse(await this.call(url, ESTIMATED_COST.current), (raw) => mapCurrent(raw, lat, lon))
+  }
+
+  /** The next 48 hours and 16 days at a grid point. */
+  async forecast(
+    lat: number,
+    lon: number
+  ): Promise<{ location: ForecastLocation; hourly: ForecastHour[]; daily: ForecastDay[] }> {
+    const url = forecastUrl(lat, lon, {
+      hourly: HOURLY_FIELDS,
+      forecast_hours: '48',
+      daily: DAILY_FIELDS,
+      forecast_days: '16'
+    })
+    return parse(await this.call(url, ESTIMATED_COST.forecast), (raw) => mapForecast(raw, lat, lon))
+  }
+
+  /** Up to 10 places whose name matches `q`, named in `lang`. */
+  async searchPlaces(q: string, lang: Language): Promise<Place[]> {
+    const url = new URL(SEARCH_URL)
+    url.search = new URLSearchParams({
+      name: q,
+      count: '10',
+      language: lang,
+      format: 'json'
+    }).toString()
+    return parse(await this.call(url, ESTIMATED_COST.search), mapPlaces)
+  }
+
+  /** One counted call. Returns the parsed JSON body of a 2xx response. */
+  private async call(url: URL, estimate: number): Promise<unknown> {
+    await this.settleDebts()
+    await this.budget.reserve(estimate, this.clock())
+
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS)
+    let response: Response
+    try {
+      response = await this.fetchFn(url, {
+        signal: controller.signal,
+        headers: { accept: 'application/json' }
+      })
+    } catch (err) {
+      clearTimeout(timer)
+      await this.recordCost(estimate)
+      throw new UpstreamError('unavailable', undefined, { cause: err })
+    }
+
+    try {
+      // Inside the 5 s window: a slow database can make the call time out, but
+      // the whole call stays bounded, which CachedFetcher relies on.
+      await this.recordCost(costFrom(response.headers.get('x-ratelimit-cost'), estimate))
+
+      if (response.status === 429) {
+        const reason = await readReason(response)
+        const until = blockedUntilFrom429(response.headers.get('retry-after'), reason, this.clock())
+        await this.storeBlock(until)
+        throw new BudgetExhaustedError(until)
+      }
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => undefined)
+        throw new UpstreamError(
+          response.status >= 500 ? 'unavailable' : 'bad_response',
+          response.status
+        )
+      }
+      try {
+        return await response.json()
+      } catch (err) {
+        // The time limit can cut the body off; that is the source being slow.
+        throw new UpstreamError(
+          controller.signal.aborted ? 'unavailable' : 'bad_response',
+          controller.signal.aborted ? undefined : response.status,
+          { cause: err }
+        )
+      }
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  /**
+   * Stores what earlier calls left unrecorded. Throws StorageUnavailableError
+   * (and keeps the debt) while the database cannot take it. Parallel calls
+   * wait for the same attempt, and loop while calls still in flight add to
+   * the debt, so none goes out while a debt is unpaid.
+   */
+  private async settleDebts(): Promise<void> {
+    while (this.unrecordedCost > 0 || this.unstoredBlock) {
+      this.settling ??= this.payDebts().finally(() => {
+        this.settling = undefined
+      })
+      await this.settling
+    }
+  }
+
+  private async payDebts(): Promise<void> {
+    try {
+      const cost = this.unrecordedCost
+      if (cost > 0) {
+        await this.budget.record(cost, this.clock())
+        // Calls that failed to record meanwhile added to the debt: keep their part.
+        this.unrecordedCost = Math.max(
+          0,
+          Math.round((this.unrecordedCost - cost) * 10_000) / 10_000
+        )
+      }
+      const until = this.unstoredBlock
+      if (until) {
+        if (until > this.clock()) await this.budget.block(until)
+        if (this.unstoredBlock === until) this.unstoredBlock = undefined
+      }
+    } catch (err) {
+      throw asStorageError(err)
+    }
+  }
+
+  /** Records a call's cost; when the database fails, keeps it as a debt. */
+  private async recordCost(cost: number): Promise<void> {
+    try {
+      await this.budget.record(cost, this.clock())
+    } catch (err) {
+      // Each failed write adds one call; no new call goes out until the debt is paid.
+      this.unrecordedCost = Math.min(this.unrecordedCost + cost, BUDGET_LIMITS.month)
+      this.logger.warn(`Could not record an Open-Meteo call cost: ${storageCode(err)}`)
+    }
+  }
+
+  /** Stores a block from a 429; when the database fails, keeps it in memory. */
+  private async storeBlock(until: Date): Promise<void> {
+    try {
+      await this.budget.block(until)
+    } catch (err) {
+      if (!this.unstoredBlock || until > this.unstoredBlock) this.unstoredBlock = until
+      this.logger.warn(`Could not store an Open-Meteo block: ${storageCode(err)}`)
+    }
+  }
+}
+
+function forecastUrl(lat: number, lon: number, params: Record<string, string>): URL {
+  const url = new URL(FORECAST_URL)
+  url.search = new URLSearchParams({
+    latitude: String(lat),
+    longitude: String(lon),
+    timezone: 'auto',
+    ...params
+  }).toString()
+  return url
+}
+
+/** Maps a body; a body that does not match is a bad response from the source. */
+function parse<T>(raw: unknown, map: (raw: unknown) => T): T {
+  try {
+    return map(raw)
+  } catch (err) {
+    throw new UpstreamError('bad_response', undefined, { cause: err })
+  }
+}
+
+/** X-RateLimit-Cost when it is a plain number from 0 to the monthly threshold, else the estimate. */
+function costFrom(header: string | null, estimate: number): number {
+  const text = header?.trim()
+  if (!text || !COST_PATTERN.test(text)) return estimate
+  const cost = Number(text)
+  return cost <= BUDGET_LIMITS.month ? cost : estimate
+}
+
+/** The `reason` of a 429 body (`{"error":true,"reason":"Hourly API request limit exceeded…"}`). */
+async function readReason(response: Response): Promise<string | null> {
+  try {
+    const body: unknown = await response.json()
+    if (body && typeof body === 'object' && 'reason' in body && typeof body.reason === 'string')
+      return body.reason
+  } catch {
+    // No JSON body: the block falls back to Retry-After or one hour.
+  }
+  return null
+}
+
+function asStorageError(err: unknown): StorageUnavailableError {
+  return err instanceof StorageUnavailableError ? err : new StorageUnavailableError(err)
+}
+
+function storageCode(err: unknown): string {
+  return err instanceof StorageUnavailableError ? err.code : 'unknown'
+}

@@ -1,0 +1,346 @@
+import { Logger } from '@nestjs/common'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fixture } from '../../test/open-meteo-fixtures.js'
+import { BudgetExhaustedError, type BudgetService } from '../budget/budget.service.js'
+import { StorageUnavailableError } from '../db/storage-error.js'
+import { OpenMeteoClient, UPSTREAM_TIMEOUT_MS, UpstreamError } from './open-meteo.client.js'
+
+const NOW = new Date('2026-12-17T12:34:56.000Z')
+const END_OF_HOUR = new Date('2026-12-17T13:00:00.000Z')
+
+function fakeBudget() {
+  return {
+    reserve: vi.fn<BudgetService['reserve']>(() => Promise.resolve()),
+    record: vi.fn<BudgetService['record']>(() => Promise.resolve()),
+    block: vi.fn<BudgetService['block']>(() => Promise.resolve())
+  }
+}
+
+const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json', ...headers }
+  })
+
+let budget: ReturnType<typeof fakeBudget>
+let fetchFn: ReturnType<typeof vi.fn<typeof fetch>>
+let client: OpenMeteoClient
+
+beforeEach(() => {
+  budget = fakeBudget()
+  fetchFn = vi.fn<typeof fetch>()
+  client = new OpenMeteoClient(budget as unknown as BudgetService, fetchFn, () => NOW)
+  vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {})
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+/** The URL of the n-th fetch. */
+const urlOf = (n = 0): URL => {
+  const input = fetchFn.mock.calls[n]![0]
+  if (!(input instanceof URL)) throw new Error('expected the client to pass a URL')
+  return input
+}
+
+describe('OpenMeteoClient', () => {
+  it('asks for current conditions and records the cost from X-RateLimit-Cost', async () => {
+    fetchFn.mockResolvedValue(
+      json(fixture('current-krakow'), 200, { 'X-RateLimit-Cost': '1.7142857' })
+    )
+    const result = await client.current(50.1, 19.9)
+
+    expect(result.current.temperature).toBe(-0.3)
+    expect(result.location).toMatchObject({ latitude: 50.1, longitude: 19.9 })
+    const url = urlOf()
+    expect(url.origin + url.pathname).toBe('https://api.open-meteo.com/v1/forecast')
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      latitude: '50.1',
+      longitude: '19.9',
+      timezone: 'auto',
+      current:
+        'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m',
+      forecast_days: '1'
+    })
+    expect(budget.reserve).toHaveBeenCalledWith(1, NOW)
+    expect(budget.record).toHaveBeenCalledWith(1.7142857, NOW)
+    expect(budget.reserve.mock.invocationCallOrder[0]).toBeLessThan(
+      fetchFn.mock.invocationCallOrder[0]!
+    )
+  })
+
+  it('records the estimate when the cost header is missing', async () => {
+    fetchFn.mockResolvedValue(json(fixture('forecast-krakow')))
+    const result = await client.forecast(50.1, 19.9)
+
+    expect(result.hourly).toHaveLength(48)
+    expect(result.daily).toHaveLength(16)
+    expect(Object.fromEntries(urlOf().searchParams)).toMatchObject({
+      forecast_hours: '48',
+      forecast_days: '16',
+      timezone: 'auto'
+    })
+    expect(budget.reserve).toHaveBeenCalledWith(2, NOW)
+    expect(budget.record).toHaveBeenCalledWith(2, NOW)
+  })
+
+  it.each(['', 'abc', '-1', '1e3', 'Infinity', '150000.5'])(
+    'records the estimate for the cost header %j',
+    async (header) => {
+      fetchFn.mockResolvedValue(
+        json(fixture('current-krakow'), 200, { 'X-RateLimit-Cost': header })
+      )
+      await client.current(50.1, 19.9)
+      expect(budget.record).toHaveBeenCalledWith(1, NOW)
+    }
+  )
+
+  it('searches places with the name and language, and returns [] without results', async () => {
+    fetchFn.mockResolvedValue(json(fixture('search-empty')))
+    expect(await client.searchPlaces('Zielona Góra & co', 'pl')).toEqual([])
+    const url = urlOf()
+    expect(url.origin + url.pathname).toBe('https://geocoding-api.open-meteo.com/v1/search')
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      name: 'Zielona Góra & co',
+      count: '10',
+      language: 'pl',
+      format: 'json'
+    })
+    expect(budget.record).toHaveBeenCalledWith(1, NOW)
+  })
+
+  it('blocks calls until the end of the hour on an hourly 429', async () => {
+    fetchFn.mockResolvedValue(
+      json(
+        {
+          error: true,
+          reason: 'Hourly API request limit exceeded. Please try again in the next hour.'
+        },
+        429
+      )
+    )
+    const call = client.current(50.1, 19.9)
+    await expect(call).rejects.toBeInstanceOf(BudgetExhaustedError)
+    await expect(call).rejects.toMatchObject({ retryAt: END_OF_HOUR })
+    expect(budget.block).toHaveBeenCalledWith(END_OF_HOUR)
+    expect(budget.record).toHaveBeenCalledWith(1, NOW)
+  })
+
+  it('stores the block of a 429 even when recording the cost fails', async () => {
+    budget.record.mockRejectedValue(new StorageUnavailableError({ code: 'timeout' }))
+    fetchFn.mockResolvedValue(
+      json({ error: true, reason: 'Hourly API request limit exceeded' }, 429)
+    )
+    await expect(client.current(50.1, 19.9)).rejects.toBeInstanceOf(BudgetExhaustedError)
+    expect(budget.block).toHaveBeenCalledWith(END_OF_HOUR)
+  })
+
+  it.each([
+    [500, 'unavailable'],
+    [503, 'unavailable'],
+    [400, 'bad_response'],
+    [404, 'bad_response']
+  ])('turns HTTP %i into UpstreamError(%s) and records the estimate', async (status, kind) => {
+    fetchFn.mockResolvedValue(json({ error: true, reason: 'x' }, status))
+    const call = client.forecast(50.1, 19.9)
+    await expect(call).rejects.toBeInstanceOf(UpstreamError)
+    await expect(call).rejects.toMatchObject({ kind, status })
+    expect(budget.record).toHaveBeenCalledWith(2, NOW)
+  })
+
+  it('turns a network error into UpstreamError(unavailable) and records the estimate', async () => {
+    fetchFn.mockRejectedValue(new TypeError('fetch failed'))
+    await expect(client.current(50.1, 19.9)).rejects.toMatchObject({ kind: 'unavailable' })
+    expect(budget.record).toHaveBeenCalledWith(1, NOW)
+  })
+
+  it('gives up after 5 s on a source that never answers', async () => {
+    vi.useFakeTimers()
+    fetchFn.mockImplementation(
+      (_url, init) =>
+        new Promise((_, reject) => {
+          init!.signal!.addEventListener('abort', () => reject(new Error('aborted')))
+        })
+    )
+    const call = client.current(50.1, 19.9)
+    const outcome = call.catch((err: unknown) => err)
+    await vi.advanceTimersByTimeAsync(UPSTREAM_TIMEOUT_MS - 1)
+    expect(budget.record).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(await outcome).toMatchObject({ name: 'UpstreamError', kind: 'unavailable' })
+    expect(budget.record).toHaveBeenCalledWith(1, NOW)
+  })
+
+  /** A response whose body sends nothing until the call's signal aborts. */
+  function stalledBody(status: number, headers: Record<string, string>) {
+    fetchFn.mockImplementation((_url, init) => {
+      const body = new ReadableStream({
+        start(controller) {
+          init!.signal!.addEventListener('abort', () => controller.error(new Error('aborted')))
+        }
+      })
+      return Promise.resolve(new Response(body, { status, headers }))
+    })
+  }
+
+  it('gives up after 5 s on a body that stalls after the headers', async () => {
+    vi.useFakeTimers()
+    stalledBody(200, { 'X-RateLimit-Cost': '1.6' })
+    const outcome = client.forecast(50.1, 19.9).catch((err: unknown) => err)
+    await vi.advanceTimersByTimeAsync(UPSTREAM_TIMEOUT_MS - 1)
+    expect(vi.getTimerCount()).toBe(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(await outcome).toMatchObject({
+      name: 'UpstreamError',
+      kind: 'unavailable',
+      status: undefined
+    })
+    expect(budget.record.mock.calls).toEqual([[1.6, NOW]])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('blocks for an hour on a 429 whose body stalls', async () => {
+    vi.useFakeTimers()
+    stalledBody(429, {})
+    const outcome = client.current(50.1, 19.9).catch((err: unknown) => err)
+    await vi.advanceTimersByTimeAsync(UPSTREAM_TIMEOUT_MS)
+    const oneHourLater = new Date(NOW.getTime() + 3_600_000)
+    expect(await outcome).toMatchObject({ name: 'BudgetExhaustedError', retryAt: oneHourLater })
+    expect(budget.block).toHaveBeenCalledWith(oneHourLater)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it.each([
+    ['not JSON', new Response('<html>', { status: 200 })],
+    ['JSON of another shape', json({ hello: 'world' })]
+  ])('turns a 200 with a body that is %s into UpstreamError(bad_response)', async (_name, res) => {
+    fetchFn.mockResolvedValue(res)
+    await expect(client.current(50.1, 19.9)).rejects.toMatchObject({ kind: 'bad_response' })
+    expect(budget.record).toHaveBeenCalledWith(1, NOW)
+  })
+
+  it('does not call the source when the budget says no', async () => {
+    budget.reserve.mockRejectedValue(new BudgetExhaustedError(END_OF_HOUR))
+    await expect(client.current(50.1, 19.9)).rejects.toBeInstanceOf(BudgetExhaustedError)
+    expect(fetchFn).not.toHaveBeenCalled()
+    expect(budget.record).not.toHaveBeenCalled()
+  })
+
+  describe('when the database fails to record', () => {
+    const storageDown = () => new StorageUnavailableError({ code: 'ECONNREFUSED' })
+
+    it('returns the data, then makes no call until the cost is recorded', async () => {
+      fetchFn.mockImplementation(() =>
+        Promise.resolve(json(fixture('current-krakow'), 200, { 'X-RateLimit-Cost': '1.5' }))
+      )
+      budget.record.mockRejectedValueOnce(storageDown())
+      expect((await client.current(50.1, 19.9)).current.temperature).toBe(-0.3)
+      expect(fetchFn).toHaveBeenCalledTimes(1)
+
+      // The database is still down: the debt cannot be paid, no call goes out.
+      budget.record.mockRejectedValueOnce(storageDown())
+      await expect(client.current(50.1, 19.9)).rejects.toBeInstanceOf(StorageUnavailableError)
+      expect(fetchFn).toHaveBeenCalledTimes(1)
+      expect(budget.reserve).toHaveBeenCalledTimes(1)
+
+      // Back up: the debt is paid first, then the call goes out and is recorded.
+      budget.record.mockClear()
+      await client.current(50.1, 19.9)
+      expect(budget.record.mock.calls).toEqual([
+        [1.5, NOW],
+        [1.5, NOW]
+      ])
+      expect(fetchFn).toHaveBeenCalledTimes(2)
+
+      // Paid: the next call records only its own cost.
+      budget.record.mockClear()
+      await client.current(50.1, 19.9)
+      expect(budget.record.mock.calls).toEqual([[1.5, NOW]])
+    })
+
+    it('pays debts that calls in flight add while a payment runs, before any new call', async () => {
+      const ok = () => Promise.resolve(json(fixture('current-krakow')))
+      const pending: Array<() => void> = []
+      const held = () =>
+        new Promise<Response>((resolve) =>
+          pending.push(() => resolve(json(fixture('current-krakow'))))
+        )
+      fetchFn.mockImplementationOnce(held).mockImplementationOnce(held).mockImplementation(ok)
+      const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+      // A and B are out at the source.
+      const a = client.current(50.1, 19.9)
+      const b = client.current(50.1, 19.9)
+      await tick()
+      expect(fetchFn).toHaveBeenCalledTimes(2)
+
+      // A comes back but its cost is not recorded: a debt of 1.
+      budget.record.mockRejectedValueOnce(storageDown())
+      pending[0]!()
+      await a
+
+      // C starts paying that debt; the payment hangs for now.
+      let finishPayment!: () => void
+      budget.record.mockImplementationOnce(
+        () => new Promise<void>((resolve) => (finishPayment = resolve))
+      )
+      const c = client.current(50.1, 19.9)
+      await tick()
+
+      // Meanwhile B comes back and fails to record too: the debt grows.
+      budget.record.mockRejectedValueOnce(storageDown())
+      pending[1]!()
+      await b
+
+      finishPayment()
+      await c
+      // A's failed write, C pays 1, B's failed write, C pays B's 1, C's own call.
+      expect(budget.record.mock.calls.map(([cost]) => cost)).toEqual([1, 1, 1, 1, 1])
+      expect(fetchFn).toHaveBeenCalledTimes(3)
+      expect(fetchFn.mock.invocationCallOrder[2]).toBeGreaterThan(
+        budget.record.mock.invocationCallOrder[3]!
+      )
+    })
+
+    it('lets parallel calls wait for one attempt to pay the debt', async () => {
+      fetchFn.mockImplementation(() => Promise.resolve(json(fixture('current-krakow'))))
+      budget.record.mockRejectedValueOnce(storageDown())
+      await client.current(50.1, 19.9)
+
+      budget.record.mockClear()
+      budget.record.mockRejectedValueOnce(storageDown())
+      const results = await Promise.allSettled([
+        client.current(50.1, 19.9),
+        client.current(50.1, 19.9),
+        client.current(50.1, 19.9)
+      ])
+      expect(results.map((r) => r.status)).toEqual(['rejected', 'rejected', 'rejected'])
+      expect(budget.record).toHaveBeenCalledTimes(1)
+      expect(fetchFn).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps an unstored 429 block and makes no call until it is stored', async () => {
+      fetchFn.mockResolvedValueOnce(
+        json({ error: true, reason: 'Daily API request limit exceeded' }, 429)
+      )
+      budget.block.mockRejectedValueOnce(storageDown())
+      await expect(client.current(50.1, 19.9)).rejects.toBeInstanceOf(BudgetExhaustedError)
+
+      const midnight = new Date('2026-12-18T00:00:00.000Z')
+      budget.block.mockRejectedValueOnce(storageDown())
+      await expect(client.current(50.1, 19.9)).rejects.toBeInstanceOf(StorageUnavailableError)
+      expect(fetchFn).toHaveBeenCalledTimes(1)
+
+      // Stored at last; the budget (reserve) then refuses calls until midnight.
+      budget.reserve.mockRejectedValueOnce(new BudgetExhaustedError(midnight))
+      await expect(client.current(50.1, 19.9)).rejects.toBeInstanceOf(BudgetExhaustedError)
+      expect(budget.block.mock.calls.map(([until]) => until)).toEqual([
+        midnight,
+        midnight,
+        midnight
+      ])
+      expect(fetchFn).toHaveBeenCalledTimes(1)
+    })
+  })
+})
