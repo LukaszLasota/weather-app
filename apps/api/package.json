@@ -23,6 +23,7 @@
     "@nestjs/common": "^12.7.1",
     "@nestjs/core": "^12.7.1",
     "@nestjs/platform-express": "^12.7.1",
+    "@nestjs/throttler": "^6.8.0",
     "@weatherhub/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "mysql2": "^3.27.0",
