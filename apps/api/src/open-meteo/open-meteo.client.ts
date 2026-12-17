@@ -131,14 +131,14 @@ export class OpenMeteoClient {
         headers: { accept: 'application/json' }
       })
     } catch (err) {
-      clearTimeout(timer)
       await this.recordCost(estimate)
       throw new UpstreamError('unavailable', undefined, { cause: err })
+    } finally {
+      // The source has answered (or failed): the time limit has done its job.
+      clearTimeout(timer)
     }
 
-    try {
-      // Inside the 5 s window: a slow database can make the call time out, but
-      // the whole call stays bounded, which CachedFetcher relies on.
+    {
       await this.recordCost(costFrom(response.headers.get('x-ratelimit-cost'), estimate))
 
       if (response.status === 429) {
@@ -164,8 +164,6 @@ export class OpenMeteoClient {
           { cause: err }
         )
       }
-    } finally {
-      clearTimeout(timer)
     }
   }
 

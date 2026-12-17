@@ -6,8 +6,8 @@ const LOOPBACK = new Set(['127.0.0.1', '::1'])
 
 /**
  * The client address used for rate limits. Behind Apache the connection comes
- * from the loopback, and Apache appends the real client to X-Forwarded-For,
- * so the last entry counts. Other accounts on the same server can reach the
+ * from the loopback, and X-Forwarded-For lists the original client first,
+ * followed by any proxies on the way. Other accounts on the same server can reach the
  * loopback too and forge the header: use the result only for limits, never
  * for permissions. A forged value must still be a valid IP, so the limiter's
  * map cannot grow by long keys.
@@ -22,10 +22,10 @@ export function clientIp(
   const remote = remoteAddress ? normalizeIp(remoteAddress) : 'unknown'
   if (!LOOPBACK.has(remote) || forwardedFor === undefined) return remote
   const header = Array.isArray(forwardedFor) ? forwardedFor.join(',') : forwardedFor
-  const last = header
+  const client = header
     .split(',')
     .map((part) => part.trim())
     .filter((part) => part !== '')
-    .at(-1)
-  return last !== undefined && isIP(last) !== 0 ? normalizeIp(last) : remote
+    .at(0)
+  return client !== undefined && isIP(client) !== 0 ? normalizeIp(client) : remote
 }
