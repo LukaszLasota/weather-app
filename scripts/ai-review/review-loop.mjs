@@ -14,11 +14,12 @@ const LAST_CALL_NOTE =
  *     content: string, reasoning: string, toolCalls: { id: string, name: string, arguments: string }[],
  *     usage: object | null }>,
  *   tools?: { run: (name: string, args: string) => string } | null,
- *   maxRounds?: number, maxCalls?: number, toolDeadline?: number,
+ *   maxRounds?: number, maxCalls?: number, maxOutputChars?: number, toolDeadline?: number,
  *   now?: () => number, log?: (line: string) => void
  * }} input
  *   toolChoice null means the request carries no tools; toolDeadline is the
- *   clock time after which the model gets no more tool rounds.
+ *   clock time after which the model gets no more tool rounds; maxOutputChars
+ *   caps the tool results added to the context, so it cannot outgrow the window.
  * @returns {Promise<{ review: string, toolCalls: number, rounds: number, usage: object }>}
  */
 export async function runReviewLoop({
@@ -27,21 +28,29 @@ export async function runReviewLoop({
   tools = null,
   maxRounds = 10,
   maxCalls = 40,
+  maxOutputChars = 300_000,
   toolDeadline = Number.POSITIVE_INFINITY,
   now = Date.now,
   log = () => {}
 }) {
   const history = [...messages]
   let calls = 0
+  let outputChars = 0
   let usage = {}
   const toolsLeft = (round) =>
-    Boolean(tools) && round <= maxRounds && calls < maxCalls && now() < toolDeadline
+    Boolean(tools) &&
+    round <= maxRounds &&
+    calls < maxCalls &&
+    outputChars < maxOutputChars &&
+    now() < toolDeadline
 
   for (let round = 1; ; round++) {
     const allowTools = toolsLeft(round)
     const reply = await ask(history, { toolChoice: tools ? (allowTools ? 'auto' : 'none') : null })
     usage = addUsage(usage, reply.usage)
-    if (!reply.toolCalls.length) {
+    // Past the budget a model may still ask for tools; a review it wrote
+    // next to the calls is used, the calls are not.
+    if (!reply.toolCalls.length || (!allowTools && reply.content)) {
       if (!reply.content) throw new Error('DeepSeek returned no review text')
       return { review: reply.content, toolCalls: calls, rounds: round, usage }
     }
@@ -62,11 +71,14 @@ export async function runReviewLoop({
     // Every call gets an answer, also those past the budget.
     for (const call of reply.toolCalls) {
       let content
-      if (calls >= maxCalls) content = 'error: the tool budget is used up'
+      if (calls >= maxCalls || outputChars >= maxOutputChars)
+        content = 'error: the tool budget is used up'
       else {
         calls += 1
-        log(`tool ${call.name} ${call.arguments.slice(0, 200)}`)
-        content = tools.run(call.name, call.arguments)
+        // JSON keeps a newline in the arguments from starting a workflow command.
+        log(`tool ${JSON.stringify(call.name)} ${JSON.stringify(call.arguments.slice(0, 200))}`)
+        content = String(tools.run(call.name, call.arguments))
+        outputChars += content.length
       }
       history.push({ role: 'tool', tool_call_id: call.id, content })
     }

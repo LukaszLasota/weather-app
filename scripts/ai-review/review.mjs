@@ -34,9 +34,12 @@ import { createRepoTools, TOOL_DEFINITIONS } from './repo-tools.mjs'
 import { runReviewLoop } from './review-loop.mjs'
 
 // One request on a large pull request with max reasoning effort can take
-// several minutes. The tool rounds stop after TOOL_PHASE_MS, and every
-// request must finish by RUN_DEADLINE_MS; the job itself allows 35 minutes.
+// several minutes. A tool round gets a shorter timeout than the final review,
+// no tool round starts after TOOL_PHASE_MS, and every request must finish by
+// RUN_DEADLINE_MS, so the final review keeps its full time: 12 + 6 + 12 < 28
+// below the job's 35 minutes.
 const REQUEST_TIMEOUT_MS = 12 * 60 * 1000
+const TOOL_REQUEST_TIMEOUT_MS = 6 * 60 * 1000
 const TOOL_PHASE_MS = 12 * 60 * 1000
 const RUN_DEADLINE_MS = 28 * 60 * 1000
 const MAX_TOOL_ROUNDS = 10
@@ -99,7 +102,9 @@ async function askDeepSeek(messages, { toolChoice }) {
       ...(reasoningEffort && { reasoning_effort: reasoningEffort }),
       ...(toolChoice && { tools: TOOL_DEFINITIONS, tool_choice: toolChoice })
     }),
-    signal: AbortSignal.timeout(Math.min(REQUEST_TIMEOUT_MS, left))
+    signal: AbortSignal.timeout(
+      Math.min(toolChoice === 'auto' ? TOOL_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS, left)
+    )
   })
   const raw = await response.text()
   if (!response.ok) {
@@ -296,7 +301,7 @@ const instructions = readFileSync(
 )
 const rulesPath = join(process.cwd(), '.claude', 'CLAUDE.md')
 const projectRules = existsSync(rulesPath) ? readFileSync(rulesPath, 'utf8') : ''
-const messages = buildMessages({
+const messageInput = {
   instructions,
   projectRules,
   title: pr.title,
@@ -311,19 +316,34 @@ const messages = buildMessages({
   discussion,
   plan,
   tools: Boolean(repoTools)
-})
+}
+const messages = buildMessages(messageInput)
 
-let result
-try {
-  result = await runReviewLoop({
-    messages,
+const review = (input) =>
+  runReviewLoop({
+    messages: input.messages,
     ask: askDeepSeek,
-    tools: repoTools,
+    tools: input.tools,
     maxRounds: MAX_TOOL_ROUNDS,
     maxCalls: MAX_TOOL_CALLS,
     toolDeadline: startedAt + TOOL_PHASE_MS,
     log: (line) => console.error(redact(line))
   })
+
+let result
+try {
+  try {
+    result = await review({ messages, tools: repoTools })
+  } catch (error) {
+    if (!repoTools) throw error
+    // Whatever went wrong with tools (an API that rejects them, a context
+    // that grew too large, a slow tool round), try once more without them.
+    console.error(`Review with tools failed (${redact(error.message)}); retrying without tools.`)
+    result = await review({
+      messages: buildMessages({ ...messageInput, tools: false }),
+      tools: null
+    })
+  }
 } catch (error) {
   const reason = redact(error.message)
   console.error(`DeepSeek review failed: ${reason}`)

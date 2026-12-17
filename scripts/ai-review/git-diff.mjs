@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process'
 
 const OID = /^[0-9a-f]{40}$/
+const GIT_TIMEOUT_MS = 120_000
 
 /**
  * Environment that makes git send the token as an HTTP header to GitHub,
@@ -39,7 +40,9 @@ function runGit(args, { cwd, env, input }) {
       encoding: 'utf8',
       input,
       maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, ...env },
+      // A stalled fetch must not hold the job until GitHub kills it.
+      timeout: GIT_TIMEOUT_MS,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...env },
       stdio: ['pipe', 'pipe', 'pipe']
     })
   } catch (error) {

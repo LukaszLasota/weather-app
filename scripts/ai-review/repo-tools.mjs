@@ -116,7 +116,14 @@ export function createRepoTools({
         maxBuffer: 32 * 1024 * 1024,
         timeout: timeoutMs,
         // No pager, no prompts, no lazy fetch surprises from the environment.
-        env: { ...process.env, GIT_PAGER: 'cat', GIT_TERMINAL_PROMPT: '0' },
+        // GIT_NO_LAZY_FETCH: a file missing from the partial clone is an
+        // error, not a network request (the head was fetched up front).
+        env: {
+          ...process.env,
+          GIT_PAGER: 'cat',
+          GIT_TERMINAL_PROMPT: '0',
+          GIT_NO_LAZY_FETCH: '1'
+        },
         stdio: ['ignore', 'pipe', 'pipe']
       })
     } catch (error) {
@@ -173,6 +180,7 @@ export function createRepoTools({
       out = git(args, { okCodes: [1] })
     } catch (error) {
       if (error.code === 'ETIMEDOUT') return 'error: the search took too long; narrow it with path'
+      if (error.code === 'ENOBUFS') return 'error: too many matches; narrow the search'
       const reason = String(error.stderr ?? '')
         .trim()
         .split('\n')
@@ -218,7 +226,8 @@ export function createRepoTools({
 
   return {
     run(name, argsJson) {
-      const handler = handlers[name]
+      // Own keys only: "constructor" or "toString" must not pass as tools.
+      const handler = Object.hasOwn(handlers, name) ? handlers[name] : null
       if (!handler) return `error: unknown tool ${String(name).slice(0, 50)}`
       let args
       try {

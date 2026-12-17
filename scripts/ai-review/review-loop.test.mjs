@@ -129,3 +129,36 @@ test('a model that still calls tools after the budget, or writes nothing, fails 
   const empty = fakeAsk([reply('')])
   await assert.rejects(runReviewLoop({ messages: start, ask: empty.ask }), /no review text/)
 })
+
+test('a review written next to tool calls past the budget is used', async () => {
+  const { ask } = fakeAsk([reply('', [callOf('c1')]), reply('the review', [callOf('c2')])])
+  const result = await runReviewLoop({ messages: start, ask, tools, maxRounds: 1 })
+  assert.equal(result.review, 'the review')
+  assert.equal(result.toolCalls, 1)
+})
+
+test('the tool output cap ends the tool phase', async () => {
+  const big = { run: () => 'x'.repeat(60) }
+  const { ask, requests } = fakeAsk([
+    reply('', [callOf('c1'), callOf('c2'), callOf('c3')]),
+    reply('r')
+  ])
+  const result = await runReviewLoop({ messages: start, ask, tools: big, maxOutputChars: 100 })
+  assert.equal(result.toolCalls, 2)
+  const answers = requests[1].messages.filter((m) => m.role === 'tool')
+  assert.match(answers[2].content, /^error: the tool budget is used up/)
+  assert.equal(requests[1].options.toolChoice, 'none')
+})
+
+test('logged tool calls stay on one line', async () => {
+  const lines = []
+  const { ask } = fakeAsk([
+    reply('', [
+      { id: 'c1', name: 'read_file\n::error::x', arguments: '{"path":"a\\n::add-mask::y"}' }
+    ]),
+    reply('r')
+  ])
+  await runReviewLoop({ messages: start, ask, tools, log: (line) => lines.push(line) })
+  assert.equal(lines.length, 1)
+  assert.ok(!lines[0].includes('\n'))
+})

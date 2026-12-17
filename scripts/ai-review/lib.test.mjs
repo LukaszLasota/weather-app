@@ -750,3 +750,10 @@ test('buildMessages puts the plan first, the review request last, and mentions t
   assert.match(user.content, /read_file, search_code and list_files[^]*$/)
   assert.ok(user.content.trimEnd().endsWith('then write the review.'))
 })
+
+test('parseStream fails when the model stopped for another reason than stop or tool calls', () => {
+  const filtered =
+    'data: {"choices":[{"delta":{"content":"half a review"}}]}\n' +
+    'data: {"choices":[{"delta":{},"finish_reason":"content_filter"}]}\ndata: [DONE]\n'
+  assert.throws(() => parseStream(filtered), /stopped early \(content_filter\)/)
+})

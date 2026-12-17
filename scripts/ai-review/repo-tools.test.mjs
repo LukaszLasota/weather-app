@@ -145,6 +145,8 @@ test('list_files lists a folder or the whole commit', () => {
 test('run answers unknown tools and bad arguments with an error text', () => {
   withRepo(({ tools }) => {
     assert.match(tools.run('rm', '{}'), /^error: unknown tool rm/)
+    for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty'])
+      assert.match(tools.run(name, '{}'), /^error: unknown tool /)
     assert.match(tools.run('read_file', '{"path":'), /not valid JSON/)
     assert.match(tools.run('read_file', '[1]'), /must be a JSON object/)
   })

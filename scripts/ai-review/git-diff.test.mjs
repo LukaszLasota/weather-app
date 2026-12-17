@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { gitAuthEnv, gitErrorReason, localDiff } from './git-diff.mjs'
+import { fetchPullHead, gitAuthEnv, gitErrorReason, localDiff, prefetchTree } from './git-diff.mjs'
 
 const git = (cwd, ...args) =>
   execFileSync(
@@ -139,4 +139,27 @@ test('gitAuthEnv passes the token as an extra header through env, not argv', () 
     env.GIT_CONFIG_VALUE_0,
     `AUTHORIZATION: basic ${Buffer.from('x-access-token:abc').toString('base64')}`
   )
+})
+
+test('prefetchTree fetches the missing files of a commit in a partial clone, once', () => {
+  const { root, headOid, baseOid } = setup()
+  const origin = join(root, 'origin')
+  git(origin, 'config', 'uploadpack.allowFilter', 'true')
+  git(origin, 'config', 'uploadpack.allowAnySHA1InWant', 'true')
+  const partial = join(root, 'partial')
+  git(root, 'clone', '-q', '--filter=blob:none', '--no-checkout', `file://${origin}`, partial)
+  try {
+    fetchPullHead({ baseOid, headOid, prNumber: 7, cwd: partial })
+    const missing = () =>
+      git(partial, 'rev-list', '--objects', '--no-walk', '--missing=print', headOid)
+        .split('\n')
+        .filter((line) => line.startsWith('?')).length
+    const before = missing()
+    assert.ok(before > 0)
+    assert.equal(prefetchTree({ oid: headOid, cwd: partial }), before)
+    assert.equal(missing(), 0)
+    assert.equal(prefetchTree({ oid: headOid, cwd: partial }), 0)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

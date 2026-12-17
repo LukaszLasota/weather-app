@@ -41,7 +41,7 @@ jobs:
       # Full history without file contents lets the script compute a diff that
       # GitHub refuses to return (over 20,000 lines or 300 files). The script
       # authenticates those git fetches itself, with GH_TOKEN passed through env.
-      - name: Check out the base branch
+      - name: Check out the review script
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}

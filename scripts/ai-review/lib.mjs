@@ -491,6 +491,9 @@ export function parseStream(raw) {
   if (!done) throw new Error('the DeepSeek stream ended early')
   // A review cut at the output limit may miss findings or the verdict.
   if (finishReason === 'length') throw new Error('the review hit the output token limit')
+  // content_filter, insufficient_system_resource and the like: the text may be partial.
+  if (finishReason && finishReason !== 'stop' && finishReason !== 'tool_calls')
+    throw new Error(`DeepSeek stopped early (${String(finishReason).slice(0, 40)})`)
   const toolCalls = calls.filter(Boolean)
   if (toolCalls.some((call) => !call.id || !call.name))
     throw new Error('DeepSeek sent a tool call without an id or a name')
