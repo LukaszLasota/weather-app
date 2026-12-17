@@ -119,7 +119,7 @@ klient wznawia połączenie; dopóki strumień dłuższy niż 5 min nie przejdzi
   - Jednoczesne zapytania o to samo miejsce dają jedno zapytanie do źródła (single-flight).
   - Cron odświeża z wyprzedzeniem popularne miejsca (np. miasta na mapie), więc użytkownicy trafiają w gotowe dane.
   - Nagłówki `Cache-Control`/`ETag` w odpowiedziach API; statyczne pliki frontu z hashem w nazwie i długim cache.
-  - Implementacja (własny serwis na Drizzle albo `@nestjs/cache-manager` z magazynem w bazie): w projekcie etapu 1.
+  - Implementacja (etap 1): własny `CachedFetcher` nad interfejsem `CacheStore` z implementacją `DbCacheStore` (Drizzle), bez `@nestjs/cache-manager` i bez pamięci procesu (pomiar w etapie 1 nie pokazał potrzeby); Redis jako druga implementacja `CacheStore` dopiero przy wielu instancjach (README, „Scaling”).
 - API nie ufa adresowi `127.0.0.1` ani nagłówkom `X-Forwarded-*`: interfejs loopback na hostingu jest wspólny dla kont
   (A5). Ze względu na Public Suffix List zapytania zmieniające dane przechodzą tylko z `Sec-Fetch-Site: same-origin`
   albo z `Origin` równym dokładnie adresowi WeatherHub (etap 5).
@@ -140,7 +140,7 @@ klient wznawia połączenie; dopóki strumień dłuższy niż 5 min nie przejdzi
 
 Szczegółowe plany etapów są w [plans/](plans/): każdy pisany przed startem etapu, etapy wdrażane po kolei, jeden po drugim.
 Etap 0: [plans/2026-12-15-etap-0-fundamenty.md](plans/2026-12-15-etap-0-fundamenty.md).
-Etap 1: [plans/2026-12-17-etap-1-backend-rdzen.md](plans/2026-12-17-etap-1-backend-rdzen.md).
+Etap 1: [plans/2026-12-17-etap-1-backend-rdzen.md](plans/2026-12-17-etap-1-backend-rdzen.md) (zrobiony 2026-12-17: prognoza, wyszukiwanie, cache, budżet, limity, OpenAPI, logi JSON i `/api/status` na produkcji).
 Makiety ekranów (Start, Prognoza, Klimat, Mapa) zaakceptowane 2026-12-15: https://claude.ai/artifact/DUydnHSwC4VsaMcYJzQ6kp
 
 Kolejność etapów (2026-12-15, po ocenie zewnętrznej i raporcie z przeglądu): klimat jako „hero” i wydanie publiczne po nim (etap 3), potem mapa, konta.

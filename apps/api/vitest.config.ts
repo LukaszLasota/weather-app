@@ -8,7 +8,11 @@ export default defineConfig({
   test: {
     // Count files no test loads (modules), not only the tested ones. The two
     // entry points only wire tested parts to the process.
-    coverage: { include: ['src/**/*.ts'], exclude: ['src/main.ts', 'src/migrate.ts'] },
+    coverage: {
+      include: ['src/**/*.ts'],
+      exclude: ['src/main.ts', 'src/migrate.ts'],
+      thresholds: { lines: 80 }
+    },
     projects: [
       {
         extends: true,

@@ -274,6 +274,7 @@ Wartości: `name: weatherhub`, `type: generic`, `webserver_type: generic`, `node
 - Q2–Q3: HSTS `max-age=86400` do wydania po etapie 3, potem rok; bez `includeSubDomains` i `preload`. Do tego `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`; CSP w etapie 3.
 - Q4: baza `utf8mb4` / `utf8mb4_general_ci` jak w DDEV i CI (sprawdzone); test integracyjny sprawdza zestaw znaków. Bazę i użytkownika zakłada Łukasz w panelu, kodowanie ustawia Claude przez SSH.
 - Q5: flagi `--max-old-space-size=128 --max-semi-space-size=2` obowiązkowe; pomiar pod obciążeniem w etapie 1.
+  - Wynik (etap 1, zadanie 11, 2026-12-17): zbudowane API z tymi flagami w DDEV, autocannon 20 połączeń przez 60 s na prognozę z cache, każde zapytanie z innym `X-Forwarded-For`: ok. 46 tys. zapytań (773/s, p99 50 ms, same 200), RSS przed 114 MB, najwyżej 187 MB; druga minuta (35 tys. zapytań) najwyżej 190 MB, po niej 187 MB, więc plateau, nie wyciek. Poniżej celu 200 MB i progu watchdoga 256 MB. Na produkcji po deployu zadania 10: 119 MB 19 s po starcie (odczyt z `/api/status`).
 - Q6: wariant B (`nohup` + watchdog); A (panel, `lsnode`) tylko gdy support zabroni stałego procesu.
 - Q7: deploy po zielonym CI na `main`, gdy zmieniły się `apps/`, `packages/`, pliki budowania albo deployu, oraz przyciskiem „Run workflow”.
 - Q8: start bez czekania na odpowiedź supportu (A2).
