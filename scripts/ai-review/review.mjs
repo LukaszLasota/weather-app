@@ -34,7 +34,8 @@ import { createRepoTools, TOOL_DEFINITIONS } from './repo-tools.mjs'
 import { runReviewLoop } from './review-loop.mjs'
 
 // One request on a large pull request with max reasoning effort can take
-// several minutes. A tool round gets a shorter timeout than the final review,
+// several minutes. An investigation round (high effort) gets a shorter
+// timeout than the final review,
 // no tool round starts after TOOL_PHASE_MS, and every request must finish by
 // RUN_DEADLINE_MS: a tool round started just before minute 12 ends by minute
 // 18 (plus synchronous tool calls), which leaves the final review about its
@@ -88,7 +89,13 @@ const apiKey = process.env.DEEPSEEK_API_KEY?.trim()
 const redact = (text) =>
   redactSecrets(text, [apiKey, process.env.GH_TOKEN, process.env.GITHUB_TOKEN])
 
-async function askDeepSeek(messages, { toolChoice }) {
+// Tool rounds at max effort took over six minutes each on a small pull
+// request, so the investigation runs at high and only the final review at max.
+const effortFor = (phase) =>
+  phase === 'investigate' && reasoningEffort === 'max' ? 'high' : reasoningEffort
+
+async function askDeepSeek(messages, { toolChoice, phase }) {
+  const effort = effortFor(phase)
   const left = startedAt + RUN_DEADLINE_MS - Date.now()
   if (left < 60_000) throw new Error('the review ran out of time')
   const response = await fetch(`${baseUrl}/chat/completions`, {
@@ -100,11 +107,11 @@ async function askDeepSeek(messages, { toolChoice }) {
       stream: true,
       stream_options: { include_usage: true },
       max_tokens: MAX_OUTPUT_TOKENS,
-      ...(reasoningEffort && { reasoning_effort: reasoningEffort }),
+      ...(effort && { reasoning_effort: effort }),
       ...(toolChoice && { tools: TOOL_DEFINITIONS, tool_choice: toolChoice })
     }),
     signal: AbortSignal.timeout(
-      Math.min(toolChoice === 'auto' ? TOOL_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS, left)
+      Math.min(phase === 'investigate' ? TOOL_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS, left)
     )
   })
   const raw = await response.text()

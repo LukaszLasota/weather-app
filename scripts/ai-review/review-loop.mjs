@@ -1,16 +1,24 @@
-// The conversation with the model: it may call the read-only repository
-// tools for a few rounds, then writes the review. No network access here;
-// the caller passes ask(), so the loop is unit-testable.
+// The conversation with the model, in two phases. Investigation: the model
+// may call the read-only repository tools for a few rounds. Final: once it
+// stops calling tools (or the budget is used up), it writes the review in a
+// separate request, which the caller can run with deeper reasoning. No
+// network access here; the caller passes ask(), so the loop is unit-testable.
 
 import { addUsage } from './lib.mjs'
 
 const LAST_CALL_NOTE =
   '\n\n[The tool budget is used up. Write the review now with what you have; list what you could not check under **Not checked**.]'
 
+const FINAL_REQUEST =
+  'The investigation is over. Write the final review now, in the required shape, starting with the **Verdict:** line. Use what the diff, the files and your tool results show; you may revise or drop points from your notes above. List what you could not check under **Not checked**.'
+
+const VERDICT = /\*\*Verdict:\*\*/
+
 /**
  * @param {{
  *   messages: object[],
- *   ask: (messages: object[], options: { toolChoice: 'auto' | 'none' | null }) => Promise<{
+ *   ask: (messages: object[], options: { toolChoice: 'auto' | 'none' | null,
+ *     phase: 'investigate' | 'final' }) => Promise<{
  *     content: string, reasoning: string, toolCalls: { id: string, name: string, arguments: string }[],
  *     usage: object | null }>,
  *   tools?: { run: (name: string, args: string) => string } | null,
@@ -18,8 +26,8 @@ const LAST_CALL_NOTE =
  *   now?: () => number, log?: (line: string) => void
  * }} input
  *   toolChoice null means the request carries no tools; toolDeadline is the
- *   clock time after which the model gets no more tool rounds; maxOutputChars
- *   caps the tool results added to the context, so it cannot outgrow the window.
+ *   clock time after which no investigation round starts; maxOutputChars caps
+ *   the tool results added to the context, so it cannot outgrow the window.
  * @returns {Promise<{ review: string, toolCalls: number, rounds: number, usage: object }>}
  */
 export async function runReviewLoop({
@@ -37,8 +45,9 @@ export async function runReviewLoop({
   let calls = 0
   let outputChars = 0
   let usage = {}
+  let investigating = Boolean(tools)
   const toolsLeft = (round) =>
-    Boolean(tools) &&
+    investigating &&
     round <= maxRounds &&
     calls < maxCalls &&
     outputChars < maxOutputChars &&
@@ -46,15 +55,36 @@ export async function runReviewLoop({
 
   for (let round = 1; ; round++) {
     const allowTools = toolsLeft(round)
-    const reply = await ask(history, { toolChoice: tools ? (allowTools ? 'auto' : 'none') : null })
+    const phase = allowTools ? 'investigate' : 'final'
+    const reply = await ask(history, {
+      toolChoice: tools ? (allowTools ? 'auto' : 'none') : null,
+      phase
+    })
     usage = addUsage(usage, reply.usage)
-    // Past the budget a model may still ask for tools; a review it wrote
-    // next to the calls is used, the calls are not.
-    if (!reply.toolCalls.length || (!allowTools && reply.content)) {
-      if (!reply.content) throw new Error('DeepSeek returned no review text')
+
+    if (phase === 'final') {
+      // A model may still ask for tools here; a review it wrote next to the
+      // calls is used, the calls are not.
+      if (!reply.content) {
+        throw new Error(
+          reply.toolCalls.length
+            ? 'DeepSeek asked for tools after the tool budget was used up'
+            : 'DeepSeek returned no review text'
+        )
+      }
+      // Anything without the verdict line (tool calls written as text, a
+      // half answer) is not a review and must not be posted as one.
+      if (!VERDICT.test(reply.content)) throw new Error('the review has no **Verdict:** line')
       return { review: reply.content, toolCalls: calls, rounds: round, usage }
     }
-    if (!allowTools) throw new Error('DeepSeek asked for tools after the tool budget was used up')
+
+    if (!reply.toolCalls.length) {
+      // The model is done looking: its answer becomes notes for the final request.
+      investigating = false
+      history.push({ role: 'assistant', content: reply.content })
+      history.push({ role: 'user', content: FINAL_REQUEST })
+      continue
+    }
 
     // The reasoning goes back with the tool calls: the API requires it
     // within one tool-using turn.
