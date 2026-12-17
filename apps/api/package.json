@@ -17,7 +17,7 @@
     "test:coverage:all": "vitest run --coverage",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node dist/migrate.js",
-    "db:check": "drizzle-kit generate && git diff --exit-code -- drizzle && test -z \"$(git ls-files --others --exclude-standard -- drizzle)\""
+    "db:check": "drizzle-kit generate && git diff --exit-code -- drizzle && test -z \"$(git ls-files --others --exclude-standard -- drizzle)\" && node ../../scripts/ci/check-migrations.mjs drizzle"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.1",
