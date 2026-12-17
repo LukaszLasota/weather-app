@@ -1,0 +1,170 @@
+import {
+  forecastCurrentSchema,
+  forecastDaySchema,
+  forecastHourSchema,
+  forecastLocationSchema,
+  placeSchema
+} from '@weatherhub/shared'
+import { describe, expect, it } from 'vitest'
+import { ZodError } from 'zod'
+import { fixture } from '../../test/open-meteo-fixtures.js'
+import { mapCurrent, mapForecast, mapPlaces } from './mappers.js'
+
+// Just enough of the raw shapes to break a recorded response in one place.
+type RawCurrent = { elevation?: number; current?: Record<string, unknown> }
+type RawForecast = { hourly: Record<string, unknown[]>; daily?: Record<string, unknown[]> }
+type RawSearch = { results: Record<string, unknown>[] }
+
+/** A deep copy of a recorded response. */
+function copy<T>(name: Parameters<typeof fixture>[0]): T {
+  return structuredClone(fixture(name)) as T
+}
+
+describe('mapCurrent', () => {
+  it('maps the recorded current conditions', () => {
+    const { location, current } = mapCurrent(fixture('current-krakow'), 50.1, 19.9)
+    expect(location).toEqual({
+      latitude: 50.1,
+      longitude: 19.9,
+      elevation: 224,
+      timezone: 'Europe/Warsaw',
+      utcOffsetSeconds: 3600
+    })
+    expect(current).toEqual({
+      time: '2026-12-17T17:30',
+      temperature: -0.3,
+      apparentTemperature: -3.3,
+      humidity: 100,
+      precipitation: 0,
+      weatherCode: 45,
+      cloudCover: 100,
+      pressure: 1019.9,
+      windSpeed: 5.8,
+      windDirection: 245,
+      isDay: false
+    })
+    forecastLocationSchema.parse(location)
+    forecastCurrentSchema.parse(current)
+  })
+
+  it('keeps missing values as null', () => {
+    const raw = copy<RawCurrent>('current-krakow')
+    raw.current!.temperature_2m = null
+    raw.current!.is_day = null
+    raw.current!.weather_code = 2.5
+    delete raw.elevation
+    const { location, current } = mapCurrent(raw, 50.1, 19.9)
+    expect(current).toMatchObject({ temperature: null, isDay: null, weatherCode: null })
+    expect(location.elevation).toBeNull()
+  })
+
+  it('rejects a response without current conditions', () => {
+    const raw = copy<RawCurrent>('current-krakow')
+    delete raw.current
+    expect(() => mapCurrent(raw, 50.1, 19.9)).toThrow(ZodError)
+  })
+})
+
+describe('mapForecast', () => {
+  it('maps 48 hours and 16 days with the shared field names', () => {
+    const { location, hourly, daily } = mapForecast(fixture('forecast-krakow'), 50.1, 19.9)
+    expect(location).toMatchObject({ latitude: 50.1, longitude: 19.9, timezone: 'Europe/Warsaw' })
+    expect(hourly).toHaveLength(48)
+    expect(daily).toHaveLength(16)
+    for (const hour of hourly) forecastHourSchema.parse(hour)
+    for (const day of daily) forecastDaySchema.parse(day)
+    expect(Object.keys(hourly[0]!).sort()).toEqual(Object.keys(forecastHourSchema.shape).sort())
+    expect(Object.keys(daily[0]!).sort()).toEqual(Object.keys(forecastDaySchema.shape).sort())
+    expect(hourly[0]!.time).toBe('2026-12-17T17:00')
+    expect(daily[0]).toMatchObject({
+      date: '2026-12-17',
+      weatherCode: 45,
+      temperatureMax: 1.5,
+      temperatureMin: -2.5
+    })
+  })
+
+  it('keeps values the models lack as null', () => {
+    const raw = copy<RawForecast>('forecast-krakow')
+    raw.daily!['uv_index_max']![15] = null
+    raw.daily!['sunrise']![0] = null
+    raw.hourly['precipitation_probability']![47] = null
+    raw.hourly['weather_code']![0] = null
+    const { hourly, daily } = mapForecast(raw, 50.1, 19.9)
+    expect(daily[15]!.uvIndexMax).toBeNull()
+    expect(daily[0]!.sunrise).toBeNull()
+    expect(hourly[47]!.precipitationProbability).toBeNull()
+    expect(hourly[0]!.weatherCode).toBeNull()
+    for (const hour of hourly) forecastHourSchema.parse(hour)
+    for (const day of daily) forecastDaySchema.parse(day)
+  })
+
+  it.each([
+    ['47 hours', (raw: RawForecast) => raw.hourly['time']!.pop()],
+    ['a short hourly column', (raw: RawForecast) => raw.hourly['temperature_2m']!.pop()],
+    ['a short daily column', (raw: RawForecast) => raw.daily!['sunrise']!.pop()],
+    ['no daily part', (raw: RawForecast) => delete raw.daily],
+    ['a text temperature', (raw: RawForecast) => (raw.hourly['temperature_2m']![3] = '2')]
+  ])('rejects a forecast with %s', (_name, breakIt) => {
+    const raw = copy<RawForecast>('forecast-krakow')
+    breakIt(raw)
+    expect(() => mapForecast(raw, 50.1, 19.9)).toThrow(ZodError)
+  })
+})
+
+describe('mapPlaces', () => {
+  it('finds Kraków in Poland first for a Polish search', () => {
+    const places = mapPlaces(fixture('search-krakow-pl'))
+    expect(places).toHaveLength(10)
+    expect(places[0]).toEqual({
+      id: 3094802,
+      name: 'Kraków',
+      latitude: 50.06143,
+      longitude: 19.93658,
+      country: 'Polska',
+      countryCode: 'PL',
+      admin1: 'Województwo małopolskie',
+      admin2: 'Kraków',
+      timezone: 'Europe/Warsaw',
+      population: 816614
+    })
+    for (const place of places) placeSchema.parse(place)
+  })
+
+  it('turns fields the source leaves out into null', () => {
+    const krakowAmSee = mapPlaces(fixture('search-krakow-pl')).find(
+      (place) => place.name === 'Krakow' && place.countryCode === 'DE'
+    )
+    expect(krakowAmSee).toMatchObject({ admin2: null, population: null })
+  })
+
+  it('returns an empty list when nothing matches', () => {
+    expect(mapPlaces(fixture('search-empty'))).toEqual([])
+  })
+
+  it('skips a result that does not fit and keeps the rest', () => {
+    const raw = copy<RawSearch>('search-krakow-pl')
+    delete raw.results[0]!.latitude
+    const places = mapPlaces(raw)
+    expect(places).toHaveLength(9)
+    expect(places[0]!.countryCode).toBe('US')
+  })
+
+  it('accepts null fields and a population that is not a whole number', () => {
+    const raw = copy<RawSearch>('search-krakow-pl')
+    raw.results[0]!.country = null
+    raw.results[0]!.admin1 = null
+    raw.results[0]!.population = 1.5
+    expect(mapPlaces(raw)[0]).toMatchObject({ country: null, admin1: null, population: null })
+  })
+
+  it('rejects a search where no result fits (the source changed its shape)', () => {
+    const raw = copy<RawSearch>('search-krakow-pl')
+    for (const result of raw.results) result.id = String(result.id)
+    expect(() => mapPlaces(raw)).toThrow(ZodError)
+  })
+
+  it('rejects a body that is not a geocoding response', () => {
+    expect(() => mapPlaces({ results: 'none' })).toThrow(ZodError)
+  })
+})
