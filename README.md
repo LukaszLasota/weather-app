@@ -9,9 +9,98 @@ Work in progress. The first version (Vue 3 SPA with Firebase and OpenWeatherMap,
 - `apps/web`: Nuxt 4 with Tailwind CSS 4, built as a static site
 - `apps/api`: NestJS (Express) with MySQL/MariaDB through Drizzle
 - `packages/shared`: types and helpers shared by both
-- Weather data from [Open-Meteo](https://open-meteo.com/), no API keys
+- Weather data from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), no API keys
 
-The API is documented with OpenAPI, built from the same Zod schemas that validate requests: Swagger UI at `/api/docs`, the document at `/api/docs-json`.
+## API
+
+The front end only talks to our API, at `/api` on the same address. Every request and response is described by a Zod schema in `packages/shared`, which the API validates against and the front end reuses for its types. The same schemas build the OpenAPI document: Swagger UI at `/api/docs`, the JSON at `/api/docs-json`.
+
+| Route | What it returns |
+| --- | --- |
+| `GET /api/forecast?lat=&lon=` | current conditions, the next 48 hours and 16 days for a point (metric units) |
+| `GET /api/places/search?q=&lang=pl\|en` | up to 10 places matching a name, best first (`lang` defaults to `en`) |
+| `GET /api/health` | `ok` or `degraded` (database down, 503), for the watchdog and the deploy check |
+| `GET /api/status` | counters of the running process (see Observability) |
+
+```sh
+curl 'https://weatherhub.ddev.site/api/forecast?lat=50.06&lon=19.94'
+# {"location":{"latitude":50.1,"longitude":19.9,"timezone":"Europe/Warsaw",...},
+#  "current":{"time":"2026-12-17T17:30","temperature":-0.3,"weatherCode":45,...},
+#  "hourly":[...48 hours...],"daily":[...16 days...],
+#  "meta":{"currentFetchedAt":"2026-12-17T16:31:02.000Z","forecastFetchedAt":"...","stale":false}}
+
+curl 'https://weatherhub.ddev.site/api/places/search?q=Krak%C3%B3w&lang=pl'
+# {"results":[{"id":3094802,"name":"Kraków","latitude":50.06143,"longitude":19.93658,"country":"Polska",...}]}
+```
+
+Every error has the shape `{ statusCode, error, message }` (except the health check's 503, which keeps its usual body). Our own conditions carry a code in `error`:
+- `source_unavailable` (503): Open-Meteo or the database does not answer;
+- `budget_exhausted` (503, with `Retry-After`);
+- `source_error` (502): Open-Meteo sent something unusable;
+- `too_many_new_places` (429, with `Retry-After`).
+
+The per-address request limit answers 429 with `error: "Too Many Requests"` and `Retry-After`.
+
+Invalid queries get 400, never a guess: `lat=`, `lat=abc`, a repeated `lat` and `lat=91` are all rejected.
+
+## Caching and call budget
+
+Open-Meteo's free tier allows 600 calls a minute, 5,000 an hour, 10,000 a day and 300,000 a month per IP address, and the hosting IP is shared with other accounts. The API therefore answers from a cache in the database and calls the source only when the cache cannot help.
+
+- **Keys.** A forecast is two entries, `current:v1:<lat>:<lon>` and `forecast:v1:<lat>:<lon>`, with the coordinates rounded to a 0.1° grid (the model's resolution), so nearby points share them. A search is `search:v1:<lang>:<query>`, with invisible characters stripped, whitespace trimmed and collapsed, and the query lowercased and NFC-normalised. The `v1` changes when the stored shape changes, so old entries simply stop matching. In the table the key is its SHA-256, because the column's collation ignores accents (`żary` would match `zary`).
+- **Lifetimes.** Current conditions stay fresh for 15 minutes, the forecast for an hour and a search for 30 days.
+- **Stale-while-revalidate.** After that, an entry is still served for 48 hours (30 days for a search) while one background request refreshes it. The response then has `Cache-Control: no-cache`, and a forecast also has `meta.stale: true`. A key whose refresh (or cache write) failed is not refreshed in the background for 60 s. Concurrent requests for the same missing key wait for one load.
+- **Reading back.** Each entry is checked against its schema when read. One that does not match, for example after a rollback, counts as missing.
+- **HTTP caching.** Fresh responses get `Cache-Control: public, max-age=<seconds left>` (at most a day for a search) and a weak `ETag`.
+- **Budget.** Every call is counted in the minute, hour, day and month windows (UTC), using the cost Open-Meteo reports in `X-RateLimit-Cost`. Calls stop at half of each limit: 300, 2,500, 5,000 and 150,000. A 429 from Open-Meteo stops all calls for its `Retry-After`, else until the window its message names ends, else for an hour (at least a minute, at most 31 days).
+- **Database down.** If the database is down, the budget cannot be checked, so the API does not call the source and answers 503 (fail closed). Cached data is unreachable then too.
+- **Per-client limits.** Each address gets 60 requests a minute, counted together across all routes but `/api/health` (docs files are not counted either). It also gets at most 10 places new to the cache a minute, 100 an hour and 300 a day, so one client cannot spend the budget. Fresh hits do not count against the new-places limit; a stale hit's background refresh does, and when the limit is used up the stale data is served without a refresh. The address is the last `X-Forwarded-For` value when the request comes from the local proxy. It is used for limits only, never for access.
+
+## Observability
+
+- **Logs.** The API logs one JSON object per line to `logs/api.log` on the server. Each request adds a line once it ends:
+
+  ```json
+  {"level":"log","pid":13849,"timestamp":1797540111937,"context":"Request",
+   "message":{"requestId":"79157413-…","method":"GET","route":"/api/forecast","status":200,"durationMs":28.2,"cache":"stale"}}
+  ```
+
+  - `route` is the matched route pattern, never the URL: query strings can hold a typed city.
+  - The client's address is never logged.
+  - `cache` is the worst outcome of the cache entries the response used.
+  - `aborted: true` with `status: null` means the client left before the answer.
+  - Other lines logged while a request is served, such as a warning that Open-Meteo did not answer, carry the same `requestId` at the top level.
+  - The watchdog writes its own plain-text `[ensure-api]` lines to the same file, so filter before piping to `jq`, for example with `grep '^{' logs/api.log | jq …`.
+- **`X-Request-Id`.** Every response carries this header with that `requestId`.
+- **`GET /api/status`.** It shows counters kept in memory since the process started:
+  - `version`, `uptimeSeconds` and `memoryRssMb`;
+  - per kind of cache entry, how many requests were served `hit`, `stale` or `miss` (loaded from the source), `refused` (by the budget, a 429 or the new-places limit) or `error` (the source or the database failed);
+  - `upstream`: calls to Open-Meteo, the ones that failed, and the ones the budget stopped before they went out;
+  - the budget `used` and its `limit` in each window, and `blockedUntil` after a 429.
+
+  `budget` and `blockedUntil` are `null` when the database does not answer.
+
+## Scaling
+
+The setup fits one process on shared hosting. The next steps, roughly in order, and when each one pays off:
+
+1. **A CDN in front of the API.** Fresh responses already say how long they stay fresh (`public, max-age`, `ETag`), so a CDN could serve repeated forecasts without reaching Node. Stale responses (`no-cache`) and errors (`no-store`) would still reach it. Three things have to change with it:
+   - The grid rounding happens inside the API, while a CDN keys on the URL. The front end should send coordinates already rounded to 0.1°, or the CDN should normalise the key.
+   - Behind a CDN the last `X-Forwarded-For` value is the CDN's edge, so the per-client limits need the CDN's client-address header instead.
+   - CDN hits never reach the logs or `/api/status`.
+
+   Worth it as soon as traffic grows past what one process answers comfortably; the load test below handled about 770 cached forecasts a second.
+2. **Several instances, and Redis.** The cache and the budget counters already live in the database, so several instances share them. Redis, as a second implementation of the `CacheStore` interface (`get`, `set`, `deleteExpired`), would only make the cache faster. What each process keeps in memory is the real work:
+   - single-flight loads and the 60 s refresh backoff;
+   - the throttler and the new-places quota, whose limits multiply by the number of instances;
+   - the call costs and 429 blocks the client could not write to the database yet;
+   - the `/api/status` counters.
+
+   The gap between checking and spending the budget also grows with instances. Moving these to Redis, or to the database with locks, pays off at the second instance, not before.
+3. **Refreshing from a queue.** Today an entry refreshes only when someone asks for it. A cron-driven queue (a database table, planned for stage 4) can refresh popular places before they expire, so users never see stale data. Worth it once a few hundred places make up most of the traffic.
+4. **Fetching the models ourselves.** Open-Meteo is built on open model data (for example ICON and GFS in GRIB format). Downloading and serving that data ourselves removes the call limits, but needs storage, CPU and upkeep far beyond shared hosting. It makes sense only if the free tier or its terms stop being enough.
+
+Memory on one process, measured locally with the production flags (`--max-old-space-size=128 --max-semi-space-size=2`) and autocannon: 20 connections for 60 s on a cached forecast, a new `X-Forwarded-For` on every request (about 46,000 requests at 770 a second, p99 50 ms). RSS peaked at 187 MB, and at 190 MB in a second minute. After both it stayed near 187 MB: a plateau, not a leak. The watchdog restarts the API above 256 MB.
 
 ## Development
 
