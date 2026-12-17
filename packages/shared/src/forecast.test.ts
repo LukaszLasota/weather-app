@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { forecastQuerySchema, forecastResponseSchema } from './forecast.js'
 
 describe('forecastQuerySchema', () => {
@@ -8,6 +9,11 @@ describe('forecastQuerySchema', () => {
       lon: 19.94
     })
     expect(forecastQuerySchema.parse({ lat: '-90', lon: '180' })).toEqual({ lat: -90, lon: 180 })
+    expect(forecastQuerySchema.parse({ lat: ' 50 ', lon: '19\n' })).toEqual({ lat: 50, lon: 19 })
+  })
+
+  it('turns -0 into 0', () => {
+    expect(Object.is(forecastQuerySchema.parse({ lat: '-0', lon: '0' }).lat, 0)).toBe(true)
   })
 
   it.each([
@@ -17,6 +23,9 @@ describe('forecastQuerySchema', () => {
     ['above 90', { lat: '91', lon: '0' }],
     ['below -180', { lat: '0', lon: '-181' }],
     ['in exponent notation', { lat: '1e1', lon: '0' }],
+    ['without digits after the point', { lat: '50.', lon: '0' }],
+    ['an object (?lat[a]=1)', { lat: { a: '1' }, lon: '0' }],
+    ['over 32 characters', { lat: '0.' + '1'.repeat(40), lon: '0' }],
     ['missing', { lat: '50' }]
   ])('rejects coordinates that are %s', (_name, query) => {
     expect(forecastQuerySchema.safeParse(query).success).toBe(false)
@@ -87,5 +96,14 @@ describe('forecastResponseSchema', () => {
   it('rejects a fetch time that is not an ISO timestamp', () => {
     const bad = { ...response, meta: { ...response.meta, currentFetchedAt: 'yesterday' } }
     expect(forecastResponseSchema.safeParse(bad).success).toBe(false)
+  })
+})
+
+describe('OpenAPI export', () => {
+  it('turns the query and response schemas into OpenAPI 3.0 JSON Schema', () => {
+    const query = z.toJSONSchema(forecastQuerySchema, { target: 'openapi-3.0', io: 'input' })
+    expect(query.properties?.lat).toMatchObject({ type: 'string' })
+    const body = z.toJSONSchema(forecastResponseSchema, { target: 'openapi-3.0' })
+    expect(body.properties?.daily).toMatchObject({ type: 'array' })
   })
 })

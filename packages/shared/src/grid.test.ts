@@ -8,6 +8,12 @@ describe('roundToGrid', () => {
     expect(roundToGrid(-33.86)).toBe(-33.9)
   })
 
+  it('rounds halves up, also below zero', () => {
+    expect(roundToGrid(0.05)).toBe(0.1)
+    expect(Object.is(roundToGrid(-0.05), 0)).toBe(true)
+    expect(roundToGrid(-0.15)).toBe(-0.1)
+  })
+
   it('never returns -0', () => {
     expect(Object.is(roundToGrid(-0.04), 0)).toBe(true)
   })

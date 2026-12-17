@@ -11,7 +11,7 @@ export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>
 
 /** The body of every error response. */
 export const apiErrorSchema = z.object({
-  statusCode: z.number().int(),
+  statusCode: z.number().int().min(400).max(599),
   error: z.string(),
   message: z.union([z.string(), z.array(z.string())])
 })
