@@ -1,0 +1,18 @@
+import { z } from 'zod'
+
+/** Error codes the API puts in the `error` field (other errors carry the HTTP status name). */
+export const apiErrorCodeSchema = z.enum([
+  'source_unavailable',
+  'budget_exhausted',
+  'source_error',
+  'too_many_new_places'
+])
+export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>
+
+/** The body of every error response. */
+export const apiErrorSchema = z.object({
+  statusCode: z.number().int(),
+  error: z.string(),
+  message: z.union([z.string(), z.array(z.string())])
+})
+export type ApiError = z.infer<typeof apiErrorSchema>

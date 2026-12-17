@@ -1,9 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "rootDir": "src",
-    "outDir": "dist",
-    "declaration": true
+    "noEmit": true
   },
-  "include": ["src"]
+  // vitest.config.ts is here for type-checking and type-aware linting only;
+  // tsconfig.build.json compiles src alone.
+  "include": ["src", "vitest.config.ts"]
 }

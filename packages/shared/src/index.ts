@@ -1,1 +1,6 @@
+export * from './errors.js'
+export * from './forecast.js'
+export * from './grid.js'
 export * from './health.js'
+export * from './places.js'
+export * from './query.js'

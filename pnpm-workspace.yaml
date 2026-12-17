@@ -12,6 +12,8 @@ catalog:
   typescript: ~6.0.3
   vitest: 5.1.2
   '@vitest/coverage-v8': 5.1.2
+  # Shared by packages/shared (schemas) and apps/api (types of the same schemas).
+  zod: ^4.6.7
 
 # tar 7 has high-severity advisories with no fix upstream: nuxt > nitropack > @vercel/nft >
 # @mapbox/node-pre-gyp still asks for tar ^7. node-pre-gyp loads tar only in its install and

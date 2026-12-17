@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest'
+import { apiErrorCodeSchema, apiErrorSchema } from './errors.js'
+
+describe('apiErrorSchema', () => {
+  it('accepts our error codes and plain HTTP errors', () => {
+    expect(
+      apiErrorSchema.parse({ statusCode: 503, error: 'budget_exhausted', message: 'Try later' })
+    ).toMatchObject({ error: 'budget_exhausted' })
+    expect(
+      apiErrorSchema.parse({ statusCode: 400, error: 'Bad Request', message: ['lat: Invalid'] })
+    ).toMatchObject({ statusCode: 400 })
+  })
+
+  it('rejects an error without a status code', () => {
+    expect(apiErrorSchema.safeParse({ error: 'source_error', message: 'x' }).success).toBe(false)
+  })
+})
+
+describe('apiErrorCodeSchema', () => {
+  it('lists every code the API sends', () => {
+    expect(apiErrorCodeSchema.options).toEqual([
+      'source_unavailable',
+      'budget_exhausted',
+      'source_error',
+      'too_many_new_places'
+    ])
+  })
+})
