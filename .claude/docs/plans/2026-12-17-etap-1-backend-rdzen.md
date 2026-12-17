@@ -204,10 +204,15 @@
   - `record(cost: number, now: Date): Promise<void>`: upsert we wszystkich czterech oknach
   - `block(until: Date): Promise<void>`, `cleanup(now: Date): Promise<void>`
 
-- [ ] **Krok 1:** testy `budget-windows.spec.ts`: początek i koniec okien dla `2026-12-31T23:59:59.500Z` (koniec miesiąca i roku); `blockedUntilFrom429('120', null, now)` = now + 120 s; `('Thu, 31 Dec 2026 23:00:00 GMT', null, now)` = ta data; `(null, 'Daily API request limit exceeded…', now)` = następna północ UTC; `(null, null, now)` = now + 1 h.
-- [ ] **Krok 2:** testy `budget.service.int-spec.ts`: `record(299.5)` w minucie, potem `reserve(1)` → `BudgetExhaustedError` z `retryAt` = koniec minuty; `reserve(0.5)` przechodzi; po `block(+10 min)` `reserve(1)` rzuca z tym `retryAt`; `cleanup` usuwa okna starsze niż 2 miesiące.
-- [ ] **Krok 3:** testy → FAIL; implementacja; testy zielone.
-- [ ] **Krok 4:** gate, Fable, commit `feat(api): count Open-Meteo calls against a call budget`, PR.
+- [x] **Krok 1:** testy `budget-windows.spec.ts`: początek i koniec okien dla `2026-12-31T23:59:59.500Z` (koniec miesiąca i roku); `blockedUntilFrom429('120', null, now)` = now + 120 s; `('Thu, 31 Dec 2026 23:00:00 GMT', null, now)` = ta data; `(null, 'Daily API request limit exceeded…', now)` = następna północ UTC; `(null, null, now)` = now + 1 h.
+- [x] **Krok 2:** testy `budget.service.int-spec.ts`: `record(299.5)` w minucie, potem `reserve(1)` → `BudgetExhaustedError` z `retryAt` = koniec minuty; `reserve(0.5)` przechodzi; po `block(+10 min)` `reserve(1)` rzuca z tym `retryAt`; `cleanup` usuwa okna starsze niż 2 miesiące.
+- [x] **Krok 3:** testy → FAIL; implementacja; testy zielone.
+- [x] **Krok 4:** gate, Fable, commit `feat(api): count Open-Meteo calls against a call budget`, PR. Wynik:
+  - `retryAt` to koniec pełnego okna, które kończy się najpóźniej (albo blokady, jeśli trwa dłużej): wcześniejsza próba i tak by nie przeszła.
+  - `blockedUntilFrom429` rozumie też „Monthly” i obcina blokadę do 31 dni, żeby zły nagłówek nie zatrzymał źródła na zawsze; data z przeszłości w `Retry-After` jest pomijana.
+  - `block` nie skraca dłuższej blokady (`GREATEST`).
+  - `cleanup(now, limit = 10 000)` zwraca liczbę usuniętych wierszy: okna minutowe i godzinowe po 2 dniach, dzienne i miesięczne sprzed miesiąca sprzed dwóch miesięcy (wierszy minutowych byłoby inaczej ok. 90 tys.).
+  - `record` i `reserve` odrzucają koszt ujemny albo nieskończony (`RangeError`); koszt zapisywany z 4 miejscami po przecinku.
 
 ### Zadanie 6: Klient Open-Meteo
 
