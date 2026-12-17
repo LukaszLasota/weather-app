@@ -187,6 +187,7 @@ describe('BudgetService against MariaDB', () => {
       if ((await counters())[0]?.endsWith(' 2.0000')) break
       await new Promise((resolve) => setTimeout(resolve, 20))
     }
+    expect((await counters())[0]).toMatch(/ 2\.0000$/)
   })
 
   it('fails closed with a sanitized error when the database is gone', async () => {
