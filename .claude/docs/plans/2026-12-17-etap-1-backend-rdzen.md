@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Cel:** API zwraca prognozę i wyniki wyszukiwania miejsc z Open-Meteo, z cache w bazie, budżetem wywołań, limitem zapytań na IP i dokumentacją OpenAPI.
+**Cel:** API zwraca prognozę i wyniki wyszukiwania miejsc z Open-Meteo, z cache w bazie, budżetem wywołań, limitem zapytań na IP dokumentacją OpenAPI, logami JSON i stroną stanu `/api/status`.
 
 **Architektura:** front pyta tylko nasze API (`/api/places/search`, `/api/forecast`). API sprawdza cache w bazie (tabela `cache_entries` za interfejsem `CacheStore`) i dopiero przy jego braku pyta Open-Meteo, licząc koszt każdego wywołania w tabeli budżetu. Schematy zapytań i odpowiedzi są w Zod 4 w `packages/shared`, więc front w etapie 2 użyje tych samych typów.
 
@@ -35,7 +35,8 @@
 - **Q6 Endpointy:** `GET /api/places/search?q=&lang=pl|en` i `GET /api/forecast?lat=&lon=`. Prognoza to dwa wpisy cache (bieżące 15 min, prognoza 1 h) złożone w jedną odpowiedź.
 - **Q7 Throttler:** IP klienta to ostatnia wartość `X-Forwarded-For` (dopisuje ją Apache), gdy połączenie przyszło z loopbacka; w przeciwnym razie adres gniazda. Inne konta na serwerze mogą ten nagłówek podrobić, więc służy wyłącznie do limitowania, nigdy do uprawnień.
 - **Q8:** odświeżanie popularnych miejsc z crona przechodzi do etapu 4 (z kolejką). W etapie 1 dane odświeżają się tylko przy zapytaniu.
-- **Q9 Testy:** próg pokrycia 80% linii w `apps/api` i `packages/shared`. Klient Open-Meteo testowany na nagranych odpowiedziach, bez sieci. Pomiar pamięci pod obciążeniem (odłożony z etapu 0, Q5) w zadaniu 10.
+- **Q9 Testy:** próg pokrycia 80% linii w `apps/api` i `packages/shared`. Klient Open-Meteo testowany na nagranych odpowiedziach, bez sieci. Pomiar pamięci pod obciążeniem (odłożony z etapu 0, Q5) w zadaniu 11.
+- **Obserwowalność (rozmowa 2026-12-17):** logi JSON z identyfikatorem zapytania i wynikiem cache, liczniki w pamięci i `GET /api/status` ze stanem cache, źródła i budżetu (zadanie 10).
 - **Skalowanie bez Redisa:** interfejs `CacheStore`, nagłówki `Cache-Control` (Express dokłada słaby `ETag` sam) i sekcja „Scaling” w README: CDN, Redis, wiele instancji, własne pobieranie modeli pogodowych i kiedy każdy krok ma sens.
 
 ## Decyzje Claude'a w tym planie (do korekty)
@@ -43,7 +44,7 @@
 - Klucze cache z wersją kształtu: `current:v1:<lat>:<lon>`, `forecast:v1:<lat>:<lon>`, `search:v1:<lang>:<q>` (`q` po `trim`, zwinięciu spacji, NFC i `toLowerCase`). Zmiana kształtu danych to nowe `v2`, więc stare wpisy po prostu wygasają.
 - Wartość z cache jest przy odczycie sprawdzana schematem Zod. Wpis, który nie pasuje (np. po wycofaniu deployu), liczy się jako brak wpisu, a nie błąd 500.
 - Okno nieświeżych danych: bieżące i prognoza 48 h po wygaśnięciu, wyszukiwanie 30 dni. Starszych nie oddajemy; sprzątanie co godzinę (`setInterval` z `unref`) kasuje do 1000 wierszy po `stale_until` i liczniki budżetu starsze niż 2 miesiące.
-- Bez pamięci podręcznej w procesie (LRU) w etapie 1: odczyt z bazy po kluczu głównym wystarcza. Wraca, jeśli pomiar w zadaniu 10 pokaże potrzebę.
+- Bez pamięci podręcznej w procesie (LRU) w etapie 1: odczyt z bazy po kluczu głównym wystarcza. Wraca, jeśli pomiar w zadaniu 11 pokaże potrzebę.
 - Baza niedostępna: budżetu nie da się sprawdzić, więc API nie pyta źródła (fail closed) i oddaje 503 `source_unavailable`. Throttler działa w pamięci, więc nadal chroni.
 - Wywołanie Open-Meteo: limit czasu 5 s (`AbortSignal.timeout`), jedna próba, bez ponawiania (każde ponowienie kosztuje budżet). Szacowany koszt przed wywołaniem: prognoza 2, bieżące 1, wyszukiwanie 1; po odpowiedzi zapisujemy rzeczywisty koszt z `X-RateLimit-Cost` (brak nagłówka: szacunek).
 - Wyszukiwanie liczy się do tego samego budżetu co prognoza (wspólny licznik w Open-Meteo jest niesprawdzony, więc liczymy ostrożnie).
@@ -265,9 +266,32 @@
 - [ ] **Krok 3:** w DDEV `https://weatherhub.ddev.site/api/docs` pokazuje UI, „Try it out” działa dla obu endpointów.
 - [ ] **Krok 4:** gate, Fable, commit `feat(api): publish OpenAPI docs at /api/docs`, PR. Po deployu: `/api/docs` na produkcji przez proxy `.htaccess`.
 
-### Zadanie 10: Domknięcie etapu
+### Zadanie 10: Obserwowalność
 
-**Gałąź:** `chore/stage-1-wrap-up`. Po zadaniach 8, 9.
+**Gałąź:** `feat/api-observability`. Po zadaniach 7, 8.
+
+**Pliki:**
+- Nowe: `apps/api/src/observability/request-log.middleware.ts`, `apps/api/src/observability/metrics.service.ts`, `apps/api/src/observability/status.controller.ts`, `apps/api/src/observability/request-log.middleware.spec.ts`, `apps/api/src/observability/metrics.service.spec.ts`, `apps/api/test/status.e2e-spec.ts`, `packages/shared/src/status.ts` (+ test)
+- Modyfikacja: `apps/api/src/main.ts` (`ConsoleLogger` z `json: true`, bez nowej zależności), `apps/api/src/cache/cached-fetcher.ts` (zgłasza wynik do `MetricsService`), `apps/api/src/open-meteo/open-meteo.client.ts` (liczy wywołania i błędy), `apps/api/src/budget/budget.service.ts` (`usage(now)`), kontrolery prognozy i wyszukiwania (wynik cache w `res.locals.cache`)
+
+**Interfejsy:**
+- Log JSON, jedna linia na zapytanie, po zakończeniu odpowiedzi: `{ requestId, method, route, status, durationMs, cache }`. `route` to ścieżka bez query string (wpisane miasto i współrzędne nie trafiają do logu), bez IP. `cache`: `'hit' | 'miss' | 'stale' | 'error'` albo brak pola.
+- `X-Request-Id` w każdej odpowiedzi: zawsze nowy `crypto.randomUUID()` (nagłówka z zewnątrz nie przyjmujemy).
+- `type CacheOutcome = 'hit' | 'miss' | 'stale' | 'error'`; `class MetricsService { recordCache(kind: 'current' | 'forecast' | 'search', outcome: CacheOutcome): void; recordUpstream(ok: boolean): void; recordBudgetRejection(): void; snapshot(): MetricsSnapshot }`. Liczniki w pamięci od startu procesu.
+- `BudgetService.usage(now: Date): Promise<Record<WindowKind, { used: number; limit: number }>>`
+- `GET /api/status` → 200 `StatusResponse` (schemat Zod w shared): `{ version, uptimeSeconds, memoryRssMb, cache: { current|forecast|search: { hit, miss, stale, error } }, upstream: { calls, errors, budgetRejections }, budget: { minute|hour|day|month: { used, limit } } | null, blockedUntil: string | null }`. `budget: null`, gdy baza nie odpowiada (status i tak 200). `Cache-Control: no-store`, objęty throttlerem. `/api/health` bez zmian: zostaje lekki dla watchdoga i `smoke.sh`.
+
+- [ ] **Krok 1:** testy:
+  - middleware: zapytanie `GET /api/places/search?q=Kraków` daje log z `route: '/api/places/search'`, bez `Kraków` i bez IP w całej linii; odpowiedź ma `X-Request-Id` w formacie UUID, a ten sam identyfikator jest w logu; status 400 też trafia do logu
+  - `MetricsService`: liczniki rosną osobno dla `current`, `forecast` i `search`; `snapshot()` zwraca kopię, której zmiana nie wpływa na liczniki
+  - e2e `/api/status`: po jednym chybieniu i jednym trafieniu prognozy `cache.forecast` ma `{ miss: 1, hit: 1 }`; `BudgetService.usage` rzuca `StorageUnavailableError` → 200 i `budget: null`; odpowiedź pasuje do `statusResponseSchema`
+- [ ] **Krok 2:** testy → FAIL; implementacja; testy zielone.
+- [ ] **Krok 3:** w DDEV: log API to linie JSON, a `/api/status` po kilku zapytaniach pokazuje trafienia, chybienia i zużycie budżetu.
+- [ ] **Krok 4:** gate, Fable, commit `feat(api): add JSON request logs and a status endpoint`, PR. Po deployu: `/api/status` na produkcji i linie JSON w `logs/api.log` (limit rozmiaru logu w `ensure-api.sh` bez zmian).
+
+### Zadanie 11: Domknięcie etapu
+
+**Gałąź:** `chore/stage-1-wrap-up`. Po zadaniach 8, 9, 10.
 
 **Pliki:**
 - Modyfikacja: `apps/api/vitest.config.ts` (próg 80% linii), `.github/workflows/ci.yml` (usunięty komentarz „No coverage threshold until stage 1”), `README.md` (sekcje „API”, „Caching and call budget”, „Scaling”), `.claude/docs/master-plan.md` (etap 1 zrobiony, link do tego planu, decyzja o cache zamiast „w projekcie etapu 1”), `.claude/docs/plans/2026-12-15-etap-0-fundamenty.md` (Q5: wynik pomiaru pamięci)
@@ -277,5 +301,6 @@
 - [ ] **Krok 3:** README:
   - „API”: oba endpointy z przykładem i link do `/api/docs`
   - „Caching and call budget”: klucze, czasy ważności, stale-while-revalidate, progi
+  - „Observability”: format logu, `X-Request-Id`, co pokazuje `/api/status`
   - „Scaling”: CDN przed API (gotowe nagłówki), Redis jako druga implementacja `CacheStore` przy wielu instancjach, odświeżanie z kolejki, własne pobieranie modeli (GRIB) i kiedy każdy krok ma sens
 - [ ] **Krok 4:** gate, Fable, commit `docs: close stage 1 with coverage threshold and scaling notes`, PR. Etap 1 zakończony, gdy `curl` prognozy na produkcji zwraca dane, a CI na `main` jest zielone.
