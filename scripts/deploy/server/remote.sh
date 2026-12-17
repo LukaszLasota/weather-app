@@ -3,8 +3,9 @@
 # this script (forced command in ~/.ssh/authorized_keys, the client's command
 # arrives in SSH_ORIGINAL_COMMAND); with your own key you call it by path.
 #
-#   deploy <commit>   read a release tarball (api/, web/) from stdin, start its
-#                     API, then publish its front; on failure keep the old one
+#   deploy <commit>   read a release tarball (api/, web/) from stdin, apply its
+#                     database migrations, start its API, then publish its
+#                     front; on failure keep the old one
 #   rollback          go back to the release before the current one, once
 #   confirm <id>      record that the current release <id> passed smoke.sh
 #   restart           restart the API and republish the current front (after
@@ -177,12 +178,19 @@ deploy() {
   # Only confirm() marks a release as passed.
   rm -f -- "$dir/.passed"
   rm -f -- "$upload"
-  for f in api/dist/main.js api/package.json web/index.html web/200.html web/.htaccess; do
+  for f in api/dist/main.js api/dist/migrate.js api/package.json web/index.html web/200.html web/.htaccess; do
     [ -f "$dir/$f" ] || die "the release has no $f"
   done
   # sync_web fills in the port when it publishes the front.
   grep -q '__API_PORT__' "$dir/web/.htaccess" || die "web/.htaccess has no __API_PORT__ placeholder"
   [ ! -e "$BASE/releases/$id" ] || die "release $id already exists"
+  # Before the switch, while the old API still serves: migrations must only
+  # add (README "Deployment"). On failure nothing has changed yet, and the
+  # trap removes the unpacked release.
+  if ! "$BIN/ensure-api.sh" migrate "$dir"; then
+    prev=$(current_release)
+    die "migrations failed${prev:+; kept ${prev#releases/}}"
+  fi
   mv "$dir" "$BASE/releases/$id"
   trap - EXIT
 

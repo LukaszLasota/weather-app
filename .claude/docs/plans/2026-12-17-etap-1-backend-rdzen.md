@@ -149,9 +149,9 @@
 - `remote.sh deploy`: po sprawdzeniu plików wydania, jeszcze w katalogu `.incoming-*` (pułapka `EXIT` usuwa go przy błędzie), przed `mv` i `set_previous`, woła `ensure-api.sh migrate`. Błąd → `current` bez zmian, komunikat `remote: migrations failed; kept <id>`, kod ≠ 0.
 - `rollback` i `restart` nie uruchamiają migracji.
 
-- [ ] **Krok 1:** na serwerze tylko odczyt: `SHOW GRANTS` użytkownika bazy WeatherHub ma `CREATE`, `ALTER`, `INDEX` (bez wypisywania hasła). Bez tego zadanie wraca do planowania.
-- [ ] **Krok 2:** testy w `server.test.mjs` (fałszywe `dist/migrate.js` w paczce testowej): udany deploy uruchamia migrację raz i przed restartem API (kolejność z pliku znacznika); migracja z kodem 1 zostawia poprzednie `current`, działający stary proces i brak katalogu `.incoming-*`; wydanie bez `dist/migrate.js` jest odrzucane.
-- [ ] **Krok 3:** `pnpm test:scripts` → FAIL; implementacja; `pnpm test:scripts` zielone; gate; Fable.
+- [x] **Krok 1:** na serwerze tylko odczyt: `SHOW GRANTS` użytkownika bazy WeatherHub ma `CREATE`, `ALTER`, `INDEX` (bez wypisywania hasła). Bez tego zadanie wraca do planowania. Wynik (2026-12-17): `ALL PRIVILEGES` na własnej bazie, baza pusta.
+- [x] **Krok 2:** testy w `server.test.mjs` (fałszywe `dist/migrate.js` w paczce testowej): udany deploy uruchamia migrację raz i przed restartem API (kolejność z pliku znacznika); migracja z kodem 1 zostawia poprzednie `current`, działający stary proces i brak katalogu `.incoming-*`; wydanie bez `dist/migrate.js` jest odrzucane.
+- [x] **Krok 3:** `pnpm test:scripts` → FAIL; implementacja; `pnpm test:scripts` zielone; gate; Fable.
 - [ ] **Krok 4:** commit `chore(deploy): run database migrations before switching releases`, push i PR (za zgodą). Po zielonym CI i review: kopia obecnych skryptów na serwerze, `install-server.sh` z tej gałęzi (Z2), od razu potem merge, żeby sumy kontrolne w `push.sh` się zgadzały. Po deployu z `main`: `remote.sh status` i tabele w bazie produkcyjnej (`SHOW TABLES`).
 
 ### Zadanie 4: Cache (`CacheStore`, `DbCacheStore`, `CachedFetcher`)
