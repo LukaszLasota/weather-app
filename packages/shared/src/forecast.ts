@@ -64,11 +64,17 @@ export const forecastDaySchema = z.object({
 })
 export type ForecastDay = z.infer<typeof forecastDaySchema>
 
+/** Hours in `hourly` and days in `daily` (Open-Meteo `forecast_hours` and `forecast_days`). */
+export const FORECAST_HOURS = 48
+export const FORECAST_DAYS = 16
+
 export const forecastResponseSchema = z.object({
   location: forecastLocationSchema,
   current: forecastCurrentSchema,
-  hourly: z.array(forecastHourSchema),
-  daily: z.array(forecastDaySchema),
+  // The source always sends 48 hours and 16 days for our parameters: anything
+  // else is a broken response or cache entry, not a shorter forecast.
+  hourly: z.array(forecastHourSchema).length(FORECAST_HOURS),
+  daily: z.array(forecastDaySchema).length(FORECAST_DAYS),
   meta: z.object({
     /** ISO 8601 (UTC) times the two parts were fetched from the source. */
     currentFetchedAt: z.iso.datetime(),

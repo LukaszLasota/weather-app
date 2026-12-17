@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { forecastQuerySchema, forecastResponseSchema } from './forecast.js'
+import {
+  FORECAST_DAYS,
+  FORECAST_HOURS,
+  forecastQuerySchema,
+  forecastResponseSchema
+} from './forecast.js'
 
 describe('forecastQuerySchema', () => {
   it('turns query strings into numbers', () => {
@@ -54,30 +59,26 @@ describe('forecastResponseSchema', () => {
       windDirection: 250,
       isDay: true
     },
-    hourly: [
-      {
-        time: '2026-12-17T11:00',
-        temperature: null,
-        precipitationProbability: null,
-        precipitation: 0,
-        weatherCode: 3,
-        windSpeed: 9.7
-      }
-    ],
-    daily: [
-      {
-        date: '2026-12-17',
-        weatherCode: 3,
-        temperatureMax: 2.4,
-        temperatureMin: -1.8,
-        precipitationSum: 0,
-        precipitationProbabilityMax: null,
-        sunrise: '2026-12-17T07:34',
-        sunset: '2026-12-17T15:40',
-        windSpeedMax: 14.2,
-        uvIndexMax: null
-      }
-    ],
+    hourly: Array.from({ length: FORECAST_HOURS }, () => ({
+      time: '2026-12-17T11:00',
+      temperature: null,
+      precipitationProbability: null,
+      precipitation: 0,
+      weatherCode: 3,
+      windSpeed: 9.7
+    })),
+    daily: Array.from({ length: FORECAST_DAYS }, () => ({
+      date: '2026-12-17',
+      weatherCode: 3,
+      temperatureMax: 2.4,
+      temperatureMin: -1.8,
+      precipitationSum: 0,
+      precipitationProbabilityMax: null,
+      sunrise: '2026-12-17T07:34',
+      sunset: '2026-12-17T15:40',
+      windSpeedMax: 14.2,
+      uvIndexMax: null
+    })),
     meta: {
       currentFetchedAt: '2026-12-17T10:02:11.000Z',
       forecastFetchedAt: '2026-12-17T10:02:11.000Z',
@@ -87,6 +88,16 @@ describe('forecastResponseSchema', () => {
 
   it('accepts missing model values as null', () => {
     expect(forecastResponseSchema.parse(response)).toEqual(response)
+  })
+
+  it.each([
+    ['no hours', { hourly: [] }],
+    ['47 hours', { hourly: response.hourly.slice(1) }],
+    ['15 days', { daily: response.daily.slice(1) }],
+    ['49 hours', { hourly: [...response.hourly, response.hourly[0]] }],
+    ['17 days', { daily: [...response.daily, response.daily[0]] }]
+  ])('rejects a forecast with %s', (_name, change) => {
+    expect(forecastResponseSchema.safeParse({ ...response, ...change }).success).toBe(false)
   })
 
   it('rejects a response without meta', () => {
