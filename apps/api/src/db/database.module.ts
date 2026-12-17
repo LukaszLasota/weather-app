@@ -21,6 +21,8 @@ export class DatabaseModule implements OnApplicationShutdown {
   static forRoot(databaseUrl: string): DynamicModule {
     return {
       module: DatabaseModule,
+      // Every feature module (cache, budget) uses the same pool.
+      global: true,
       providers: [
         {
           provide: POOL,
