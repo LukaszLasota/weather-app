@@ -1,6 +1,9 @@
 // Advisory DeepSeek review of a pull request: posts a new PR comment on
 // every run. Never fails the build because of DeepSeek.
 //
+// The model may read more of the repository at the pull request head through
+// read-only tools (repo-tools.mjs) for a limited number of rounds.
+//
 // Usage: node scripts/ai-review/review.mjs <pr-number> [--dry-run]
 // Env:   DEEPSEEK_API_KEY (required for a real review), DEEPSEEK_MODEL
 //        (default deepseek-flash), DEEPSEEK_REASONING_EFFORT (low, high or max;
@@ -11,7 +14,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { gitAuthEnv, localDiff } from './git-diff.mjs'
+import { fetchPullHead, gitAuthEnv, localDiff, prefetchTree } from './git-diff.mjs'
 import {
   buildMessages,
   fileContext,
@@ -19,15 +22,30 @@ import {
   formatComment,
   formatSkipComment,
   isUsableApiKey,
+  latestPlanPath,
+  numberDiff,
   parseStream,
   redactSecrets,
+  runFacts,
   selectDiscussion,
   vendoredSkillPrefixes
 } from './lib.mjs'
+import { createRepoTools, TOOL_DEFINITIONS } from './repo-tools.mjs'
+import { runReviewLoop } from './review-loop.mjs'
 
-// A large pull request with full files and high reasoning effort can take
-// several minutes; the job itself allows 20.
+// One request on a large pull request with max reasoning effort can take
+// several minutes. The tool rounds stop after TOOL_PHASE_MS, and every
+// request must finish by RUN_DEADLINE_MS; the job itself allows 35 minutes.
 const REQUEST_TIMEOUT_MS = 12 * 60 * 1000
+const TOOL_PHASE_MS = 12 * 60 * 1000
+const RUN_DEADLINE_MS = 28 * 60 * 1000
+const MAX_TOOL_ROUNDS = 10
+const MAX_TOOL_CALLS = 40
+// The API default is 64K with thinking and 128K with max effort; set it
+// explicitly so a review cut at the limit is a clear, known case.
+const MAX_OUTPUT_TOKENS = 128 * 1024
+const MAX_PLAN_CHARS = 80_000
+const startedAt = Date.now()
 
 function gh(args, input) {
   return execFileSync('gh', args, {
@@ -66,7 +84,9 @@ const apiKey = process.env.DEEPSEEK_API_KEY?.trim()
 const redact = (text) =>
   redactSecrets(text, [apiKey, process.env.GH_TOKEN, process.env.GITHUB_TOKEN])
 
-async function askDeepSeek(messages) {
+async function askDeepSeek(messages, { toolChoice }) {
+  const left = startedAt + RUN_DEADLINE_MS - Date.now()
+  if (left < 60_000) throw new Error('the review ran out of time')
   const response = await fetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
@@ -74,9 +94,12 @@ async function askDeepSeek(messages) {
       model,
       messages,
       stream: true,
-      ...(reasoningEffort && { reasoning_effort: reasoningEffort })
+      stream_options: { include_usage: true },
+      max_tokens: MAX_OUTPUT_TOKENS,
+      ...(reasoningEffort && { reasoning_effort: reasoningEffort }),
+      ...(toolChoice && { tools: TOOL_DEFINITIONS, tool_choice: toolChoice })
     }),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    signal: AbortSignal.timeout(Math.min(REQUEST_TIMEOUT_MS, left))
   })
   const raw = await response.text()
   if (!response.ok) {
@@ -221,9 +244,50 @@ function readComments() {
   return all
 }
 const discussion = selectDiscussion(tryOrWarn('the earlier comments', readComments, []))
+
+// The newest stage plan, unless the pull request changes it (then it is
+// already among the full files).
+const planPath = latestPlanPath(paths)
+const planEntry = treeData?.tree?.find((entry) => entry.path === planPath && entry.type === 'blob')
+let plan = null
+if (planPath && planEntry && !files.some((file) => file.path === planPath)) {
+  const text = tryOrWarn(
+    planPath,
+    () =>
+      gh([
+        'api',
+        '-H',
+        'Accept: application/vnd.github.raw+json',
+        `repos/${repo}/git/blobs/${planEntry.sha}`
+      ]),
+    null
+  )
+  if (typeof text === 'string')
+    plan = {
+      path: planPath,
+      text:
+        text.length > MAX_PLAN_CHARS
+          ? `${text.slice(0, MAX_PLAN_CHARS)}\n[plan cut at ${MAX_PLAN_CHARS} characters]`
+          : text
+    }
+}
+
+// The tools read git objects of the pull request head. The CI checkout is a
+// partial clone of the base branch, so fetch the head and its files first.
+const repoTools = tryOrWarn(
+  'the pull request head for the tools',
+  () => {
+    const env = gitAuthEnv(process.env.GH_TOKEN)
+    fetchPullHead({ baseOid: pr.baseOid, headOid: commit, prNumber, env })
+    console.error(`Fetched ${prefetchTree({ oid: commit, env })} files for the tools.`)
+    return createRepoTools({ oid: commit })
+  },
+  null
+)
 console.error(
   `Context: ${files.length} full files, ${omittedFiles.length} omitted, ${paths.length} paths` +
-    `${pathsComplete ? '' : ' (incomplete)'}, ${discussion.entries.length} discussion entries.`
+    `${pathsComplete ? '' : ' (incomplete)'}, ${discussion.entries.length} discussion entries, ` +
+    `plan ${plan ? plan.path : 'none'}, tools ${repoTools ? 'on' : 'off'}.`
 )
 
 const instructions = readFileSync(
@@ -237,19 +301,29 @@ const messages = buildMessages({
   projectRules,
   title: pr.title,
   body: pr.body,
-  diff: text,
+  diff: numberDiff(text),
   skipped,
   truncated,
   files,
   omittedFiles,
   paths,
   pathsComplete,
-  discussion
+  discussion,
+  plan,
+  tools: Boolean(repoTools)
 })
 
-let review
+let result
 try {
-  review = await askDeepSeek(messages)
+  result = await runReviewLoop({
+    messages,
+    ask: askDeepSeek,
+    tools: repoTools,
+    maxRounds: MAX_TOOL_ROUNDS,
+    maxCalls: MAX_TOOL_CALLS,
+    toolDeadline: startedAt + TOOL_PHASE_MS,
+    log: (line) => console.error(redact(line))
+  })
 } catch (error) {
   const reason = redact(error.message)
   console.error(`DeepSeek review failed: ${reason}`)
@@ -257,4 +331,8 @@ try {
   process.exit(0)
 }
 
-publish(formatComment({ review, model, commit, skipped, truncated }))
+const extraFacts = runFacts({ toolCalls: result.toolCalls, usage: result.usage })
+console.error(
+  `Review done in ${result.rounds} requests: ${extraFacts.join(', ') || 'no usage data'}.`
+)
+publish(formatComment({ review: result.review, model, commit, skipped, truncated, extraFacts }))

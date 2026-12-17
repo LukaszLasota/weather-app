@@ -3,17 +3,23 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import {
   REVIEW_MARKER,
+  addUsage,
   buildMessages,
   fileContext,
   filesToSend,
   filterDiff,
   formatComment,
+  isSecretPath,
   isUsableApiKey,
+  latestPlanPath,
   neutralizeMentions,
+  numberDiff,
+  numberLines,
   parseStream,
   planFiles,
   redactSecrets,
   repoPaths,
+  runFacts,
   selectDiscussion,
   summarizePaths,
   unquoteGitPath,
@@ -398,7 +404,7 @@ test('buildMessages puts files, paths and discussion between the nonce markers',
     assert.ok(match, `${name} block missing`)
     return match[1]
   }
-  assert.match(block('FILES'), /^=== FILE n0nce src\/a\.ts ===\nFILE-TEXT\n=== FILE fake/)
+  assert.match(block('FILES'), /^=== FILE n0nce src\/a\.ts ===\n1\| FILE-TEXT\n2\| === FILE fake/)
   assert.equal(block('OMITTED'), 'big.ts (too large)')
   assert.equal(block('PATHS'), 'src/a.ts\nPATH-ENTRY.json')
   assert.equal(
@@ -475,7 +481,11 @@ test('parseStream joins the content deltas and ignores reasoning and keep-alives
     'data: [DONE]',
     ''
   ].join('\n')
-  assert.equal(parseStream(raw), '**Verdict:** approve')
+  const result = parseStream(raw)
+  assert.equal(result.content, '**Verdict:** approve')
+  assert.equal(result.reasoning, 'thinking')
+  assert.deepEqual(result.toolCalls, [])
+  assert.equal(result.finishReason, 'stop')
 })
 
 test('parseStream fails on an error event, a cut-off stream or no text', () => {
@@ -558,9 +568,8 @@ test('parseStream fails on a malformed event or a review cut at the token limit'
     'data: {"choices":[{"delta":{},"finish_reason":"length"}]}\ndata: [DONE]\n'
   assert.throws(() => parseStream(cut), /output token limit/)
   assert.equal(
-    parseStream(
-      'data:\ndata: null\ndata: {"choices":[{"delta":{"content":"ok"}}]}\ndata: [DONE]\n'
-    ),
+    parseStream('data:\ndata: null\ndata: {"choices":[{"delta":{"content":"ok"}}]}\ndata: [DONE]\n')
+      .content,
     'ok'
   )
 })
@@ -587,4 +596,157 @@ test('filterDiff leaves out files that may hold secrets, but keeps templates', (
     ['apps/api/.env.example', 'src/env.ts']
   )
   assert.equal(skipped.length, 7)
+})
+
+test('parseStream joins tool call pieces by index and keeps the usage', () => {
+  const raw = [
+    'data: {"choices":[{"delta":{"reasoning_content":"need callers"}}]}',
+    'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"read_file","arguments":""}}]}}]}',
+    'data: {"choices":[{"delta":{"tool_calls":[{"index":1,"id":"c2","type":"function","function":{"name":"search_code","arguments":"{\\"pattern\\":"}}]}}]}',
+    'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\\"path\\":\\"a.ts\\"}"}}]}}]}',
+    'data: {"choices":[{"delta":{"tool_calls":[{"index":1,"function":{"arguments":"\\"x\\"}"}}]}}]}',
+    'data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}',
+    'data: {"choices":[],"usage":{"prompt_tokens":100,"completion_tokens":20,"prompt_cache_hit_tokens":60}}',
+    'data: [DONE]'
+  ].join('\n')
+  const result = parseStream(raw)
+  assert.equal(result.content, '')
+  assert.equal(result.reasoning, 'need callers')
+  assert.equal(result.finishReason, 'tool_calls')
+  assert.deepEqual(result.toolCalls, [
+    { id: 'c1', name: 'read_file', arguments: '{"path":"a.ts"}' },
+    { id: 'c2', name: 'search_code', arguments: '{"pattern":"x"}' }
+  ])
+  assert.deepEqual(result.usage, {
+    prompt_tokens: 100,
+    completion_tokens: 20,
+    prompt_cache_hit_tokens: 60
+  })
+})
+
+test('parseStream fails on a tool call without an id', () => {
+  const raw =
+    'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"name":"read_file"}}]}}]}\ndata: [DONE]\n'
+  assert.throws(() => parseStream(raw), /without an id or a name/)
+})
+
+test('addUsage sums known counts and runFacts formats them', () => {
+  let total = addUsage(
+    {},
+    { prompt_tokens: 150_000, completion_tokens: 900, prompt_cache_hit_tokens: 0 }
+  )
+  total = addUsage(total, {
+    prompt_tokens: 1_100_000,
+    completion_tokens: 8_000,
+    prompt_cache_hit_tokens: 1_000_000,
+    extra: 5
+  })
+  total = addUsage(total, null)
+  assert.deepEqual(total, {
+    prompt_tokens: 1_250_000,
+    completion_tokens: 8_900,
+    prompt_cache_hit_tokens: 1_000_000
+  })
+  assert.deepEqual(runFacts({ toolCalls: 7, usage: total }), [
+    '7 tool calls',
+    'tokens: 1.3M in (1.0M cached), 9k out'
+  ])
+  assert.deepEqual(runFacts({}), [])
+})
+
+test('formatComment adds extra facts to the footer', () => {
+  const body = formatComment({
+    review: 'ok',
+    model: 'm',
+    commit: 'a'.repeat(40),
+    skipped: [],
+    truncated: false,
+    extraFacts: ['3 tool calls']
+  })
+  assert.match(body, /commit `aaaaaaa` · 3 tool calls · advisory only/)
+})
+
+test('numberLines numbers from the given start and pads to the widest number', () => {
+  assert.equal(numberLines('a\nb\n'), '1| a\n2| b')
+  assert.equal(numberLines('x\ny', 9), ' 9| x\n10| y')
+  assert.equal(numberLines(''), '1| ')
+})
+
+test('numberDiff numbers context and added lines by their new position', () => {
+  const diff = [
+    'diff --git a/a.ts b/a.ts',
+    '--- a/a.ts',
+    '+++ b/a.ts',
+    '@@ -10,3 +10,3 @@ fn',
+    ' keep',
+    '-old',
+    '+new',
+    ' tail',
+    '\\ No newline at end of file',
+    'diff --git a/b.ts b/b.ts',
+    '+++ b/b.ts',
+    '@@ -0,0 +1 @@',
+    '+first'
+  ].join('\n')
+  assert.equal(
+    numberDiff(diff),
+    [
+      'diff --git a/a.ts b/a.ts',
+      '--- a/a.ts',
+      '+++ b/a.ts',
+      '@@ -10,3 +10,3 @@ fn',
+      '   10  keep',
+      '      -old',
+      '   11 +new',
+      '   12  tail',
+      '\\ No newline at end of file',
+      'diff --git a/b.ts b/b.ts',
+      '+++ b/b.ts',
+      '@@ -0,0 +1 @@',
+      '    1 +first'
+    ].join('\n')
+  )
+})
+
+test('latestPlanPath picks the newest dated plan and ignores other files', () => {
+  assert.equal(
+    latestPlanPath([
+      '.claude/docs/plans/2026-12-15-etap-0.md',
+      '.claude/docs/plans/2026-12-17-etap-1.md',
+      '.claude/docs/plans/notes.md',
+      '.claude/docs/plans/old/2027-01-01-x.md',
+      'docs/plans/2028-01-01-y.md'
+    ]),
+    '.claude/docs/plans/2026-12-17-etap-1.md'
+  )
+  assert.equal(latestPlanPath(['README.md']), null)
+})
+
+test('isSecretPath matches env and key files but not templates', () => {
+  assert.ok(isSecretPath('apps/api/.env'))
+  assert.ok(isSecretPath('deploy/id_ed25519'))
+  assert.ok(!isSecretPath('.env.example'))
+  assert.ok(!isSecretPath('apps/api/src/env.ts'))
+})
+
+test('buildMessages puts the plan first, the review request last, and mentions tools', () => {
+  const [, user] = buildMessages({
+    instructions: 'Review.',
+    title: 't',
+    body: '',
+    diff: fileDiff('src/a.ts'),
+    skipped: [],
+    truncated: false,
+    plan: { path: '.claude/docs/plans/p.md', text: 'PLAN-TEXT' },
+    omittedFiles: [{ path: 'big.ts', reason: 'too large' }],
+    tools: true,
+    nonce: 'n0nce'
+  })
+  assert.ok(
+    user.content.indexOf('<<<PLAN n0nce\nPLAN-TEXT\nPLAN n0nce>>>') <
+      user.content.indexOf('<<<DIFF')
+  )
+  assert.match(user.content, /unless you read them with read_file/)
+  assert.match(user.content, /read_file, search_code and list_files[^]*$/)
+  assert.ok(user.content.trimEnd().endsWith('then write the review.'))
 })
