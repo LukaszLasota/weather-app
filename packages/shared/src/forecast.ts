@@ -1,0 +1,86 @@
+import { z } from 'zod'
+import { latitudeParam, longitudeParam } from './query.js'
+
+/** GET /api/forecast query. */
+export const forecastQuerySchema = z.object({ lat: latitudeParam, lon: longitudeParam })
+export type ForecastQuery = z.infer<typeof forecastQuerySchema>
+
+// A model can lack a value for a time or place: every measurement may be null.
+const value = z.number().nullable()
+const code = z.number().int().nullable()
+/** Local time without a zone, as the source sends it with timezone=auto, e.g. 2026-12-17T11:00. */
+const localTime = z.string()
+
+/** The grid point the forecast is for (rounded coordinates, not the place itself). */
+export const forecastLocationSchema = z.object({
+  latitude: z.number(),
+  longitude: z.number(),
+  elevation: value,
+  timezone: z.string(),
+  utcOffsetSeconds: z.number().int()
+})
+export type ForecastLocation = z.infer<typeof forecastLocationSchema>
+
+/** Current conditions. Units: °C, %, mm, hPa, km/h, degrees; WMO weather codes. */
+export const forecastCurrentSchema = z.object({
+  time: localTime,
+  temperature: value,
+  apparentTemperature: value,
+  humidity: value,
+  precipitation: value,
+  weatherCode: code,
+  cloudCover: value,
+  pressure: value,
+  windSpeed: value,
+  windDirection: value,
+  isDay: z.boolean().nullable()
+})
+export type ForecastCurrent = z.infer<typeof forecastCurrentSchema>
+
+/** One of the next 48 hours. */
+export const forecastHourSchema = z.object({
+  time: localTime,
+  temperature: value,
+  precipitationProbability: value,
+  precipitation: value,
+  weatherCode: code,
+  windSpeed: value
+})
+export type ForecastHour = z.infer<typeof forecastHourSchema>
+
+/** One of the next 16 days. */
+export const forecastDaySchema = z.object({
+  /** Local date, e.g. 2026-12-17. */
+  date: z.string(),
+  weatherCode: code,
+  temperatureMax: value,
+  temperatureMin: value,
+  precipitationSum: value,
+  precipitationProbabilityMax: value,
+  sunrise: localTime.nullable(),
+  sunset: localTime.nullable(),
+  windSpeedMax: value,
+  uvIndexMax: value
+})
+export type ForecastDay = z.infer<typeof forecastDaySchema>
+
+/** Hours in `hourly` and days in `daily` (Open-Meteo `forecast_hours` and `forecast_days`). */
+export const FORECAST_HOURS = 48
+export const FORECAST_DAYS = 16
+
+export const forecastResponseSchema = z.object({
+  location: forecastLocationSchema,
+  current: forecastCurrentSchema,
+  // The source always sends 48 hours and 16 days for our parameters: anything
+  // else is a broken response or cache entry, not a shorter forecast.
+  hourly: z.array(forecastHourSchema).length(FORECAST_HOURS),
+  daily: z.array(forecastDaySchema).length(FORECAST_DAYS),
+  meta: z.object({
+    /** ISO 8601 (UTC) times the two parts were fetched from the source. */
+    currentFetchedAt: z.iso.datetime(),
+    forecastFetchedAt: z.iso.datetime(),
+    /** True when either part is past its freshness time (served from cache). */
+    stale: z.boolean()
+  })
+})
+export type ForecastResponse = z.infer<typeof forecastResponseSchema>
