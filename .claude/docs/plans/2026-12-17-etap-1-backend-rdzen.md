@@ -99,15 +99,15 @@
 - schematy i typy części, eksportowane osobno (używa ich cache w zadaniu 8): `forecastLocationSchema`/`ForecastLocation`, `forecastCurrentSchema`/`ForecastCurrent`, `forecastHourSchema`/`ForecastHour`, `forecastDaySchema`/`ForecastDay`
 - `apiErrorCodeSchema`/`ApiErrorCode` = `'source_unavailable' | 'budget_exhausted' | 'source_error' | 'too_many_new_places'`; `apiErrorSchema`/`ApiError` = `{ statusCode: number; error: string; message: string | string[] }`
 
-- [ ] **Krok 1:** testy:
+- [x] **Krok 1:** testy:
   - `roundToGrid(50.06) === 50.1`, `roundToGrid(-0.04) === 0` (`Object.is(…, 0)`), `gridKey(50.06, 19.94) === '50.1:19.9'`
   - `forecastQuerySchema.safeParse({ lat: '', lon: '0' }).success === false`; to samo dla `'abc'`, `['1','2']`, `'91'`, `'-181'` (dla `lon`); `{ lat: '50.06', lon: '19.94' }` → `{ lat: 50.06, lon: 19.94 }`
   - `placeSearchQuerySchema`: `q: '  '` i `q: 'a'` → błąd; `q: ' Kraków '` → `'Kraków'`, `lang` brak → `'en'`, `lang: 'de'` → błąd
   - `forecastResponseSchema` przyjmuje przykładowy obiekt z `null` w wartościach i odrzuca brak `meta`; `placeSchema` przyjmuje `timezone: null`
-- [ ] **Krok 2:** `pnpm --filter @weatherhub/shared test` → FAIL.
-- [ ] **Krok 3:** instalacja `zod` (za zgodą), implementacja według interfejsów.
-- [ ] **Krok 4:** `pnpm --filter @weatherhub/shared test --coverage` zielone, pokrycie ≥ 80%.
-- [ ] **Krok 5:** gate (`check:workspace`, `lint`, `format:check`, `type-check`, `test:coverage`, `build`), Fable (medium), commit `feat(shared): add zod schemas for places and forecast`, PR.
+- [x] **Krok 2:** `pnpm --filter @weatherhub/shared test` → FAIL.
+- [x] **Krok 3:** instalacja `zod` (za zgodą), implementacja według interfejsów.
+- [x] **Krok 4:** `pnpm --filter @weatherhub/shared test --coverage` zielone, pokrycie ≥ 80%.
+- [x] **Krok 5:** gate (`check:workspace`, `lint`, `format:check`, `type-check`, `test:coverage`, `build`), Fable (medium), commit `feat(shared): add zod schemas for places and forecast`, PR. Wynik: schematy w `grid.ts`, `query.ts`, `places.ts`, `forecast.ts`, `errors.ts`; 36 testów, pokrycie 100%; po review Fable: limit 32 znaków dla współrzędnych, `-0` → `0`, `sideEffects: false` (zod nie trafia do bundla frontu).
 
 ### Zadanie 2: Tabele i migracje Drizzle
 
