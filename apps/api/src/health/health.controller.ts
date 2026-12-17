@@ -1,10 +1,13 @@
 import { Controller, Get, Inject, ServiceUnavailableException } from '@nestjs/common'
+import { SkipThrottle } from '@nestjs/throttler'
 import { healthFromDb } from '@weatherhub/shared'
 import type { HealthResponse } from '@weatherhub/shared'
 import { APP_CONFIG } from '../config/config.js'
 import type { AppConfig } from '../config/config.js'
 import { DbHealth } from '../db/db-health.js'
 
+// Monitoring and the deploy smoke test poll it; it never calls the source.
+@SkipThrottle()
 @Controller('health')
 export class HealthController {
   constructor(
