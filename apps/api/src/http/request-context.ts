@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { CacheOutcome } from '../observability/metrics.service.js'
 import { clientIp } from './client-ip.js'
 
 /** Who asked, for logs and per-client limits. */
@@ -9,6 +10,8 @@ export interface RequestContext {
   requestId: string
   /** See clientIp: for limits only. */
   clientIp: string
+  /** The worst cache outcome of the entries the response was built from, for the request log. */
+  cache?: CacheOutcome
 }
 
 const storage = new AsyncLocalStorage<RequestContext>()
@@ -29,4 +32,19 @@ export function requestContextMiddleware(
     clientIp: clientIp(req.socket.remoteAddress, req.headers['x-forwarded-for'])
   }
   storage.run(context, next)
+}
+
+const OUTCOME_RANK: Record<CacheOutcome, number> = {
+  hit: 0,
+  stale: 1,
+  miss: 2,
+  refused: 3,
+  error: 4
+}
+
+/** Notes a cache outcome on the current request; the worse one stays (error > refused > miss > stale > hit). */
+export function noteCacheOutcome(outcome: CacheOutcome): void {
+  const context = storage.getStore()
+  if (!context) return
+  if (!context.cache || OUTCOME_RANK[outcome] > OUTCOME_RANK[context.cache]) context.cache = outcome
 }

@@ -10,6 +10,7 @@ import type {
 import { BUDGET_LIMITS, blockedUntilFrom429 } from '../budget/budget-windows.js'
 import { BudgetExhaustedError, type BudgetService } from '../budget/budget.service.js'
 import { StorageUnavailableError } from '../db/storage-error.js'
+import type { MetricsService } from '../observability/metrics.service.js'
 import { mapCurrent, mapForecast, mapPlaces } from './mappers.js'
 
 /**
@@ -78,6 +79,7 @@ export class OpenMeteoClient {
 
   constructor(
     private readonly budget: BudgetService,
+    private readonly metrics: MetricsService,
     private readonly fetchFn: typeof fetch = fetch,
     private readonly clock: () => Date = () => new Date()
   ) {}
@@ -88,7 +90,7 @@ export class OpenMeteoClient {
     lon: number
   ): Promise<{ location: ForecastLocation; current: ForecastCurrent }> {
     const url = forecastUrl(lat, lon, { current: CURRENT_FIELDS, forecast_days: '1' })
-    return parse(await this.call(url, ESTIMATED_COST.current), (raw) => mapCurrent(raw, lat, lon))
+    return this.call(url, ESTIMATED_COST.current, (raw) => mapCurrent(raw, lat, lon))
   }
 
   /** The next 48 hours and 16 days at a grid point. */
@@ -102,7 +104,7 @@ export class OpenMeteoClient {
       daily: DAILY_FIELDS,
       forecast_days: '16'
     })
-    return parse(await this.call(url, ESTIMATED_COST.forecast), (raw) => mapForecast(raw, lat, lon))
+    return this.call(url, ESTIMATED_COST.forecast, (raw) => mapForecast(raw, lat, lon))
   }
 
   /** Up to 10 places whose name matches `q`, named in `lang`. */
@@ -114,14 +116,33 @@ export class OpenMeteoClient {
       language: lang,
       format: 'json'
     }).toString()
-    return parse(await this.call(url, ESTIMATED_COST.search), mapPlaces)
+    return this.call(url, ESTIMATED_COST.search, mapPlaces)
   }
 
-  /** One counted call. Returns the parsed JSON body of a 2xx response. */
-  private async call(url: URL, estimate: number): Promise<unknown> {
+  /**
+   * One counted call: the JSON body of a 2xx response, mapped by `map`. Every
+   * call sent counts in the metrics, as an error unless it gave mapped data.
+   */
+  private async call<T>(url: URL, estimate: number, map: (raw: unknown) => T): Promise<T> {
     await this.settleDebts()
-    await this.budget.reserve(estimate, this.clock())
+    try {
+      await this.budget.reserve(estimate, this.clock())
+    } catch (err) {
+      if (err instanceof BudgetExhaustedError) this.metrics.recordBudgetRejection()
+      throw err
+    }
+    let ok = false
+    try {
+      const result = parse(await this.send(url, estimate), map)
+      ok = true
+      return result
+    } finally {
+      this.metrics.recordUpstream(ok)
+    }
+  }
 
+  /** Sends a call the budget allowed. Returns the parsed JSON body of a 2xx response. */
+  private async send(url: URL, estimate: number): Promise<unknown> {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS)
     let response: Response

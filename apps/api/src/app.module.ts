@@ -12,6 +12,8 @@ import { ForecastService } from './forecast/forecast.service.js'
 import { HealthController } from './health/health.controller.js'
 import { IpThrottlerGuard } from './http/ip-throttler.guard.js'
 import { NewPlacesQuota } from './http/new-places-quota.js'
+import { ObservabilityModule } from './observability/observability.module.js'
+import { StatusController } from './observability/status.controller.js'
 import { OpenMeteoModule } from './open-meteo/open-meteo.module.js'
 import { PlacesController } from './places/places.controller.js'
 import { PlacesService } from './places/places.service.js'
@@ -25,6 +27,7 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [
+        ObservabilityModule,
         DatabaseModule.forRoot(config.databaseUrl),
         CacheModule,
         BudgetModule,
@@ -32,7 +35,7 @@ export class AppModule {
         // In memory: it keeps limiting when the database is down.
         ThrottlerModule.forRoot([{ ttl: 60_000, limit: REQUESTS_PER_MINUTE }])
       ],
-      controllers: [HealthController, ForecastController, PlacesController],
+      controllers: [HealthController, StatusController, ForecastController, PlacesController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         { provide: APP_GUARD, useClass: IpThrottlerGuard },

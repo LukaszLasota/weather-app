@@ -120,6 +120,32 @@ describe('BudgetService against MariaDB', () => {
     ])
   })
 
+  it('reports the usage of the windows that hold now, and a block still on', async () => {
+    expect(await budget.usage(now)).toEqual({
+      windows: {
+        minute: { used: 0, limit: 300 },
+        hour: { used: 0, limit: 2500 },
+        day: { used: 0, limit: 5000 },
+        month: { used: 0, limit: 150_000 }
+      },
+      blockedUntil: null
+    })
+
+    await budget.record(1.7142857, at('2026-12-17T12:33:10.000Z'))
+    await budget.record(2, now)
+    await budget.block(at('2026-12-17T13:00:00.000Z'))
+    const usage = await budget.usage(now)
+    expect(usage.windows).toEqual({
+      minute: { used: 2, limit: 300 },
+      hour: { used: 3.7143, limit: 2500 },
+      day: { used: 3.7143, limit: 5000 },
+      month: { used: 3.7143, limit: 150_000 }
+    })
+    expect(usage.blockedUntil?.toISOString()).toBe('2026-12-17T13:00:00.000Z')
+    // A block that has ended is not reported.
+    expect((await budget.usage(at('2026-12-17T13:00:00.000Z'))).blockedUntil).toBeNull()
+  })
+
   it('refuses an invalid block date before touching the database', async () => {
     await expect(budget.block(new Date(Number.NaN))).rejects.toBeInstanceOf(RangeError)
   })

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common'
 import { BudgetModule } from '../budget/budget.module.js'
 import { BudgetService } from '../budget/budget.service.js'
+import { MetricsService } from '../observability/metrics.service.js'
 import { OpenMeteoClient } from './open-meteo.client.js'
 
 /** The Open-Meteo client, counting its calls against the budget. */
@@ -9,8 +10,9 @@ import { OpenMeteoClient } from './open-meteo.client.js'
   providers: [
     {
       provide: OpenMeteoClient,
-      inject: [BudgetService],
-      useFactory: (budget: BudgetService) => new OpenMeteoClient(budget)
+      inject: [BudgetService, MetricsService],
+      useFactory: (budget: BudgetService, metrics: MetricsService) =>
+        new OpenMeteoClient(budget, metrics)
     }
   ],
   exports: [OpenMeteoClient]

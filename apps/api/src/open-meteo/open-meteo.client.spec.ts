@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixture } from '../../test/open-meteo-fixtures.js'
 import { BudgetExhaustedError, type BudgetService } from '../budget/budget.service.js'
 import { StorageUnavailableError } from '../db/storage-error.js'
+import { MetricsService } from '../observability/metrics.service.js'
 import { OpenMeteoClient, UPSTREAM_TIMEOUT_MS, UpstreamError } from './open-meteo.client.js'
 
 const NOW = new Date('2026-12-17T12:34:56.000Z')
@@ -25,11 +26,13 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 let budget: ReturnType<typeof fakeBudget>
 let fetchFn: ReturnType<typeof vi.fn<typeof fetch>>
 let client: OpenMeteoClient
+let metrics: MetricsService
 
 beforeEach(() => {
   budget = fakeBudget()
   fetchFn = vi.fn<typeof fetch>()
-  client = new OpenMeteoClient(budget as unknown as BudgetService, fetchFn, () => NOW)
+  metrics = new MetricsService()
+  client = new OpenMeteoClient(budget as unknown as BudgetService, metrics, fetchFn, () => NOW)
   vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {})
 })
 afterEach(() => {
@@ -108,6 +111,13 @@ describe('OpenMeteoClient', () => {
       format: 'json'
     })
     expect(budget.record).toHaveBeenCalledWith(1, NOW)
+    expect(metrics.snapshot().upstream).toEqual({ calls: 1, errors: 0, budgetRejections: 0 })
+  })
+
+  it('counts a call whose body does not fit the shape as an error', async () => {
+    fetchFn.mockResolvedValue(json({ foo: 1 }))
+    await expect(client.current(50.1, 19.9)).rejects.toMatchObject({ kind: 'bad_response' })
+    expect(metrics.snapshot().upstream).toEqual({ calls: 1, errors: 1, budgetRejections: 0 })
   })
 
   it('blocks calls until the end of the hour on an hourly 429', async () => {
@@ -125,6 +135,8 @@ describe('OpenMeteoClient', () => {
     await expect(call).rejects.toMatchObject({ retryAt: END_OF_HOUR })
     expect(budget.block).toHaveBeenCalledWith(END_OF_HOUR)
     expect(budget.record).toHaveBeenCalledWith(1, NOW)
+    // The call went out: an upstream error, not a budget rejection.
+    expect(metrics.snapshot().upstream).toEqual({ calls: 1, errors: 1, budgetRejections: 0 })
   })
 
   it('stores the block of a 429 even when recording the cost fails', async () => {
@@ -153,6 +165,7 @@ describe('OpenMeteoClient', () => {
     fetchFn.mockRejectedValue(new TypeError('fetch failed'))
     await expect(client.current(50.1, 19.9)).rejects.toMatchObject({ kind: 'unavailable' })
     expect(budget.record).toHaveBeenCalledWith(1, NOW)
+    expect(metrics.snapshot().upstream).toEqual({ calls: 1, errors: 1, budgetRejections: 0 })
   })
 
   it('gives up after 5 s on a source that never answers', async () => {
@@ -225,6 +238,13 @@ describe('OpenMeteoClient', () => {
     await expect(client.current(50.1, 19.9)).rejects.toBeInstanceOf(BudgetExhaustedError)
     expect(fetchFn).not.toHaveBeenCalled()
     expect(budget.record).not.toHaveBeenCalled()
+    expect(metrics.snapshot().upstream).toEqual({ calls: 0, errors: 0, budgetRejections: 1 })
+  })
+
+  it('does not count a call the database stopped before it went out', async () => {
+    budget.reserve.mockRejectedValue(new StorageUnavailableError({ code: 'timeout' }))
+    await expect(client.current(50.1, 19.9)).rejects.toBeInstanceOf(StorageUnavailableError)
+    expect(metrics.snapshot().upstream).toEqual({ calls: 0, errors: 0, budgetRejections: 0 })
   })
 
   describe('when the database fails to record', () => {

@@ -3,13 +3,16 @@ import { NestFactory } from '@nestjs/core'
 import { AppModule } from './app.module.js'
 import { loadConfig } from './config/config.js'
 import { configureApp } from './configure-app.js'
+import { AppLogger } from './observability/app-logger.js'
 
 // On the server stdout and stderr go to a log file. A full disk must not take
 // the API down: an unhandled write error would end the process.
 for (const stream of [process.stdout, process.stderr]) stream.on('error', () => {})
 
 const config = loadConfig(process.env)
-const app = await NestFactory.create(AppModule.forRoot(config))
+// One JSON object per line. The watchdog's "Listening on" check reads the raw
+// line, which still holds that text inside the JSON.
+const app = await NestFactory.create(AppModule.forRoot(config), { logger: new AppLogger() })
 configureApp(app)
 // On SIGTERM/SIGINT Nest closes the server and the database pool, but it waits
 // for open requests and queries; a stalled database would keep the process

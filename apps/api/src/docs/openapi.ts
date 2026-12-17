@@ -3,7 +3,8 @@ import { ApiOkResponse, ApiResponse, DocumentBuilder, SwaggerModule } from '@nes
 import {
   apiErrorSchema,
   forecastResponseSchema,
-  placeSearchResponseSchema
+  placeSearchResponseSchema,
+  statusResponseSchema
 } from '@weatherhub/shared'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
@@ -18,6 +19,7 @@ import { NO_STORE } from '../http/cache-headers.js'
 const components = {
   ForecastResponse: forecastResponseSchema,
   PlaceSearchResponse: placeSearchResponseSchema,
+  StatusResponse: statusResponseSchema,
   ApiError: apiErrorSchema
 }
 type ComponentName = keyof typeof components
@@ -33,6 +35,16 @@ export function ApiOkBody(name: ComponentName, description: string): MethodDecor
 
 function retryAfter(description: string) {
   return { 'Retry-After': { description, schema: { type: 'integer' as const, minimum: 1 } } }
+}
+
+/** The 429 of a route the per-address limit counts, without other errors. */
+export function ApiThrottled(): MethodDecorator {
+  return ApiResponse({
+    status: 429,
+    description: 'Too many requests from this address',
+    schema: ref('ApiError'),
+    headers: retryAfter('Seconds to wait; always sent')
+  })
 }
 
 /** The error responses of a route that may call the weather source. */

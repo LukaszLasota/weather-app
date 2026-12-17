@@ -3,7 +3,8 @@ import { Test } from '@nestjs/testing'
 import type request from 'supertest'
 import { vi } from 'vitest'
 import { AppModule } from '../src/app.module.js'
-import { BudgetService } from '../src/budget/budget.service.js'
+import { BUDGET_LIMITS } from '../src/budget/budget-windows.js'
+import { BudgetService, type BudgetUsage } from '../src/budget/budget.service.js'
 import { CACHE_STORE, type CacheStore, type StoredEntry } from '../src/cache/cache-store.js'
 import { CachedFetcher } from '../src/cache/cached-fetcher.js'
 import type { AppConfig } from '../src/config/config.js'
@@ -48,6 +49,25 @@ export function fakeClient() {
   }
 }
 
+/** A BudgetService with nothing spent and no block; tests change `usage`. */
+export function fakeBudget() {
+  const window = (limit: number) => ({ used: 0, limit })
+  return {
+    cleanup: () => Promise.resolve(0),
+    usage: vi.fn<BudgetService['usage']>(() =>
+      Promise.resolve<BudgetUsage>({
+        windows: {
+          minute: window(BUDGET_LIMITS.minute),
+          hour: window(BUDGET_LIMITS.hour),
+          day: window(BUDGET_LIMITS.day),
+          month: window(BUDGET_LIMITS.month)
+        },
+        blockedUntil: null
+      })
+    )
+  }
+}
+
 const config: AppConfig = {
   databaseUrl: 'mysql://x:y@127.0.0.1:1/none',
   port: 3001,
@@ -60,7 +80,8 @@ const config: AppConfig = {
  */
 export async function createApiApp(
   store: MemoryStore,
-  client: ReturnType<typeof fakeClient>
+  client: ReturnType<typeof fakeClient>,
+  budget: ReturnType<typeof fakeBudget> = fakeBudget()
 ): Promise<{ app: INestApplication<App>; fetcher: CachedFetcher }> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] })
     .overrideProvider(CACHE_STORE)
@@ -68,7 +89,7 @@ export async function createApiApp(
     .overrideProvider(OpenMeteoClient)
     .useValue(client)
     .overrideProvider(BudgetService)
-    .useValue({ cleanup: () => Promise.resolve(0) })
+    .useValue(budget)
     .overrideProvider(DbHealth)
     .useValue({ check: () => Promise.resolve(true) })
     .compile()
