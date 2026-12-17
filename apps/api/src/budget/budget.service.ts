@@ -69,8 +69,11 @@ export class BudgetService {
     )
 
     let retryAt = block && block.blockedUntil > now ? block.blockedUntil : undefined
-    for (const { kind, cost } of rows) {
-      if (Number(cost) + estimate > BUDGET_LIMITS[kind]) {
+    // Every window, also one without a row yet: an estimate alone can be too big.
+    for (const kind of WINDOW_KINDS) {
+      const used = rows.find((row) => row.kind === kind)?.cost ?? '0'
+      // In ten-thousandths, the column's precision, so float sums cannot tip the edge.
+      if (units(used) + units(estimate) > units(BUDGET_LIMITS[kind])) {
         const end = windowEnd(kind, now)
         if (!retryAt || end > retryAt) retryAt = end
       }
@@ -103,6 +106,7 @@ export class BudgetService {
 
   /** No calls until `until`. A longer block already in place stays. */
   async block(until: Date): Promise<void> {
+    if (Number.isNaN(until.getTime())) throw new RangeError('until must be a valid date')
     await withStorageTimeout(
       () =>
         this.db
@@ -147,6 +151,17 @@ export class BudgetService {
   }
 }
 
+/**
+ * A cost from 0 to the monthly threshold. More than a month's budget in one
+ * call means a broken `X-RateLimit-Cost`; the caller should count its
+ * estimate instead, and the column could not hold much larger values anyway.
+ */
 function assertCost(cost: number): void {
-  if (!Number.isFinite(cost) || cost < 0) throw new RangeError('cost must be a finite number >= 0')
+  if (!Number.isFinite(cost) || cost < 0 || cost > BUDGET_LIMITS.month)
+    throw new RangeError(`cost must be a number from 0 to ${BUDGET_LIMITS.month}`)
+}
+
+/** A cost in ten-thousandths, the precision of the `cost` column. */
+function units(cost: number | string): number {
+  return Math.round(Number(cost) * 10_000)
 }

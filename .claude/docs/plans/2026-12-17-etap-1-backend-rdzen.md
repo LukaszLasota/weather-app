@@ -209,10 +209,11 @@
 - [x] **Krok 3:** testy → FAIL; implementacja; testy zielone.
 - [x] **Krok 4:** gate, Fable, commit `feat(api): count Open-Meteo calls against a call budget`, PR. Wynik:
   - `retryAt` to koniec pełnego okna, które kończy się najpóźniej (albo blokady, jeśli trwa dłużej): wcześniejsza próba i tak by nie przeszła.
-  - `blockedUntilFrom429` rozumie też „Monthly” i obcina blokadę do 31 dni, żeby zły nagłówek nie zatrzymał źródła na zawsze; data z przeszłości w `Retry-After` jest pomijana.
+  - `blockedUntilFrom429` rozumie też „Monthly”, trzyma blokadę między 1 minutą a 31 dniami (zły nagłówek nie zatrzyma źródła na zawsze, a `Retry-After: 0` albo limit dzienny tuż przed północą nie puści od razu kolejnego 429); data w `Retry-After` musi kończyć się na `GMT` i być w przyszłości.
   - `block` nie skraca dłuższej blokady (`GREATEST`).
   - `cleanup(now, limit = 10 000)` zwraca liczbę usuniętych wierszy: okna minutowe i godzinowe po 2 dniach, dzienne i miesięczne sprzed miesiąca sprzed dwóch miesięcy (wierszy minutowych byłoby inaczej ok. 90 tys.).
-  - `record` i `reserve` odrzucają koszt ujemny albo nieskończony (`RangeError`); koszt zapisywany z 4 miejscami po przecinku.
+  - `record` i `reserve` odrzucają koszt ujemny, nieskończony albo większy niż próg miesięczny (`RangeError`), `block` nieprawidłową datę; koszt zapisywany z 4 miejscami po przecinku, a porównanie z progiem liczone w dziesięciotysięcznych, jak w kolumnie.
+  - `reserve` sprawdza wszystkie okna, także bez wiersza, więc sam szacunek ponad próg też jest odrzucany.
 
 ### Zadanie 6: Klient Open-Meteo
 
@@ -229,6 +230,7 @@
   - bieżące: `current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m&forecast_days=1`
   - prognoza: `hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m&forecast_hours=48&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,wind_speed_10m_max,uv_index_max&forecast_days=16` (sprawdzone 2026-12-17: 48 godzin, 16 dni, koszt 1,6)
   - wyszukiwanie: `https://geocoding-api.open-meteo.com/v1/search?name=<q>&count=10&language=<lang>&format=json`; brak pola `results` → `[]`
+- po review zadania 5: `X-RateLimit-Cost`, który nie jest liczbą od 0 do progu miesięcznego, zastępuje szacunek (inaczej `record` rzuci `RangeError`); przy 429 `block` musi się wykonać także wtedy, gdy `record` rzuci (`try`/`finally`); `StorageUnavailableError` z `record` po udanym pobraniu tylko w logu, dane i tak wracają (koszt był już poniesiony, a `reserve` przed następnym wywołaniem i tak sprawdzi bazę)
 - `mappers.ts`: czyste funkcje z surowego JSON (sprawdzanego schematem Zod surowej odpowiedzi) na kształty z `@weatherhub/shared`
 
 - [ ] **Krok 1:** testy `mappers.spec.ts` na nagraniach: 48 pozycji `hourly`, 16 `daily`, nazwy pól jak w `ForecastResponse`; wyszukiwanie „Kraków” po polsku zwraca miasto z `countryCode: 'PL'`; `search-empty` → `[]`.

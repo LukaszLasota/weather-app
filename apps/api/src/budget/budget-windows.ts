@@ -50,6 +50,12 @@ export function windowEnd(kind: WindowKind, now: Date): Date {
 
 /** The longest block a 429 can set: a broken header must not stop us for good. */
 export const MAX_BLOCK_MS = 31 * 86_400_000
+/**
+ * The shortest block: "Retry-After: 0", or a daily limit hit a moment before
+ * midnight UTC, must not let the next request hit the 429 again at once
+ * (Open-Meteo's windows may not be aligned to UTC like ours).
+ */
+export const MIN_BLOCK_MS = 60_000
 const DEFAULT_BLOCK_MS = 3_600_000
 const REASON_WINDOWS = new Map<string, WindowKind>([
   ['minutely', 'minute'],
@@ -64,17 +70,19 @@ const REASON_WINDOWS = new Map<string, WindowKind>([
  * - otherwise the window the error `reason` names ("Minutely", "Hourly",
  *   "Daily" or "Monthly API request limit exceeded"), to its end;
  * - otherwise one hour.
- * The result is capped at MAX_BLOCK_MS from now.
+ * The result is kept between MIN_BLOCK_MS and MAX_BLOCK_MS from now.
  */
 export function blockedUntilFrom429(
   retryAfter: string | null,
   reason: string | null,
   now: Date
 ): Date {
-  const cap = (ms: number) => new Date(Math.min(ms, now.getTime() + MAX_BLOCK_MS))
+  const cap = (ms: number) =>
+    new Date(Math.min(Math.max(ms, now.getTime() + MIN_BLOCK_MS), now.getTime() + MAX_BLOCK_MS))
   const header = retryAfter?.trim() ?? ''
   if (/^\d{1,10}$/.test(header)) return cap(now.getTime() + Number(header) * 1000)
-  if (header) {
+  // An HTTP date ends in GMT; Date.parse alone would also take "2" as a year.
+  if (/GMT$/i.test(header)) {
     const date = Date.parse(header)
     if (Number.isFinite(date) && date > now.getTime()) return cap(date)
   }

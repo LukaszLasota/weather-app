@@ -3,6 +3,7 @@ import {
   BUDGET_LIMITS,
   blockedUntilFrom429,
   MAX_BLOCK_MS,
+  MIN_BLOCK_MS,
   windowEnd,
   windowStart,
   type WindowKind
@@ -51,7 +52,9 @@ describe('blockedUntilFrom429', () => {
 
   it('takes Retry-After as seconds', () => {
     expect(iso(blockedUntilFrom429('120', null, now))).toBe('2026-12-17T12:36:56.789Z')
-    expect(iso(blockedUntilFrom429(' 0 ', null, now))).toBe(iso(now))
+    // Zero, or anything under a minute, still blocks for MIN_BLOCK_MS.
+    expect(iso(blockedUntilFrom429(' 0 ', null, now))).toBe('2026-12-17T12:35:56.789Z')
+    expect(iso(blockedUntilFrom429('5', null, now))).toBe('2026-12-17T12:35:56.789Z')
   })
 
   it('takes Retry-After as an HTTP date', () => {
@@ -61,7 +64,7 @@ describe('blockedUntilFrom429', () => {
   })
 
   it('ignores a Retry-After it cannot use and falls back to the reason', () => {
-    for (const header of ['soon', '-5', '1.5', 'Wed, 16 Dec 2026 10:00:00 GMT'])
+    for (const header of ['soon', '-5', '1.5', '2026-12-31', 'Wed, 16 Dec 2026 10:00:00 GMT'])
       expect(
         iso(blockedUntilFrom429(header, 'Hourly API request limit exceeded', now)),
         header
@@ -77,7 +80,8 @@ describe('blockedUntilFrom429', () => {
       ],
       [
         'Minutely API request limit exceeded. Please try again in one minute.',
-        '2026-12-17T12:35:00.000Z'
+        // the minute ends in 3 s, so the one-minute floor applies
+        '2026-12-17T12:35:56.789Z'
       ],
       ['monthly api request limit exceeded', '2027-01-01T00:00:00.000Z']
     ]
@@ -85,11 +89,22 @@ describe('blockedUntilFrom429', () => {
       expect(iso(blockedUntilFrom429(null, reason, now)), reason).toBe(until)
   })
 
+  it('blocks for at least a minute when the named window ends sooner', () => {
+    const late = new Date('2026-12-17T23:59:59.900Z')
+    expect(iso(blockedUntilFrom429(null, 'Daily API request limit exceeded', late))).toBe(
+      '2026-12-18T00:00:59.900Z'
+    )
+  })
+
   it('blocks for one hour without a usable header or reason', () => {
     expect(iso(blockedUntilFrom429(null, null, now))).toBe('2026-12-17T13:34:56.789Z')
     expect(iso(blockedUntilFrom429(null, 'Too many requests', now))).toBe(
       '2026-12-17T13:34:56.789Z'
     )
+  })
+
+  it('keeps the minimum block at one minute', () => {
+    expect(MIN_BLOCK_MS).toBe(60_000)
   })
 
   it('never blocks longer than MAX_BLOCK_MS', () => {

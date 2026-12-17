@@ -98,8 +98,34 @@ describe('BudgetService against MariaDB', () => {
     expect(await retryAtOf(budget.reserve(1, now))).toBe('2026-12-17T12:35:00.000Z')
   })
 
-  it('refuses a cost that is negative or not a number, before touching the database', async () => {
-    for (const cost of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+  it('refuses an estimate that alone is over a threshold, also on an empty budget', async () => {
+    expect(await retryAtOf(budget.reserve(300.0001, now))).toBe('2026-12-17T12:35:00.000Z')
+    await expect(budget.reserve(300, now)).resolves.toBeUndefined()
+  })
+
+  it('compares at the column precision, so float sums do not tip the edge', async () => {
+    await budget.record(299.9, now)
+    await expect(budget.reserve(0.1, now)).resolves.toBeUndefined()
+    await budget.record(0.1, now)
+    expect(await retryAtOf(budget.reserve(0.0001, now))).toBe('2026-12-17T12:35:00.000Z')
+  })
+
+  it('adds up parallel records, also the first one of a new window', async () => {
+    await Promise.all(Array.from({ length: 20 }, () => budget.record(0.5, now)))
+    expect(await counters()).toEqual([
+      'minute 2026-12-17T12:34:00.000Z 10.0000',
+      'hour 2026-12-17T12:00:00.000Z 10.0000',
+      'day 2026-12-17T00:00:00.000Z 10.0000',
+      'month 2026-12-01T00:00:00.000Z 10.0000'
+    ])
+  })
+
+  it('refuses an invalid block date before touching the database', async () => {
+    await expect(budget.block(new Date(Number.NaN))).rejects.toBeInstanceOf(RangeError)
+  })
+
+  it('refuses a cost that is negative, not a number or over a month of budget', async () => {
+    for (const cost of [-1, Number.NaN, Number.POSITIVE_INFINITY, 150_000.0001, 1e21]) {
       await expect(budget.record(cost, now)).rejects.toBeInstanceOf(RangeError)
       await expect(budget.reserve(cost, now)).rejects.toBeInstanceOf(RangeError)
     }
@@ -118,6 +144,17 @@ describe('BudgetService against MariaDB', () => {
       'day 2026-12-15T00:00:00.000Z 1.0000',
       'month 2026-10-01T00:00:00.000Z 1.0000',
       'month 2026-12-01T00:00:00.000Z 1.0000'
+    ])
+  })
+
+  it('cleans up across the turn of the year', async () => {
+    await budget.record(1, at('2026-10-31T12:00:00.000Z')) // goes
+    await budget.record(1, at('2026-11-01T12:00:00.000Z')) // day and month stay
+    const january = at('2027-01-10T00:00:00.000Z')
+    expect(await budget.cleanup(january)).toBe(6)
+    expect(await counters()).toEqual([
+      'day 2026-11-01T00:00:00.000Z 1.0000',
+      'month 2026-11-01T00:00:00.000Z 1.0000'
     ])
   })
 
@@ -143,6 +180,12 @@ describe('BudgetService against MariaDB', () => {
     } finally {
       await other.rollback()
       await other.end()
+    }
+    // The timed-out update still commits once the lock is gone; wait for it,
+    // so it cannot land in a later test.
+    for (let i = 0; i < 50; i++) {
+      if ((await counters())[0]?.endsWith(' 2.0000')) break
+      await new Promise((resolve) => setTimeout(resolve, 20))
     }
   })
 
