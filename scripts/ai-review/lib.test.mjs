@@ -757,3 +757,19 @@ test('parseStream fails when the model stopped for another reason than stop or t
     'data: {"choices":[{"delta":{},"finish_reason":"content_filter"}]}\ndata: [DONE]\n'
   assert.throws(() => parseStream(filtered), /stopped early \(content_filter\)/)
 })
+
+test('selectDiscussion reports an earlier review, also one dropped for length, but not a skipped run', () => {
+  const skippedRun = `${REVIEW_MARKER}\n## DeepSeek review\n\nSkipped for commit \`abc1234\`: no key.`
+  assert.equal(selectDiscussion([]).reviewed, false)
+  assert.equal(
+    selectDiscussion([comment('github-actions[bot]', 'Bot', 'NONE', skippedRun)]).reviewed,
+    false
+  )
+  const long = [
+    comment('github-actions[bot]', 'Bot', 'NONE', review),
+    comment('LukaszLasota', 'User', 'OWNER', 'x'.repeat(500))
+  ]
+  const { entries, reviewed } = selectDiscussion(long, { maxChars: 600 })
+  assert.ok(entries.every((e) => e.who !== 'earlier DeepSeek review'))
+  assert.equal(reviewed, true)
+})

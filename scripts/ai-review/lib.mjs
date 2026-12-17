@@ -298,12 +298,14 @@ const TRUSTED_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
  * with write access. Anyone can comment on a public repository, so comments
  * from others are left out. Oldest first; the oldest are dropped past maxChars.
  * buildMessages writes the entry headers, with the nonce, so text inside an
- * entry cannot pass for another entry.
+ * entry cannot pass for another entry. reviewed says whether any earlier
+ * DeepSeek review exists, also one dropped for length.
  * @param {{ user?: { login?: string, type?: string }, author_association?: string,
  *   body?: string, created_at?: string }[]} comments
  */
 export function selectDiscussion(comments, { maxChars = 60_000 } = {}) {
   const entries = []
+  let reviewed = false
   for (const comment of comments) {
     const body = comment.body ?? ''
     const bot = comment.user?.type === 'Bot' && comment.user?.login === 'github-actions[bot]'
@@ -312,6 +314,7 @@ export function selectDiscussion(comments, { maxChars = 60_000 } = {}) {
       // A review that could not run says nothing about the code.
       if (/^## DeepSeek review\n\nSkipped for commit /m.test(body)) continue
       who = 'earlier DeepSeek review'
+      reviewed = true
     } else if (!bot && TRUSTED_ASSOCIATIONS.has(comment.author_association)) {
       who = `reply by ${comment.user?.login ?? 'unknown'} (${comment.author_association.toLowerCase()})`
     } else continue
@@ -328,7 +331,7 @@ export function selectDiscussion(comments, { maxChars = 60_000 } = {}) {
     entries.shift()
     omitted += 1
   }
-  return { entries, omitted }
+  return { entries, omitted, reviewed }
 }
 
 /**

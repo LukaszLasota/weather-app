@@ -2,13 +2,18 @@
 // every run. Never fails the build because of DeepSeek.
 //
 // The model may read more of the repository at the pull request head through
-// read-only tools (repo-tools.mjs) for a limited number of rounds.
+// read-only tools (repo-tools.mjs) for a limited number of rounds. The first
+// review of a pull request runs two independent investigations in parallel
+// and writes one review from both: a second look finds what one misses.
+// Later reviews (after fixes) run one.
 //
 // Usage: node scripts/ai-review/review.mjs <pr-number> [--dry-run]
 // Env:   DEEPSEEK_API_KEY (required for a real review), DEEPSEEK_MODEL
 //        (default deepseek-flash), DEEPSEEK_REASONING_EFFORT (low, high or max;
 //        unset keeps the API default), DEEPSEEK_BASE_URL (default
-//        https://api.deepseek.com), GITHUB_REPOSITORY (owner/name), GH_TOKEN.
+//        https://api.deepseek.com), GITHUB_REPOSITORY (owner/name), GH_TOKEN,
+//        AI_REVIEW_PASSES (auto, 1 or 2; auto is 2 for the first review of a
+//        pull request, 1 after that).
 
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
@@ -31,15 +36,17 @@ import {
   vendoredSkillPrefixes
 } from './lib.mjs'
 import { createRepoTools, TOOL_DEFINITIONS } from './repo-tools.mjs'
-import { runReviewLoop } from './review-loop.mjs'
+import { reviewTwice, runReviewLoop } from './review-loop.mjs'
 
 // One request on a large pull request with max reasoning effort can take
 // several minutes. An investigation round (high effort) gets a shorter
-// timeout than the final review,
-// no tool round starts after TOOL_PHASE_MS, and every request must finish by
-// RUN_DEADLINE_MS: a tool round started just before minute 12 ends by minute
-// 18 (plus synchronous tool calls), which leaves the final review about its
-// full 12 minutes before minute 31, below the job's 35.
+// timeout than the final review, no tool round (and no retry of one) starts
+// after TOOL_PHASE_MS, and every request must finish by RUN_DEADLINE_MS: a
+// tool round started just before minute 12 ends by minute 18 (plus
+// synchronous tool calls), which leaves the final review about its full 12
+// minutes before minute 31, below the job's 35. With two passes, the second
+// pass's notes request (up to 6 minutes) runs only if the final still gets
+// its 12 minutes after it.
 const REQUEST_TIMEOUT_MS = 12 * 60 * 1000
 const TOOL_REQUEST_TIMEOUT_MS = 6 * 60 * 1000
 const TOOL_PHASE_MS = 12 * 60 * 1000
@@ -81,6 +88,9 @@ if (!/^[\w.-]+$/.test(model)) exitWith(`Invalid model name: ${model}`, 2)
 const reasoningEffort = process.env.DEEPSEEK_REASONING_EFFORT?.trim() || ''
 if (reasoningEffort && !/^(low|high|max)$/.test(reasoningEffort))
   exitWith(`Invalid reasoning effort: ${reasoningEffort} (use low, high or max)`, 2)
+const passesSetting = process.env.AI_REVIEW_PASSES?.trim() || 'auto'
+if (!/^(auto|1|2)$/.test(passesSetting))
+  exitWith(`Invalid AI_REVIEW_PASSES: ${passesSetting} (use auto, 1 or 2)`, 2)
 
 const baseUrl = (process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com').replace(/\/+$/, '')
 // A trailing newline from pasting the secret is harmless; trim it before validating.
@@ -256,7 +266,8 @@ function readComments() {
   }
   return all
 }
-const discussion = selectDiscussion(tryOrWarn('the earlier comments', readComments, []))
+const comments = tryOrWarn('the earlier comments', readComments, null)
+const discussion = selectDiscussion(comments ?? [])
 
 // The newest stage plan, unless the pull request changes it (then it is
 // already among the full files).
@@ -327,16 +338,29 @@ const messageInput = {
 }
 const messages = buildMessages(messageInput)
 
-const review = (input) =>
-  runReviewLoop({
-    messages: input.messages,
-    ask: askDeepSeek,
-    tools: input.tools,
-    maxRounds: MAX_TOOL_ROUNDS,
-    maxCalls: MAX_TOOL_CALLS,
-    toolDeadline: startedAt + TOOL_PHASE_MS,
-    log: (line) => console.error(redact(line))
-  })
+// Unknown (the comments could not be read) counts as reviewed: one pass.
+const firstReview = comments !== null && !discussion.reviewed
+const passes = passesSetting === 'auto' ? (firstReview ? 2 : 1) : Number(passesSetting)
+const logLine = (line) => console.error(redact(line))
+const loopOptions = (input) => ({
+  messages: input.messages,
+  ask: askDeepSeek,
+  tools: input.tools,
+  maxRounds: MAX_TOOL_ROUNDS,
+  maxCalls: MAX_TOOL_CALLS,
+  toolDeadline: startedAt + TOOL_PHASE_MS,
+  log: logLine
+})
+
+const review = async (input) =>
+  passes === 2 && input.tools
+    ? reviewTwice({
+        ...loopOptions(input),
+        runDeadline: startedAt + RUN_DEADLINE_MS,
+        notesNeedMs: TOOL_REQUEST_TIMEOUT_MS,
+        finalNeedsMs: REQUEST_TIMEOUT_MS
+      })
+    : { ...(await runReviewLoop(loopOptions(input))), passes: 1, note: null }
 
 let result
 let toolsFailed = false
@@ -364,6 +388,9 @@ try {
 const extraFacts = runFacts({ toolCalls: result.toolCalls, usage: result.usage })
 // The tokens of the failed attempt are not counted here; the job log has the error.
 if (toolsFailed) extraFacts.unshift('tools failed, reviewed without them')
+if (result.passes === 2)
+  extraFacts.unshift(`2 independent passes${result.note ? ` (${result.note})` : ''}`)
+else if (result.note) extraFacts.unshift(result.note)
 console.error(
   `Review done in ${result.rounds} requests: ${extraFacts.join(', ') || 'no usage data'}.`
 )
