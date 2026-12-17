@@ -19,7 +19,7 @@
 - Siatka cache: współrzędne zaokrąglone do **0,1°** (prognoza).
 - Czas ważności: bieżące warunki **15 min**, prognoza **1 h**, wyszukiwanie miejsc **30 dni**.
 - Jednostki zawsze metryczne (°C, km/h, mm, hPa); przelicza front.
-- Throttler: **60 zapytań na minutę na IP** dla endpointów, które mogą pytać źródło, i osobno **10 chybień cache na minutę na IP** (tylko one kosztują budżet).
+- Throttler: **60 zapytań na minutę na IP** dla endpointów, które mogą pytać źródło, i osobno limit **nowych miejsc na IP: 10 na minutę, 100 na godzinę, 300 na dobę** (tylko pobrania ze źródła kosztują budżet).
 - Migracje tylko dodające (nowe tabele i kolumny z wartością domyślną), bo automatyczne wycofanie deployu nie cofa bazy. Na MariaDB `int().autoincrement()` zamiast `serial()`, bez zmiany nazw kolumn (otwarte błędy drizzle-kit #3333, #5404).
 - Proces na produkcji ma `--max-old-space-size=128`, a watchdog restartuje go powyżej 256 MB RSS.
 - Bez Redisa i bez `@nestjs/cache-manager`: cache w bazie za interfejsem `CacheStore`, który da się później podmienić.
@@ -51,12 +51,14 @@
 - Wywołanie Open-Meteo: limit czasu 5 s (`AbortSignal.timeout`), jedna próba, bez ponawiania (każde ponowienie kosztuje budżet). Szacowany koszt przed wywołaniem: prognoza 2, bieżące 1, wyszukiwanie 1. Po odpowiedzi zapisujemy koszt z `X-RateLimit-Cost`; bez nagłówka, także po limicie czasu i błędzie sieci, zapisujemy szacunek (źródło mogło je policzyć).
 - `reserve` to „sprawdź, potem wydaj”, bez blokady: równoległe zapytania mogą przekroczyć próg o kilka wywołań. Przy jednym procesie i 50% zapasu to akceptowalne; zapisane w komentarzu w kodzie.
 - Wyszukiwanie liczy się do tego samego budżetu co prognoza (wspólny licznik w Open-Meteo jest niesprawdzony, więc liczymy ostrożnie).
-- Drugi limit na IP: najwyżej 10 chybień cache na minutę (pobrania z pierwszego planu, nie w tle). Bez niego jeden klient z 60 zapytaniami na minutę o różne miejsca zużyłby godzinny budżet w ok. 14 minut.
+- Drugi limit na IP, na pobrania ze źródła: 10 na minutę, 100 na godzinę, 300 na dobę. Jedno zapytanie zużywa najwyżej jedno pobranie, także prognoza z dwoma wpisami. Odświeżenie w tle też je zużywa; gdy limit jest wyczerpany, odświeżenie jest pomijane, a klient dostaje nieświeże dane. Bez tego jeden klient zużyłby godzinny budżet w ok. 14 minut, a dobowy w ok. 3 godziny; teraz jedno IP to najwyżej ok. 15% budżetu dobowego. Wielu adresów naraz to nie zatrzyma; wtedy działa budżet i dane z cache.
 - Prognoza: wpisy `current` i `forecast` pobierane równolegle, więc odpowiedź przy wiszącym źródle przychodzi po ok. 5 s, a nie 10 s. `max-age` to mniejsza z dwóch wartości.
-- Błędy w formacie Nesta `{ statusCode, error, message }`, a nasze kody są w polu `error`: 503 `source_unavailable` albo `budget_exhausted` (z `Retry-After`), 502 `source_error` (odpowiedź 4xx od źródła inna niż 429), 429 `too_many_new_places` (limit chybień, z `Retry-After`). 400 z walidacji i 429 z throttlera zostają w formacie Nesta.
+- Każdy błąd ma kształt `{ statusCode, error, message }` (filtr uzupełnia brakujące `error`, np. w 429 throttlera, nazwą statusu HTTP). Nasze kody są w polu `error`: 503 `source_unavailable` albo `budget_exhausted` (z `Retry-After`), 502 `source_error` (odpowiedź 4xx od źródła inna niż 429), 429 `too_many_new_places` (z `Retry-After`).
 - `Cache-Control`: świeże dane `public, max-age=<sekundy do wygaśnięcia>`, nieświeże `no-cache`, błędy, `/api/health` i `/api/status` `no-store`, wyszukiwanie `public, max-age=86400`.
 - `smoke.sh` po deployu nie pyta Open-Meteo (awaria źródła nie może cofać deployu): sprawdza `/api/docs-json` (200, są ścieżki `/api/forecast` i `/api/places/search`) i `/api/forecast?lat=999&lon=0` (400, działa walidacja).
-- Testy integracyjne w DDEV na osobnej bazie `weatherhub_test` (zakładanej przez hook DDEV), nie na bazie aplikacji. W CI baza jest jednorazowa. Projekt `int` z `fileParallelism: false`; każdy plik czyści swoje tabele w `beforeEach`.
+- Testy integracyjne tylko na bazie z `TEST_DATABASE_URL`, której nazwa kończy się na `_test` (inaczej pomocnik testów przerywa, zanim cokolwiek wyczyści). W DDEV to `weatherhub_test` zakładana przez hook, w CI baza usługi przemianowana na `weatherhub_test`. Projekt `int` z `fileParallelism: false`; każdy plik czyści swoje tabele w `beforeEach`.
+- Każde zapytanie do bazy w `DbCacheStore` i `BudgetService` ma limit 2 s (jak `DbHealth`); po nim `StorageUnavailableError`, więc zawieszona baza daje 503, a nie wiszące zapytanie.
+- Logi nie zawierają klucza cache, adresu Open-Meteo ani query string (wszystkie mogą nieść wpisane miasto); błąd odświeżenia w tle loguje tylko rodzaj wpisu (`current`, `forecast`, `search`).
 - Gałęzie i PR-y po jednym na zadanie, jak w etapie 0. Każdy merge do `main` od razu wdraża, więc kolejność jest pilnowana: migracje w deployu (zadanie 3) i limity na IP (zadanie 7) wchodzą przed endpointami (zadanie 8).
 
 ## Review Focus
@@ -64,7 +66,7 @@
 1. **Złe parametry zapytania** (`lat=`, `lat=abc`, `lat=1&lat=2`, `lat=91`, `q=` ze spacjami): 400, nigdy prognoza dla 0,0 ani 500 (`z.coerce.number('')` daje 0, więc bez `coerce`). Test: zadanie 1 (schematy) i zadanie 8 (e2e).
 2. **Wpis cache z innej wersji kodu** (inny kształt JSON po deployu albo wycofaniu): traktowany jak brak wpisu, aplikacja pobiera dane od nowa. Test: zadanie 4.
 3. **Źródło nie działa, odpowiada 429 albo wisi:** są dane w cache, więc oddajemy je ze `stale: true`; nie ma, więc 503 z kodem błędu najpóźniej po ok. 6 s. Test: zadanie 6 (klient) i zadanie 8 (e2e).
-4. **Jeden klient pyta o wiele nowych miejsc:** po 10 chybieniach w minucie dostaje 429 `too_many_new_places`, a budżet zostaje dla innych; trafienia w cache dalej przechodzą. Test: zadanie 7 i zadanie 8.
+4. **Jeden klient pyta o wiele nowych miejsc:** po 10 nowych miejscach w minucie dostaje 429 `too_many_new_places`, a budżet zostaje dla innych; trafienia w cache dalej przechodzą. Test: zadanie 7 i zadanie 8.
 5. **Baza niedostępna:** prognoza daje 503 `source_unavailable` w mniej niż 3 s, `/api/health` dalej 503 `degraded`, proces żyje. Test: zadanie 8 (e2e z podmienionym magazynem, który rzuca).
 
 ---
@@ -113,7 +115,7 @@
 
 **Pliki:**
 - Nowe: `apps/api/drizzle.config.ts`, `apps/api/src/db/schema.ts` (bez względnych importów `.js`, bo czyta go drizzle-kit), `apps/api/src/db/storage-error.ts`, `apps/api/src/db/run-migrations.ts`, `apps/api/src/migrate.ts`, `apps/api/drizzle/*` (wygenerowane), `apps/api/src/db/schema.int-spec.ts`, `apps/api/src/migrate.spec.ts`, `apps/api/test/int-db.ts` (pomocnik: migracje raz, czyszczenie tabel)
-- Modyfikacja: `apps/api/package.json` (`files: ["dist", "drizzle"]`, skrypty `db:generate`, `db:migrate`, `db:check`), `apps/api/vitest.config.ts` (`int`: `fileParallelism: false`; pokrycie bez `src/main.ts` i `src/migrate.ts`), `.ddev/config.yaml` (hook zakładający bazę `weatherhub_test`, `TEST_DATABASE_URL`), `.github/workflows/ci.yml` (krok `db:check` w jobie `lint`; raport pokrycia API z projektów `unit` i `int` w jednym przebiegu, z `DATABASE_URL` usługi bazy)
+- Modyfikacja: `apps/api/package.json` (`files: ["dist", "drizzle"]`, skrypty `db:generate`, `db:migrate`, `db:check`), `apps/api/vitest.config.ts` (`int`: `fileParallelism: false`; pokrycie bez `src/main.ts` i `src/migrate.ts`), `.ddev/config.yaml` (hook zakładający bazę `weatherhub_test`, `TEST_DATABASE_URL`), `.github/workflows/ci.yml` (krok `db:check` w jobie `lint`; baza usługi `weatherhub_test`, `TEST_DATABASE_URL`; raport pokrycia API przez `test:coverage:all`)
 
 **Interfejsy (produkuje):**
 - tabela `cache_entries`: `key_hash char(64)` PK (sha256 klucza logicznego), `cache_key varchar(255)` (klucz logiczny, do podglądu), `value json`, `fetched_at datetime(3)`, `fresh_until datetime(3)`, `stale_until datetime(3)` z indeksem
@@ -122,13 +124,14 @@
 - wygenerowany SQL poprawiony ręcznie na `CREATE TABLE IF NOT EXISTS`: DDL w MariaDB nie jest transakcyjny, więc migracja przerwana w połowie da się powtórzyć (opis odzyskiwania w README w zadaniu 3)
 - `class StorageUnavailableError extends Error` (`apps/api/src/db/storage-error.ts`): każdy błąd bazy w `DbCacheStore` i `BudgetService` jest w nią opakowany (z `cause`), bez adresu bazy w komunikacie
 - `runMigrations(db: MySql2Database, migrationsFolder: string): Promise<void>` (`migrate` z `drizzle-orm/mysql2/migrator`)
-- `dist/migrate.js`: czyta `DATABASE_URL` przez `loadConfig`, uruchamia migracje z `../drizzle`, kończy kodem 0; przy błędzie wypisuje tylko `migrate: failed (<err.code>)` i kończy kodem 1 (błędy `mysql2` zawierają użytkownika i host, a log deployu trafia do GitHub Actions); limit 60 s
+- `dist/migrate.js`: czyta `DATABASE_URL` przez `loadConfig`, uruchamia migracje z `../drizzle`, kończy kodem 0; przy błędzie wypisuje tylko `migrate: failed (<kod>)`, gdzie kod to `err.cause?.code ?? err.code ?? 'unknown'` (drizzle 0.45 opakowuje błąd `mysql2` w `DrizzleQueryError`), i kończy kodem 1 (błędy `mysql2` zawierają użytkownika i host, a log deployu trafia do GitHub Actions); limit 60 s
 - `db:check`: `drizzle-kit generate` nie tworzy nowego pliku (`git diff --exit-code -- drizzle` i brak nowych plików), czyli schemat i migracje są zgodne
-- testy `int` używają `TEST_DATABASE_URL` (DDEV), a gdy go nie ma, `DATABASE_URL` (CI)
+- testy `int` używają tylko `TEST_DATABASE_URL` (nazwa bazy kończy się na `_test`, patrz „Decyzje Claude'a”)
+- skrypt `test:coverage:all` w `apps/api`: `vitest run --coverage` z obydwoma projektami; w zadaniu 11 dostaje próg 80% (`--coverage.thresholds.lines=80`), a lokalny gate `test:coverage` (tylko `unit`) zostaje bez progu dla API
 
 - [ ] **Krok 1:** testy:
   - `schema.int-spec.ts`: po `runMigrations` istnieją trzy tabele; drugie uruchomienie nic nie zmienia; `INSERT … ON DUPLICATE KEY UPDATE cost = cost + 1.5` na `upstream_budget` daje sumę 3 po dwóch wywołaniach
-  - `migrate.spec.ts`: błąd z `code: 'ER_ACCESS_DENIED_ERROR'` i komunikatem z `user@host` daje na wyjściu `migrate: failed (ER_ACCESS_DENIED_ERROR)`, bez `user@host`, kod wyjścia 1
+  - `migrate.spec.ts`: `DrizzleQueryError` z `cause` o `code: 'ER_ACCESS_DENIED_ERROR'` i komunikatem z `user@host` daje na wyjściu `migrate: failed (ER_ACCESS_DENIED_ERROR)`, bez `user@host`, kod wyjścia 1
 - [ ] **Krok 2:** `ddev exec pnpm --filter @weatherhub/api test:int` → FAIL.
 - [ ] **Krok 3:** instalacja `drizzle-kit` (dev, za zgodą), schemat, `pnpm --filter @weatherhub/api db:generate`, przegląd wygenerowanego SQL (tylko trzy `CREATE TABLE`), poprawka na `IF NOT EXISTS`.
 - [ ] **Krok 4:** `test:int` zielone w DDEV dwa razy z rzędu (baza aplikacji nietknięta); `pnpm --filter @weatherhub/api build && node apps/api/dist/migrate.js` w DDEV kończy się kodem 0 dwa razy z rzędu; `db:check` zielone, a po ręcznej zmianie w `schema.ts` czerwone.
@@ -157,15 +160,16 @@
 
 **Pliki:**
 - Nowe: `apps/api/src/cache/cache-store.ts`, `apps/api/src/cache/db-cache-store.ts`, `apps/api/src/cache/cached-fetcher.ts`, `apps/api/src/cache/cache.module.ts`, `apps/api/src/cache/cached-fetcher.spec.ts`, `apps/api/src/cache/db-cache-store.int-spec.ts`
+- Modyfikacja: `apps/api/package.json` (`zod` z katalogu)
 
 **Interfejsy (produkuje):**
 - `interface StoredEntry { value: unknown; fetchedAt: Date; freshUntil: Date; staleUntil: Date }`
 - `interface CacheStore { get(key: string): Promise<StoredEntry | undefined>; set(key: string, entry: StoredEntry): Promise<void>; deleteExpired(now: Date, limit: number): Promise<number> }`, token `CACHE_STORE`. `key` to klucz logiczny; hashuje go `DbCacheStore`.
 - `interface CachePolicy { freshMs: number; staleMs: number }`
 - `interface CachedResult<T> { value: T; fetchedAt: Date; freshUntil: Date; stale: boolean; outcome: 'hit' | 'miss' | 'stale' }`
-- `class CachedFetcher { constructor(store: CacheStore, clock: () => Date); get<T>(key: string, schema: z.ZodType<T>, policy: CachePolicy, load: () => Promise<T>, options?: { beforeLoad?: () => void }): Promise<CachedResult<T>> }`:
+- `class CachedFetcher { constructor(store: CacheStore, clock: () => Date); get<T>(key: string, schema: z.ZodType<T>, policy: CachePolicy, load: () => Promise<T>, options?: { beforeLoad?: () => void; label?: string }): Promise<CachedResult<T>> }` (`label`, np. `forecast`, trafia do logów zamiast klucza):
   - świeży wpis → bez `load`
-  - nieświeży (przed `staleUntil`) → od razu wpis ze `stale: true`, `load` w tle (błąd tylko w logu, potem 60 s bez odświeżania tego klucza w tle)
+  - nieświeży (przed `staleUntil`) → od razu wpis ze `stale: true`; w tle `beforeLoad()` i `load` (gdy `beforeLoad` rzuci, odświeżenie jest pomijane; błąd `load` tylko w logu z `label`, potem 60 s bez odświeżania tego klucza w tle)
   - brak wpisu, wpis po `staleUntil` albo wartość niezgodna ze schematem → `beforeLoad()` (może rzucić i przerwać, np. limit chybień), potem czeka na `load`, zapisuje, oddaje; błąd `load` przechodzi dalej
   - jedno `load` na klucz naraz (mapa obietnic, czyszczona w `finally`); kto dołącza do trwającego `load`, nie woła `beforeLoad`
   - `StorageUnavailableError` z `store.get` przechodzi dalej (fail closed); błąd `store.set` po udanym `load` tylko w logu, wynik i tak wraca
@@ -174,11 +178,12 @@
   - świeży wpis nie woła `load`
   - nieświeży oddaje `stale: true` i woła `load` raz w tle, a następne zapytanie dostaje nową wartość
   - nieudane odświeżenie w tle: przez 60 s kolejne trafienia nie wołają `load`, po 60 s wołają
+  - nieświeży wpis i `beforeLoad`, które rzuca → odpowiedź ze `stale: true`, `load` niewywołane
   - 10 równoległych `get` bez wpisu → `load` i `beforeLoad` wywołane raz, wszyscy dostają ten sam wynik
   - `beforeLoad` rzuca → `get` odrzuca tym błędem, `load` niewywołane
   - wpis `{ foo: 1 }` niezgodny ze schematem → `load` i nadpisanie
   - `load` odrzuca przy braku wpisu → `get` odrzuca tym samym błędem, a następne `get` znowu woła `load`
-- [ ] **Krok 2:** test `db-cache-store.int-spec.ts`: `set` + `get` zwraca obiekt (nie string JSON) i te same daty z dokładnością do ms; drugie `set` nadpisuje; klucze `search:v1:pl:krakow` i `search:v1:pl:kraków` to dwa osobne wpisy; `deleteExpired` usuwa tylko wiersze po `stale_until` i nie więcej niż `limit`.
+- [ ] **Krok 2:** test `db-cache-store.int-spec.ts`: `set` + `get` zwraca obiekt (nie string JSON) i te same daty z dokładnością do ms; drugie `set` nadpisuje; klucze `search:v1:pl:krakow` i `search:v1:pl:kraków` to dwa osobne wpisy; `deleteExpired` usuwa tylko wiersze po `stale_until` i nie więcej niż `limit`; zapytanie, które wisi dłużej niż 2 s (np. `SELECT SLEEP(5)` podstawione w teście), kończy się `StorageUnavailableError`.
 - [ ] **Krok 3:** testy → FAIL; implementacja; testy zielone (`test` i `test:int` w DDEV).
 - [ ] **Krok 4:** gate, Fable, commit `feat(api): add database cache with stale-while-revalidate`, PR.
 
@@ -240,16 +245,17 @@
 - Modyfikacja: `apps/api/src/app.module.ts` (`ThrottlerModule`, 60 na 60 s, globalny guard), `apps/api/src/configure-app.ts` (middleware kontekstu), `apps/api/src/health/health.controller.ts` (`@SkipThrottle()`)
 
 **Interfejsy (produkuje):**
-- `clientIp(remoteAddress: string | undefined, forwardedFor: string | string[] | undefined): string`: przy `127.0.0.1`, `::1` albo `::ffff:127.0.0.1` ostatnia niepusta wartość z `X-Forwarded-For` (po `trim`), o ile `net.isIP` ją uznaje; w każdym innym przypadku `remoteAddress ?? 'unknown'`. Podrobione wartości nie są dowolnym tekstem, więc mapa throttlera nie rośnie od długich kluczy.
-- `RequestContext` (`AsyncLocalStorage`): `{ requestId: string; clientIp: string }`, ustawiany przez middleware na początku każdego zapytania; `currentRequest(): RequestContext | undefined`
+- `clientIp(remoteAddress: string | undefined, forwardedFor: string | string[] | undefined): string`: przy `127.0.0.1`, `::1` albo `::ffff:127.0.0.1` ostatnia niepusta wartość z `X-Forwarded-For` (po `trim`), o ile `net.isIP` ją uznaje; w każdym innym przypadku `remoteAddress ?? 'unknown'`. Adres IPv6 skracany do prefiksu `/64` (klient zwykle dostaje całą podsieć i mógłby zmieniać adres). Podrobione wartości nie są dowolnym tekstem, więc mapa throttlera nie rośnie od długich kluczy.
+- `RequestContext` (`AsyncLocalStorage`): `{ requestId: string; clientIp: string }`, ustawiany przez middleware na początku każdego zapytania; `requestId` to nowy `crypto.randomUUID()` (nagłówka z zewnątrz nie przyjmujemy); `currentRequest(): RequestContext | undefined`. Kontekst przechodzi też do odświeżeń w tle uruchomionych przez to zapytanie.
 - `IpThrottlerGuard extends ThrottlerGuard` z `getTracker` opartym na `clientIp`
-- `class TooManyNewPlacesError extends Error { retryAt: Date }`; `class NewPlacesQuota { constructor(limit = 10, windowMs = 60_000, clock = () => Date.now()); take(ip: string): void }`: rzuca `TooManyNewPlacesError` po przekroczeniu; wygasłe wpisy usuwa przy `take`; przy ponad 10 000 śledzonych IP odmawia nowym (fail closed)
+- `class TooManyNewPlacesError extends Error { retryAt: Date }`; `class NewPlacesQuota { constructor(limits = { minute: 10, hour: 100, day: 300 }, clock = () => Date.now()); take(ip: string): void }`: rzuca `TooManyNewPlacesError` po przekroczeniu któregokolwiek okna (`retryAt` = koniec tego okna); wygasłe wpisy usuwa przy `take`; przy ponad 10 000 śledzonych IP odmawia nowym (fail closed)
+- `onceForRequest(fn: () => void): () => void`: pierwsze wywołanie woła `fn` (i zapamiętuje jej wyjątek), kolejne powtarzają ten sam wynik; usługa tworzy jedną taką funkcję na zapytanie i przekazuje ją jako `beforeLoad` do obu wpisów prognozy
 
 - [ ] **Krok 1:** testy `client-ip.spec.ts`: `('127.0.0.1', '1.1.1.1, 2.2.2.2')` → `'2.2.2.2'`; `('203.0.113.5', '1.1.1.1')` → `'203.0.113.5'`; `('::1', undefined)` → `'::1'`; `('127.0.0.1', ' , ')` → `'127.0.0.1'`; `('127.0.0.1', 'x'.repeat(5000))` → `'127.0.0.1'`.
-- [ ] **Krok 2:** testy `new-places-quota.spec.ts`: 10 × `take('a')` przechodzi, 11. rzuca z `retryAt` ≤ 60 s; `take('b')` dalej przechodzi; po 60 s (sztuczny zegar) `take('a')` przechodzi.
+- [ ] **Krok 2:** testy `new-places-quota.spec.ts`: 10 × `take('a')` przechodzi, 11. rzuca z `retryAt` ≤ 60 s; `take('b')` dalej przechodzi; po 60 s (sztuczny zegar) `take('a')` przechodzi; 100 pobrań rozłożonych na godzinę → 101. rzuca z `retryAt` = koniec okna godzinnego. Test `onceForRequest`: dwa wywołania → `fn` raz; gdy `fn` rzuca, oba wywołania rzucają tym samym błędem.
 - [ ] **Krok 3:** test e2e: 61. zapytanie z tym samym `X-Forwarded-For` w ciągu minuty → 429 z `Retry-After`; inny `X-Forwarded-For` przechodzi; `/api/health` nie jest limitowane; kontroler testowy widzi `currentRequest().clientIp`.
 - [ ] **Krok 4:** instalacja `@nestjs/throttler` (za zgodą); testy → FAIL; implementacja; testy zielone.
-- [ ] **Krok 5:** gate, Fable, commit `feat(api): limit requests and new places per client IP`, PR.
+- [ ] **Krok 5:** gate, Fable, commit `feat(api): limit requests and new places per client IP`, PR. Po deployu sprawdzenie na produkcji, że limit liczy prawdziwe IP, a nie podrobiony nagłówek: 61 zapytań `GET /api/forecast?lat=999&lon=0` (throttler działa przed walidacją, źródło niepytane), każde z innym `X-Forwarded-For` → 61. dostaje 429.
 
 ### Zadanie 8: Endpointy `places/search` i `forecast`
 
@@ -261,7 +267,7 @@
 
 **Interfejsy:**
 - Schematy zapytań trafiają do pipe'a przez metadane parametru `@Query`, tak jak wymaga `StandardSchemaValidationPipe` (sprawdzić w `standard-schema-validation.pipe.js`, zanim powstanie kontroler).
-- `GET /api/forecast?lat&lon` → 200 `ForecastResponse`. Współrzędne do kluczy i do Open-Meteo po `roundToGrid`. `current` i `forecast` przez `CachedFetcher.get` równolegle, ze schematami wpisów złożonymi z części z zadania 1 (np. `{ location, current }`) i `beforeLoad: () => quota.take(currentRequest().clientIp)`. `meta.stale` = któryś z dwóch wpisów nieświeży.
+- `GET /api/forecast?lat&lon` → 200 `ForecastResponse`. Współrzędne do kluczy i do Open-Meteo po `roundToGrid`. `current` i `forecast` przez `CachedFetcher.get` równolegle, ze schematami wpisów złożonymi z części z zadania 1 (np. `{ location, current }`) i wspólnym `beforeLoad = onceForRequest(() => quota.take(clientIp))`, więc nowa kratka zużywa jedno pobranie z limitu. `meta.stale` = któryś z dwóch wpisów nieświeży.
 - `GET /api/places/search?q&lang` → 200 `PlaceSearchResponse` (ten sam `beforeLoad`).
 - filtr: `BudgetExhaustedError` → 503 `budget_exhausted` + `Retry-After` (sekundy do `retryAt`); `TooManyNewPlacesError` → 429 `too_many_new_places` + `Retry-After`; `UpstreamError('unavailable')` i `StorageUnavailableError` → 503 `source_unavailable`; `UpstreamError('bad_response')` → 502 `source_error`; każdy z nich z `Cache-Control: no-store`
 - `CacheCleanupService`: co godzinę `store.deleteExpired(now, 1000)` i `budget.cleanup(now)`, timer z `unref`, zatrzymany przy zamykaniu aplikacji
@@ -272,7 +278,8 @@
   - `lat=`, `lat=abc`, `lat=1&lat=2`, `lat=91`, brak `lon` → 400
   - klient rzuca `UpstreamError('unavailable')`, cache pusty → 503 `source_unavailable`; ten sam błąd przy nieświeżym wpisie → 200 i `meta.stale === true`
   - klient rzuca `BudgetExhaustedError` z `retryAt` za 30 s → 503 `budget_exhausted`, `Retry-After: 30`
-  - 11 różnych kratek z jednego IP w minucie → 11. dostaje 429 `too_many_new_places`; kratka już w cache dalej daje 200
+  - 11 różnych kratek z jednego IP w minucie → pierwsze 10 daje 200, 11. dostaje 429 `too_many_new_places`, a klient Open-Meteo nie jest dla niej wywołany; kratka już w cache dalej daje 200
+  - 429 throttlera ma pola `statusCode`, `error`, `message` (pasuje do `apiErrorSchema`)
   - magazyn, którego `get` rzuca `StorageUnavailableError` → 503 `source_unavailable` w mniej niż 3 s; `/api/health` dalej odpowiada
   - `places/search?q=Kraków&lang=pl` → 200 z wynikami; `q=a` → 400; `lang=de` → 400
 - [ ] **Krok 2:** testy → FAIL; implementacja; testy zielone.
@@ -297,17 +304,17 @@
 
 ### Zadanie 10: Obserwowalność
 
-**Gałąź:** `feat/api-observability`. Po zadaniu 8.
+**Gałąź:** `feat/api-observability`. Po zadaniu 9 (oba zmieniają `configure-app.ts` i kontrolery).
 
 **Pliki:**
 - Nowe: `apps/api/src/observability/request-log.middleware.ts`, `apps/api/src/observability/metrics.service.ts`, `apps/api/src/observability/status.controller.ts`, `apps/api/src/observability/request-log.middleware.spec.ts`, `apps/api/src/observability/metrics.service.spec.ts`, `apps/api/test/status.e2e-spec.ts`, `packages/shared/src/status.ts` (+ test)
-- Modyfikacja: `apps/api/src/main.ts` (`ConsoleLogger` z `json: true`, bez nowej zależności), `apps/api/src/cache/cached-fetcher.ts` (zgłasza `outcome` do `MetricsService`), `apps/api/src/open-meteo/open-meteo.client.ts` (liczy wywołania i błędy), `apps/api/src/budget/budget.service.ts` (`usage(now)`), kontrolery prognozy i wyszukiwania (wynik cache w `res.locals.cache`)
+- Modyfikacja: `apps/api/src/main.ts` (`ConsoleLogger` z `json: true`, bez nowej zależności), `apps/api/src/app.module.ts`, `apps/api/src/configure-app.ts`, `apps/api/src/docs/openapi.ts` (komponent `StatusResponse`), `packages/shared/src/index.ts`, `apps/api/src/open-meteo/open-meteo.client.ts` (liczy wywołania i błędy), `apps/api/src/budget/budget.service.ts` (`usage(now)`), usługi prognozy i wyszukiwania (zgłaszają wynik cache), `apps/api/src/http/api-exception.filter.ts` (wynik `error`)
 
 **Interfejsy:**
-- Log JSON, jedna linia na zapytanie, po zakończeniu odpowiedzi: `{ requestId, method, route, status, durationMs, cache }`. `requestId` z `RequestContext` (zadanie 7). `route` to ścieżka bez query string (wpisane miasto i współrzędne nie trafiają do logu), bez IP. `cache`: `'hit' | 'miss' | 'stale' | 'error'` albo brak pola.
-- `X-Request-Id` w każdej odpowiedzi: zawsze nowy `crypto.randomUUID()` (nagłówka z zewnątrz nie przyjmujemy).
-- `type CacheOutcome = 'hit' | 'miss' | 'stale' | 'error'`; `class MetricsService { recordCache(kind: 'current' | 'forecast' | 'search', outcome: CacheOutcome): void; recordUpstream(ok: boolean): void; recordBudgetRejection(): void; snapshot(): MetricsSnapshot }`. Liczniki w pamięci od startu procesu.
-- `BudgetService.usage(now: Date): Promise<Record<WindowKind, { used: number; limit: number }>>`
+- Log JSON, jedna linia na zapytanie, po zakończeniu odpowiedzi; `ConsoleLogger` z `json: true` wkłada nasz obiekt do pola `message`: `{ requestId, method, route, status, durationMs, cache }`. Linia „Listening on …”, której szuka watchdog i CI, dalej zawiera ten tekst (sprawdzić `grep` w `ensure-api.sh` i `ci.yml`). `requestId` z `RequestContext` (zadanie 7). `route` to wzorzec trasy (np. `/api/places/search`), bez query string i bez IP. `cache` (w `res.locals.cache`): przy dwóch wpisach gorszy wynik (`miss` > `stale` > `hit`), `error`, gdy zapytanie skończyło się błędem źródła lub bazy, albo brak pola.
+- `X-Request-Id` w każdej odpowiedzi: `requestId` z kontekstu.
+- `type CacheOutcome = 'hit' | 'miss' | 'stale' | 'error'`; `class MetricsService { recordCache(kind: 'current' | 'forecast' | 'search', outcome: CacheOutcome): void; recordUpstream(ok: boolean): void; recordBudgetRejection(): void; snapshot(): MetricsSnapshot }`. Liczniki w pamięci od startu procesu. Zgłaszają je usługi prognozy i wyszukiwania (znają rodzaj wpisu), nie `CachedFetcher`.
+- `BudgetService.usage(now: Date): Promise<{ windows: Record<WindowKind, { used: number; limit: number }>; blockedUntil: Date | null }>`
 - `GET /api/status` → 200 `StatusResponse` (schemat Zod w shared): `{ version, uptimeSeconds, memoryRssMb, cache: { current|forecast|search: { hit, miss, stale, error } }, upstream: { calls, errors, budgetRejections }, budget: { minute|hour|day|month: { used, limit } } | null, blockedUntil: string | null }`. `budget: null`, gdy baza nie odpowiada (status i tak 200). `Cache-Control: no-store`, objęty throttlerem. `/api/health` bez zmian: zostaje lekki dla watchdoga i `smoke.sh`.
 
 - [ ] **Krok 1:** testy:
@@ -325,8 +332,8 @@
 **Pliki:**
 - Modyfikacja: `apps/api/vitest.config.ts` (próg 80% linii), `.github/workflows/ci.yml` (usunięty komentarz „No coverage threshold until stage 1”), `README.md` (sekcje „API”, „Caching and call budget”, „Observability”, „Scaling”), `.claude/docs/master-plan.md` (etap 1 zrobiony, decyzja o cache zamiast „w projekcie etapu 1”), `.claude/docs/plans/2026-12-15-etap-0-fundamenty.md` (Q5: wynik pomiaru pamięci)
 
-- [ ] **Krok 1:** w CI raport pokrycia API z `unit` + `int` (ustawiony w zadaniu 2) z progiem 80% linii zielony; to samo w `packages/shared` (brakujące testy dopisane w tym zadaniu).
-- [ ] **Krok 2:** pomiar pamięci: zbudowane API lokalnie z flagami z `ensure-api.sh`, `pnpm dlx autocannon -c 20 -d 60` (za zgodą) na prognozę z cache; najwyższe RSS z `ps -o rss` poniżej 200 MB. Na produkcji tylko odczyt RSS (`/api/status`) po deployu i po dobie, bez testu obciążenia na współdzielonym serwerze. Wynik do planu etapu 0 (Q5).
+- [ ] **Krok 1:** próg 80% linii w `test:coverage:all` (API, `unit` + `int`, w CI) i w `packages/shared` zielony (brakujące testy dopisane w tym zadaniu).
+- [ ] **Krok 2:** pomiar pamięci: zbudowane API lokalnie z flagami z `ensure-api.sh`, `pnpm dlx autocannon` (za zgodą) z 20 połączeniami przez 60 s na prognozę z cache, z różnym `X-Forwarded-For` w każdym zapytaniu (połączenie z loopbacka, więc throttler liczy je osobno; kratka w cache, więc limit nowych miejsc nie działa); najwyższe RSS z `ps -o rss` poniżej 200 MB. Na produkcji tylko odczyt RSS (`/api/status`) po deployu i po dobie, bez testu obciążenia na współdzielonym serwerze. Wynik do planu etapu 0 (Q5).
 - [ ] **Krok 3:** README:
   - „API”: oba endpointy z przykładem i link do `/api/docs`
   - „Caching and call budget”: klucze, czasy ważności, stale-while-revalidate, progi, limit nowych miejsc
