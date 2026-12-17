@@ -190,6 +190,40 @@ describe('CachedFetcher', () => {
     expect(warn).toHaveBeenCalledWith('Could not store a current entry: StorageUnavailableError')
   })
 
+  it('lets a miss join a background refresh, and share its failure', async () => {
+    seed({ temp: 1 })
+    now = T0 + policy.freshMs + 1
+    let reject!: (error: Error) => void
+    const load = vi.fn(() => new Promise<Value>((_, r) => (reject = r)))
+    const beforeLoad = vi.fn()
+    await get(load, beforeLoad)
+    // The entry expires while its refresh is still running.
+    now = T0 + policy.freshMs + policy.staleMs
+    const joined = get(load, beforeLoad)
+    const failure = new Error('down')
+    reject(failure)
+    await expect(joined).rejects.toBe(failure)
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(beforeLoad).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not refresh in the background for 60 s after the store could not save', async () => {
+    seed({ temp: 1 })
+    now = T0 + policy.freshMs + 1
+    store.failSet = new StorageUnavailableError(new Error('down'))
+    const load = loader(2)
+    await get(load)
+    await fetcher.idle()
+    store.failSet = undefined
+    await get(load)
+    await fetcher.idle()
+    expect(load).toHaveBeenCalledTimes(1)
+    now += 60_000
+    await get(load)
+    await fetcher.idle()
+    expect(load).toHaveBeenCalledTimes(2)
+  })
+
   it('never logs the cache key', async () => {
     seed({ temp: 1 })
     now = T0 + policy.freshMs + 1

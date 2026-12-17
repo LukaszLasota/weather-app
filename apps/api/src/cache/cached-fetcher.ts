@@ -51,7 +51,9 @@ export class CachedFetcher {
 
   /**
    * The value for `key`: fresh from the store, stale from the store (and
-   * refreshed in the background), or loaded now. A StorageUnavailableError
+   * refreshed in the background), or loaded now. `load` must settle in
+   * bounded time (the Open-Meteo client gives up after 5 s): every caller of
+   * the key waits for the load in progress. A StorageUnavailableError
    * from reading the store is passed on: without the store there is no
    * budget check either, so nothing is loaded (fail closed).
    */
@@ -138,7 +140,9 @@ export class CachedFetcher {
     try {
       await this.store.set(key, { value, fetchedAt, freshUntil, staleUntil })
     } catch (err) {
-      // The value is good; the next request just loads it again.
+      // The value is good; a miss just loads it again. A stale hit does not
+      // refresh it for a while, or every hit would call the source.
+      this.blockRefresh(key)
       this.logger.warn(`Could not store a ${labelOf({ label })} entry: ${errorName(err)}`)
     }
     return { value, fetchedAt, freshUntil, stale: false, outcome: 'miss' }

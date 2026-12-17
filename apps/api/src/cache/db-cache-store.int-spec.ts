@@ -1,3 +1,4 @@
+import { inspect } from 'node:util'
 import { drizzle } from 'drizzle-orm/mysql2'
 import { createConnection } from 'mysql2/promise'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -96,5 +97,7 @@ describe('DbCacheStore against MariaDB', () => {
     const error = (await broken.get('k').catch((err: unknown) => err)) as Error
     expect(error).toBeInstanceOf(StorageUnavailableError)
     expect(error.message).toBe('Storage unavailable')
+    // Drizzle's own error would carry the SQL and the key in its parameters.
+    expect(inspect(error, { depth: 10 })).not.toMatch(/select|cache_entries|`k`/i)
   })
 })

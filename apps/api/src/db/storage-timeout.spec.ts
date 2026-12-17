@@ -7,8 +7,8 @@ describe('withStorageTimeout', () => {
     await expect(withStorageTimeout(() => Promise.resolve(42))).resolves.toBe(42)
   })
 
-  it('wraps a failure, a synchronous throw included, keeping the cause', async () => {
-    const cause = new Error("Access denied for user 'u'@'h'")
+  it('wraps a failure, a synchronous throw included, keeping its code', async () => {
+    const cause = Object.assign(new Error("Access denied for user 'u'@'h'"), { code: 'ER_X' })
     for (const query of [
       () => Promise.reject(cause),
       (): Promise<never> => {
@@ -17,7 +17,7 @@ describe('withStorageTimeout', () => {
     ]) {
       const error = (await withStorageTimeout(query).catch((err: unknown) => err)) as Error
       expect(error).toBeInstanceOf(StorageUnavailableError)
-      expect(error.cause).toBe(cause)
+      expect((error as StorageUnavailableError).code).toBe('ER_X')
     }
   })
 
@@ -26,5 +26,6 @@ describe('withStorageTimeout', () => {
       (err: unknown) => err
     )
     expect(error).toBeInstanceOf(StorageUnavailableError)
+    expect((error as StorageUnavailableError).code).toBe('timeout')
   })
 })

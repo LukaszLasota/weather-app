@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common'
+import { errorCode } from './error-code.js'
 
 /**
  * Database health probe: runs a trivial query and reports whether it
@@ -37,7 +38,9 @@ export class DbHealth {
           .then(
             () => true,
             (error: unknown) => {
-              failure = errorCode(error)
+              failure =
+                errorCode(error) ??
+                (error instanceof Error ? error.constructor.name : 'unknown error')
               return false
             }
           ),
@@ -59,19 +62,4 @@ export class DbHealth {
     }
     this.lastUp = up
   }
-}
-
-/**
- * mysql2 and Node errors carry a code such as ECONNREFUSED or
- * ER_ACCESS_DENIED_ERROR. Drizzle wraps them (DrizzleQueryError), so the code
- * is looked up along the `cause` chain.
- */
-function errorCode(error: unknown): string {
-  let current: unknown = error
-  for (let depth = 0; current instanceof Error && depth < 5; depth++) {
-    const code = (current as Error & { code?: unknown }).code
-    if (typeof code === 'string') return code
-    current = current.cause
-  }
-  return error instanceof Error ? error.constructor.name : 'unknown error'
 }

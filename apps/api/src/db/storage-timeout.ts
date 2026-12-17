@@ -16,10 +16,7 @@ export async function withStorageTimeout<T>(
 ): Promise<T> {
   let timer: NodeJS.Timeout | undefined
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject(new StorageUnavailableError(new Error(`no answer within ${timeoutMs} ms`))),
-      timeoutMs
-    )
+    timer = setTimeout(() => reject(new StorageUnavailableError({ code: 'timeout' })), timeoutMs)
   })
   try {
     // Promise.resolve().then also turns a synchronous throw into a rejection.
