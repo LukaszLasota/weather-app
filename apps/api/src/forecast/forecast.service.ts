@@ -1,0 +1,94 @@
+import { Injectable } from '@nestjs/common'
+import {
+  FORECAST_DAYS,
+  FORECAST_HOURS,
+  type ForecastResponse,
+  forecastCurrentSchema,
+  forecastDaySchema,
+  forecastHourSchema,
+  forecastLocationSchema,
+  gridKey,
+  roundToGrid
+} from '@weatherhub/shared'
+import { z } from 'zod'
+import { type CachePolicy, CachedFetcher } from '../cache/cached-fetcher.js'
+import { cacheControl } from '../http/cache-headers.js'
+import { NewPlacesQuota, onceForRequest } from '../http/new-places-quota.js'
+import { currentRequest } from '../http/request-context.js'
+import { OpenMeteoClient } from '../open-meteo/open-meteo.client.js'
+
+const STALE_MS = 48 * 3_600_000
+export const CURRENT_POLICY: CachePolicy = { freshMs: 15 * 60_000, staleMs: STALE_MS }
+export const FORECAST_POLICY: CachePolicy = { freshMs: 3_600_000, staleMs: STALE_MS }
+
+// The two cache entries a forecast is built from. A new shape needs a new
+// key version (v2): entries of the old shape then simply count as missing.
+const currentEntrySchema = z.object({
+  location: forecastLocationSchema,
+  current: forecastCurrentSchema
+})
+const forecastEntrySchema = z.object({
+  location: forecastLocationSchema,
+  hourly: z.array(forecastHourSchema).length(FORECAST_HOURS),
+  daily: z.array(forecastDaySchema).length(FORECAST_DAYS)
+})
+
+export interface ForecastResult {
+  body: ForecastResponse
+  cacheControl: string
+}
+
+@Injectable()
+export class ForecastService {
+  constructor(
+    private readonly fetcher: CachedFetcher,
+    private readonly client: OpenMeteoClient,
+    private readonly quota: NewPlacesQuota
+  ) {}
+
+  /**
+   * The forecast for the grid cell holding `lat`, `lon`: current conditions
+   * and the 48-hour/16-day forecast, two cache entries read in parallel. A
+   * cell new to the cache takes one fetch from the client's quota, however
+   * many of the two entries it loads.
+   */
+  async forecast(lat: number, lon: number): Promise<ForecastResult> {
+    const gridLat = roundToGrid(lat)
+    const gridLon = roundToGrid(lon)
+    const cell = gridKey(lat, lon)
+    const ip = currentRequest()?.clientIp ?? 'unknown'
+    const beforeLoad = onceForRequest(() => this.quota.take(ip))
+
+    const [current, forecast] = await Promise.all([
+      this.fetcher.get(
+        `current:v1:${cell}`,
+        currentEntrySchema,
+        CURRENT_POLICY,
+        () => this.client.current(gridLat, gridLon),
+        { beforeLoad, label: 'current' }
+      ),
+      this.fetcher.get(
+        `forecast:v1:${cell}`,
+        forecastEntrySchema,
+        FORECAST_POLICY,
+        () => this.client.forecast(gridLat, gridLon),
+        { beforeLoad, label: 'forecast' }
+      )
+    ])
+
+    return {
+      body: {
+        location: forecast.value.location,
+        current: current.value.current,
+        hourly: forecast.value.hourly,
+        daily: forecast.value.daily,
+        meta: {
+          currentFetchedAt: current.fetchedAt.toISOString(),
+          forecastFetchedAt: forecast.fetchedAt.toISOString(),
+          stale: current.stale || forecast.stale
+        }
+      },
+      cacheControl: cacheControl([current, forecast], new Date())
+    }
+  }
+}

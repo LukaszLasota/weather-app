@@ -288,7 +288,7 @@
 - filtr: `BudgetExhaustedError` → 503 `budget_exhausted` + `Retry-After` (sekundy do `retryAt`); `TooManyNewPlacesError` → 429 `too_many_new_places` + `Retry-After`; `UpstreamError('unavailable')` i `StorageUnavailableError` → 503 `source_unavailable`; `UpstreamError('bad_response')` → 502 `source_error`; każdy z nich z `Cache-Control: no-store`
 - `CacheCleanupService`: co godzinę `store.deleteExpired(now, 1000)` i `budget.cleanup(now)`, timer z `unref`, zatrzymany przy zamykaniu aplikacji
 
-- [ ] **Krok 1:** testy e2e (supertest, prawdziwy `AppModule`, podmienione `OpenMeteoClient`, `BudgetService` i `CACHE_STORE` w pamięci):
+- [x] **Krok 1:** testy e2e (supertest, prawdziwy `AppModule`, podmienione `OpenMeteoClient`, `BudgetService` i `CACHE_STORE` w pamięci):
   - `lat=50.06&lon=19.94` → 200, `hourly.length === 48`, `daily.length === 16`, klient wywołany z `50.1, 19.9`; drugie zapytanie z `lat=50.11&lon=19.91` nie woła klienta (ta sama kratka)
   - `Cache-Control` świeżej odpowiedzi to `public, max-age=` z mniejszą z dwóch wartości; odpowiedź ma `ETag`
   - `lat=`, `lat=abc`, `lat=1&lat=2`, `lat=91`, brak `lon` → 400
@@ -298,9 +298,10 @@
   - 429 throttlera ma pola `statusCode`, `error`, `message` (pasuje do `apiErrorSchema`)
   - magazyn, którego `get` rzuca `StorageUnavailableError` → 503 `source_unavailable` w mniej niż 3 s; `/api/health` dalej odpowiada
   - `places/search?q=Kraków&lang=pl` → 200 z wynikami; `q=a` → 400; `lang=de` → 400
-- [ ] **Krok 2:** testy → FAIL; implementacja; testy zielone.
-- [ ] **Krok 3:** w DDEV na prawdziwym Open-Meteo: `curl https://weatherhub.ddev.site/api/forecast?lat=51.11&lon=17.03` zwraca prognozę dla Wrocławia, drugie wywołanie nie zwiększa `upstream_budget`.
+- [x] **Krok 2:** testy → FAIL; implementacja; testy zielone.
+- [x] **Krok 3:** w DDEV na prawdziwym Open-Meteo: `curl https://weatherhub.ddev.site/api/forecast?lat=51.11&lon=17.03` zwraca prognozę dla Wrocławia, drugie wywołanie nie zwiększa `upstream_budget`.
 - [ ] **Krok 4:** gate, Fable, commit `feat(api): serve forecast and place search from cache`, PR. Po deployu: `curl` prognozy na produkcji i jeden wiersz budżetu w bazie.
+  - Wynik (przed deployem): w DDEV prognoza dla Wrocławia z prawdziwego Open-Meteo w 0,33 s, drugie wywołanie z cache w 6 ms; budżet 3,6 (bieżące 1 + prognoza 1,6 + wyszukiwanie 1, bo geokodowanie nie wysyła kosztu). `ForecastService` i `PlacesService` czytają IP raz na początku (`currentRequest()?.clientIp ?? 'unknown'`) i tworzą jedno `onceForRequest` na zapytanie. Wyszukiwanie: klucz i zapytanie do źródła po `normalizeQuery` (trim, zwinięte spacje, NFC, małe litery), `max-age` najwyżej doba. Filtr loguje tylko nazwę błędu, rodzaj, kod i status (bez treści i `cause`); nieznany błąd → 500 z ogólnym komunikatem. Odpowiedź 503 zdrowia zostaje w swoim kształcie (ciało bez `statusCode` filtr przepuszcza). `NewPlacesQuota` jedno na aplikację (`useFactory`). Po review Fable: w logach z nieznanego błędu tylko ramki stosu (komunikat bywa wielowierszowy, np. zapytanie z parametrami), testy sprawdzają treść logów; `q` bez znaków sterujących i z co najmniej 2 widocznymi znakami (schemat w shared), `normalizeQuery` usuwa znaki zerowej szerokości i robi małe litery przed NFC; pierwsze sprzątanie minutę po starcie. Świadomie zostaje: nieudane pobranie (źródło nie działa, budżet wyczerpany) też zużywa limit nowych miejsc klienta, więc przy awarii po 10 próbach w minucie dostaje 429 zamiast 503 (i tak błąd, a limit chroni budżet); pusty wynik wyszukiwania jest w cache 30 dni jak każdy inny (przejściowa pusta odpowiedź źródła jest mało prawdopodobna, a literówki dają pusty wynik poprawnie); ostrzeżenie w logu przy każdym 503 ze źródła lub bazy, próbkowanie ewentualnie w zadaniu 10. Ze strony `ddev.site` router przekierowuje na `localhost`, więc sprawdzenie szło z kontenera na `127.0.0.1:3001`.
 
 ### Zadanie 9: Dokumentacja OpenAPI
 
