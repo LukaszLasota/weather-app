@@ -72,7 +72,15 @@ test('tool calls are answered in order with the reasoning, then a final request 
     { role: 'tool', tool_call_id: 'c2', content: 'read_file {"path":"b.ts"}' }
   ])
   const final = requests[2].messages
-  assert.deepEqual(final.at(-2), { role: 'assistant', content: 'notes: a.ts looks fine' })
+  assert.deepEqual(final.at(-2), {
+    role: 'assistant',
+    content: 'notes: a.ts looks fine',
+    reasoning_content: ''
+  })
+  assert.deepEqual(
+    final.map((m) => m.role),
+    ['user', 'assistant', 'tool', 'tool', 'assistant', 'user']
+  )
   assert.equal(final.at(-1).role, 'user')
   assert.match(final.at(-1).content, /Write the final review now/)
   // The caller's messages stay untouched.
@@ -160,4 +168,40 @@ test('logged tool calls stay on one line', async () => {
   await runReviewLoop({ messages: start, ask, tools, log: (line) => lines.push(line) })
   assert.equal(lines.length, 1)
   assert.ok(!lines[0].includes('\n'))
+})
+
+test('the verdict line may use other common spellings', async () => {
+  for (const text of ['**Verdict**: approve', '## Verdict\napprove', '**verdict:** approve']) {
+    const { ask } = fakeAsk([reply(text)])
+    assert.equal((await runReviewLoop({ messages: start, ask })).review, text)
+  }
+})
+
+test('a failed investigation round after tool calls goes on to the final request', async () => {
+  const lines = []
+  const { ask, requests } = fakeAsk([
+    reply('', [callOf('c1')]),
+    new Error('The operation was aborted due to timeout'),
+    reply(REVIEW)
+  ])
+  const failing = async (messages, options) => {
+    const result = await ask(messages, options)
+    if (result instanceof Error) throw result
+    return result
+  }
+  const result = await runReviewLoop({
+    messages: start,
+    ask: failing,
+    tools,
+    log: (line) => lines.push(line)
+  })
+  assert.equal(result.review, REVIEW)
+  assert.deepEqual(choices(requests), ['investigate:auto', 'investigate:auto', 'final:none'])
+  assert.match(requests[2].messages.at(-1).content, /Write the review now/)
+  assert.match(lines.at(-1), /investigation round failed \(The operation was aborted/)
+})
+
+test('a failed first investigation round, before any tool call, fails the run', async () => {
+  const { ask } = fakeAsk([])
+  await assert.rejects(runReviewLoop({ messages: start, ask, tools }), /no more replies/)
 })

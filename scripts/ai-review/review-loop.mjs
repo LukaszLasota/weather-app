@@ -12,7 +12,8 @@ const LAST_CALL_NOTE =
 const FINAL_REQUEST =
   'The investigation is over. Write the final review now, in the required shape, starting with the **Verdict:** line. Use what the diff, the files and your tool results show; you may revise or drop points from your notes above. List what you could not check under **Not checked**.'
 
-const VERDICT = /\*\*Verdict:\*\*/
+// "**Verdict:**" as asked, but also "**Verdict**:" or "## Verdict".
+const VERDICT = /\*\*\s*Verdict\s*:?\s*\*\*|^#+\s*Verdict\b/im
 
 /**
  * @param {{
@@ -56,10 +57,21 @@ export async function runReviewLoop({
   for (let round = 1; ; round++) {
     const allowTools = toolsLeft(round)
     const phase = allowTools ? 'investigate' : 'final'
-    const reply = await ask(history, {
-      toolChoice: tools ? (allowTools ? 'auto' : 'none') : null,
-      phase
-    })
+    let reply
+    try {
+      reply = await ask(history, {
+        toolChoice: tools ? (allowTools ? 'auto' : 'none') : null,
+        phase
+      })
+    } catch (error) {
+      // A failed investigation round after some tool calls (a timeout, say)
+      // keeps what was gathered: go straight to the final request.
+      if (phase !== 'investigate' || calls === 0) throw error
+      log(`investigation round failed (${String(error.message).slice(0, 200)}); writing the review`)
+      investigating = false
+      history.at(-1).content += LAST_CALL_NOTE
+      continue
+    }
     usage = addUsage(usage, reply.usage)
 
     if (phase === 'final') {
@@ -81,7 +93,12 @@ export async function runReviewLoop({
     if (!reply.toolCalls.length) {
       // The model is done looking: its answer becomes notes for the final request.
       investigating = false
-      history.push({ role: 'assistant', content: reply.content })
+      // The reasoning closes the same tool-using turn, so it goes back too.
+      history.push({
+        role: 'assistant',
+        content: reply.content,
+        reasoning_content: reply.reasoning
+      })
       history.push({ role: 'user', content: FINAL_REQUEST })
       continue
     }
