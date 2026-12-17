@@ -129,13 +129,13 @@
 - testy `int` używają tylko `TEST_DATABASE_URL` (nazwa bazy kończy się na `_test`, patrz „Decyzje Claude'a”)
 - skrypt `test:coverage:all` w `apps/api`: `vitest run --coverage` z obydwoma projektami; w zadaniu 11 dostaje próg 80% (`--coverage.thresholds.lines=80`), a lokalny gate `test:coverage` (tylko `unit`) zostaje bez progu dla API
 
-- [ ] **Krok 1:** testy:
+- [x] **Krok 1:** testy:
   - `schema.int-spec.ts`: po `runMigrations` istnieją trzy tabele; drugie uruchomienie nic nie zmienia; `INSERT … ON DUPLICATE KEY UPDATE cost = cost + 1.5` na `upstream_budget` daje sumę 3 po dwóch wywołaniach
   - `migrate.spec.ts`: `DrizzleQueryError` z `cause` o `code: 'ER_ACCESS_DENIED_ERROR'` i komunikatem z `user@host` daje na wyjściu `migrate: failed (ER_ACCESS_DENIED_ERROR)`, bez `user@host`, kod wyjścia 1
-- [ ] **Krok 2:** `ddev exec pnpm --filter @weatherhub/api test:int` → FAIL.
-- [ ] **Krok 3:** instalacja `drizzle-kit` (dev, za zgodą), schemat, `pnpm --filter @weatherhub/api db:generate`, przegląd wygenerowanego SQL (tylko trzy `CREATE TABLE`), poprawka na `IF NOT EXISTS`.
-- [ ] **Krok 4:** `test:int` zielone w DDEV dwa razy z rzędu (baza aplikacji nietknięta); `pnpm --filter @weatherhub/api build && node apps/api/dist/migrate.js` w DDEV kończy się kodem 0 dwa razy z rzędu; `db:check` zielone, a po ręcznej zmianie w `schema.ts` czerwone.
-- [ ] **Krok 5:** gate, Fable, commit `feat(api): add cache and budget tables with drizzle migrations`, PR (CI uruchamia `test:int` z MariaDB 10.6).
+- [x] **Krok 2:** `ddev exec pnpm --filter @weatherhub/api test:int` → FAIL.
+- [x] **Krok 3:** instalacja `drizzle-kit` (dev, za zgodą), schemat, `pnpm --filter @weatherhub/api db:generate`, przegląd wygenerowanego SQL (tylko trzy `CREATE TABLE`), poprawka na `IF NOT EXISTS`.
+- [x] **Krok 4:** `test:int` zielone w DDEV dwa razy z rzędu (baza aplikacji nietknięta); `pnpm --filter @weatherhub/api build && node apps/api/dist/migrate.js` w DDEV kończy się kodem 0 dwa razy z rzędu; `db:check` zielone, a po ręcznej zmianie w `schema.ts` czerwone.
+- [x] **Krok 5:** gate, Fable, commit `feat(api): add cache and budget tables with drizzle migrations`, PR (CI uruchamia `test:int` z MariaDB 10.6). Wynik: logika `migrate.js` w `src/db/migrate-command.ts` (testowalna bez bazy); `db:check` uruchamia też `scripts/ci/check-migrations.mjs` (rosnące `when` w journalu, DDL tylko z `IF NOT EXISTS`), bo migrator drizzle po cichu pomija migrację ze starszym `when`; `schema.ts` pokryje zadanie 4.
 
 ### Zadanie 3: Migracje w deployu
 
