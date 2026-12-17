@@ -26,7 +26,18 @@ web_extra_exposed_ports:
 web_environment:
   # Local DDEV credentials (db/db/db), not a secret.
   - DATABASE_URL=mysql://db:db@db:3306/db
+  # Integration tests empty tables, so they get their own database.
+  - TEST_DATABASE_URL=mysql://db:db@db:3306/weatherhub_test
   # No nuxt.lock: it would hold a container PID, and a `nuxt dev` started on
   # the host would take it for a running dev server and stop whichever host
   # process has that PID.
   - NUXT_LOCK=0
+hooks:
+  post-start:
+    # The integration tests' database (TEST_DATABASE_URL), with the same
+    # collation as the app's database and production.
+    - exec: >-
+        mysql -uroot -proot -e "CREATE DATABASE IF NOT EXISTS weatherhub_test
+        CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+        GRANT ALL ON weatherhub_test.* TO 'db'@'%';"
+      service: db

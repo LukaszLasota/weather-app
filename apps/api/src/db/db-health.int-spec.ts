@@ -3,10 +3,12 @@ import { Test } from '@nestjs/testing'
 import { sql } from 'drizzle-orm'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { describe, expect, it } from 'vitest'
+import { testDatabaseUrl } from '../../test/int-db.js'
 import { DatabaseModule, DRIZZLE } from './database.module.js'
 import { DbHealth } from './db-health.js'
 
-// Runs against a real database: `ddev exec pnpm test:int`, or the CI service.
+// Runs against a real database (TEST_DATABASE_URL): `ddev exec pnpm test:int`,
+// or the CI service.
 async function startWith(databaseUrl: string): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({
     imports: [DatabaseModule.forRoot(databaseUrl)]
@@ -26,14 +28,12 @@ async function checkWith(databaseUrl: string): Promise<boolean> {
 }
 
 describe('DbHealth against MariaDB', () => {
-  it('is up with the configured DATABASE_URL', async () => {
-    const url = process.env.DATABASE_URL
-    expect(url, 'DATABASE_URL must be set for integration tests').toBeTruthy()
-    await expect(checkWith(url!)).resolves.toBe(true)
+  it('is up with the test database', async () => {
+    await expect(checkWith(testDatabaseUrl())).resolves.toBe(true)
   })
 
   it('closes the pool when the app shuts down', async () => {
-    const app = await startWith(process.env.DATABASE_URL!)
+    const app = await startWith(testDatabaseUrl())
     const health = app.get(DbHealth)
     await expect(health.check()).resolves.toBe(true)
     await app.close()
@@ -41,7 +41,7 @@ describe('DbHealth against MariaDB', () => {
   })
 
   it('talks utf8mb4 to a utf8mb4 database', async () => {
-    const app = await startWith(process.env.DATABASE_URL!)
+    const app = await startWith(testDatabaseUrl())
     try {
       const db = app.get<MySql2Database>(DRIZZLE)
       // Not @@collation_connection: DDEV overrides it with init_connect. Columns
@@ -60,7 +60,7 @@ describe('DbHealth against MariaDB', () => {
   })
 
   it('sets the connection collation from the pool options', async (ctx) => {
-    const app = await startWith(process.env.DATABASE_URL!)
+    const app = await startWith(testDatabaseUrl())
     try {
       const db = app.get<MySql2Database>(DRIZZLE)
       const [rows] = await db.execute(

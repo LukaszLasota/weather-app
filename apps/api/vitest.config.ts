@@ -6,17 +6,19 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [swc.vite()],
   test: {
-    // Count files no test loads (main.ts, modules), not only the tested ones.
-    coverage: { include: ['src/**/*.ts'] },
+    // Count files no test loads (modules), not only the tested ones. The two
+    // entry points only wire tested parts to the process.
+    coverage: { include: ['src/**/*.ts'], exclude: ['src/main.ts', 'src/migrate.ts'] },
     projects: [
       {
         extends: true,
         test: { name: 'unit', include: ['src/**/*.spec.ts', 'test/**/*.e2e-spec.ts'] }
       },
       {
-        // Needs a running database: DATABASE_URL (DDEV, or the CI service).
+        // Needs a running database: TEST_DATABASE_URL (DDEV, or the CI service).
+        // One file at a time: the files share the test database's tables.
         extends: true,
-        test: { name: 'int', include: ['src/**/*.int-spec.ts'] }
+        test: { name: 'int', include: ['src/**/*.int-spec.ts'], fileParallelism: false }
       }
     ]
   }
