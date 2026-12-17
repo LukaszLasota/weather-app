@@ -152,7 +152,7 @@
 - [x] **Krok 1:** na serwerze tylko odczyt: `SHOW GRANTS` użytkownika bazy WeatherHub ma `CREATE`, `ALTER`, `INDEX` (bez wypisywania hasła). Bez tego zadanie wraca do planowania. Wynik (2026-12-17): `ALL PRIVILEGES` na własnej bazie, baza pusta.
 - [x] **Krok 2:** testy w `server.test.mjs` (fałszywe `dist/migrate.js` w paczce testowej): udany deploy uruchamia migrację raz i przed restartem API (kolejność z pliku znacznika); migracja z kodem 1 zostawia poprzednie `current`, działający stary proces i brak katalogu `.incoming-*`; wydanie bez `dist/migrate.js` jest odrzucane.
 - [x] **Krok 3:** `pnpm test:scripts` → FAIL; implementacja; `pnpm test:scripts` zielone; gate; Fable.
-- [ ] **Krok 4:** commit `chore(deploy): run database migrations before switching releases`, push i PR (za zgodą). Po zielonym CI i review: kopia obecnych skryptów na serwerze, `install-server.sh` z tej gałęzi (Z2), od razu potem merge, żeby sumy kontrolne w `push.sh` się zgadzały. Po deployu z `main`: `remote.sh status` i tabele w bazie produkcyjnej (`SHOW TABLES`).
+- [x] **Krok 4:** commit `chore(deploy): run database migrations before switching releases`, push i PR (za zgodą). Po zielonym CI i review: kopia obecnych skryptów na serwerze, `install-server.sh` z tej gałęzi (Z2), od razu potem merge, żeby sumy kontrolne w `push.sh` się zgadzały. Po deployu z `main`: `remote.sh status` i tabele w bazie produkcyjnej (`SHOW TABLES`). Wynik (2026-12-17): PR #23, kopia skryptów i `install-server.sh` przed merge'em; deploy z `main` wypisał `migrate: done`, na produkcji trzy tabele i jedna migracja w `__drizzle_migrations`.
 
 ### Zadanie 4: Cache (`CacheStore`, `DbCacheStore`, `CachedFetcher`)
 
@@ -174,7 +174,7 @@
   - jedno `load` na klucz naraz (mapa obietnic, czyszczona w `finally`); kto dołącza do trwającego `load`, nie woła `beforeLoad`
   - `StorageUnavailableError` z `store.get` przechodzi dalej (fail closed); błąd `store.set` po udanym `load` tylko w logu, wynik i tak wraca
 
-- [ ] **Krok 1:** testy `cached-fetcher.spec.ts` (magazyn w pamięci, sztuczny zegar):
+- [x] **Krok 1:** testy `cached-fetcher.spec.ts` (magazyn w pamięci, sztuczny zegar):
   - świeży wpis nie woła `load`
   - nieświeży oddaje `stale: true` i woła `load` raz w tle, a następne zapytanie dostaje nową wartość
   - nieudane odświeżenie w tle: przez 60 s kolejne trafienia nie wołają `load`, po 60 s wołają
@@ -183,9 +183,9 @@
   - `beforeLoad` rzuca → `get` odrzuca tym błędem, `load` niewywołane
   - wpis `{ foo: 1 }` niezgodny ze schematem → `load` i nadpisanie
   - `load` odrzuca przy braku wpisu → `get` odrzuca tym samym błędem, a następne `get` znowu woła `load`
-- [ ] **Krok 2:** test `db-cache-store.int-spec.ts`: `set` + `get` zwraca obiekt (nie string JSON) i te same daty z dokładnością do ms; drugie `set` nadpisuje; klucze `search:v1:pl:krakow` i `search:v1:pl:kraków` to dwa osobne wpisy; `deleteExpired` usuwa tylko wiersze po `stale_until` i nie więcej niż `limit`; zapytanie, które wisi dłużej niż 2 s (np. `SELECT SLEEP(5)` podstawione w teście), kończy się `StorageUnavailableError`.
-- [ ] **Krok 3:** testy → FAIL; implementacja; testy zielone (`test` i `test:int` w DDEV).
-- [ ] **Krok 4:** gate, Fable, commit `feat(api): add database cache with stale-while-revalidate`, PR.
+- [x] **Krok 2:** test `db-cache-store.int-spec.ts`: `set` + `get` zwraca obiekt (nie string JSON) i te same daty z dokładnością do ms; drugie `set` nadpisuje; klucze `search:v1:pl:krakow` i `search:v1:pl:kraków` to dwa osobne wpisy; `deleteExpired` usuwa tylko wiersze po `stale_until` i nie więcej niż `limit`; zapytanie, które wisi dłużej niż 2 s (np. `SELECT SLEEP(5)` podstawione w teście), kończy się `StorageUnavailableError`.
+- [x] **Krok 3:** testy → FAIL; implementacja; testy zielone (`test` i `test:int` w DDEV).
+- [x] **Krok 4:** gate, Fable, commit `feat(api): add database cache with stale-while-revalidate`, PR. Wynik: `mysql2` sam parsuje kolumnę JSON MariaDB (bez `JSON.parse` w `DbCacheStore`); po review Fable `StorageUnavailableError` trzyma tylko kod błędu (błąd drizzle ma w treści SQL z kluczem), a nieudany zapis cache blokuje odświeżanie w tle na 60 s. Limit sesji `max_statement_time` i `queueLimit` puli odłożone do pomiaru w zadaniu 11.
 
 ### Zadanie 5: Budżet wywołań
 

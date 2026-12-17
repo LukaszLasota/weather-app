@@ -27,7 +27,8 @@
     "drizzle-orm": "^0.45.4",
     "mysql2": "^3.27.0",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.15",
