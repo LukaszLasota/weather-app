@@ -84,8 +84,9 @@ function makeRelease(tag, { api, files } = {}) {
     mkdirSync(join(dir, 'web', '_nuxt'), { recursive: true })
     const server = `
       import http from 'node:http'
-      import { existsSync } from 'node:fs'
+      import { appendFileSync, existsSync } from 'node:fs'
       const run = (name) => new URL('../../../../run/' + name, import.meta.url)
+      appendFileSync(run('events'), 'start ${tag}\\n')
       if (existsSync(run('refuse-${tag}'))) process.exit(1)
       http
         .createServer((req, res) => {
@@ -100,6 +101,20 @@ function makeRelease(tag, { api, files } = {}) {
     writeFileSync(
       join(dir, 'api', 'dist', 'main.js'),
       `const port = Number(process.env.PORT)\n${api ?? server}\n`
+    )
+    // Records that it ran, whether it got shared/.env and the API's heap flags,
+    // and fails like migrate.js while run/fail-migrate exists.
+    writeFileSync(
+      join(dir, 'api', 'dist', 'migrate.js'),
+      `import { appendFileSync, existsSync } from 'node:fs'
+      const run = (name) => new URL('../../../../run/' + name, import.meta.url)
+      const flags = process.execArgv.filter((arg) => arg.startsWith('--max')).join(',')
+      appendFileSync(run('events'), 'migrate ${tag} ' + (process.env.DATABASE_URL ? 'env ' : '') + flags + '\\n')
+      if (existsSync(run('fail-migrate'))) {
+        console.log('migrate: failed (ER_TEST)')
+        process.exit(1)
+      }
+      console.log('migrate: done')\n`
     )
     writeFileSync(join(dir, 'api', 'package.json'), '{"type":"module"}\n')
     // Same size for every tag, like two builds that differ in content only.
@@ -159,6 +174,13 @@ const releases = (home) =>
   readdirSync(join(home, 'releases')).filter((name) => !name.startsWith('.'))
 const pid = (home) => Number(readFileSync(join(home, 'run', 'api.pid'), 'utf8'))
 const page = (web) => readFileSync(join(web, 'index.html'), 'utf8')
+/** What the fake migrate.js and API recorded, oldest first; empties the record. */
+function takeEvents(home) {
+  const file = join(home, 'run', 'events')
+  const events = existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : []
+  rmSync(file, { force: true })
+  return events
+}
 const apiProcesses = (home) =>
   spawnSync('pgrep', ['-f', '--', `--env-file=${home}/shared/.env`], { encoding: 'utf8' })
     .stdout.split('\n')
@@ -363,9 +385,11 @@ test('rejects a bad release name, an oversized upload and an incomplete release'
   assert.match(big.err, /larger than 100 bytes/)
   const incomplete = deploy(home, 'A', 2, { files: { 'web/200.html': null } })
   assert.match(incomplete.err, /no web\/200.html/)
+  const noMigrate = deploy(home, 'A', 4, { files: { 'api/dist/migrate.js': null } })
+  assert.match(noMigrate.err, /no api\/dist\/migrate.js/)
   const garbage = run(home, 'remote.sh', ['deploy', commit(3)], { input: 'not a tarball' })
   assert.match(garbage.err, /not a valid tarball/)
-  for (const result of [name, big, incomplete, garbage]) assert.notEqual(result.code, 0)
+  for (const result of [name, big, incomplete, noMigrate, garbage]) assert.notEqual(result.code, 0)
   assert.deepEqual(readdirSync(join(home, 'releases')), [])
 })
 
@@ -1003,4 +1027,61 @@ test('push refuses to deploy when the server scripts differ from the repo', asyn
   assert.notEqual(result.code, 0)
   assert.match(result.err, /server scripts differ/)
   assert.equal(await fetch(`http://127.0.0.1:${port}/api/health`).catch(() => 'down'), 'down')
+})
+
+const HEAP_FLAGS = '--max-old-space-size=128,--max-semi-space-size=2'
+
+test('a deploy runs the migrations once, with shared/.env, before the new API starts', async () => {
+  const { home, port } = await makeHome()
+  deployChecked(home, 'A', 1)
+  takeEvents(home)
+  const result = deploy(home, 'B', 2)
+  assert.equal(result.code, 0, result.err)
+  assert.match(result.out, /^migrate: done$/m)
+  assert.deepEqual(takeEvents(home), [`migrate B env ${HEAP_FLAGS}`, 'start B'])
+  assert.equal(await healthTag(port), 'B')
+  // Neither a rollback nor a restart migrates.
+  assert.equal(run(home, 'remote.sh', ['rollback']).code, 0)
+  assert.equal(run(home, 'remote.sh', ['restart']).code, 0)
+  assert.deepEqual(takeEvents(home), ['start A', 'start A'])
+})
+
+test('failed migrations keep the current release and its API running', async () => {
+  const { home, port, web } = await makeHome()
+  const id = deployChecked(home, 'A', 1)
+  const before = {
+    releases: releases(home),
+    pid: pid(home),
+    current: readlinkSync(join(home, 'current'))
+  }
+  takeEvents(home)
+  writeFileSync(join(home, 'run', 'fail-migrate'), '')
+  const result = deploy(home, 'B', 2)
+  assert.notEqual(result.code, 0)
+  assert.match(result.out, /^migrate: failed \(ER_TEST\)$/m)
+  assert.match(result.err, new RegExp(`^remote: migrations failed; kept ${id}$`, 'm'))
+  assert.deepEqual(takeEvents(home), [`migrate B env ${HEAP_FLAGS}`])
+  assert.deepEqual(
+    { releases: releases(home), pid: pid(home), current: readlinkSync(join(home, 'current')) },
+    before
+  )
+  assert.deepEqual(
+    readdirSync(join(home, 'releases')).filter((name) => name.startsWith('.')),
+    []
+  )
+  assert.equal(await healthTag(port), 'A')
+  assert.match(page(web), /WeatherHub A/)
+  assert.match(statusOf(home), /^checked: yes$/m)
+})
+
+test('migrations that hang are stopped and keep the current release', async () => {
+  const { home, port } = await makeHome()
+  deployChecked(home, 'A', 1)
+  const result = deploy(home, 'B', 2, {
+    files: { 'api/dist/migrate.js': 'setInterval(() => {}, 1000)\n' },
+    env: { WEATHERHUB_MIGRATE_TIMEOUT: '1' }
+  })
+  assert.notEqual(result.code, 0)
+  assert.match(result.err, /migrations failed/)
+  assert.equal(await healthTag(port), 'A')
 })

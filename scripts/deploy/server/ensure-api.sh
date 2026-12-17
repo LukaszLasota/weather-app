@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # Keeps the WeatherHub API running on the server. Cron runs `check` every
-# minute; remote.sh runs `restart` on every deploy.
+# 15 minutes (the host advises against every minute, open-questions.md A2);
+# remote.sh runs `migrate` and `restart` on every deploy.
 #
 #   check     start the API when it is not running; restart it after three
 #             checks in a row without an answer, or when it uses too much memory
 #   restart   stop the API and start the current release
 #   stop      stop the API
 #   status    print whether the API runs and what /api/health answers
+#   migrate <dir>
+#             apply the database migrations of the unpacked release <dir>
 #
 # The API is a plain `node` process listening on 127.0.0.1:$PORT behind the
 # `.htaccess` proxy. The loopback interface and its ports are shared by every
@@ -31,6 +34,8 @@ MAX_LOG_BYTES=${WEATHERHUB_MAX_LOG_BYTES:-$((5 * 1024 * 1024))}
 # G15: about 256 MB for the API. The heap flags below cap only the JS heap.
 MAX_RSS_KB=${WEATHERHUB_MAX_RSS_KB:-$((256 * 1024))}
 START_TIMEOUT=${WEATHERHUB_START_TIMEOUT:-30}
+# dist/migrate.js gives up after 60 s itself; this is the backstop.
+MIGRATE_TIMEOUT=${WEATHERHUB_MIGRATE_TIMEOUT:-120}
 LOCK_WAIT=${WEATHERHUB_LOCK_WAIT:-60}
 # Heap limits measured for the shared 2 GB account (open-questions.md, A5).
 NODE_FLAGS=(--max-old-space-size=128 --max-semi-space-size=2)
@@ -240,6 +245,24 @@ check() {
   start
 }
 
+# Applies the migrations of release directory $1 with the API's node, heap
+# flags and shared/.env, in the same clean environment as start(). migrate.js
+# prints one line (no connection details), which reaches the deploy log.
+migrate() {
+  local dir node
+  dir=$(cd -P -- "$1/api" 2> /dev/null && pwd) || die "no api/ in $1"
+  [ -f "$dir/dist/migrate.js" ] || die "no api/dist/migrate.js in $1"
+  node=$(conf "$BASE/shared/deploy.conf" NODE_BIN)
+  if ! (cd -- "$dir" &&
+    exec env -i HOME="$HOME" PATH=/usr/bin:/bin NO_COLOR=1 \
+      timeout "$MIGRATE_TIMEOUT" "$node" "${NODE_FLAGS[@]}" "--env-file=$BASE/shared/.env" \
+      dist/migrate.js < /dev/null 8>&- 9>&-); then
+    log "migrations failed for ${dir#"$BASE"/releases/}"
+    return 1
+  fi
+  log "migrations applied for ${dir#"$BASE"/releases/}"
+}
+
 status() {
   local pid
   if pid=$(our_pid); then
@@ -262,5 +285,9 @@ case "${1:-check}" in
     stop
     ;;
   status) status ;;
-  *) die "usage: ensure-api.sh [check|restart|stop|status]" ;;
+  migrate)
+    [ $# -eq 2 ] || die "usage: ensure-api.sh migrate <release dir>"
+    migrate "$2"
+    ;;
+  *) die "usage: ensure-api.sh [check|restart|stop|status|migrate <release dir>]" ;;
 esac
