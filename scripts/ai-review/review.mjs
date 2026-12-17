@@ -36,12 +36,13 @@ import { runReviewLoop } from './review-loop.mjs'
 // One request on a large pull request with max reasoning effort can take
 // several minutes. A tool round gets a shorter timeout than the final review,
 // no tool round starts after TOOL_PHASE_MS, and every request must finish by
-// RUN_DEADLINE_MS, so the final review keeps its full time: 12 + 6 + 12 < 28
-// below the job's 35 minutes.
+// RUN_DEADLINE_MS: a tool round started just before minute 12 ends by minute
+// 18 (plus synchronous tool calls), which leaves the final review about its
+// full 12 minutes before minute 31, below the job's 35.
 const REQUEST_TIMEOUT_MS = 12 * 60 * 1000
 const TOOL_REQUEST_TIMEOUT_MS = 6 * 60 * 1000
 const TOOL_PHASE_MS = 12 * 60 * 1000
-const RUN_DEADLINE_MS = 28 * 60 * 1000
+const RUN_DEADLINE_MS = 31 * 60 * 1000
 const MAX_TOOL_ROUNDS = 10
 const MAX_TOOL_CALLS = 40
 // The API default is 64K with thinking and 128K with max effort; set it
@@ -331,6 +332,7 @@ const review = (input) =>
   })
 
 let result
+let toolsFailed = false
 try {
   try {
     result = await review({ messages, tools: repoTools })
@@ -339,6 +341,7 @@ try {
     // Whatever went wrong with tools (an API that rejects them, a context
     // that grew too large, a slow tool round), try once more without them.
     console.error(`Review with tools failed (${redact(error.message)}); retrying without tools.`)
+    toolsFailed = true
     result = await review({
       messages: buildMessages({ ...messageInput, tools: false }),
       tools: null
@@ -352,6 +355,8 @@ try {
 }
 
 const extraFacts = runFacts({ toolCalls: result.toolCalls, usage: result.usage })
+// The tokens of the failed attempt are not counted here; the job log has the error.
+if (toolsFailed) extraFacts.unshift('tools failed, reviewed without them')
 console.error(
   `Review done in ${result.rounds} requests: ${extraFacts.join(', ') || 'no usage data'}.`
 )
