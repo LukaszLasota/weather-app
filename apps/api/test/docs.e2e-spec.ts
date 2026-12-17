@@ -33,6 +33,7 @@ interface SchemaObject {
   enum?: unknown[]
   example?: unknown
   $ref?: string
+  nullable?: boolean
 }
 
 /** The schema reference of a JSON response. */
@@ -64,7 +65,7 @@ describe('OpenAPI docs', () => {
 
   it('lists the public routes with the global prefix', () => {
     expect(Object.keys(doc.paths)).toEqual(
-      expect.arrayContaining(['/api/forecast', '/api/places/search', '/api/health'])
+      expect.arrayContaining(['/api/forecast', '/api/places/search', '/api/health', '/api/status'])
     )
   })
 
@@ -100,6 +101,16 @@ describe('OpenAPI docs', () => {
     for (const status of ['400', '429', '502', '503']) {
       expect(responseRef(get, status), status).toBe('#/components/schemas/ApiError')
     }
+  })
+
+  it('documents the status route with its own component and only the throttler error', () => {
+    const { StatusResponse } = doc.components.schemas
+    expect(StatusResponse?.properties?.cache).toBeDefined()
+    expect(StatusResponse?.properties?.budget?.nullable).toBe(true)
+    const get = doc.paths['/api/status']?.get
+    expect(get?.tags).toEqual(['status'])
+    expect(responseRef(get, '200')).toBe('#/components/schemas/StatusResponse')
+    expect(Object.keys(get?.responses ?? {}).sort()).toEqual(['200', '429'])
   })
 
   it('says when Retry-After comes', () => {

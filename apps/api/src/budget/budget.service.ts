@@ -2,7 +2,13 @@ import { and, eq, inArray, lt, or, sql } from 'drizzle-orm'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { upstreamBlock, upstreamBudget } from '../db/schema.js'
 import { STORAGE_TIMEOUT_MS, withStorageTimeout } from '../db/storage-timeout.js'
-import { BUDGET_LIMITS, WINDOW_KINDS, windowEnd, windowStart } from './budget-windows.js'
+import {
+  BUDGET_LIMITS,
+  WINDOW_KINDS,
+  type WindowKind,
+  windowEnd,
+  windowStart
+} from './budget-windows.js'
 
 /** No call to Open-Meteo until `retryAt`: a window is full or a 429 set a block. */
 export class BudgetExhaustedError extends Error {
@@ -17,6 +23,13 @@ const SHORT_RETENTION_MS = 2 * 86_400_000
 /** Day and month counters stay two months, for a look back at usage. */
 const LONG_RETENTION_MONTHS = 2
 const BLOCK_ROW_ID = 1
+
+/** What the budget holds now, for GET /api/status. */
+export interface BudgetUsage {
+  windows: Record<WindowKind, { used: number; limit: number }>
+  /** The end of a block from a 429 that is still on, else null. */
+  blockedUntil: Date | null
+}
 
 /**
  * Counts the cost of Open-Meteo calls in the minute, hour, day and month
@@ -43,6 +56,33 @@ export class BudgetService {
    */
   async reserve(estimate: number, now: Date): Promise<void> {
     assertCost(estimate)
+    const { used, blockedUntil } = await this.read(now)
+
+    let retryAt = blockedUntil ?? undefined
+    // Every window, also one without a row yet: an estimate alone can be too big.
+    for (const kind of WINDOW_KINDS) {
+      // In ten-thousandths, the column's precision, so float sums cannot tip the edge.
+      if (units(used[kind]) + units(estimate) > units(BUDGET_LIMITS[kind])) {
+        const end = windowEnd(kind, now)
+        if (!retryAt || end > retryAt) retryAt = end
+      }
+    }
+    if (retryAt) throw new BudgetExhaustedError(retryAt)
+  }
+
+  /** The cost spent in the windows that hold `now`, their thresholds, and a block still on. */
+  async usage(now: Date): Promise<BudgetUsage> {
+    const { used, blockedUntil } = await this.read(now)
+    const windows = Object.fromEntries(
+      WINDOW_KINDS.map((kind) => [kind, { used: Number(used[kind]), limit: BUDGET_LIMITS[kind] }])
+    ) as BudgetUsage['windows']
+    return { windows, blockedUntil }
+  }
+
+  /** The counters of the windows that hold `now` (as the column's decimal text) and the block. */
+  private async read(
+    now: Date
+  ): Promise<{ used: Record<WindowKind, string>; blockedUntil: Date | null }> {
     const [rows, [block]] = await withStorageTimeout(
       () =>
         Promise.all([
@@ -67,18 +107,10 @@ export class BudgetService {
         ]),
       this.timeoutMs
     )
-
-    let retryAt = block && block.blockedUntil > now ? block.blockedUntil : undefined
-    // Every window, also one without a row yet: an estimate alone can be too big.
-    for (const kind of WINDOW_KINDS) {
-      const used = rows.find((row) => row.kind === kind)?.cost ?? '0'
-      // In ten-thousandths, the column's precision, so float sums cannot tip the edge.
-      if (units(used) + units(estimate) > units(BUDGET_LIMITS[kind])) {
-        const end = windowEnd(kind, now)
-        if (!retryAt || end > retryAt) retryAt = end
-      }
-    }
-    if (retryAt) throw new BudgetExhaustedError(retryAt)
+    const used = Object.fromEntries(
+      WINDOW_KINDS.map((kind) => [kind, rows.find((row) => row.kind === kind)?.cost ?? '0'])
+    ) as Record<WindowKind, string>
+    return { used, blockedUntil: block && block.blockedUntil > now ? block.blockedUntil : null }
   }
 
   /** Adds `cost` to the four windows that hold `now`. */

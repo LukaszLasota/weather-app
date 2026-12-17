@@ -15,6 +15,7 @@ import { type CachePolicy, CachedFetcher } from '../cache/cached-fetcher.js'
 import { cacheControl } from '../http/cache-headers.js'
 import { NewPlacesQuota, onceForRequest } from '../http/new-places-quota.js'
 import { currentRequest } from '../http/request-context.js'
+import { MetricsService } from '../observability/metrics.service.js'
 import { OpenMeteoClient } from '../open-meteo/open-meteo.client.js'
 
 const STALE_MS = 48 * 3_600_000
@@ -43,7 +44,8 @@ export class ForecastService {
   constructor(
     private readonly fetcher: CachedFetcher,
     private readonly client: OpenMeteoClient,
-    private readonly quota: NewPlacesQuota
+    private readonly quota: NewPlacesQuota,
+    private readonly metrics: MetricsService
   ) {}
 
   /**
@@ -60,19 +62,25 @@ export class ForecastService {
     const beforeLoad = onceForRequest(() => this.quota.take(ip))
 
     const [current, forecast] = await Promise.all([
-      this.fetcher.get(
-        `current:v1:${cell}`,
-        currentEntrySchema,
-        CURRENT_POLICY,
-        () => this.client.current(gridLat, gridLon),
-        { beforeLoad, label: 'current' }
+      this.metrics.track(
+        'current',
+        this.fetcher.get(
+          `current:v1:${cell}`,
+          currentEntrySchema,
+          CURRENT_POLICY,
+          () => this.client.current(gridLat, gridLon),
+          { beforeLoad, label: 'current' }
+        )
       ),
-      this.fetcher.get(
-        `forecast:v1:${cell}`,
-        forecastEntrySchema,
-        FORECAST_POLICY,
-        () => this.client.forecast(gridLat, gridLon),
-        { beforeLoad, label: 'forecast' }
+      this.metrics.track(
+        'forecast',
+        this.fetcher.get(
+          `forecast:v1:${cell}`,
+          forecastEntrySchema,
+          FORECAST_POLICY,
+          () => this.client.forecast(gridLat, gridLon),
+          { beforeLoad, label: 'forecast' }
+        )
       )
     ])
 

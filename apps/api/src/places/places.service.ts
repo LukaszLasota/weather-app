@@ -10,6 +10,7 @@ import { type CachePolicy, CachedFetcher } from '../cache/cached-fetcher.js'
 import { cacheControl } from '../http/cache-headers.js'
 import { NewPlacesQuota, onceForRequest } from '../http/new-places-quota.js'
 import { currentRequest } from '../http/request-context.js'
+import { MetricsService } from '../observability/metrics.service.js'
 import { OpenMeteoClient } from '../open-meteo/open-meteo.client.js'
 
 const DAY_MS = 86_400_000
@@ -35,19 +36,23 @@ export class PlacesService {
   constructor(
     private readonly fetcher: CachedFetcher,
     private readonly client: OpenMeteoClient,
-    private readonly quota: NewPlacesQuota
+    private readonly quota: NewPlacesQuota,
+    private readonly metrics: MetricsService
   ) {}
 
   /** Up to 10 places matching `q`, named in `lang`. A search new to the cache takes one fetch from the quota. */
   async search(q: string, lang: Language): Promise<SearchResult> {
     const query = normalizeQuery(q)
     const ip = currentRequest()?.clientIp ?? 'unknown'
-    const result = await this.fetcher.get(
-      `search:v1:${lang}:${query}`,
-      searchEntrySchema,
-      SEARCH_POLICY,
-      () => this.client.searchPlaces(query, lang),
-      { beforeLoad: onceForRequest(() => this.quota.take(ip)), label: 'search' }
+    const result = await this.metrics.track(
+      'search',
+      this.fetcher.get(
+        `search:v1:${lang}:${query}`,
+        searchEntrySchema,
+        SEARCH_POLICY,
+        () => this.client.searchPlaces(query, lang),
+        { beforeLoad: onceForRequest(() => this.quota.take(ip)), label: 'search' }
+      )
     )
     return {
       body: { results: result.value },
