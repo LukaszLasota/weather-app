@@ -170,7 +170,7 @@
 - `class CachedFetcher { constructor(store: CacheStore, clock: () => Date); get<T>(key: string, schema: z.ZodType<T>, policy: CachePolicy, load: () => Promise<T>, options?: { beforeLoad?: () => void; label?: string }): Promise<CachedResult<T>> }` (`label`, np. `forecast`, trafia do logów zamiast klucza):
   - świeży wpis → bez `load`
   - nieświeży (przed `staleUntil`) → od razu wpis ze `stale: true`; w tle `beforeLoad()` i `load` (gdy `beforeLoad` rzuci, odświeżenie jest pomijane; błąd `load` tylko w logu z `label`, potem 60 s bez odświeżania tego klucza w tle)
-  - brak wpisu, wpis po `staleUntil` albo wartość niezgodna ze schematem → `beforeLoad()` (może rzucić i przerwać, np. limit chybień), potem czeka na `load`, zapisuje, oddaje; błąd `load` przechodzi dalej
+  - brak wpisu, wpis po `staleUntil` albo wartość niezgodna ze schematem → `beforeLoad()` (może rzucić i przerwać, np. limit nowych miejsc), potem czeka na `load`, zapisuje, oddaje; błąd `load` przechodzi dalej
   - jedno `load` na klucz naraz (mapa obietnic, czyszczona w `finally`); kto dołącza do trwającego `load`, nie woła `beforeLoad`
   - `StorageUnavailableError` z `store.get` przechodzi dalej (fail closed); błąd `store.set` po udanym `load` tylko w logu, wynik i tak wraca
 
