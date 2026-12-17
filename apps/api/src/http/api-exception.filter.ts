@@ -1,0 +1,134 @@
+import {
+  type ArgumentsHost,
+  Catch,
+  type ExceptionFilter,
+  HttpException,
+  HttpStatus,
+  Logger
+} from '@nestjs/common'
+import type { ApiError, ApiErrorCode } from '@weatherhub/shared'
+import { STATUS_CODES } from 'node:http'
+import { BudgetExhaustedError } from '../budget/budget.service.js'
+import { LoadedValueInvalidError } from '../cache/cached-fetcher.js'
+import { StorageUnavailableError } from '../db/storage-error.js'
+import { UpstreamError } from '../open-meteo/open-meteo.client.js'
+import { NO_STORE } from './cache-headers.js'
+import { TooManyNewPlacesError } from './new-places-quota.js'
+
+/** The bit of Express's response the filter uses. */
+interface HttpResponse {
+  headersSent: boolean
+  end(): void
+  status(code: number): HttpResponse
+  setHeader(name: string, value: string | number): unknown
+  json(body: unknown): void
+}
+
+interface Mapped {
+  status: number
+  body: unknown
+  retryAt?: Date
+}
+
+/**
+ * Turns every error into `{ statusCode, error, message }` with
+ * `Cache-Control: no-store`. Our errors carry a code in `error`
+ * (source_unavailable, budget_exhausted, source_error, too_many_new_places),
+ * HTTP errors the status name. Logs carry error names, kinds, codes and
+ * statuses only, never messages or causes: those can hold the cache key,
+ * the source URL or a piece of its body.
+ */
+@Catch()
+export class ApiExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(ApiExceptionFilter.name)
+
+  constructor(private readonly clock: () => Date = () => new Date()) {}
+
+  catch(exception: unknown, host: ArgumentsHost): void {
+    const res = host.switchToHttp().getResponse<HttpResponse>()
+    const { status, body, retryAt } = this.map(exception)
+    // A response already on its way cannot change status: end it as it is.
+    if (res.headersSent) {
+      res.end()
+      return
+    }
+    res.setHeader('Cache-Control', NO_STORE)
+    if (retryAt) {
+      const seconds = Math.ceil((retryAt.getTime() - this.clock().getTime()) / 1000)
+      res.setHeader('Retry-After', Math.max(1, seconds))
+    }
+    res.status(status).json(body)
+  }
+
+  private map(exception: unknown): Mapped {
+    if (exception instanceof HttpException) return fromHttpException(exception)
+    if (exception instanceof BudgetExhaustedError)
+      return ours(
+        503,
+        'budget_exhausted',
+        'The weather source budget is used up',
+        exception.retryAt
+      )
+    if (exception instanceof TooManyNewPlacesError)
+      return ours(429, 'too_many_new_places', 'Too many new places, try later', exception.retryAt)
+    if (exception instanceof UpstreamError) {
+      this.logger.warn(
+        `Open-Meteo ${exception.kind}${exception.status ? ` (HTTP ${exception.status})` : ''}`
+      )
+      return exception.kind === 'unavailable'
+        ? ours(503, 'source_unavailable', 'The weather source is unavailable')
+        : ours(502, 'source_error', 'The weather source sent a bad response')
+    }
+    if (exception instanceof StorageUnavailableError) {
+      this.logger.warn(`Storage unavailable (${exception.code})`)
+      return ours(503, 'source_unavailable', 'The weather source is unavailable')
+    }
+    if (exception instanceof LoadedValueInvalidError) {
+      this.logger.warn('A loaded value did not match its schema')
+      return ours(502, 'source_error', 'The weather source sent a bad response')
+    }
+    const name = exception instanceof Error ? exception.name : typeof exception
+    // Stack frames only: the message, which can span lines (a failed query
+    // with its parameters), is left out.
+    const frames =
+      exception instanceof Error
+        ? exception.stack
+            ?.split('\n')
+            .filter((line) => /^\s+at /.test(line))
+            .join('\n')
+        : undefined
+    this.logger.error(`Unhandled ${name}`, frames)
+    return {
+      status: HttpStatus.INTERNAL_SERVER_ERROR,
+      body: errorBody(500, statusName(500), 'Internal server error')
+    }
+  }
+}
+
+function ours(status: number, code: ApiErrorCode, message: string, retryAt?: Date): Mapped {
+  return { status, body: errorBody(status, code, message), retryAt }
+}
+
+/**
+ * Nest's errors keep their body, with `error` added when missing (the
+ * throttler sends a plain string). A body without `statusCode` is the
+ * route's own (the health check sends its usual shape with 503): kept as is.
+ */
+function fromHttpException(exception: HttpException): Mapped {
+  const status = exception.getStatus()
+  const response = exception.getResponse()
+  if (typeof response === 'string')
+    return { status, body: errorBody(status, statusName(status), response) }
+  // Only the health check throws its own body today; a new route that does
+  // must accept that its errors skip the shared shape.
+  if (!('statusCode' in response)) return { status, body: response }
+  return { status, body: { error: statusName(status), ...response } }
+}
+
+function errorBody(statusCode: number, error: string, message: string): ApiError {
+  return { statusCode, error, message }
+}
+
+function statusName(status: number): string {
+  return STATUS_CODES[status] ?? 'Error'
+}

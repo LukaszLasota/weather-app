@@ -1,12 +1,20 @@
 import { type DynamicModule, Module } from '@nestjs/common'
 import { APP_GUARD } from '@nestjs/core'
 import { ThrottlerModule } from '@nestjs/throttler'
+import { BudgetModule } from './budget/budget.module.js'
+import { CacheCleanupService } from './cache/cache-cleanup.service.js'
 import { CacheModule } from './cache/cache.module.js'
 import { APP_CONFIG } from './config/config.js'
 import type { AppConfig } from './config/config.js'
 import { DatabaseModule } from './db/database.module.js'
+import { ForecastController } from './forecast/forecast.controller.js'
+import { ForecastService } from './forecast/forecast.service.js'
 import { HealthController } from './health/health.controller.js'
 import { IpThrottlerGuard } from './http/ip-throttler.guard.js'
+import { NewPlacesQuota } from './http/new-places-quota.js'
+import { OpenMeteoModule } from './open-meteo/open-meteo.module.js'
+import { PlacesController } from './places/places.controller.js'
+import { PlacesService } from './places/places.service.js'
 
 /** Requests per client address per minute, for routes that may call the source. */
 export const REQUESTS_PER_MINUTE = 60
@@ -19,13 +27,20 @@ export class AppModule {
       imports: [
         DatabaseModule.forRoot(config.databaseUrl),
         CacheModule,
+        BudgetModule,
+        OpenMeteoModule,
         // In memory: it keeps limiting when the database is down.
         ThrottlerModule.forRoot([{ ttl: 60_000, limit: REQUESTS_PER_MINUTE }])
       ],
-      controllers: [HealthController],
+      controllers: [HealthController, ForecastController, PlacesController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
-        { provide: APP_GUARD, useClass: IpThrottlerGuard }
+        { provide: APP_GUARD, useClass: IpThrottlerGuard },
+        // One quota for the whole app: forecast and search share it.
+        { provide: NewPlacesQuota, useFactory: () => new NewPlacesQuota() },
+        ForecastService,
+        PlacesService,
+        CacheCleanupService
       ]
     }
   }
