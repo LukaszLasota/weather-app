@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { StorageUnavailableError } from '../db/storage-error.js'
 import type { CacheStore, StoredEntry } from './cache-store.js'
-import { CachedFetcher, type CachePolicy } from './cached-fetcher.js'
+import { CachedFetcher, LoadedValueInvalidError, type CachePolicy } from './cached-fetcher.js'
 
 class MemoryStore implements CacheStore {
   readonly entries = new Map<string, StoredEntry>()
@@ -222,6 +222,12 @@ describe('CachedFetcher', () => {
     await get(load)
     await fetcher.idle()
     expect(load).toHaveBeenCalledTimes(2)
+  })
+
+  it('rejects a loaded value that does not match the schema, without storing it', async () => {
+    const load = vi.fn(() => Promise.resolve({ temp: 'warm' } as unknown as Value))
+    await expect(get(load)).rejects.toBeInstanceOf(LoadedValueInvalidError)
+    expect(store.entries.has(KEY)).toBe(false)
   })
 
   it('never logs the cache key', async () => {

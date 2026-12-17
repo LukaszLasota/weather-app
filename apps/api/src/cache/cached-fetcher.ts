@@ -28,6 +28,14 @@ export interface CachedGetOptions {
   label?: string
 }
 
+/** A load returned a value its schema rejects (a source or mapper bug). */
+export class LoadedValueInvalidError extends Error {
+  constructor() {
+    super('The loaded value does not match its schema')
+    this.name = 'LoadedValueInvalidError'
+  }
+}
+
 /** No background refresh of a key for this long after one failed. */
 export const REFRESH_BACKOFF_MS = 60_000
 /** Above this many backoff records, expired ones are dropped. */
@@ -75,14 +83,14 @@ export class CachedFetcher {
           freshUntil: entry.freshUntil
         }
         if (now < entry.freshUntil) return { ...cached, stale: false, outcome: 'hit' }
-        this.refreshInBackground(key, policy, load, options, now)
+        this.refreshInBackground(key, schema, policy, load, options, now)
         return { ...cached, stale: true, outcome: 'stale' }
       }
     }
     const pending = this.inFlight.get(key) as Promise<CachedResult<T>> | undefined
     if (pending) return pending
     options.beforeLoad?.()
-    return this.startLoad(key, policy, load, options.label)
+    return this.startLoad(key, schema, policy, load, options.label)
   }
 
   /** Resolves once every load in progress has finished (tests, shutdown). */
@@ -92,6 +100,7 @@ export class CachedFetcher {
 
   private refreshInBackground<T>(
     key: string,
+    schema: z.ZodType<T>,
     policy: CachePolicy,
     load: () => Promise<T>,
     options: CachedGetOptions,
@@ -108,7 +117,7 @@ export class CachedFetcher {
     } catch {
       return
     }
-    this.startLoad(key, policy, load, options.label).catch((err: unknown) => {
+    this.startLoad(key, schema, policy, load, options.label).catch((err: unknown) => {
       this.logger.warn(`Background refresh of ${labelOf(options)} failed: ${errorName(err)}`)
       this.blockRefresh(key)
     })
@@ -116,11 +125,12 @@ export class CachedFetcher {
 
   private startLoad<T>(
     key: string,
+    schema: z.ZodType<T>,
     policy: CachePolicy,
     load: () => Promise<T>,
     label: string | undefined
   ): Promise<CachedResult<T>> {
-    const promise = this.loadAndStore(key, policy, load, label).finally(() => {
+    const promise = this.loadAndStore(key, schema, policy, load, label).finally(() => {
       this.inFlight.delete(key)
     })
     this.inFlight.set(key, promise)
@@ -129,11 +139,16 @@ export class CachedFetcher {
 
   private async loadAndStore<T>(
     key: string,
+    schema: z.ZodType<T>,
     policy: CachePolicy,
     load: () => Promise<T>,
     label: string | undefined
   ): Promise<CachedResult<T>> {
-    const value = await load()
+    // Checked like a stored entry: a value the schema rejects would be cached,
+    // read back as a miss, and loaded from the source on every request.
+    const parsed = schema.safeParse(await load())
+    if (!parsed.success) throw new LoadedValueInvalidError()
+    const value = parsed.data
     const fetchedAt = this.clock()
     const freshUntil = new Date(fetchedAt.getTime() + policy.freshMs)
     const staleUntil = new Date(freshUntil.getTime() + policy.staleMs)
