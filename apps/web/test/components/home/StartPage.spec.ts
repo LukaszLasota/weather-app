@@ -169,6 +169,20 @@ describe('start page', () => {
     wrapper.unmount()
   })
 
+  it('asks again for a place removed after its lookup and added back', async () => {
+    placeName = (lang) => (lang === 'en' ? 'Cracow' : 'Kraków')
+    store(PLACES_KEY, [KRAKOW])
+    const wrapper = await open('/en')
+    await vi.waitFor(() => expect(cards()[0]?.textContent).toContain('Cracow'))
+    store(PLACES_KEY, [])
+    await nextTick()
+    // Added back elsewhere with its Polish name only.
+    store(PLACES_KEY, [KRAKOW])
+    await vi.waitFor(() => expect(placeCalls).toEqual(['?lang=en', '?lang=en']))
+    await vi.waitFor(() => expect(cards()[0]?.textContent).toContain('Cracow'))
+    wrapper.unmount()
+  })
+
   it('asks for names after the forecasts, and waits out "too many requests"', async () => {
     const order: string[] = []
     registerEndpoint('/api/forecast', () => {
