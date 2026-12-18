@@ -129,6 +129,24 @@ describe('start page', () => {
     wrapper.unmount()
   })
 
+  it('asks again for a name whose lookup failed', async () => {
+    let fail = true
+    placeName = (lang) => {
+      if (lang === 'en' && fail) throw new Error('down')
+      return lang === 'en' ? 'Cracow' : 'Kraków'
+    }
+    store(PLACES_KEY, [KRAKOW])
+    const wrapper = await open('/en')
+    await vi.waitFor(() => expect(placeCalls).toEqual(['?lang=en']))
+    expect(cards()[0]!.textContent).toContain('Kraków')
+    fail = false
+    await useNuxtApp().$i18n.setLocale('pl')
+    await useNuxtApp().$i18n.setLocale('en')
+    await vi.waitFor(() => expect(cards()[0]!.textContent).toContain('Cracow'))
+    expect(placeCalls).toEqual(['?lang=en', '?lang=en'])
+    wrapper.unmount()
+  })
+
   it('asks for names after the forecasts, and stops on "too many requests"', async () => {
     const order: string[] = []
     registerEndpoint('/api/forecast', () => {
@@ -193,6 +211,26 @@ describe('start page', () => {
     const add = wrapper.findAll('main button').find((b) => b.text().includes('Add a place'))!
     await add.trigger('click')
     expect(document.activeElement).toBe(document.querySelector('[role="search"] input'))
+    wrapper.unmount()
+  })
+
+  it('says it again for a second place of the same name', async () => {
+    store(PLACES_KEY, [KRAKOW, { ...LIZBONA, names: { en: 'Kraków' } }])
+    const wrapper = await open()
+    await vi.waitFor(() => expect(cards()).toHaveLength(2))
+    const live = wrapper.findAll('main p[role="status"]').at(-1)!.element
+    const said: string[] = []
+    new MutationObserver(() => said.push(live.textContent ?? '')).observe(live, {
+      childList: true,
+      characterData: true,
+      subtree: true
+    })
+    for (const _ of [1, 2]) {
+      await wrapper.get('button[aria-label="Remove Kraków from my places"]').trigger('click')
+      await vi.waitFor(() => expect(live.textContent).toBe('Removed Kraków from my places.'))
+    }
+    // Emptied in between, so the second removal is a change to announce.
+    expect(said).toEqual(['Removed Kraków from my places.', '', 'Removed Kraków from my places.'])
     wrapper.unmount()
   })
 

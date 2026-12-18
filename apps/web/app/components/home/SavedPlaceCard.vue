@@ -15,10 +15,10 @@ const { t, locale } = useI18n()
 const f = useFormat()
 
 const { forecast, status, failure, retry } = useForecast(() => place)
-// The forecast goes first: a missing name waits until it has settled.
+// The forecast goes first: a missing name waits for it (none after a failure).
 const name = usePlaceName(
   () => place,
-  () => status.value !== 'loading'
+  () => status.value === 'ready'
 )
 
 const current = computed(() => forecast.value?.current ?? null)

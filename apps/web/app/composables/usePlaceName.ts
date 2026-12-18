@@ -5,18 +5,19 @@ import { ApiFailure, apiGet } from '~/utils/api'
 
 // Names come from the same per-address quota of new places as forecasts, so
 // they wait: each card asks only once its forecast has settled, one lookup at
-// a time, and none after the API says "too many" (until the next page load).
+// a time, and none while the API says "too many" (its wait, else a minute).
 // A name asked for (or being asked for) is not asked for again in this page;
 // a failed one may be asked for again on the next change of place or language.
 const asked = new Set<string>()
 let queue: Promise<void> = Promise.resolve()
-let paused = false
+/** Until when (ms) no name is asked for, after a 429. */
+let pausedUntil = 0
 
 /** Forgets which names were asked for, and any pause (tests). */
 export function clearAskedNames() {
   asked.clear()
   queue = Promise.resolve()
-  paused = false
+  pausedUntil = 0
 }
 
 /**
@@ -41,7 +42,7 @@ export function usePlaceName(
   })
 
   async function ask(id: number, want: PlaceLanguage, key: string) {
-    if (paused) {
+    if (Date.now() < pausedUntil) {
       asked.delete(key)
       return
     }
@@ -52,7 +53,8 @@ export function usePlaceName(
       else asked.delete(key)
     } catch (error) {
       asked.delete(key)
-      if (error instanceof ApiFailure && error.kind === 'rate_limited') paused = true
+      if (error instanceof ApiFailure && error.kind === 'rate_limited')
+        pausedUntil = Date.now() + (error.retryAfterSeconds ?? 60) * 1000
     }
   }
 

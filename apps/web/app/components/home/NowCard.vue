@@ -23,10 +23,10 @@ const source = computed(() => {
 })
 
 const { forecast, status, failure, retry } = useForecast(() => source.value?.place ?? null)
-// The forecast goes first: a missing name waits until it has settled.
+// The forecast goes first: a missing name waits for it (none after a failure).
 const name = usePlaceName(
   () => source.value?.place ?? null,
-  () => status.value !== 'loading'
+  () => status.value === 'ready'
 )
 
 const current = computed(() => forecast.value?.current ?? null)

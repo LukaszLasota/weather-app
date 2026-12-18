@@ -137,6 +137,24 @@ describe('place page', () => {
     wrapper.unmount()
   })
 
+  it('saves the names already learnt for the place', async () => {
+    store(LAST_PLACE_KEY, {
+      slug: '3094802-krakow',
+      id: 3094802,
+      names: { pl: 'Kraków' },
+      latitude: 50.06143,
+      longitude: 19.93658
+    })
+    const wrapper = await open('/en/place/3094802-krakow')
+    await vi.waitFor(() => expect(wrapper.findAll('[data-bar]')).toHaveLength(16))
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Add to my places')!
+      .trigger('click')
+    expect(usePlacesStore().places[0]!.names).toEqual({ pl: 'Kraków', en: 'Kraków' })
+    wrapper.unmount()
+  })
+
   it('says so when my places are full', async () => {
     store(
       PLACES_KEY,
