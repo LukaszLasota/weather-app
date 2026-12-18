@@ -2,6 +2,8 @@
 
 A weather app in Polish and English, with forecasts for the whole world and extra data for places in Poland. A full-stack portfolio project with the emphasis on the front end.
 
+Every page lives under `/pl/` or `/en/`, with the same path names in both languages (e.g. `/pl/place/3094802-krakow`). The bare `/` sends visitors to a language: the one they chose before (cookie `i18n_redirected`), else Polish when their browser lists Polish first, else English. The server does it with a 302 in `.htaccess`; `public/index.html` does the same in the browser where those rules do not run.
+
 Work in progress. The first version (Vue 3 SPA with Firebase and OpenWeatherMap, 2023) is kept under the [`v1`](https://github.com/LukaszLasota/weather-app/tree/v1) tag.
 
 ## Stack
@@ -144,7 +146,7 @@ Every push to `main` (and "Run workflow" on `main`) runs CI, then:
 
 1. `package` builds `weatherhub-release.tgz` with `scripts/deploy/pack.sh`: `api/` (`pnpm deploy --prod`) and `web/` (`nuxt generate` plus the `.htaccess` templates). It builds in the working tree, like `pnpm build`.
 2. `deploy` sends it with `scripts/deploy/push.sh`, unless the server already runs a newer commit (a re-run of an old workflow) or nothing the release is built from changed since the deployed commit (a docs-only merge) and that release passed the smoke test. "Run workflow" deploys anyway. On the server `remote.sh deploy` unpacks it into `~/weatherhub/releases/<time>-<commit>/`, applies its database migrations (see below; on failure the running release stays), points `current` at it, restarts the API and waits until the new process logs that it listens and `/api/health` answers (200, or 503 while the database is down), then copies the front into the document root. If either step fails, the previous release comes back.
-3. `scripts/deploy/smoke.sh` checks the live site: pages, deep links, `/api/health` with `"status":"ok"`, the OpenAPI document, a rejected invalid query (400), the HTTPS redirect and the security headers. It never calls the weather source, so an Open-Meteo outage cannot roll back a deploy. If it passes, `remote.sh confirm` records the release as checked; if it fails, `remote.sh rollback` restores the previous release and the job fails.
+3. `scripts/deploy/smoke.sh` checks the live site: the root language redirect, pages, deep links, `/api/health` with `"status":"ok"`, the OpenAPI document, a rejected invalid query (400), the HTTPS redirect and the security headers. It never calls the weather source, so an Open-Meteo outage cannot roll back a deploy. If it passes, `remote.sh confirm` records the release as checked; if it fails, `remote.sh rollback` restores the previous release and the job fails.
 
 The deploy secrets live in the GitHub environment `production` (Settings → Environments, deployment branches: `main` only), not in repository secrets: the repository is public. They are `SSH_HOST`, `SSH_PORT`, `SSH_USER`, `SSH_KEY` (the CI deploy key), `SSH_KNOWN_HOSTS` (the output of `ssh-keyscan -p <port> <host>`, so lines start with `[host]:port`) and `DEPLOY_BASE_URL` (`https://<host>`). The deploy key may run `remote.sh` only. A release still runs as the account's user, so the key is as sensitive as the account.
 

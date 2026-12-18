@@ -35,9 +35,45 @@ has() {
   }
 }
 
-check_home() {
+# The bare root sends visitors to a language: a 302 from .htaccess (by the
+# i18n_redirected cookie, then Accept-Language, so it must vary on both), or
+# the static redirect page where the server ignores those rules. When the
+# server redirects, each rule must work: a half-working set would send every
+# visitor to English.
+check_root() {
   local r
   r=$(fetch "$base/") || { reason="request failed"; return 1; }
+  if ! status_is "$r" 302; then
+    status_is "$r" 200 && has "$r" 'location.replace' && has "$r" 'href="/pl/"'
+    return
+  fi
+  redirects_to "$r" en || return 1
+  r=$(fetch -H "$polish" "$base/") || { reason="request failed"; return 1; }
+  redirects_to "$r" pl || return 1
+  r=$(fetch -H "$polish" -H 'Cookie: i18n_redirected=en' "$base/") || {
+    reason="request failed"
+    return 1
+  }
+  redirects_to "$r" en
+}
+
+polish='Accept-Language: pl-PL,pl;q=0.9'
+
+# A root redirect to /$2/ that caches must not share across languages.
+redirects_to() {
+  status_is "$1" 302 &&
+    has "$1" "^location: \\(https://[^/]*\\)\\{0,1\\}/$2/[[:space:]]*\$" &&
+    has "$1" '^vary:.*accept-language' && has "$1" '^vary:.*cookie'
+}
+
+check_home() {
+  local r
+  r=$(fetch "$base/pl/") || { reason="request failed"; return 1; }
+  # Vary on Cookie belongs to the root redirect only; here it would split caches.
+  if grep -qi '^vary:.*cookie' <<< "$r"; then
+    reason="/pl/ varies on Cookie"
+    return 1
+  fi
   status_is "$r" 200 && has "$r" 'WeatherHub' &&
     has "$r" '^strict-transport-security: max-age=' &&
     has "$r" '^x-content-type-options: nosniff' &&
@@ -65,7 +101,7 @@ check_assets() {
 
 check_deep_link() {
   local r
-  r=$(fetch "$base/miejsce/nie-istnieje") || { reason="request failed"; return 1; }
+  r=$(fetch "$base/pl/place/nie-istnieje") || { reason="request failed"; return 1; }
   status_is "$r" 200 && has "$r" 'WeatherHub' && has "$r" '^cache-control: no-cache'
 }
 
@@ -114,7 +150,7 @@ check_https_redirect() {
   }
 }
 
-for check in check_home check_assets check_deep_link check_health check_bare_api check_api_docs \
+for check in check_root check_home check_assets check_deep_link check_health check_bare_api check_api_docs \
   check_validation check_https_redirect; do
   for ((attempt = 1; ; attempt++)); do
     reason=''

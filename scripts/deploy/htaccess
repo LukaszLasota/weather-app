@@ -12,11 +12,24 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 # target is /api$1, not /api/$1: $1 already starts with a slash.
 RewriteRule ^api(/.*)?$ http://127.0.0.1:__API_PORT__/api$1 [P,L]
 
-# Deep links of the static app (e.g. /miejsce/krakow) get the app shell, also
+# The bare root goes to a language, as public/index.html does for servers
+# that skip these rules (and app/utils/pick-locale.ts describes): the saved
+# choice (cookie i18n_redirected) first, then Polish when the browser lists
+# Polish first, else English. ROOT_REDIRECT marks the answer for Vary below.
+RewriteCond %{HTTP_COOKIE} (?:^|;\s*)i18n_redirected=(pl|en)(?:;|$)
+RewriteRule ^$ /%1/ [R=302,L,E=ROOT_REDIRECT:1]
+RewriteCond %{HTTP:Accept-Language} ^pl(?:-|,|;|$) [NC]
+RewriteRule ^$ /pl/ [R=302,L,E=ROOT_REDIRECT:1]
+RewriteRule ^$ /en/ [R=302,L,E=ROOT_REDIRECT:1]
+
+# Deep links of the static app (e.g. /pl/place/3094802-krakow) get the app shell, also
 # when they name a directory without its own page (a parent of prerendered
 # pages). Missing build assets stay 404, so Nuxt notices a stale page and
-# reloads.
+# reloads. Missing message files (/_i18n/) stay 404 too: a tab left open
+# across a deploy then shows message keys after a language switch until it
+# reloads, which beats parsing the app shell as JSON.
 RewriteCond %{REQUEST_URI} !^/_nuxt/
+RewriteCond %{REQUEST_URI} !^/_i18n/
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME}/index.html !-f
 RewriteRule ^ /200.html [L]
@@ -29,6 +42,9 @@ RewriteRule ^ /200.html [L]
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set X-Frame-Options "DENY"
+  # The root redirect depends on both; caches must not share one answer.
+  Header always set Vary "Accept-Language, Cookie" env=ROOT_REDIRECT
+  Header always set Cache-Control "no-store" env=ROOT_REDIRECT
   # Pages are revalidated on every visit, so a deploy shows up at once.
   # Build assets have hashed names: _nuxt/.htaccess caches them for a year.
   <FilesMatch "\.html$">

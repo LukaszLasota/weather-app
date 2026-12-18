@@ -1,7 +1,7 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import type { HealthResponse } from '@weatherhub/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clearNuxtData, createError } from '#imports'
+import { clearNuxtData, createError, useNuxtApp } from '#imports'
 import HealthBadge from '~/components/HealthBadge.vue'
 
 const health = (status: HealthResponse['status'], db: HealthResponse['db']): HealthResponse => ({
@@ -12,14 +12,27 @@ const health = (status: HealthResponse['status'], db: HealthResponse['db']): Hea
 })
 
 describe('HealthBadge', () => {
-  afterEach(() => clearNuxtData())
+  afterEach(async () => {
+    clearNuxtData()
+    await useNuxtApp().$i18n.setLocale('en')
+  })
+
+  it('speaks the page language', async () => {
+    await useNuxtApp().$i18n.setLocale('pl')
+    registerEndpoint('/api/health', () => health('ok', 'up'))
+
+    const wrapper = await mountSuspended(HealthBadge)
+
+    await vi.waitFor(() => expect(wrapper.text()).toContain('API działa'))
+    wrapper.unmount()
+  })
 
   it('reports a working API', async () => {
     registerEndpoint('/api/health', () => health('ok', 'up'))
 
     const wrapper = await mountSuspended(HealthBadge)
 
-    await vi.waitFor(() => expect(wrapper.text()).toContain('API działa'))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('API is up'))
     wrapper.unmount()
   })
 
@@ -32,10 +45,10 @@ describe('HealthBadge', () => {
 
     const wrapper = await mountSuspended(HealthBadge)
 
-    expect(wrapper.text()).toContain('Sprawdzam API…')
+    expect(wrapper.text()).toContain('Checking the API…')
     await vi.waitFor(() => expect(answer).toBeTypeOf('function'))
     answer()
-    await vi.waitFor(() => expect(wrapper.text()).toContain('API działa'))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('API is up'))
     wrapper.unmount()
   })
 
@@ -45,7 +58,7 @@ describe('HealthBadge', () => {
 
     const wrapper = await mountSuspended(HealthBadge)
 
-    await vi.waitFor(() => expect(wrapper.text()).toContain('API niedostępne'))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('API unavailable'))
     wrapper.unmount()
   })
 
@@ -56,7 +69,7 @@ describe('HealthBadge', () => {
 
     const wrapper = await mountSuspended(HealthBadge)
 
-    await vi.waitFor(() => expect(wrapper.text()).toContain('API niedostępne'))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('API unavailable'))
     wrapper.unmount()
   })
 })

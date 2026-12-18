@@ -13,17 +13,27 @@ after(() => {
 })
 
 const page = '<title>WeatherHub</title><script type="module" src="/_nuxt/App.js"></script>'
+const rootPage =
+  '<html lang="en"><title>WeatherHub</title><script>location.replace("/en/")</script>' +
+  '<noscript><a href="/pl/">Polski</a></noscript></html>'
 const docs =
   '{"openapi":"3.0.0","paths":{"/api/forecast":{},"/api/places/search":{},"/api/places/{id}":{}}}'
 const secure = 'strict-transport-security: max-age=86400\r\nx-content-type-options: nosniff\r\n'
 
+const polish = 'Accept-Language: pl-PL,pl;q=0.9'
+const rootTo = (lang) =>
+  `HTTP/2 302\r\n${secure}location: https://x.test/${lang}/\r\nvary: Accept-Language, Cookie\r\n\r\n`
+
 /** Responses of a healthy site, by path; `changes` replaces some of them. */
 function site(changes = {}) {
   return {
-    '/': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\n${page}`,
+    '/': rootTo('en'),
+    [`/#${polish}`]: rootTo('pl'),
+    [`/#${polish}#Cookie: i18n_redirected=en`]: rootTo('en'),
+    '/pl/': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\n${page}`,
     '/_nuxt/App.js': `HTTP/2 200\r\ncache-control: public, max-age=31536000, immutable\r\n\r\n`,
     '/_nuxt/smoke-missing.js': `HTTP/2 404\r\n${secure}\r\nNot Found`,
-    '/miejsce/nie-istnieje': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\n${page}`,
+    '/pl/place/nie-istnieje': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\n${page}`,
     '/api/health': `HTTP/2 200\r\n${secure}content-type: application/json\r\n\r\n{"status":"ok"}`,
     '/api': `HTTP/2 404\r\n${secure}content-type: application/json; charset=utf-8\r\n\r\n{}`,
     '/api/docs-json': `HTTP/2 200\r\n${secure}content-type: application/json; charset=utf-8\r\n\r\n${docs}`,
@@ -35,7 +45,8 @@ function site(changes = {}) {
 
 /**
  * Runs smoke.sh with a fake curl. A response given as an array is served one
- * element per request, the last one from then on.
+ * element per request, the last one from then on. Requests with -H headers
+ * have their own keys: the path, then `#<header>` for each.
  */
 function smoke(responses) {
   const dir = mkdtempSync(join(tmpdir(), 'weatherhub-smoke-'))
@@ -43,7 +54,7 @@ function smoke(responses) {
   mkdirSync(join(dir, 'bin'))
   for (const [path, response] of Object.entries(responses)) {
     const list = Array.isArray(response) ? response : [response]
-    const key = path.replaceAll('/', '_')
+    const key = path.replace(/[^A-Za-z0-9._-]/g, '_')
     writeFileSync(join(dir, `${key}.last`), String(list.length - 1))
     list.forEach((body, i) => writeFileSync(join(dir, `${key}.${i}`), body))
   }
@@ -52,8 +63,14 @@ function smoke(responses) {
     `#!/usr/bin/env bash
 dir=${dir}
 url=\${@: -1}
-if [[ " $* " == *" -w "* ]]; then key=redirect; else key=/\${url#https://x.test/}; fi
-key=\${key//\\//_}
+headers=''
+prev=''
+for arg in "$@"; do
+  [ "$prev" = -H ] && headers+="#$arg"
+  prev=$arg
+done
+if [[ " $* " == *" -w "* ]]; then key=redirect; else key=/\${url#https://x.test/}$headers; fi
+key=\${key//[^A-Za-z0-9._-]/_}
 n=$(cat "$dir/$key.count" 2> /dev/null || echo 0)
 echo $((n + 1)) > "$dir/$key.count"
 last=$(cat "$dir/$key.last")
@@ -79,20 +96,56 @@ test('passes a healthy site', () => {
   assert.match(result.out, /OK/)
 })
 
+test('passes a root that serves the redirect page instead of a 302', () => {
+  const result = smoke(
+    site({ '/': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\n${rootPage}` })
+  )
+  assert.equal(result.code, 0, result.err)
+})
+
 test('retries a check that fails once', () => {
   const result = smoke(site({ '/api/health': ['HTTP/2 502\r\n\r\nbad', site()['/api/health']] }))
   assert.equal(result.code, 0, result.err)
 })
 
 for (const [name, changes, reason] of [
+  ['a root that fails', { '/': `HTTP/2 500\r\n${secure}\r\nerror` }, /check_root/],
+  [
+    'a root that redirects somewhere else',
+    { '/': `HTTP/2 302\r\n${secure}location: https://x.test/login\r\n\r\n` },
+    /check_root/
+  ],
+  ['a root that ignores a Polish browser', { [`/#${polish}`]: rootTo('en') }, /check_root.*\/pl\//],
+  [
+    'a root that ignores the saved choice',
+    { [`/#${polish}#Cookie: i18n_redirected=en`]: rootTo('pl') },
+    /check_root.*\/en\//
+  ],
+  [
+    'a home page that varies on Cookie',
+    {
+      '/pl/': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\nvary: Cookie\r\n\r\n${page}`
+    },
+    /check_home failed: \/pl\/ varies on Cookie/
+  ],
+  [
+    'a root redirect without Vary',
+    { '/': `HTTP/2 302\r\n${secure}location: https://x.test/en/\r\n\r\n` },
+    /check_root.*vary/i
+  ],
+  [
+    'a root page without the redirect script',
+    { '/': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\n${page}` },
+    /check_root/
+  ],
   [
     'a page without HSTS',
-    { '/': `HTTP/2 200\r\ncache-control: no-cache\r\n\r\n${page}` },
+    { '/pl/': `HTTP/2 200\r\ncache-control: no-cache\r\n\r\n${page}` },
     /check_home/
   ],
   [
     'a page without a build script',
-    { '/': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\nx WeatherHub` },
+    { '/pl/': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\nx WeatherHub` },
     /no \/_nuxt\/ script/
   ],
   ['an asset without a long cache', { '/_nuxt/App.js': 'HTTP/2 200\r\n\r\n' }, /check_assets/],
@@ -110,12 +163,12 @@ for (const [name, changes, reason] of [
   ],
   [
     'a deep link without the app shell',
-    { '/miejsce/nie-istnieje': 'HTTP/2 404\r\n\r\n' },
+    { '/pl/place/nie-istnieje': 'HTTP/2 404\r\n\r\n' },
     /check_deep_link/
   ],
   [
     'a cached deep link',
-    { '/miejsce/nie-istnieje': `HTTP/2 200\r\n${secure}\r\n${page}` },
+    { '/pl/place/nie-istnieje': `HTTP/2 200\r\n${secure}\r\n${page}` },
     /check_deep_link.*no-cache/
   ],
   [
