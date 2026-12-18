@@ -145,38 +145,53 @@ describe('usePlaceForecast', () => {
     expect(status.value).toBe('loading')
   })
 
-  it('drops the old place when the address changes mid-flight', async () => {
+  it('drops the old name for a new address, and its late answer', async () => {
+    const { place, status, address, stop } = start('3094802')
+    await settled(status)
+    expect(place.value?.name).toBe('Kraków')
+
     let release!: () => void
     answers.set(
-      '/api/forecast',
-      () => new Promise((resolve) => (release = () => resolve(forecastFixture())))
+      '/api/places/2267057',
+      () =>
+        new Promise(
+          (resolve) => (release = () => resolve({ ...krakow, id: 2267057, name: 'Lisbon' }))
+        )
     )
-    const { place, status, address, stop } = start('3094802')
-    await vi.waitFor(() => expect(release).toBeTypeOf('function'))
-    expect(place.value?.name).toBe('Kraków')
-    const first = vi.mocked(apiGet).mock.calls[1]![2]!
-    const releaseFirst = release
+    address.value = '2267057-lisbon'
+    await nextTick()
+    // The new place is unknown yet: no old name over its placeholders.
+    expect(place.value).toBeNull()
+    expect(status.value).toBe('loading')
+    const first = vi.mocked(apiGet).mock.calls[2]![2]!
 
     address.value = '@50.06,19.94'
     await nextTick()
     expect(first.aborted).toBe(true)
-    await vi.waitFor(() => expect(place.value?.name).toBe('My location'))
-    await vi.waitFor(() => expect(release).not.toBe(releaseFirst))
-    // The first answer arrives late: it must not count.
-    releaseFirst()
-    await new Promise((r) => setTimeout(r, 10))
-    expect(status.value).toBe('loading')
-    release()
     await settled(status)
-    expect(status.value).toBe('ready')
-    expect(place.value?.id).toBeNull()
+    // Lisbon answers after the user moved on: it must not count.
+    release()
+    await new Promise((r) => setTimeout(r, 10))
+    expect(place.value?.name).toBe('My location')
+    stop()
+  })
+
+  it('keeps the name on screen while a retry loads', async () => {
+    answers.set('/api/forecast', () => {
+      throw new ApiFailure('network')
+    })
+    const { place, status, retry, stop } = start('3094802')
+    await settled(status)
+    expect(status.value).toBe('error')
+    retry()
+    expect(status.value).toBe('loading')
+    expect(place.value?.name).toBe('Kraków')
+    await settled(status)
     stop()
   })
 
   it('treats a forecast without a usable offset as a failure', async () => {
-    answers.set('/api/forecast', () =>
-      forecastFixture((f) => (f.location.utcOffsetSeconds = Number.NaN))
-    )
+    answers.set('/api/forecast', () => forecastFixture((f) => (f.location.utcOffsetSeconds = 9e12)))
     const { status, failure, stop } = start('3094802')
     await settled(status)
     expect(status.value).toBe('error')

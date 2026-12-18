@@ -37,8 +37,10 @@ const isPlace = (body: unknown): body is Place =>
 const isForecast = (body: unknown): body is ForecastResponse =>
   isObject(body) &&
   isObject(body.location) &&
-  // Times of the place are computed from it: a bad value would throw in render.
-  Number.isFinite(body.location.utcOffsetSeconds) &&
+  // Times of the place are computed from it: a value out of a day's range
+  // would throw in render.
+  typeof body.location.utcOffsetSeconds === 'number' &&
+  Math.abs(body.location.utcOffsetSeconds) <= 86_400 &&
   isObject(body.current) &&
   isObject(body.meta) &&
   Array.isArray(body.hourly) &&
