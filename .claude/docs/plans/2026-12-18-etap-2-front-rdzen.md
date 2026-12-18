@@ -413,9 +413,17 @@
 
 **Interfejsy (produkuje):** historie dla każdego `Ui*` we wszystkich wariantach i w obu motywach. Build Storybooka nie trafia do paczki wydania (`pack.sh` bez zmian).
 
-- [ ] **Krok 1:** krótka próba `@nuxtjs/storybook` 11 z Tailwind 4 i TS 6. Gdy nie działa, `@storybook/vue3-vite` 11 z atrapami `NuxtLink` i `useI18n` (ta sama zgoda Q13). Wynik zapisany tutaj.
-- [ ] **Krok 2:** historie, a potem `storybook:build` kończy się kodem 0 lokalnie.
+- [x] **Krok 1:** krótka próba `@nuxtjs/storybook` 11 z Tailwind 4 i TS 6. Gdy nie działa, `@storybook/vue3-vite` 11 z atrapami `NuxtLink` i `useI18n` (ta sama zgoda Q13). Wynik zapisany tutaj.
+- [x] **Krok 2:** historie, a potem `storybook:build` kończy się kodem 0 lokalnie.
 - [ ] **Krok 3:** gate (z `type-check` obejmującym `*.stories.ts`), Fable (medium), commit `chore(web): add storybook for the design system`, PR, CI z nowym krokiem, DeepSeek, merge.
+- Wynik kroków 1–2 (2026-12-18):
+  - `@nuxtjs/storybook` 11.0.1 ze `storybook` 11.0.7 działa z Nuxt 4.7, Vite 8, Tailwind 4 i TS 6. Framework w `.storybook/main.ts` to `@nuxtjs/storybook` (jego preset), więc historie mają CSS, wtyczki (i18n, Pinia) i auto-importy aplikacji. Modułu nie ma w `modules` w `nuxt.config.ts`: Storybook działa osobno (`pnpm --filter @weatherhub/web storybook`, port 6006), a nie pod `/_storybook` w `nuxt dev`.
+  - Typy `Meta`, `StoryObj`, `Preview` i `Decorator` są w `@storybook/vue3-vite` 11.0.7, dodanym jako bezpośrednia zależność deweloperska (ta sama zgoda Q13). Ta sama wersja była już w drzewie jako zależność pośrednia; pnpm nie pozwala importować jej z `apps/web`.
+  - Przełącznik motywu w pasku Storybooka ustawia `theme` w store ustawień, a nie klasę `dark`: wtyczka motywu cofałaby klasę ustawioną bezpośrednio.
+  - `nuxt typecheck` obejmuje `*.stories.ts` (są w `app/`) i `.storybook/` (`typescript.tsConfig` / `nodeTsConfig` w `nuxt.config.ts`).
+  - Nuxt nie rejestruje `*.stories.ts` jako komponentów, a `nuxt generate` ich nie zawiera. `storybook-static/` jest w `.gitignore` i `.prettierignore`, a `pack.sh` zostaje bez zmian.
+  - Ostrzeżenia buildu (`IMPORT_IS_UNDEFINED` w atrapie `router.js`, rozmiar paczki ponad 500 kB) pochodzą z modułu i rozmiaru całego Storybooka, nie z historii.
+  - Zrzuty w headless Chromium potwierdzają tokeny, fonty i oba motywy.
 
 ### Zadanie 6: Wyszukiwarka i „Moja lokalizacja”
 

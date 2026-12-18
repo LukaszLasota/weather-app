@@ -21,6 +21,9 @@ coverage
 .nitro
 .cache
 
+# Storybook build (CI checks that it builds; not part of the release)
+storybook-static
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

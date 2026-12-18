@@ -92,6 +92,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm build
+      # The design system's Storybook must build; its output is not released.
+      - run: pnpm --filter @weatherhub/web storybook:build
       # Tests run SWC-compiled sources; this starts the tsc build that ships.
       # There is no database here, so the expected answer is "degraded".
       - name: API starts from dist

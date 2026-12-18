@@ -3,6 +3,7 @@ pnpm-lock.yaml
 **/coverage/
 **/.nuxt/
 **/.output/
+**/storybook-static/
 # Written by drizzle-kit; the SQL is reviewed (and made idempotent) by hand.
 apps/api/drizzle/
 # Markdown is prose (plans, skills, prompts): keep it as written.
