@@ -60,6 +60,14 @@ describe('GET /api/status', () => {
     expect(body.cache.search.miss).toBe(1)
   })
 
+  it('counts place lookups, a place the source does not know as a miss', async () => {
+    await request(server()).get('/api/places/3094802?lang=pl').expect(200)
+    await request(server()).get('/api/places/3094802?lang=pl').expect(200)
+    await request(server()).get('/api/places/999999999?lang=pl').expect(404)
+    const body = await status()
+    expect(body.cache.place).toEqual({ hit: 1, miss: 2, stale: 0, refused: 0, error: 0 })
+  })
+
   it('shows the budget usage and a block still on', async () => {
     const usage = await budget.usage(new Date())
     budget.usage.mockResolvedValue({

@@ -29,10 +29,10 @@ const rawCurrentSchema = rawLocationSchema.extend({
     is_day: value,
     precipitation: value,
     weather_code: value,
-    cloud_cover: value,
     pressure_msl: value,
     wind_speed_10m: value,
-    wind_direction_10m: value
+    wind_direction_10m: value,
+    wind_gusts_10m: value
   })
 })
 
@@ -132,10 +132,10 @@ export function mapCurrent(
       humidity: c.relative_humidity_2m,
       precipitation: c.precipitation,
       weatherCode: code(c.weather_code),
-      cloudCover: c.cloud_cover,
       pressure: c.pressure_msl,
       windSpeed: c.wind_speed_10m,
       windDirection: c.wind_direction_10m,
+      windGusts: c.wind_gusts_10m,
       isDay: c.is_day === null ? null : c.is_day === 1
     }
   }
@@ -189,6 +189,11 @@ export function mapPlaces(raw: unknown): Place[] {
   // an empty list would be cached as a valid answer.
   if (results.length > 0 && places.length === 0) rawPlaceSchema.parse(results[0])
   return places
+}
+
+/** Throws a ZodError when `raw` is not one place (the flat body of the lookup by id). */
+export function mapPlace(raw: unknown): Place {
+  return toPlace(rawPlaceSchema.parse(raw))
 }
 
 function toPlace(p: z.infer<typeof rawPlaceSchema>): Place {

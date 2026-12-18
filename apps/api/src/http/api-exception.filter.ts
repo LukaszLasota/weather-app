@@ -11,7 +11,7 @@ import { STATUS_CODES } from 'node:http'
 import { BudgetExhaustedError } from '../budget/budget.service.js'
 import { LoadedValueInvalidError } from '../cache/cached-fetcher.js'
 import { StorageUnavailableError } from '../db/storage-error.js'
-import { UpstreamError } from '../open-meteo/open-meteo.client.js'
+import { PlaceNotFoundError, UpstreamError } from '../open-meteo/open-meteo.client.js'
 import { NO_STORE } from './cache-headers.js'
 import { TooManyNewPlacesError } from './new-places-quota.js'
 
@@ -33,7 +33,8 @@ interface Mapped {
 /**
  * Turns every error into `{ statusCode, error, message }` with
  * `Cache-Control: no-store`. Our errors carry a code in `error`
- * (source_unavailable, budget_exhausted, source_error, too_many_new_places),
+ * (source_unavailable, budget_exhausted, source_error, too_many_new_places,
+ * place_not_found),
  * HTTP errors the status name. Logs carry error names, kinds, codes and
  * statuses only, never messages or causes: those can hold the cache key,
  * the source URL or a piece of its body.
@@ -71,6 +72,8 @@ export class ApiExceptionFilter implements ExceptionFilter {
       )
     if (exception instanceof TooManyNewPlacesError)
       return ours(429, 'too_many_new_places', 'Too many new places, try later', exception.retryAt)
+    if (exception instanceof PlaceNotFoundError)
+      return ours(404, 'place_not_found', 'No place with this id')
     if (exception instanceof UpstreamError) {
       this.logger.warn(
         `Open-Meteo ${exception.kind}${exception.status ? ` (HTTP ${exception.status})` : ''}`

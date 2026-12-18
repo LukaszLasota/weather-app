@@ -8,7 +8,7 @@ import {
 import { describe, expect, it } from 'vitest'
 import { ZodError } from 'zod'
 import { fixture } from '../../test/open-meteo-fixtures.js'
-import { mapCurrent, mapForecast, mapPlaces } from './mappers.js'
+import { mapCurrent, mapForecast, mapPlace, mapPlaces } from './mappers.js'
 
 // Just enough of the raw shapes to break a recorded response in one place.
 type RawCurrent = { elevation?: number; current?: Record<string, unknown> }
@@ -31,17 +31,17 @@ describe('mapCurrent', () => {
       utcOffsetSeconds: 3600
     })
     expect(current).toEqual({
-      time: '2026-12-17T17:30',
-      temperature: -0.3,
-      apparentTemperature: -3.3,
-      humidity: 100,
+      time: '2026-12-18T14:00',
+      temperature: 1.4,
+      apparentTemperature: -2.2,
+      humidity: 96,
       precipitation: 0,
-      weatherCode: 45,
-      cloudCover: 100,
-      pressure: 1019.9,
-      windSpeed: 5.8,
-      windDirection: 245,
-      isDay: false
+      weatherCode: 3,
+      pressure: 1013.7,
+      windSpeed: 11.2,
+      windDirection: 76,
+      windGusts: 18.4,
+      isDay: true
     })
     forecastLocationSchema.parse(location)
     forecastCurrentSchema.parse(current)
@@ -166,5 +166,28 @@ describe('mapPlaces', () => {
 
   it('rejects a body that is not a geocoding response', () => {
     expect(() => mapPlaces({ results: 'none' })).toThrow(ZodError)
+  })
+})
+
+describe('mapPlace', () => {
+  it('maps the flat place-by-id response', () => {
+    const place = mapPlace(fixture('get-place-krakow-pl'))
+    expect(place).toEqual({
+      id: 3094802,
+      name: 'Kraków',
+      latitude: 50.06143,
+      longitude: 19.93658,
+      country: 'Polska',
+      countryCode: 'PL',
+      admin1: 'Województwo małopolskie',
+      admin2: 'Kraków',
+      timezone: 'Europe/Warsaw',
+      population: 816614
+    })
+    placeSchema.parse(place)
+  })
+
+  it('rejects a body that is not a place', () => {
+    expect(() => mapPlace({ error: true, reason: 'Location ID not found.' })).toThrow(ZodError)
   })
 })

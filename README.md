@@ -19,39 +19,44 @@ The front end only talks to our API, at `/api` on the same address. Every reques
 | --- | --- |
 | `GET /api/forecast?lat=&lon=` | current conditions, the next 48 hours and 16 days for a point (metric units) |
 | `GET /api/places/search?q=&lang=pl\|en` | up to 10 places matching a name, best first (`lang` defaults to `en`) |
+| `GET /api/places/:id?lang=pl\|en` | one place by its GeoNames id, e.g. for a page address that holds the id |
 | `GET /api/health` | `ok` or `degraded` (database down, 503), for the watchdog and the deploy check |
 | `GET /api/status` | counters of the running process (see Observability) |
 
 ```sh
 curl 'https://weatherhub.ddev.site/api/forecast?lat=50.06&lon=19.94'
 # {"location":{"latitude":50.1,"longitude":19.9,"timezone":"Europe/Warsaw",...},
-#  "current":{"time":"2026-12-17T17:30","temperature":-0.3,"weatherCode":45,...},
+#  "current":{"time":"2026-12-18T14:00","temperature":1.4,"weatherCode":3,"windGusts":18.4,...},
 #  "hourly":[...48 hours...],"daily":[...16 days...],
-#  "meta":{"currentFetchedAt":"2026-12-17T16:31:02.000Z","forecastFetchedAt":"...","stale":false}}
+#  "meta":{"currentFetchedAt":"2026-12-18T13:04:12.000Z","forecastFetchedAt":"...","stale":false}}
 
 curl 'https://weatherhub.ddev.site/api/places/search?q=Krak%C3%B3w&lang=pl'
 # {"results":[{"id":3094802,"name":"Kraków","latitude":50.06143,"longitude":19.93658,"country":"Polska",...}]}
+
+curl 'https://weatherhub.ddev.site/api/places/3094802?lang=pl'
+# {"id":3094802,"name":"Kraków","admin1":"Województwo małopolskie","timezone":"Europe/Warsaw",...}
 ```
 
 Every error has the shape `{ statusCode, error, message }` (except the health check's 503, which keeps its usual body). Our own conditions carry a code in `error`:
 - `source_unavailable` (503): Open-Meteo or the database does not answer;
 - `budget_exhausted` (503, with `Retry-After`);
 - `source_error` (502): Open-Meteo sent something unusable;
-- `too_many_new_places` (429, with `Retry-After`).
+- `too_many_new_places` (429, with `Retry-After`);
+- `place_not_found` (404): no place has this id.
 
 The per-address request limit answers 429 with `error: "Too Many Requests"` and `Retry-After`.
 
-Invalid queries get 400, never a guess: `lat=`, `lat=abc`, a repeated `lat` and `lat=91` are all rejected.
+Invalid queries get 400, never a guess: `lat=`, `lat=abc`, a repeated `lat` and `lat=91` are all rejected, and so is a place id that is not a whole number from 1 to 2³¹ − 1.
 
 ## Caching and call budget
 
 Open-Meteo's free tier allows 600 calls a minute, 5,000 an hour, 10,000 a day and 300,000 a month per IP address, and the hosting IP is shared with other accounts. The API therefore answers from a cache in the database and calls the source only when the cache cannot help.
 
-- **Keys.** A forecast is two entries, `current:v1:<lat>:<lon>` and `forecast:v1:<lat>:<lon>`, with the coordinates rounded to a 0.1° grid (the model's resolution), so nearby points share them. A search is `search:v1:<lang>:<query>`, with invisible characters stripped, whitespace trimmed and collapsed, and the query lowercased and NFC-normalised. The `v1` changes when the stored shape changes, so old entries simply stop matching. In the table the key is its SHA-256, because the column's collation ignores accents (`żary` would match `zary`).
-- **Lifetimes.** Current conditions stay fresh for 15 minutes, the forecast for an hour and a search for 30 days.
-- **Stale-while-revalidate.** After that, an entry is still served for 48 hours (30 days for a search) while one background request refreshes it. The response then has `Cache-Control: no-cache`, and a forecast also has `meta.stale: true`. A key whose refresh (or cache write) failed is not refreshed in the background for 60 s. Concurrent requests for the same missing key wait for one load.
+- **Keys.** A forecast is two entries, `current:v2:<lat>:<lon>` and `forecast:v1:<lat>:<lon>`, with the coordinates rounded to a 0.1° grid (the model's resolution), so nearby points share them. A search is `search:v1:<lang>:<query>`, with invisible characters stripped, whitespace trimmed and collapsed, and the query lowercased and NFC-normalised. A place lookup is `place:v1:<lang>:<id>`. The version changes when the stored shape changes, so old entries simply stop matching (`current` went to `v2` when wind gusts replaced cloud cover). In the table the key is its SHA-256, because the column's collation ignores accents (`żary` would match `zary`).
+- **Lifetimes.** Current conditions stay fresh for 15 minutes, the forecast for an hour, and a search or a place for 30 days. An unknown place id is not cached; the new-places limit below bounds what such lookups cost.
+- **Stale-while-revalidate.** After that, an entry is still served for 48 hours (30 days for a search or a place) while one background request refreshes it. The response then has `Cache-Control: no-cache`, and a forecast also has `meta.stale: true`. A key whose refresh (or cache write) failed is not refreshed in the background for 60 s. Concurrent requests for the same missing key wait for one load.
 - **Reading back.** Each entry is checked against its schema when read. One that does not match, for example after a rollback, counts as missing.
-- **HTTP caching.** Fresh responses get `Cache-Control: public, max-age=<seconds left>` (at most a day for a search) and a weak `ETag`.
+- **HTTP caching.** Fresh responses get `Cache-Control: public, max-age=<seconds left>` (at most a day for a search or a place) and a weak `ETag`.
 - **Budget.** Every call is counted in the minute, hour, day and month windows (UTC), using the cost Open-Meteo reports in `X-RateLimit-Cost`. Calls stop at half of each limit: 300, 2,500, 5,000 and 150,000. A 429 from Open-Meteo stops all calls for its `Retry-After`, else until the window its message names ends, else for an hour (at least a minute, at most 31 days).
 - **Database down.** If the database is down, the budget cannot be checked, so the API does not call the source and answers 503 (fail closed). Cached data is unreachable then too.
 - **Per-client limits.** Each address gets 60 requests a minute, counted together across all routes but `/api/health` (docs files are not counted either). It also gets at most 10 places new to the cache a minute, 100 an hour and 300 a day, so one client cannot spend the budget. Fresh hits do not count against the new-places limit; a stale hit's background refresh does, and when the limit is used up the stale data is served without a refresh. The address is the last `X-Forwarded-For` value when the request comes from the local proxy. It is used for limits only, never for access.
@@ -74,7 +79,7 @@ Open-Meteo's free tier allows 600 calls a minute, 5,000 an hour, 10,000 a day an
 - **`X-Request-Id`.** Every response carries this header with that `requestId`.
 - **`GET /api/status`.** It shows counters kept in memory since the process started:
   - `version`, `uptimeSeconds` and `memoryRssMb`;
-  - per kind of cache entry, how many requests were served `hit`, `stale` or `miss` (loaded from the source), `refused` (by the budget, a 429 or the new-places limit) or `error` (the source or the database failed);
+  - per kind of cache entry (`current`, `forecast`, `search`, `place`), how many requests were served `hit`, `stale` or `miss` (loaded from the source, an unknown place included), `refused` (by the budget, a 429 or the new-places limit) or `error` (the source or the database failed);
   - `upstream`: calls to Open-Meteo, the ones that failed, and the ones the budget stopped before they went out;
   - the budget `used` and its `limit` in each window, and `blockedUntil` after a 429.
 

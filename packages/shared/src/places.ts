@@ -37,6 +37,30 @@ export const placeSearchQuerySchema = z.object({
 })
 export type PlaceSearchQuery = z.infer<typeof placeSearchQuerySchema>
 
+/** The largest GeoNames id we accept: a MariaDB and JavaScript-safe signed 32-bit integer. */
+const MAX_PLACE_ID = 2_147_483_647
+
+/**
+ * GET /api/places/:id path: a GeoNames id, digits only (no sign, point or
+ * spaces), 1 to 2^31 - 1. The length cap keeps long strings out of Number().
+ */
+export const placeIdParamsSchema = z.object({
+  id: z
+    .string()
+    .max(10)
+    .regex(/^[1-9]\d*$/, 'Expected a positive whole number')
+    .transform(Number)
+    .pipe(z.number().max(MAX_PLACE_ID))
+    .meta({ description: 'GeoNames id', example: '3094802' })
+})
+export type PlaceIdParams = z.infer<typeof placeIdParamsSchema>
+
+/** GET /api/places/:id query. */
+export const placeLookupQuerySchema = z.object({
+  lang: languageSchema.default('en').meta({ description: 'Language of the names', example: 'pl' })
+})
+export type PlaceLookupQuery = z.infer<typeof placeLookupQuerySchema>
+
 /** One place from the geocoding source (GeoNames ids). */
 export const placeSchema = z.object({
   id: z.number().int(),

@@ -24,7 +24,7 @@ export const forecastLocationSchema = z.object({
 })
 export type ForecastLocation = z.infer<typeof forecastLocationSchema>
 
-/** Current conditions. Units: °C, %, mm, hPa, km/h, degrees; WMO weather codes. */
+/** Current conditions. Units: °C, %, mm, hPa, km/h, degrees; WMO weather codes. `windGusts` in km/h. */
 export const forecastCurrentSchema = z.object({
   time: localTime,
   temperature: value,
@@ -32,10 +32,10 @@ export const forecastCurrentSchema = z.object({
   humidity: value,
   precipitation: value,
   weatherCode: code,
-  cloudCover: value,
   pressure: value,
   windSpeed: value,
   windDirection: value,
+  windGusts: value,
   isDay: z.boolean().nullable()
 })
 export type ForecastCurrent = z.infer<typeof forecastCurrentSchema>

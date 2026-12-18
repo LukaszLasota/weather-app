@@ -13,7 +13,8 @@ after(() => {
 })
 
 const page = '<title>WeatherHub</title><script type="module" src="/_nuxt/App.js"></script>'
-const docs = '{"openapi":"3.0.0","paths":{"/api/forecast":{},"/api/places/search":{}}}'
+const docs =
+  '{"openapi":"3.0.0","paths":{"/api/forecast":{},"/api/places/search":{},"/api/places/{id}":{}}}'
 const secure = 'strict-transport-security: max-age=86400\r\nx-content-type-options: nosniff\r\n'
 
 /** Responses of a healthy site, by path; `changes` replaces some of them. */
@@ -137,9 +138,16 @@ for (const [name, changes, reason] of [
   [
     'docs without the forecast route',
     {
-      '/api/docs-json': `HTTP/2 200\r\ncontent-type: application/json\r\n\r\n{"paths":{"/api/places/search":{}}}`
+      '/api/docs-json': `HTTP/2 200\r\ncontent-type: application/json\r\n\r\n{"paths":{"/api/places/search":{},"/api/places/{id}":{}}}`
     },
     /check_api_docs.*\/api\/forecast/
+  ],
+  [
+    'docs without the place lookup',
+    {
+      '/api/docs-json': `HTTP/2 200\r\ncontent-type: application/json\r\n\r\n{"paths":{"/api/forecast":{},"/api/places/search":{}}}`
+    },
+    /check_api_docs.*\/api\/places\/\{id\}/
   ],
   [
     'docs served as the app shell',

@@ -11,7 +11,7 @@ import { BUDGET_LIMITS, blockedUntilFrom429 } from '../budget/budget-windows.js'
 import { BudgetExhaustedError, type BudgetService } from '../budget/budget.service.js'
 import { StorageUnavailableError } from '../db/storage-error.js'
 import type { MetricsService } from '../observability/metrics.service.js'
-import { mapCurrent, mapForecast, mapPlaces } from './mappers.js'
+import { mapCurrent, mapForecast, mapPlace, mapPlaces } from './mappers.js'
 
 /**
  * The source failed. `unavailable`: network error, time limit or 5xx (worth
@@ -34,16 +34,26 @@ export class UpstreamError extends Error {
   }
 }
 
+/** The source knows no place with the id asked for (a 400 "Location ID not found"). */
+export class PlaceNotFoundError extends Error {
+  constructor() {
+    super('No place with this id')
+    this.name = 'PlaceNotFoundError'
+  }
+}
+
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
 const SEARCH_URL = 'https://geocoding-api.open-meteo.com/v1/search'
+const GET_URL = 'https://geocoding-api.open-meteo.com/v1/get'
 /** The whole call, body included. One try: a retry costs budget too. */
 export const UPSTREAM_TIMEOUT_MS = 5000
 
 /** Cost counted before a call; the real one comes in X-RateLimit-Cost. */
-export const ESTIMATED_COST = { current: 1, forecast: 2, search: 1 } as const
+export const ESTIMATED_COST = { current: 1, forecast: 2, search: 1, place: 1 } as const
 
+// Ten variables at most: Open-Meteo charges one more call for each ten.
 const CURRENT_FIELDS =
-  'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m'
+  'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m'
 const HOURLY_FIELDS =
   'temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m'
 const DAILY_FIELDS =
@@ -119,11 +129,30 @@ export class OpenMeteoClient {
     return this.call(url, ESTIMATED_COST.search, mapPlaces)
   }
 
+  /** The place with GeoNames id `id`, named in `lang`. Throws PlaceNotFoundError for an unknown id. */
+  async getPlace(id: number, lang: Language): Promise<Place> {
+    const url = new URL(GET_URL)
+    url.search = new URLSearchParams({ id: String(id), language: lang }).toString()
+    const mapOwnPlace = (raw: unknown): Place => {
+      const place = mapPlace(raw)
+      // Never cache another place under this id; inside the map, so it counts as an upstream error.
+      if (place.id !== id) throw new Error(`Asked for place ${id}, got ${place.id}`)
+      return place
+    }
+    return this.call(url, ESTIMATED_COST.place, mapOwnPlace, { notFoundOn400: true })
+  }
+
   /**
    * One counted call: the JSON body of a 2xx response, mapped by `map`. Every
-   * call sent counts in the metrics, as an error unless it gave mapped data.
+   * call sent counts in the metrics, as an error unless it gave mapped data
+   * or a clear "not found".
    */
-  private async call<T>(url: URL, estimate: number, map: (raw: unknown) => T): Promise<T> {
+  private async call<T>(
+    url: URL,
+    estimate: number,
+    map: (raw: unknown) => T,
+    options: SendOptions = {}
+  ): Promise<T> {
     await this.settleDebts()
     try {
       await this.budget.reserve(estimate, this.clock())
@@ -133,16 +162,19 @@ export class OpenMeteoClient {
     }
     let ok = false
     try {
-      const result = parse(await this.send(url, estimate), map)
+      const result = parse(await this.send(url, estimate, options), map)
       ok = true
       return result
+    } catch (err) {
+      if (err instanceof PlaceNotFoundError) ok = true
+      throw err
     } finally {
       this.metrics.recordUpstream(ok)
     }
   }
 
   /** Sends a call the budget allowed. Returns the parsed JSON body of a 2xx response. */
-  private async send(url: URL, estimate: number): Promise<unknown> {
+  private async send(url: URL, estimate: number, options: SendOptions): Promise<unknown> {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS)
     let response: Response
@@ -167,6 +199,17 @@ export class OpenMeteoClient {
         const until = blockedUntilFrom429(response.headers.get('retry-after'), reason, this.clock())
         await this.storeBlock(until)
         throw new BudgetExhaustedError(until)
+      }
+      if (response.status === 400 && options.notFoundOn400) {
+        // Only the source's own words make it "not found": any other 400
+        // means the request or the API changed.
+        const reason = await readReason(response)
+        if (reason && /location id not found/i.test(reason)) throw new PlaceNotFoundError()
+        // The time limit can cut the body off; that is the source being slow.
+        throw new UpstreamError(
+          controller.signal.aborted ? 'unavailable' : 'bad_response',
+          response.status
+        )
       }
       if (!response.ok) {
         await response.body?.cancel().catch(() => undefined)
@@ -248,6 +291,11 @@ export class OpenMeteoClient {
   }
 }
 
+interface SendOptions {
+  /** A 400 whose reason says "not found" is a PlaceNotFoundError (the lookup by id). */
+  notFoundOn400?: boolean
+}
+
 function forecastUrl(lat: number, lon: number, params: Record<string, string>): URL {
   const url = new URL(FORECAST_URL)
   url.search = new URLSearchParams({
@@ -276,7 +324,7 @@ function costFrom(header: string | null, estimate: number): number {
   return cost <= BUDGET_LIMITS.month ? cost : estimate
 }
 
-/** The `reason` of a 429 body (`{"error":true,"reason":"Hourly API request limit exceeded…"}`). */
+/** The `reason` of an error body (`{"error":true,"reason":"Hourly API request limit exceeded…"}`). */
 async function readReason(response: Response): Promise<string | null> {
   try {
     const body: unknown = await response.json()

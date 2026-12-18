@@ -84,13 +84,14 @@ check_bare_api() {
   has "$r" '^content-type: application/json'
 }
 
-# The OpenAPI document lists both public routes. It needs no call to the
+# The OpenAPI document lists the public routes. It needs no call to the
 # weather source: an outage there must not roll back a deploy.
 check_api_docs() {
   local r
   r=$(fetch "$base/api/docs-json") || { reason="request failed"; return 1; }
   status_is "$r" 200 && has "$r" '^content-type: application/json' &&
-    has "$r" '"/api/forecast"' && has "$r" '"/api/places/search"'
+    has "$r" '"/api/forecast"' && has "$r" '"/api/places/search"' &&
+    has "$r" '"/api/places/{id}"'
 }
 
 # Query validation works: a latitude out of range is a 400, before any cache
