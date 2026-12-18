@@ -122,7 +122,7 @@ describe('GET /api/forecast', () => {
 
   it('marks the forecast stale when only one entry is stale, and refreshes that one', async () => {
     await get('?lat=50.06&lon=19.94').expect(200)
-    store.entries.get('current:v1:50.1:19.9')!.freshUntil = new Date(Date.now() - 1000)
+    store.entries.get('current:v2:50.1:19.9')!.freshUntil = new Date(Date.now() - 1000)
     const response = await get('?lat=50.06&lon=19.94').expect(200)
     expect((response.body as ForecastResponse).meta.stale).toBe(true)
     expect(response.headers['cache-control']).toBe('no-cache')

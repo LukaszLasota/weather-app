@@ -1,0 +1,608 @@
+# Etap 2: Front, rdzeń — plan wdrożenia
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Cel:** używalna aplikacja bez konta: wyszukiwarka z podpowiedziami, „Moja lokalizacja”, strona miejsca (teraz, 48 godzin z wykresem, 16 dni, słońce), lista „Twoje miejsca” w przeglądarce, PL/EN, jednostki, tryb ciemny, strona „Źródła danych” i stopka.
+
+**Architektura:** Nuxt 4 budowany statycznie (`nuxt generate`). Strony bez danych (`/pl/`, `/en/`, `/pl/sources`, `/en/sources`) są prerenderowane, a strona miejsca to trasa dynamiczna obsługiwana przez `200.html`. Dane pobiera przeglądarka z naszego `/api` (typy z `@weatherhub/shared`, bez walidacji Zod na froncie). Ustawienia i miejsca gościa są w `localStorage` za Pinią. Własny design system: Reka UI (zachowanie i dostępność) plus Tailwind 4 (wygląd) i tokeny z makiet.
+
+**Stos:** Nuxt 4.7, Vue 3.5, `@nuxtjs/i18n` 10.8, `reka-ui` 2.12, `pinia` 4 + `@pinia/nuxt` 1.0, `echarts` 6.1 + `vue-echarts` 8.4, `@nuxtjs/storybook` 11, Tailwind 4, Vitest + `@nuxt/test-utils` 4.5 + happy-dom, `axe-core` 4.14 (dev).
+
+**Spec:**
+- [../master-plan.md](../master-plan.md): wiersz „2 Front: rdzeń”.
+- [../open-questions.md](../open-questions.md): pytania 6c, 7, 8 i 9.
+- Makiety zaakceptowane 2026-12-15 (canvas „WeatherHub”, ekrany Start i Prognoza).
+- Decyzje Q1–Q13 z rozmowy 2026-12-18 (sekcja „Decyzje” niżej).
+
+## Global Constraints
+
+- Obowiązuje wszystko z „Global Constraints” etapów 0 i 1: Node ≥ 24.15, TypeScript 6.0.x, ESM, sekrety i dane serwera nigdy w repo. Gałąź z `main` i PR na każde zadanie. Kod i commity po angielsku. Przed instalacją pytamy.
+- **Każdy merge do `main` wdraża na produkcję.** Każde zadanie zostawia działającą stronę, a `smoke.sh` musi przejść, bo inaczej deploy się wycofa.
+- Produkcja statyczna, bez SSR. Dane z API pobiera przeglądarka.
+- Dostępność WCAG 2.1 AA:
+  - kontrast tekstu ≥ 4,5:1, elementów interfejsu ≥ 3:1, w obu motywach;
+  - cele dotyku ≥ 44 × 44 px (jak w makietach);
+  - pełna obsługa klawiaturą i widoczny fokus;
+  - link „Przejdź do treści”;
+  - `lang` strony zgodne z językiem;
+  - `prefers-reduced-motion` wyłącza animacje;
+  - wykres ma podsumowanie tekstowe i tabelę.
+- Przeglądarka nie łączy się z niczym poza naszą domeną: fonty z własnego serwera, bez Google Fonts i bez analityki. Geolokalizacja tylko po kliknięciu.
+- Każdy tekst widoczny dla użytkownika jest w `i18n/locales/pl.json` i `en.json`. Test pilnuje, że oba pliki mają te same klucze.
+- API zostaje metryczne. Przelicza front: °C/°F oraz km/h, m/s, mph. Opad zawsze w mm.
+- Liczby i daty formatowane przez `Intl` w języku strony (PL: `6,8 °C`).
+- Godziny prognozy pokazywane w czasie lokalnym miejsca, nie przeglądarki.
+- Podpis Open-Meteo (CC BY 4.0) w stopce każdej strony i na stronie „Źródła danych”.
+- ECharts tylko na stronie miejsca, ładowany leniwie, poza pierwszym ładowaniem strony startowej.
+- Klucze `localStorage` z prefiksem i wersją: `weatherhub:settings:v1`, `weatherhub:places:v1`, `weatherhub:last-place:v1`.
+- Nowe zależności (zgoda z 2026-12-18, Q13):
+  - `@nuxtjs/i18n`, `reka-ui`, `pinia` z `@pinia/nuxt`, `echarts` z `vue-echarts`;
+  - `@nuxtjs/storybook` ze `storybook` (dev), `axe-core` (dev).
+
+  Wszystko spoza tej listy wymaga osobnej zgody, także fonty (Z2).
+
+## Decyzje (rozmowa 2026-12-18, Q1–Q13)
+
+- **Q1 Zakres:**
+  - **Start:** wyszukiwarka, „Moja lokalizacja”, karta „Teraz” i „Twoje miejsca”. Blok „Dziś na tle 30 lat” i paski ocieplenia dochodzą w etapie 3.
+  - **Prognoza:** teraz, 48 godzin, 16 dni, „Słońce” i „Dodaj do moich miejsc”. Bez odznaki „od normy” (etap 3) i bez IMGW, GIOŚ i wodowskazu (etap 4).
+  - „Zaloguj” ukryty do etapu 5.
+- **Q2 Makiety:** wersje etapu 2 i nowe ekrany powstają w tym samym canvasie i są akceptowane przed kodem widoków (zadanie 1).
+- **Q3 Adresy:** prefiks języka w każdym adresie (`strategy: 'prefix'`). Ścieżki są te same w obu językach: `/pl/place/…` i `/en/place/…`.
+- **Q4 i Q10 Strona `/`:**
+  - własne statyczne `index.html` ze skryptem: ciasteczko `i18n_redirected`, potem `navigator.language`, potem przejście na `/pl/` albo `/en/`;
+  - dodatkowo reguła 302 w `.htaccess` (`Accept-Language` i ciasteczko, z `Vary`), sprawdzona na serwerze. Zostaje, jeśli LiteSpeed ją obsługuje.
+- **Q5 Miejsce w adresie:**
+  - `/pl/place/3094802-krakow`: id z GeoNames i nowy endpoint `GET /api/places/:id?lang=` (cache 30 dni);
+  - „Moja lokalizacja” to `/pl/place/@50.06,19.94` z podpisem „Twoja lokalizacja”.
+- **Q6 i Q9 Bieżące warunki:** dochodzą porywy (`wind_gusts_10m`), wypada zachmurzenie (`cloud_cover`). Zostaje 10 zmiennych i koszt 1,0. Widzialności nie ma.
+- **Q7 „Twoje miejsca”:**
+  - `localStorage`, najwyżej 20 miejsc w kolejności dodania;
+  - każda karta pobiera swoją prognozę (z cache API);
+  - przeciąganie kart dopiero w etapie 5.
+- **Q8 Storybook:** w tym etapie, tylko dla komponentów design systemu, budowany w CI. Publiczny od wydania po etapie 3.
+- **Q11 Zapis ustawień i motyw:** własny composable do `localStorage` zamiast `pinia-plugin-persistedstate`. Tryb ciemny przez skrypt inline w `<head>` (bez mignięcia), domyślnie według systemu. Bez `@nuxtjs/color-mode`.
+- **Q12 Wykres:** ECharts z `aria` i `decal`, ładowany leniwie, z podsumowaniem tekstowym i przyciskiem „Pokaż jako tabelę”.
+- **Q13:** zgoda na zależności z „Global Constraints”.
+
+## Decyzje Claude'a w tym planie (do korekty)
+
+- **Nawigacja w etapie 2:** Start, Prognoza, Źródła danych. „Prognoza” prowadzi do ostatnio oglądanego miejsca i jest ukryta, dopóki go nie ma. Klimat i Mapa wchodzą razem ze swoimi etapami.
+- **Pobieranie danych:** `useFetch`/`$fetch` z `server: false` (strona statyczna). Odpowiedzi przechodzą tylko przez typy z `@weatherhub/shared`, bo API już waliduje swoje wyjście, a Zod na froncie to dodatkowe kilkadziesiąt kB.
+- **Błędy API dla użytkownika** (`ApiFailure.kind`):
+  - `rate_limited`: 429, z `Retry-After`;
+  - `unavailable`: 503 `source_unavailable` albo `budget_exhausted`;
+  - `not_found`: 404;
+  - `network`: brak odpowiedzi;
+  - `unknown`: reszta.
+
+  Każdy ma tekst w i18n i przycisk „Spróbuj ponownie”. Gdy `meta.stale` jest prawdą, pokazujemy komunikat „Dane z HH:MM, źródło chwilowo nie odpowiada”.
+- **Czas lokalny:** łańcuchy z API (`2026-12-17T15:00`) formatujemy przez `Date.UTC(...)` i `Intl` z `timeZone: 'UTC'`. Strefa przeglądarki nie wpływa więc na wynik. „Teraz” na wykresie liczymy z `utcOffsetSeconds` miejsca.
+- **Wyszukiwarka:**
+  - Combobox z Reka UI z `ignore-filter`, czeka 300 ms, minimum 2 znaki;
+  - poprzednie zapytanie przerywane `AbortController`, więc starsza odpowiedź nigdy nie nadpisze nowszej;
+  - liczba wyników ogłaszana przez region `aria-live`.
+- **„Moja lokalizacja”:** `navigator.geolocation` z limitem 10 s. Współrzędne w adresie zaokrąglone do 2 miejsc (ok. 1 km). Odmowa albo błąd dają komunikat, nie pustą stronę.
+- **Nazwy miejsc:**
+  - zapisane miejsce trzyma `names: { pl?: string; en?: string }`;
+  - przy dodaniu znamy nazwę w bieżącym języku, a brakującą karta dobiera z `GET /api/places/:id?lang=` przy pierwszym wyświetleniu w drugim języku.
+- **Karta „Teraz” na Starcie:** pierwsze zapisane miejsce, inaczej ostatnio oglądane, inaczej zachęta do wyszukania.
+- **Ikony pogody:** własne SVG dla grup kodów WMO (`clear`, `partly-cloudy`, `cloudy`, `fog`, `drizzle`, `rain`, `snow`, `showers`, `thunderstorm`, `unknown`; noc dla `clear` i `partly-cloudy`). Ikona ma `aria-hidden`, a opis jest tekstem obok albo w `aria-label` wiersza.
+- **Fonty** Inter i Space Grotesk (jak w makietach, licencja OFL) z własnego serwera:
+  - ze zgodą (Z2) przez `@fontsource-variable/inter` i `@fontsource-variable/space-grotesk`, tylko podzbiory `latin` i `latin-ext`;
+  - bez zgody fonty systemowe.
+- **Tokeny:**
+  - kolory z makiet (`bg`, `surface`, `text`, `muted`, `border`, `track`, `accent`, `accent-soft`, `on-accent`, `warm`, `warm-soft`) jako zmienne CSS;
+  - Tailwind 4 `@theme` w `main.css`, motyw ciemny przez klasę `dark` na `<html>`;
+  - kontrast każdej pary tekst/tło sprawdzony testem (funkcja kontrastu WCAG, bez nowej zależności).
+- **Testy:**
+  - Vitest dla `app/utils`, `app/composables` i `app/stores`, z progiem 80% linii tylko dla tych katalogów;
+  - komponenty testowane zachowaniem (`mountSuspended`), bez progu;
+  - `axe-core` na zamontowanych komponentach: najpierw próba na happy-dom, a gdy nie zadziała, testy a11y w osobnym projekcie Vitest na jsdom (wymaga zgody na `jsdom`).
+- **Wykres 16 dni:** lista wierszy z paskami zakresu min–maks w HTML (jak w makiecie), nie ECharts. ECharts tylko dla 48 godzin.
+- **Strona błędu** `app/error.vue` dla nieznanych adresów (przez `200.html`), z linkiem do Startu, w języku z adresu.
+- **`smoke.sh`:**
+  - `check_home` sprawdza `/pl/` (strona z `/_nuxt/`);
+  - nowe `check_root`: `/` z `Accept-Language: pl` daje 302 na `/pl/` albo 200 ze stroną przekierowania;
+  - głęboki link to `/pl/place/nie-istnieje`;
+  - `check_api_docs` wymaga także `"/api/places/{id}"`.
+
+## Review Focus
+
+1. **Miejsce w innej strefie czasowej niż przeglądarka** (Lizbona, Tokio, Nowy Jork oglądane z Polski): godziny i dni są lokalne dla miejsca, a „teraz” na wykresie stoi we właściwej godzinie. Testy:
+   - zadanie 4: `local-time.spec.ts` z `TZ=America/New_York` w konfiguracji Vitest;
+   - zadanie 8: znacznik „teraz” z `utcOffsetSeconds`.
+2. **`null` w danych modelu** (brak temperatury, opadu, wschodu słońca w dniu polarnym): pokazujemy „—”, wykres ma przerwę, nigdzie nie ma `NaN`, `undefined` ani błędu. Testy:
+   - zadanie 4: formatery;
+   - zadanie 7: sekcja „Teraz” i lista dni z `null`;
+   - zadanie 8: seria z `null`.
+3. **Zepsuty albo stary `localStorage`** (ręczna edycja, inny kształt, pełny magazyn, Safari w trybie prywatnym rzucające wyjątkiem): wartości domyślne, aplikacja działa, nic nie leci do konsoli jako nieobsłużony błąd. Testy:
+   - zadanie 4: `usePersistedRef`;
+   - zadanie 9: magazyn miejsc z 25 wpisami albo z obiektem zamiast tablicy.
+4. **Zły adres miejsca** (`/pl/place/abc`, `/pl/place/@999,0`, `/pl/place/0-x`, id nieistniejące w GeoNames): komunikat „Nie znaleziono miejsca” z linkiem do wyszukiwarki. Dla złego formatu nie ma zapytania do API. Testy:
+   - zadanie 2: 404 `place_not_found` z API;
+   - zadanie 7: `parsePlaceSlug` i strona z każdym z tych adresów.
+5. **Szybkie pisanie przy wolnej sieci i limit API:**
+   - starsza odpowiedź nie nadpisuje nowszej;
+   - Enter bez wyników nic nie psuje;
+   - 429 z `Retry-After` daje komunikat z czasem, nie pustą listę.
+
+   Test: zadanie 6, `usePlaceSearch` na sztucznych zegarach i odpowiedziach w odwrotnej kolejności.
+
+---
+
+## Zadania dla Łukasza
+
+- [x] **Z1. Akceptacja makiet etapu 2** (zadanie 1) przed kodem widoków. Zaakceptowane 2026-12-18.
+- [x] **Z2. Zgoda na `@fontsource-variable/inter` i `@fontsource-variable/space-grotesk`** (zadanie 4). Bez niej zostają fonty systemowe. Zgoda z 2026-12-18.
+
+### Zadanie 1: Makiety etapu 2
+
+**Bez gałęzi** (zmiana w canvasie makiet). Zapis akceptacji trafia do planu w zadaniu 2.
+
+**Ekrany** (nowe artboardy, pełne makiety zostają jako wersja docelowa):
+- Start (etap 2) bez bloku klimatu, w trzech stanach: z miejscami, bez miejsc i z odmową geolokalizacji;
+- Prognoza (etap 2) z wykresem 48 h, przyciskiem „Pokaż jako tabelę”, listą 16 dni i „Słońcem”;
+- wyszukiwarka:
+  - otwarta lista podpowiedzi;
+  - stany: ładowanie, brak wyników, błąd i limit;
+- stany strony miejsca: ładowanie (szkielety), dane nieświeże, „Nie znaleziono miejsca”, źródło niedostępne;
+- Źródła danych;
+- menu jednostek (popover) w obu motywach;
+- telefon 390 px: Start i Prognoza.
+
+- [x] **Krok 1:** artboardy w canvasie (`project/*.dc.html`), w obu motywach. Wynik: rząd „Etap 2” z 7 ekranami (`S2Start`, `S2Place`, `S2States`, `S2Components`, `S2Sources`, `S2PhoneStart`, `S2PhonePlace`); w nawigacji bez Klimatu i Mapy; w Prognozie przycisk „Pokaż jako tabelę” i karta „O danych” obok „Słońca”; na telefonie lista dni bez kolumny wiatru (wiatr w `aria-label` wiersza).
+- [x] **Krok 2:** link do canvasu i lista zmian dla Łukasza. Czekam na akceptację (Z1); poprawki w kolejnych rundach. Wynik: zaakceptowane bez poprawek 2026-12-18.
+
+### Zadanie 2: API pod front (porywy, miejsce po id)
+
+**Gałąź:** `feat/api-place-lookup`.
+
+**Pliki:**
+- Modyfikacja w `packages/shared/src/`:
+  - `forecast.ts`: `cloudCover` zastąpione przez `windGusts`;
+  - `places.ts`: `placeIdParamsSchema` i `placeLookupQuerySchema`;
+  - `errors.ts`: kod `place_not_found`;
+  - testy obok.
+- Modyfikacja w `apps/api/src/`:
+  - `open-meteo/open-meteo.client.ts`: `CURRENT_FIELDS`, `GET_URL`, `getPlace`, `ESTIMATED_COST.place`;
+  - `open-meteo/mappers.ts`: `mapPlace` dla płaskiej odpowiedzi `/v1/get`;
+  - `forecast/forecast.service.ts`: klucz `current:v2`;
+  - `places/places.service.ts`: `lookup`;
+  - `places/places.controller.ts`: trasa `:id` po `search`;
+  - `docs/openapi.ts`.
+- Nowe fixtures: `open-meteo/__fixtures__/get-place.json` z prawdziwej odpowiedzi.
+- Testy: specy obok plików, `test/places.e2e-spec.ts`.
+- Modyfikacja deployu: `scripts/deploy/smoke.sh` i `smoke.test.mjs` (`"/api/places/{id}"` w `check_api_docs`).
+- Dokumenty:
+  - README, sekcja „API”;
+  - `master-plan.md`: link do tego planu;
+  - plan etapu 1: zadanie 11, krok 4 odhaczony z wynikiem;
+  - ten plan: odhaczone zadanie 1 i wynik RSS z `/api/status` po ok. dobie (etap 0, Q5).
+
+**Interfejsy (produkuje):**
+- `forecastCurrentSchema`: pole `windGusts: number | null` (km/h) zamiast `cloudCover`.
+- `placeIdParamsSchema` → `{ id: number }`: string z samych cyfr, od 1 do 2^31−1. `placeLookupQuerySchema` → `{ lang: Language }`, domyślnie `'en'`.
+- `apiErrorCodeSchema` z nowym kodem `'place_not_found'` (zmiana tylko dodająca).
+- `OpenMeteoClient.getPlace(id: number, lang: Language): Promise<Place>`. Odpowiedź 400 ze źródła daje `PlaceNotFoundError`. Szacowany koszt 1.
+- `PlacesService.lookup(id: number, lang: Language): Promise<{ body: Place; cacheControl: string }>`:
+  - klucz `place:v1:<lang>:<id>`, polityka jak wyszukiwanie (30 dni);
+  - pobranie ze źródła zużywa jedno pobranie z limitu nowych miejsc;
+  - braku nie cachujemy.
+- `GET /api/places/:id?lang=pl|en`:
+  - 200 `Place` z `public, max-age=86400`;
+  - 404 `{ error: 'place_not_found' }` z `no-store`;
+  - 400 dla złego id.
+
+  OpenAPI: ścieżka `/api/places/{id}`.
+- Klucz cache bieżących warunków `current:v2:<lat>:<lon>`. Stare wpisy `v1` wygasają same.
+
+- [ ] **Krok 1:** testy:
+  - shared:
+    - `placeIdParamsSchema`: `'0'`, `'-1'`, `'1.5'`, `'abc'`, `'2147483648'` dają błąd, a `'3094802'` daje `3094802`;
+    - `forecastCurrentSchema` wymaga `windGusts`.
+  - mapper: `get-place.json` daje `Place` z `admin1: 'Województwo małopolskie'`, `timezone: 'Europe/Warsaw'`.
+  - klient:
+    - URL zawiera `id=3094802&language=pl`;
+    - 400 rzuca `PlaceNotFoundError`;
+    - `CURRENT_FIELDS` ma 10 pozycji z `wind_gusts_10m` i bez `cloud_cover`.
+  - e2e:
+    - `/api/places/3094802?lang=pl` daje 200 i `Cache-Control: public, max-age=86400`;
+    - drugie zapytanie nie woła źródła;
+    - nieznane id daje 404 `place_not_found` i `no-store`;
+    - `/api/places/abc` daje 400;
+    - `/api/places/search?q=kra&lang=pl` dalej daje 200 (kolejność tras).
+- [ ] **Krok 2:** `pnpm --filter @weatherhub/shared test` i `pnpm --filter @weatherhub/api test` dają FAIL.
+- [ ] **Krok 3:** implementacja według interfejsów.
+- [ ] **Krok 4:** testy zielone. Do tego `ddev exec -s web 'pnpm --filter @weatherhub/api test:coverage:all'` (próg 80%). W DDEV `curl /api/places/3094802?lang=pl` i `/api/forecast?lat=50.06&lon=19.94` mają `windGusts`.
+- [ ] **Krok 5:**
+  - pełny gate i grep zakazanych nazw;
+  - Fable (medium);
+  - commit `feat(api): add place lookup by id and wind gusts`;
+  - push, PR (assignee), CI i DeepSeek, odpowiedzi;
+  - merge, a po deployu `curl` produkcji na `/api/places/3094802?lang=pl`.
+
+### Zadanie 3: Języki i adresy
+
+**Gałąź:** `feat/web-i18n`.
+
+**Pliki:**
+- Nowe:
+  - `apps/web/i18n/locales/pl.json` i `en.json`;
+  - `apps/web/public/index.html` (strona przekierowania);
+  - `apps/web/app/utils/pick-locale.ts` ze spec;
+  - `apps/web/test/locales.spec.ts`;
+  - `apps/web/test/root-redirect.spec.ts`.
+- Modyfikacja:
+  - `apps/web/nuxt.config.ts` (moduł i18n, `htmlAttrs` z `useLocaleHead`);
+  - `apps/web/app/app.vue`;
+  - `apps/web/app/pages/index.vue` (teksty z i18n);
+  - `apps/web/package.json`;
+  - `scripts/deploy/htaccess`;
+  - `scripts/deploy/smoke.sh` i `smoke.test.mjs`.
+
+**Interfejsy (produkuje):**
+- konfiguracja i18n:
+  - `locales`: `pl` (`language: 'pl-PL'`) i `en` (`language: 'en-GB'`), z plikami `pl.json` i `en.json`;
+  - `strategy: 'prefix'`, `defaultLocale: 'en'`, `lazy: true`;
+  - `detectBrowserLanguage: { useCookie: true, cookieKey: 'i18n_redirected', redirectOn: 'root', fallbackLocale: 'en' }`.
+- `pickLocale(cookie: string, languages: readonly string[]): 'pl' | 'en'`:
+  - wartość `i18n_redirected` z ciasteczka wygrywa;
+  - potem pierwszy język z listy zaczynający się od `pl`;
+  - inaczej `'en'`.
+
+  Ta sama logika (kopia z komentarzem i testem zgodności) siedzi w skrypcie `public/index.html`.
+- `public/index.html`:
+  - `<title>WeatherHub</title>`;
+  - skrypt z `location.replace('/pl/' | '/en/')`;
+  - `<noscript>` z linkami do obu wersji;
+  - bez `/_nuxt/`.
+- `.htaccess`, przed regułą `200.html`:
+  - `RewriteRule ^$ /<lang>/ [R=302,L]`: najpierw według ciasteczka `i18n_redirected=(pl|en)`, potem według `Accept-Language` zaczynającego się od `pl`, inaczej `/en/`;
+  - `Vary: Accept-Language, Cookie` na odpowiedzi dla `/`.
+- Klucze i18n zaczynają się od nazwy obszaru: `nav.*`, `home.*`, `place.*`, `search.*`, `units.*`, `theme.*`, `errors.*`, `weather.*`, `sources.*`, `footer.*`.
+
+- [ ] **Krok 1:** testy:
+  - `pickLocale('i18n_redirected=en', ['pl-PL'])` daje `'en'`;
+  - `pickLocale('', ['pl-PL', 'en'])` daje `'pl'`;
+  - `pickLocale('', ['en-US', 'pl'])` daje `'en'`;
+  - `pickLocale('i18n_redirected=de', ['pl'])` daje `'pl'`;
+  - `root-redirect.spec.ts`: skrypt z `public/index.html` uruchomiony z atrapą `document.cookie`, `navigator.languages` i `location.replace` daje te same wyniki;
+  - `locales.spec.ts`: zbiory kluczy `pl.json` i `en.json` równe, żadna wartość pusta;
+  - `smoke.test.mjs`: `check_root` przyjmuje 302 na `/pl/` i 200 ze stroną przekierowania, a odrzuca 500.
+- [ ] **Krok 2:** testy dają FAIL.
+- [ ] **Krok 3:** instalacja `@nuxtjs/i18n` (zgoda Q13), konfiguracja, pliki tłumaczeń, strona przekierowania, `.htaccess`, `smoke.sh`.
+- [ ] **Krok 4:** sprawdzenia:
+  - `pnpm --filter @weatherhub/web build`;
+  - w `dist/` są `index.html` (nasza strona przekierowania, nie nadpisana), `pl/index.html`, `en/index.html` i `200.html`;
+  - `<html lang>` w `pl/index.html` to `pl-PL`;
+  - w `nuxt dev` `/` przechodzi na język przeglądarki.
+- [ ] **Krok 5:**
+  - gate, Fable (medium), commit `feat(web): add pl and en routes with a root language redirect`, PR, CI i DeepSeek, merge;
+  - na produkcji `curl -H 'Accept-Language: pl'`, `-H 'Accept-Language: en'` i z ciasteczkiem na `/`;
+  - wynik zapisany tu: czy LiteSpeed obsługuje regułę i czy LSCache nie psuje `Vary`;
+  - jeśli reguła nie działa, osobny PR ją usuwa, a zostaje sama strona przekierowania.
+
+### Zadanie 4: Design system, layout, ustawienia
+
+**Gałąź:** `feat/web-design-system`.
+
+**Pliki:**
+- Nowe w `apps/web/app/`:
+  - `assets/css/tokens.css`;
+  - `utils/` z testami obok: `units.ts`, `local-time.ts`, `contrast.ts`, `theme-script.ts`;
+  - `composables/usePersistedRef.ts` ze spec;
+  - `stores/settings.ts` ze spec;
+  - `components/ui/`: `UiButton.vue`, `UiIconButton.vue`, `UiCard.vue`, `UiBadge.vue`, `UiAlert.vue`, `UiSkeleton.vue`;
+  - `components/layout/`: `AppHeader.vue`, `AppNav.vue`, `AppFooter.vue`, `SkipLink.vue`, `LanguageSwitch.vue`, `UnitsMenu.vue`, `ThemeToggle.vue`;
+  - `layouts/default.vue`, `error.vue`.
+- Testy komponentów: `apps/web/test/components/*.spec.ts`, pomocnik `apps/web/test/axe.ts`.
+- Modyfikacja: `assets/css/main.css` (`@theme`, wariant `dark`), `nuxt.config.ts` (Pinia, `reka-ui/nuxt`, skrypt motywu w `head`, preload fontu), `vitest.config.ts` (próg 80% linii dla `app/utils`, `app/composables`, `app/stores`; `TZ=America/New_York`), `package.json`.
+- Usunięcie: `components/HealthBadge.vue` (strona startowa dostaje układ z makiety, a stan API pokazuje `/api/status`).
+
+**Interfejsy (produkuje):**
+- Jednostki (`utils/units.ts`):
+  - `type TemperatureUnit = 'c' | 'f'`, `type WindUnit = 'kmh' | 'ms' | 'mph'`;
+  - `formatTemperature(celsius: number | null, unit: TemperatureUnit, locale: string): string`, np. `'6,8 °C'`, a `null` daje `'—'`;
+  - `formatWind(kmh: number | null, unit: WindUnit, locale: string): string`;
+  - `formatPrecipitation(mm: number | null, locale: string): string`;
+  - `formatPercent`, `formatPressure` analogicznie;
+  - `compassPoint(degrees: number | null): 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW' | null`.
+- Czas lokalny (`utils/local-time.ts`):
+  - `formatLocalTime(local: string, locale: string): string` (`'15:00'`);
+  - `formatLocalDay(local: string, locale: string, style: 'short' | 'long'): string` (`'śr 16'`, `'środa, 16 grudnia'`);
+  - `dayLength(sunrise: string | null, sunset: string | null): { hours: number; minutes: number } | null`;
+  - `placeNow(utcOffsetSeconds: number, now?: Date): string`: lokalny czas miejsca w formacie API, do znacznika „teraz”.
+- `contrastRatio(foreground: string, background: string): number` (WCAG 2.x, kolory hex).
+- `THEME_SCRIPT: string`: ustawia klasę `dark` na `<html>` na podstawie `weatherhub:settings:v1` i `prefers-color-scheme`, a przy wyjątku nic nie zmienia.
+- `usePersistedRef<T>(key: string, fallback: T, isValid: (value: unknown) => value is T): Ref<T>`:
+  - czyta tylko w przeglądarce, a zły kształt albo wyjątek daje `fallback`;
+  - zapisuje przy zmianie, a wyjątek zapisu połyka;
+  - słucha zdarzenia `storage`, więc karty przeglądarki są zsynchronizowane.
+- `useSettingsStore()` (Pinia, setup store):
+  - stan `temperatureUnit: TemperatureUnit` (domyślnie `'c'`), `windUnit: WindUnit` (domyślnie `'kmh'`), `theme: 'light' | 'dark' | 'system'` (domyślnie `'system'`);
+  - getter `isDark`, akcja `toggleTheme()`;
+  - zapis w `weatherhub:settings:v1`.
+- Komponenty `Ui*`:
+  - propsy typowane;
+  - `UiIconButton` wymaga `label` (trafia do `aria-label`);
+  - `UiAlert` ma `tone: 'info' | 'warning' | 'error'` i `role="status"` albo `role="alert"` dla `error`;
+  - `UiCard` ma slot `title`, a `headingLevel` domyślnie 2.
+- Layout:
+  - nagłówek jak w makiecie (logo, nawigacja, język, jednostki, motyw) bez „Zaloguj”;
+  - `UnitsMenu` to Popover z Reka UI z dwiema grupami `RadioGroup`;
+  - stopka z podpisem źródeł (pełna treść w zadaniu 10).
+- `test/axe.ts`: `expectNoAxeViolations(element: Element): Promise<void>`, bez reguły `color-contrast`, bo kontrast pilnuje `contrast.spec.ts`.
+
+- [ ] **Krok 1:** testy:
+  - `formatTemperature(6.8, 'c', 'pl')` daje `'6,8 °C'`;
+  - `formatTemperature(0, 'f', 'en')` daje `'32 °F'`;
+  - `formatTemperature(null, 'c', 'pl')` daje `'—'`;
+  - `formatWind(36, 'ms', 'pl')` daje `'10 m/s'`;
+  - `compassPoint(350)` daje `'N'`, `compassPoint(null)` daje `null`;
+  - przy `TZ=America/New_York`: `formatLocalTime('2026-12-17T03:00', 'pl')` daje `'03:00'`, a `formatLocalDay('2026-12-16', 'pl', 'short')` daje `'śr 16'`;
+  - `dayLength('2026-12-15T07:28', '2026-12-15T15:41')` daje `{ hours: 8, minutes: 13 }`;
+  - `placeNow(3600, new Date('2026-12-17T14:30:00Z'))` daje `'2026-12-17T15:30'`;
+  - każda para tekst/tło z `tokens.css` (`text` i `muted` na `bg` i `surface`, `accent` na `surface`, `on-accent` na `accent`, `warm` na `warm-soft`) ma kontrast ≥ 4,5 w obu motywach;
+  - `usePersistedRef`:
+    - JSON z innym kształtem daje `fallback`;
+    - `getItem` rzucający wyjątkiem daje `fallback`;
+    - `setItem` rzucający `QuotaExceededError` nie przerywa;
+    - zdarzenie `storage` aktualizuje wartość;
+  - `THEME_SCRIPT`: z `theme: 'dark'` w magazynie daje klasę `dark`, z uszkodzonym JSON-em nic nie zmienia;
+  - `AppHeader`:
+    - klawiatura otwiera `UnitsMenu`, wybór `°F` zmienia store, `Escape` zamyka menu i fokus wraca na przycisk;
+    - `LanguageSwitch` prowadzi do tej samej strony w drugim języku;
+    - axe bez naruszeń;
+  - `error.vue` z nieznanym adresem pokazuje link do Startu.
+- [ ] **Krok 2:** testy dają FAIL.
+- [ ] **Krok 3:**
+  - instalacja `pinia`, `@pinia/nuxt`, `reka-ui` i `axe-core` (zgoda Q13);
+  - fonty po zgodzie Z2;
+  - próba `axe-core` na happy-dom; wynik zapisany tutaj. Gdy nie działa, pytam o `jsdom`.
+- [ ] **Krok 4:**
+  - testy zielone, pokrycie ≥ 80% w trzech katalogach;
+  - w przeglądarce (DDEV) oba motywy bez mignięcia przy przeładowaniu;
+  - nawigacja samą klawiaturą;
+  - widok 390 px.
+- [ ] **Krok 5:** gate, Fable (medium), commit `feat(web): add design tokens, layout, settings and theme`, PR, CI i DeepSeek, merge, sprawdzenie produkcji.
+
+### Zadanie 5: Storybook dla design systemu
+
+**Gałąź:** `feat/web-storybook`.
+
+**Pliki:**
+- Nowe:
+  - `apps/web/.storybook/main.ts`;
+  - `apps/web/.storybook/preview.ts` (tokeny, przełącznik motywu, i18n);
+  - `apps/web/app/components/ui/*.stories.ts`.
+- Modyfikacja:
+  - `apps/web/package.json`: `storybook`, `storybook:build` do `storybook-static/`;
+  - `.github/workflows/ci.yml`: krok `pnpm --filter @weatherhub/web storybook:build` w jobie `build`;
+  - `.gitignore`;
+  - `.prettierignore`.
+
+**Interfejsy (produkuje):** historie dla każdego `Ui*` we wszystkich wariantach i w obu motywach. Build Storybooka nie trafia do paczki wydania (`pack.sh` bez zmian).
+
+- [ ] **Krok 1:** krótka próba `@nuxtjs/storybook` 11 z Tailwind 4 i TS 6. Gdy nie działa, `@storybook/vue3-vite` 11 z atrapami `NuxtLink` i `useI18n` (ta sama zgoda Q13). Wynik zapisany tutaj.
+- [ ] **Krok 2:** historie, a potem `storybook:build` kończy się kodem 0 lokalnie.
+- [ ] **Krok 3:** gate (z `type-check` obejmującym `*.stories.ts`), Fable (medium), commit `chore(web): add storybook for the design system`, PR, CI z nowym krokiem, DeepSeek, merge.
+
+### Zadanie 6: Wyszukiwarka i „Moja lokalizacja”
+
+**Gałąź:** `feat/web-search`.
+
+**Pliki:**
+- Nowe w `apps/web/app/`:
+  - `utils/` z testami obok: `api.ts`, `place-slug.ts`;
+  - `composables/` z testami obok: `usePlaceSearch.ts`, `useGeolocation.ts`;
+  - `components/search/`: `PlaceSearch.vue`, `MyLocationButton.vue`.
+- Testy komponentów: `apps/web/test/components/PlaceSearch.spec.ts`.
+- Modyfikacja: `pages/index.vue`.
+
+**Interfejsy (produkuje):**
+- `apiGet<T>(path: string, query: Record<string, string | number>, signal?: AbortSignal): Promise<T>`:
+  - opakowuje `$fetch` z limitem czasu 10 s;
+  - rzuca `ApiFailure`.
+- `class ApiFailure extends Error`:
+  - `kind: 'rate_limited' | 'unavailable' | 'not_found' | 'invalid' | 'network' | 'unknown'`;
+  - `retryAfterSeconds: number | null`.
+- `placeSlug(place: { id: number; name: string }): string`:
+  - `'3094802-krakow'`: litery łacińskie bez znaków diakrytycznych (także `ł` na `l`), małe, myślniki;
+  - pusta nazwa daje samo id.
+- `coordsSlug(lat: number, lon: number): string` daje `'@50.06,19.94'`.
+- `parsePlaceSlug(slug: string)` zwraca `{ kind: 'id'; id: number } | { kind: 'coords'; lat: number; lon: number } | null`:
+  - id ma zakres jak w API;
+  - współrzędne w zakresie, z najwyżej 4 miejscami;
+  - reszta daje `null`.
+- `usePlaceSearch(query: Ref<string>, locale: Ref<'pl' | 'en'>)` zwraca `{ results: Ref<Place[]>; status: Ref<'idle' | 'loading' | 'done' | 'error'>; failure: Ref<ApiFailure | null> }`:
+  - czeka 300 ms;
+  - poniżej 2 znaków po `trim` stan `idle` bez zapytania;
+  - nowe zapytanie przerywa poprzednie.
+- `useGeolocation()` zwraca `{ locate(): Promise<{ lat: number; lon: number }>; status; error: Ref<'denied' | 'unavailable' | 'timeout' | 'unsupported' | null> }`.
+- `PlaceSearch`:
+  - Combobox z Reka UI, w wierszu nazwa, `admin1` i kraj;
+  - Enter albo kliknięcie prowadzi do `/<locale>/place/<placeSlug>`;
+  - region `aria-live` z liczbą wyników albo komunikatem błędu.
+- `MyLocationButton` prowadzi do `/<locale>/place/<coordsSlug>` i pokazuje błąd przez `UiAlert`.
+
+- [ ] **Krok 1:** testy:
+  - `parsePlaceSlug('3094802-krakow')` daje id `3094802`;
+  - `parsePlaceSlug('@50.06,19.94')` daje współrzędne;
+  - `parsePlaceSlug('abc')`, `'@999,0'`, `'0-x'`, `'@50.06'` dają `null`;
+  - `placeSlug({ id: 1, name: 'Łódź' })` daje `'1-lodz'`;
+  - `usePlaceSearch` na sztucznych zegarach:
+    - `'kr'`, `'kra'` i `'krak'` w odstępach 100 ms dają jedno zapytanie;
+    - odpowiedź dla `'kra'`, która przyszła po `'krak'`, nie zmienia wyników;
+    - 429 z `Retry-After: 30` daje `failure.kind === 'rate_limited'` i `retryAfterSeconds === 30`;
+  - `apiGet` z odpowiedzią 503 `budget_exhausted` daje `kind: 'unavailable'`;
+  - `useGeolocation` z odmową daje `error === 'denied'`;
+  - `PlaceSearch`: strzałka w dół i Enter prowadzą do adresu miejsca, `Escape` zamyka listę, axe bez naruszeń.
+- [ ] **Krok 2:** testy dają FAIL.
+- [ ] **Krok 3:** implementacja.
+- [ ] **Krok 4:** testy zielone. W DDEV z prawdziwym API: polskie znaki, brak wyników, czytnik ekranu (NVDA albo Orca, jeśli dostępny; inaczej zaznaczam, że nie sprawdzone).
+- [ ] **Krok 5:** gate, Fable (medium), commit `feat(web): add place search and my location`, PR, CI i DeepSeek, merge.
+
+### Zadanie 7: Strona miejsca (bez wykresu)
+
+**Gałąź:** `feat/web-place-page`.
+
+**Pliki:**
+- Nowe w `apps/web/app/`:
+  - `pages/place/[slug].vue`;
+  - `utils/` z testami obok: `weather-code.ts`;
+  - `composables/` z testami obok: `usePlaceForecast.ts`;
+  - `components/place/`: `PlaceHeader.vue`, `CurrentConditions.vue`, `DailyForecast.vue`, `SunCard.vue`, `StaleNotice.vue`, `PlaceNotFound.vue`, `SavePlaceButton.vue`;
+  - `components/weather/WeatherIcon.vue`.
+- Testy komponentów: `apps/web/test/components/place/*.spec.ts`.
+
+**Interfejsy:**
+- Używa z zadań 4 i 6: formatery, `parsePlaceSlug`, `apiGet`, `ApiFailure`, `useSettingsStore`.
+- Produkuje `weatherKind(code: number | null, isDay?: boolean | null): WeatherKind`, gdzie `WeatherKind` to `'clear' | 'clear-night' | 'partly-cloudy' | 'partly-cloudy-night' | 'cloudy' | 'fog' | 'drizzle' | 'rain' | 'snow' | 'showers' | 'thunderstorm' | 'unknown'`. Opis to klucz `weather.<kind>`.
+- Produkuje `usePlaceForecast(slug: Ref<string>, locale: Ref<'pl' | 'en'>)`, który zwraca `{ place: Ref<PlaceView | null>; forecast: Ref<ForecastResponse | null>; status: Ref<'loading' | 'ready' | 'not_found' | 'error'>; failure: Ref<ApiFailure | null>; retry(): void }`:
+  - `PlaceView` to `{ id: number | null; name: string; admin1: string | null; country: string | null; latitude: number; longitude: number }`;
+  - dla współrzędnych `id: null`, a nazwa pochodzi z klucza `place.myLocation`;
+  - zły slug daje `not_found` bez zapytania;
+  - 404 z API daje `not_found`;
+  - po wczytaniu zapisuje ostatnio oglądane miejsce w `weatherhub:last-place:v1`, czyli `{ slug: string; name: string }`.
+- Produkuje `SavePlaceButton`: emituje `toggle`, a stan zapisania dostaje w propsie (zapis w magazynie miejsc w zadaniu 9; do tego czasu przycisk ukryty flagą `canSave`).
+- Tytuł strony `<nazwa> · WeatherHub`, a `<h1>` to nazwa miejsca.
+
+- [ ] **Krok 1:** testy:
+  - `weatherKind`:
+    - `0` z `isDay: false` daje `'clear-night'`;
+    - `61` daje `'rain'`, `95` daje `'thunderstorm'`;
+    - `null` i `150` dają `'unknown'`;
+  - `usePlaceForecast`:
+    - slug `abc` daje `not_found` i zero wywołań `apiGet`;
+    - 404 daje `not_found`;
+    - 503 daje `error` z `kind: 'unavailable'`, a `retry()` pyta ponownie;
+  - `CurrentConditions` z `temperature: null` i `windDirection: null`: brak `NaN` i `undefined` w tekście;
+  - `DailyForecast`:
+    - 16 wierszy, pasek min–maks na wspólnej skali;
+    - dzień z `temperatureMin: null` bez paska;
+    - `°F` zmienia wartości;
+  - `SunCard` z `sunrise: null` daje „—”;
+  - `StaleNotice` widoczne tylko przy `meta.stale`;
+  - axe bez naruszeń dla całej strony w stanie `ready` i `not_found`.
+- [ ] **Krok 2:** testy dają FAIL.
+- [ ] **Krok 3:** implementacja według makiety „Prognoza (etap 2)”.
+- [ ] **Krok 4:** testy zielone. W DDEV: Kraków, Lizbona, Tokio (inna strefa), `@50.06,19.94` i nieistniejące id. Szkielety bez przesunięć układu.
+- [ ] **Krok 5:** gate, Fable (medium), commit `feat(web): add the place page with current and 16-day forecast`, PR, CI i DeepSeek, merge, sprawdzenie głębokiego linku na produkcji.
+
+### Zadanie 8: Wykres 48 godzin
+
+**Gałąź:** `feat/web-hourly-chart`.
+
+**Pliki:**
+- Nowe w `apps/web/app/`:
+  - `components/place/HourlyChart.client.vue`;
+  - `components/place/HourlySection.vue` (podsumowanie, przełącznik tabeli, tabela);
+  - `utils/` z testami obok: `hourly-chart.ts` (budowanie opcji i podsumowania).
+- Modyfikacja: `pages/place/[slug].vue`, `package.json`.
+
+**Interfejsy (produkuje):**
+- `buildHourlyOption(hours: ForecastHour[], opts: { unit: TemperatureUnit; locale: string; nowLocal: string; colors: ChartColors }): EChartsCoreOption`:
+  - linia temperatury i słupki opadu na drugiej osi;
+  - `connectNulls: false`;
+  - `markLine` „teraz”;
+  - `aria: { enabled: true, decal: { show: true } }`.
+- `hourlySummary(hours: ForecastHour[], unit: TemperatureUnit, locale: string, t: Translate): string`: min i maks z godzinami oraz suma opadu, np. „Od 1,8 °C (04:00) do 7,1 °C (14:00), opad razem 3,4 mm”.
+- `ChartColors` czytane z tokenów CSS, więc po zmianie motywu wykres przerysowuje się w nowych kolorach.
+- ECharts przez `echarts/core` z `LineChart`, `BarChart`, `GridComponent`, `TooltipComponent`, `MarkLineComponent`, `AriaComponent`, `CanvasRenderer`; komponent importowany leniwie (`defineAsyncComponent`).
+- Tabela: `<table>` z `<caption>`, godzina, temperatura, opad, szansa opadu i wiatr; domyślnie ukryta, a przycisk ma `aria-expanded`.
+
+- [ ] **Krok 1:** testy:
+  - `buildHourlyOption`:
+    - 48 punktów;
+    - `null` zostaje `null` w danych serii;
+    - `markLine` na `nowLocal`;
+    - jednostka `°F` przeliczona;
+  - `hourlySummary` z przykładowych danych daje dokładny tekst, a z samymi `null` daje komunikat „brak danych”;
+  - `HourlySection`: przycisk pokazuje tabelę z 48 wierszami, axe bez naruszeń.
+- [ ] **Krok 2:** testy dają FAIL.
+- [ ] **Krok 3:** instalacja `echarts` i `vue-echarts` (zgoda Q13), implementacja.
+- [ ] **Krok 4:**
+  - testy zielone;
+  - `pnpm --filter @weatherhub/web build`: kod ECharts nie występuje w chunkach ładowanych przez `/pl/index.html` (grep w `dist/_nuxt` po `echarts` i mapa wejść z `.output`);
+  - rozmiar chunka wykresu (gzip) zapisany tutaj;
+  - w przeglądarce oba motywy i `prefers-reduced-motion`.
+- [ ] **Krok 5:** gate, Fable (medium), commit `feat(web): add the 48-hour chart with a data table`, PR, CI i DeepSeek, merge.
+
+### Zadanie 9: Start i „Twoje miejsca”
+
+**Gałąź:** `feat/web-saved-places`.
+
+**Pliki:**
+- Nowe w `apps/web/app/`:
+  - `stores/places.ts` ze spec;
+  - `components/home/`: `SavedPlaces.vue`, `SavedPlaceCard.vue`, `NowCard.vue`, `EmptyPlaces.vue`.
+- Modyfikacja: `pages/index.vue`, `components/place/SavePlaceButton.vue` (włączenie), `pages/place/[slug].vue`, `components/layout/AppNav.vue` (link „Prognoza”).
+
+**Interfejsy (produkuje):**
+- `SavedPlace`: `{ id: number; names: { pl?: string; en?: string }; admin1: string | null; country: string | null; latitude: number; longitude: number }`.
+- `usePlacesStore()`:
+  - stan `places: SavedPlace[]`, `MAX_PLACES = 20`;
+  - `add(place: SavedPlace): 'added' | 'exists' | 'full'`;
+  - `remove(id: number): void`;
+  - `has(id: number): boolean`;
+  - `setName(id: number, lang: 'pl' | 'en', name: string): void`;
+  - zapis w `weatherhub:places:v1`; przy odczycie odrzucone złe wpisy, duplikaty i nadmiar ponad 20.
+- `SavedPlaceCard`:
+  - pobiera `/api/forecast` dla swoich współrzędnych;
+  - brakującą nazwę w bieżącym języku dobiera z `/api/places/:id?lang=`;
+  - błąd karty nie psuje pozostałych kart;
+  - przycisk „Usuń” z nazwą miejsca w `aria-label`.
+- `NowCard`: pierwsze zapisane miejsce, inaczej ostatnio oglądane, inaczej `EmptyPlaces` z zachętą do wyszukania.
+- Pełna lista miejsc pyta API najwyżej 20 razy naraz przy otwarciu Startu, a odpowiedzi przychodzą z cache API.
+
+- [ ] **Krok 1:** testy:
+  - `add` 21. miejsca daje `'full'`, a ponowne dodanie daje `'exists'`;
+  - magazyn z 25 poprawnymi wpisami daje 20;
+  - obiekt zamiast tablicy daje `[]`;
+  - wpis bez `id` jest pomijany;
+  - `SavedPlaceCard`: błąd 503 jednej karty pokazuje komunikat w tej karcie, a pozostałe karty mają dane;
+  - po zmianie języka karta z `names: { pl }` pyta `/api/places/:id?lang=en` raz i zapisuje nazwę;
+  - `SavePlaceButton` przełącza `has(id)`;
+  - axe bez naruszeń dla Startu z miejscami i bez miejsc.
+- [ ] **Krok 2:** testy dają FAIL.
+- [ ] **Krok 3:** implementacja według makiety „Start (etap 2)”.
+- [ ] **Krok 4:** testy zielone. W DDEV: dodanie, usunięcie i zmiana języka; dwie karty przeglądarki zsynchronizowane; tryb prywatny przeglądarki.
+- [ ] **Krok 5:** gate, Fable (medium), commit `feat(web): add saved places and the now card on the start page`, PR, CI i DeepSeek, merge.
+
+### Zadanie 10: Źródła danych, stopka, domknięcie etapu
+
+**Gałąź:** `feat/web-sources`.
+
+**Pliki:**
+- Nowe: `apps/web/app/pages/sources.vue`.
+- Testy: `apps/web/test/components/sources.spec.ts`.
+- Modyfikacja:
+  - `components/layout/AppFooter.vue`;
+  - `i18n/locales/*.json`;
+  - `README.md` (sekcja „Front”: stos, design system, i18n, testy, Storybook);
+  - `.claude/docs/master-plan.md` (etap 2 zrobiony);
+  - ten plan (wyniki).
+
+**Interfejsy (produkuje):**
+- Strona `/pl/sources` i `/en/sources` (prerenderowana) z sekcją Open-Meteo:
+  - co bierzemy: prognoza i wyszukiwanie miejsc;
+  - licencja CC BY 4.0 z linkiem;
+  - nazwy miejsc z GeoNames (CC BY 4.0);
+  - jak często odświeżamy: 15 min, 1 h i 30 dni;
+  - informacja o cache i nieświeżych danych.
+
+  Pozostałe źródła z makiety (IMGW, GIOŚ, mapy) dochodzą w swoich etapach.
+- Stopka: podpis źródeł używanych w etapie 2 i linki: Źródła danych, GitHub. „Polityka prywatności” wchodzi w etapie 3.
+
+- [ ] **Krok 1:** testy:
+  - strona ma link do licencji CC BY 4.0 i nazwę Open-Meteo w obu językach;
+  - stopka na każdej stronie ma link do `/<locale>/sources`;
+  - axe bez naruszeń.
+- [ ] **Krok 2:** testy dają FAIL, potem implementacja i testy zielone.
+- [ ] **Krok 3:** przegląd całego etapu w DDEV:
+  - Start, wyszukiwanie, miejsce, wykres, zapis miejsca, zmiana języka, jednostek i motywu;
+  - samą klawiaturą i na 390 px.
+
+  Lista znalezisk w tym planie, poprawki w tym samym PR-ze, jeśli są małe.
+- [ ] **Krok 4:** gate, Fable (medium) na całości etapu (`git diff` od początku etapu), commit `feat(web): add the data sources page and close stage 2`, PR, CI i DeepSeek, merge, smoke produkcji, etap 2 zaznaczony w `master-plan.md`.

@@ -65,7 +65,7 @@ export class ForecastService {
       this.metrics.track(
         'current',
         this.fetcher.get(
-          `current:v1:${cell}`,
+          `current:v2:${cell}`,
           currentEntrySchema,
           CURRENT_POLICY,
           () => this.client.current(gridLat, gridLon),

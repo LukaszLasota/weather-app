@@ -7,7 +7,7 @@ const status = {
   version: '0.1.0',
   uptimeSeconds: 60,
   memoryRssMb: 101.3,
-  cache: { current: counts, forecast: counts, search: counts },
+  cache: { current: counts, forecast: counts, search: counts, place: counts },
   upstream: { calls: 3, errors: 1, budgetRejections: 0 },
   budget: { minute: window, hour: window, day: window, month: window },
   blockedUntil: '2026-12-17T12:00:00.000Z'
@@ -26,7 +26,10 @@ describe('statusResponseSchema', () => {
   it.each([
     ['a negative counter', { ...status, upstream: { ...status.upstream, calls: -1 } }],
     ['a fractional counter', { ...status, uptimeSeconds: 1.5 }],
-    ['a missing cache kind', { ...status, cache: { current: counts, forecast: counts } }],
+    [
+      'a missing cache kind',
+      { ...status, cache: { current: counts, forecast: counts, search: counts } }
+    ],
     ['a block that is not a date', { ...status, blockedUntil: 'soon' }],
     ['a zero limit', { ...status, budget: { ...status.budget, day: { used: 0, limit: 0 } } }]
   ])('rejects %s', (_name, value) => {

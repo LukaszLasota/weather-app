@@ -1,5 +1,5 @@
 import { Logger, type INestApplication } from '@nestjs/common'
-import { apiErrorSchema, placeSearchResponseSchema } from '@weatherhub/shared'
+import { apiErrorSchema, placeSchema, placeSearchResponseSchema } from '@weatherhub/shared'
 import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CachedFetcher } from '../src/cache/cached-fetcher.js'
@@ -67,6 +67,61 @@ describe('GET /api/places/search', () => {
     expect(client.searchPlaces).toHaveBeenCalledTimes(10)
     // Cached searches still answer.
     await search('?q=place0').expect(200)
+  })
+})
+
+const lookup = (path: string) =>
+  request(app.getHttpServer()).get(`/api/places/${path}`).set('X-Forwarded-For', '198.51.100.7')
+
+describe('GET /api/places/:id', () => {
+  it('returns the place in the language asked for and caches it', async () => {
+    const response = await lookup('3094802?lang=pl').expect(200)
+    expect(placeSchema.parse(response.body)).toMatchObject({
+      id: 3094802,
+      name: 'Kraków',
+      admin1: 'Województwo małopolskie',
+      timezone: 'Europe/Warsaw'
+    })
+    expect(response.headers['cache-control']).toBe('public, max-age=86400')
+    expect(client.getPlace).toHaveBeenCalledWith(3094802, 'pl')
+
+    await lookup('3094802?lang=pl').expect(200)
+    expect(client.getPlace).toHaveBeenCalledTimes(1)
+    // Another language is another entry.
+    await lookup('3094802').expect(200)
+    expect(client.getPlace).toHaveBeenLastCalledWith(3094802, 'en')
+  })
+
+  it('answers an id the source does not know with 404 place_not_found, not cached', async () => {
+    const response = await lookup('999999999?lang=pl').expect(404)
+    expect(apiErrorSchema.parse(response.body)).toMatchObject({
+      statusCode: 404,
+      error: 'place_not_found'
+    })
+    expect(response.headers['cache-control']).toBe('no-store')
+    await lookup('999999999?lang=pl').expect(404)
+    expect(client.getPlace).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['abc', '0', '-5', '1.5', '2147483648', '3094802?lang=de'])(
+    'answers %s with 400 without asking the source',
+    async (path) => {
+      const response = await lookup(path).expect(400)
+      expect(apiErrorSchema.parse(response.body)).toMatchObject({ error: 'Bad Request' })
+      expect(client.getPlace).not.toHaveBeenCalled()
+    }
+  )
+
+  it('still routes /search to the search, not to the id lookup', async () => {
+    await search('?q=kra&lang=pl').expect(200)
+    expect(client.searchPlaces).toHaveBeenCalledTimes(1)
+    expect(client.getPlace).not.toHaveBeenCalled()
+  })
+
+  it("counts new lookups against the client's new-places quota", async () => {
+    for (let i = 0; i < 10; i++) await lookup(`${1000 + i}`).expect(404)
+    const refused = await lookup('3094802').expect(429)
+    expect(refused.body).toMatchObject({ error: 'too_many_new_places' })
   })
 })
 

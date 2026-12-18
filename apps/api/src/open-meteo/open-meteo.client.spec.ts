@@ -4,7 +4,12 @@ import { fixture } from '../../test/open-meteo-fixtures.js'
 import { BudgetExhaustedError, type BudgetService } from '../budget/budget.service.js'
 import { StorageUnavailableError } from '../db/storage-error.js'
 import { MetricsService } from '../observability/metrics.service.js'
-import { OpenMeteoClient, UPSTREAM_TIMEOUT_MS, UpstreamError } from './open-meteo.client.js'
+import {
+  OpenMeteoClient,
+  PlaceNotFoundError,
+  UPSTREAM_TIMEOUT_MS,
+  UpstreamError
+} from './open-meteo.client.js'
 
 const NOW = new Date('2026-12-17T12:34:56.000Z')
 const END_OF_HOUR = new Date('2026-12-17T13:00:00.000Z')
@@ -54,7 +59,8 @@ describe('OpenMeteoClient', () => {
     )
     const result = await client.current(50.1, 19.9)
 
-    expect(result.current.temperature).toBe(-0.3)
+    expect(result.current.temperature).toBe(1.4)
+    expect(result.current.windGusts).toBe(18.4)
     expect(result.location).toMatchObject({ latitude: 50.1, longitude: 19.9 })
     const url = urlOf()
     expect(url.origin + url.pathname).toBe('https://api.open-meteo.com/v1/forecast')
@@ -62,8 +68,9 @@ describe('OpenMeteoClient', () => {
       latitude: '50.1',
       longitude: '19.9',
       timezone: 'auto',
+      // Ten variables keep the call at cost 1 (Open-Meteo counts 10 per unit).
       current:
-        'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m',
+        'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m',
       forecast_days: '1'
     })
     expect(budget.reserve).toHaveBeenCalledWith(1, NOW)
@@ -112,6 +119,41 @@ describe('OpenMeteoClient', () => {
     })
     expect(budget.record).toHaveBeenCalledWith(1, NOW)
     expect(metrics.snapshot().upstream).toEqual({ calls: 1, errors: 0, budgetRejections: 0 })
+  })
+
+  it('looks a place up by id in the given language', async () => {
+    fetchFn.mockResolvedValue(
+      json(fixture('get-place-krakow-pl'), 200, { 'X-RateLimit-Cost': '1' })
+    )
+    const place = await client.getPlace(3094802, 'pl')
+    expect(place).toMatchObject({ id: 3094802, name: 'Kraków', admin1: 'Województwo małopolskie' })
+    const url = urlOf()
+    expect(url.origin + url.pathname).toBe('https://geocoding-api.open-meteo.com/v1/get')
+    expect(Object.fromEntries(url.searchParams)).toEqual({ id: '3094802', language: 'pl' })
+    expect(budget.reserve).toHaveBeenCalledWith(1, NOW)
+    expect(metrics.snapshot().upstream).toEqual({ calls: 1, errors: 0, budgetRejections: 0 })
+  })
+
+  it('turns "Location ID not found" into PlaceNotFoundError, counting the call as answered', async () => {
+    fetchFn.mockResolvedValue(json({ error: true, reason: 'Location ID not found.' }, 400))
+    await expect(client.getPlace(999999999, 'pl')).rejects.toBeInstanceOf(PlaceNotFoundError)
+    expect(budget.record).toHaveBeenCalledWith(1, NOW)
+    expect(metrics.snapshot().upstream).toEqual({ calls: 1, errors: 0, budgetRejections: 0 })
+  })
+
+  it('keeps another 400 from the place lookup a bad response', async () => {
+    fetchFn.mockResolvedValue(json({ error: true, reason: 'Parameter id is invalid' }, 400))
+    await expect(client.getPlace(1, 'pl')).rejects.toMatchObject({
+      kind: 'bad_response',
+      status: 400
+    })
+    fetchFn.mockResolvedValue(new Response('not json', { status: 400 }))
+    await expect(client.getPlace(1, 'pl')).rejects.toBeInstanceOf(UpstreamError)
+  })
+
+  it('treats a 400 from the search as a bad response, never as not found', async () => {
+    fetchFn.mockResolvedValue(json({ error: true, reason: 'Location ID not found.' }, 400))
+    await expect(client.searchPlaces('kra', 'pl')).rejects.toMatchObject({ kind: 'bad_response' })
   })
 
   it('counts a call whose body does not fit the shape as an error', async () => {
@@ -255,7 +297,7 @@ describe('OpenMeteoClient', () => {
         Promise.resolve(json(fixture('current-krakow'), 200, { 'X-RateLimit-Cost': '1.5' }))
       )
       budget.record.mockRejectedValueOnce(storageDown())
-      expect((await client.current(50.1, 19.9)).current.temperature).toBe(-0.3)
+      expect((await client.current(50.1, 19.9)).current.temperature).toBe(1.4)
       expect(fetchFn).toHaveBeenCalledTimes(1)
 
       // The database is still down: the debt cannot be paid, no call goes out.

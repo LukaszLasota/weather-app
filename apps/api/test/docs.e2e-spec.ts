@@ -65,7 +65,13 @@ describe('OpenAPI docs', () => {
 
   it('lists the public routes with the global prefix', () => {
     expect(Object.keys(doc.paths)).toEqual(
-      expect.arrayContaining(['/api/forecast', '/api/places/search', '/api/health', '/api/status'])
+      expect.arrayContaining([
+        '/api/forecast',
+        '/api/places/search',
+        '/api/places/{id}',
+        '/api/health',
+        '/api/status'
+      ])
     )
   })
 
@@ -99,6 +105,18 @@ describe('OpenAPI docs', () => {
     expect(params.lang?.schema?.enum).toEqual(['pl', 'en'])
     expect(responseRef(get, '200')).toBe('#/components/schemas/PlaceSearchResponse')
     for (const status of ['400', '429', '502', '503']) {
+      expect(responseRef(get, status), status).toBe('#/components/schemas/ApiError')
+    }
+  })
+
+  it('documents the place lookup with its path parameter, 404 and Place component', () => {
+    const get = doc.paths['/api/places/{id}']?.get
+    const params = Object.fromEntries((get?.parameters ?? []).map((p) => [p.name, p]))
+    expect(params.id).toMatchObject({ in: 'path', required: true, schema: { example: '3094802' } })
+    expect(params.lang).toMatchObject({ in: 'query', required: false })
+    expect(get?.tags).toEqual(['places'])
+    expect(responseRef(get, '200')).toBe('#/components/schemas/Place')
+    for (const status of ['400', '404', '429', '502', '503']) {
       expect(responseRef(get, status), status).toBe('#/components/schemas/ApiError')
     }
   })

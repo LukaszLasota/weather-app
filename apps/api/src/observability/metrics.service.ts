@@ -3,14 +3,16 @@ import type { CacheCounts } from '@weatherhub/shared'
 import { BudgetExhaustedError } from '../budget/budget.service.js'
 import { TooManyNewPlacesError } from '../http/new-places-quota.js'
 import { noteCacheOutcome } from '../http/request-context.js'
+import { PlaceNotFoundError } from '../open-meteo/open-meteo.client.js'
 
 /**
- * How a request got one cache entry. Without it: `refused` when our own
+ * How a request got one cache entry. A place the source does not know is a
+ * `miss` (the source answered). Without it: `refused` when our own
  * limits said no (the call budget, a 429 from the source or the block it set, the client's new-places
  * quota), `error` when the source or the database failed.
  */
 export type CacheOutcome = 'hit' | 'miss' | 'stale' | 'refused' | 'error'
-export type CacheKind = 'current' | 'forecast' | 'search'
+export type CacheKind = 'current' | 'forecast' | 'search' | 'place'
 
 export interface MetricsSnapshot {
   cache: Record<CacheKind, CacheCounts>
@@ -28,7 +30,8 @@ export class MetricsService {
   private readonly cache: Record<CacheKind, CacheCounts> = {
     current: emptyCounts(),
     forecast: emptyCounts(),
-    search: emptyCounts()
+    search: emptyCounts(),
+    place: emptyCounts()
   }
   private readonly upstream = { calls: 0, errors: 0, budgetRejections: 0 }
 
@@ -53,6 +56,8 @@ export class MetricsService {
     } catch (err) {
       if (err instanceof BudgetExhaustedError || err instanceof TooManyNewPlacesError)
         outcome = 'refused'
+      // The source answered; there is just no such place.
+      else if (err instanceof PlaceNotFoundError) outcome = 'miss'
       throw err
     } finally {
       this.recordCache(kind, outcome)
@@ -77,7 +82,8 @@ export class MetricsService {
       cache: {
         current: { ...this.cache.current },
         forecast: { ...this.cache.forecast },
-        search: { ...this.cache.search }
+        search: { ...this.cache.search },
+        place: { ...this.cache.place }
       },
       upstream: { ...this.upstream }
     }

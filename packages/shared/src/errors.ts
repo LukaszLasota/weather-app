@@ -5,7 +5,8 @@ export const apiErrorCodeSchema = z.enum([
   'source_unavailable',
   'budget_exhausted',
   'source_error',
-  'too_many_new_places'
+  'too_many_new_places',
+  'place_not_found'
 ])
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>
 

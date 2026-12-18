@@ -22,7 +22,8 @@ describe('apiErrorCodeSchema', () => {
       'source_unavailable',
       'budget_exhausted',
       'source_error',
-      'too_many_new_places'
+      'too_many_new_places',
+      'place_not_found'
     ])
   })
 })

@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs'
 
-/** Open-Meteo responses recorded once with curl on 2026-12-17 (Kraków, grid 50.1, 19.9). */
-export type FixtureName = 'current-krakow' | 'forecast-krakow' | 'search-krakow-pl' | 'search-empty'
+/**
+ * Open-Meteo responses recorded with curl (Kraków, grid 50.1, 19.9): on
+ * 2026-12-17, and on 2026-12-18 for `current-krakow` (with wind gusts) and
+ * `get-place-krakow-pl`.
+ */
+export type FixtureName =
+  'current-krakow' | 'forecast-krakow' | 'search-krakow-pl' | 'search-empty' | 'get-place-krakow-pl'
 
 /** A recorded response body, parsed. Test-only. */
 export function fixture(name: FixtureName): unknown {

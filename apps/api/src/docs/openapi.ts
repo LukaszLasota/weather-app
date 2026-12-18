@@ -3,6 +3,7 @@ import { ApiOkResponse, ApiResponse, DocumentBuilder, SwaggerModule } from '@nes
 import {
   apiErrorSchema,
   forecastResponseSchema,
+  placeSchema,
   placeSearchResponseSchema,
   statusResponseSchema
 } from '@weatherhub/shared'
@@ -19,6 +20,7 @@ import { NO_STORE } from '../http/cache-headers.js'
 const components = {
   ForecastResponse: forecastResponseSchema,
   PlaceSearchResponse: placeSearchResponseSchema,
+  Place: placeSchema,
   StatusResponse: statusResponseSchema,
   ApiError: apiErrorSchema
 }
@@ -47,11 +49,20 @@ export function ApiThrottled(): MethodDecorator {
   })
 }
 
+/** The 404 of the place lookup. */
+export function ApiPlaceNotFound(): MethodDecorator {
+  return ApiResponse({
+    status: 404,
+    description: 'The source knows no place with this id (`place_not_found`)',
+    schema: ref('ApiError')
+  })
+}
+
 /** The error responses of a route that may call the weather source. */
 export function ApiSourceErrors(): MethodDecorator {
   const error = ref('ApiError')
   return applyDecorators(
-    ApiResponse({ status: 400, description: 'Invalid query', schema: error }),
+    ApiResponse({ status: 400, description: 'Invalid query or path', schema: error }),
     ApiResponse({
       status: 429,
       description:

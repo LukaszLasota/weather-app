@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import {
   type Language,
+  type Place,
   type PlaceSearchResponse,
   placeSchema,
   stripInvisible
@@ -39,6 +40,29 @@ export class PlacesService {
     private readonly quota: NewPlacesQuota,
     private readonly metrics: MetricsService
   ) {}
+
+  /**
+   * The place with GeoNames id `id`, named in `lang`, cached like a search. A
+   * lookup new to the cache takes one fetch from the quota. An unknown id
+   * throws PlaceNotFoundError and is not cached: the quota bounds the cost.
+   */
+  async lookup(id: number, lang: Language): Promise<{ body: Place; cacheControl: string }> {
+    const ip = currentRequest()?.clientIp ?? 'unknown'
+    const result = await this.metrics.track(
+      'place',
+      this.fetcher.get(
+        `place:v1:${lang}:${id}`,
+        placeSchema,
+        SEARCH_POLICY,
+        () => this.client.getPlace(id, lang),
+        { beforeLoad: onceForRequest(() => this.quota.take(ip)), label: 'place' }
+      )
+    )
+    return {
+      body: result.value,
+      cacheControl: cacheControl([result], new Date(), SEARCH_MAX_AGE_SECONDS)
+    }
+  }
 
   /** Up to 10 places matching `q`, named in `lang`. A search new to the cache takes one fetch from the quota. */
   async search(q: string, lang: Language): Promise<SearchResult> {

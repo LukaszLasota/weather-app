@@ -10,8 +10,8 @@ import { CachedFetcher } from '../src/cache/cached-fetcher.js'
 import type { AppConfig } from '../src/config/config.js'
 import { configureApp } from '../src/configure-app.js'
 import { DbHealth } from '../src/db/db-health.js'
-import { mapCurrent, mapForecast, mapPlaces } from '../src/open-meteo/mappers.js'
-import { OpenMeteoClient } from '../src/open-meteo/open-meteo.client.js'
+import { mapCurrent, mapForecast, mapPlace, mapPlaces } from '../src/open-meteo/mappers.js'
+import { OpenMeteoClient, PlaceNotFoundError } from '../src/open-meteo/open-meteo.client.js'
 import { fixture } from './open-meteo-fixtures.js'
 
 /** The HTTP server type supertest accepts. */
@@ -45,6 +45,12 @@ export function fakeClient() {
     ),
     searchPlaces: vi.fn<OpenMeteoClient['searchPlaces']>(() =>
       Promise.resolve(mapPlaces(fixture('search-krakow-pl')))
+    ),
+    /** Knows Kraków (3094802) only; any other id is not found. */
+    getPlace: vi.fn<OpenMeteoClient['getPlace']>((id) =>
+      id === 3094802
+        ? Promise.resolve(mapPlace(fixture('get-place-krakow-pl')))
+        : Promise.reject(new PlaceNotFoundError())
     )
   }
 }

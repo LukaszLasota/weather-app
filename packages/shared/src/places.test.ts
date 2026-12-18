@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  placeIdParamsSchema,
+  placeLookupQuerySchema,
   placeSchema,
   placeSearchQuerySchema,
   placeSearchResponseSchema,
@@ -82,5 +84,27 @@ describe('placeSchema', () => {
 
   it('rejects a place without coordinates', () => {
     expect(placeSchema.safeParse({ ...krakow, latitude: undefined }).success).toBe(false)
+  })
+})
+
+describe('placeIdParamsSchema', () => {
+  it('takes a GeoNames id from the path as a number', () => {
+    expect(placeIdParamsSchema.parse({ id: '3094802' })).toEqual({ id: 3094802 })
+    expect(placeIdParamsSchema.parse({ id: '2147483647' })).toEqual({ id: 2147483647 })
+  })
+
+  it.each(['0', '-1', '1.5', 'abc', '', ' 1', '01x', '2147483648', '9'.repeat(40)])(
+    'rejects %j',
+    (id) => {
+      expect(placeIdParamsSchema.safeParse({ id }).success).toBe(false)
+    }
+  )
+})
+
+describe('placeLookupQuerySchema', () => {
+  it('defaults to English and accepts Polish', () => {
+    expect(placeLookupQuerySchema.parse({})).toEqual({ lang: 'en' })
+    expect(placeLookupQuerySchema.parse({ lang: 'pl' })).toEqual({ lang: 'pl' })
+    expect(placeLookupQuerySchema.safeParse({ lang: 'de' }).success).toBe(false)
   })
 })

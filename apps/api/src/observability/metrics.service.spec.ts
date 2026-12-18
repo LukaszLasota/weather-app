@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BudgetExhaustedError } from '../budget/budget.service.js'
 import { TooManyNewPlacesError } from '../http/new-places-quota.js'
+import { PlaceNotFoundError } from '../open-meteo/open-meteo.client.js'
 import { MetricsService } from './metrics.service.js'
 
 describe('MetricsService', () => {
@@ -11,10 +12,12 @@ describe('MetricsService', () => {
     metrics.recordCache('forecast', 'hit')
     metrics.recordCache('current', 'stale')
     metrics.recordCache('search', 'error')
+    metrics.recordCache('place', 'hit')
     expect(metrics.snapshot().cache).toEqual({
       current: { hit: 0, miss: 0, stale: 1, refused: 0, error: 0 },
       forecast: { hit: 2, miss: 1, stale: 0, refused: 0, error: 0 },
-      search: { hit: 0, miss: 0, stale: 0, refused: 0, error: 1 }
+      search: { hit: 0, miss: 0, stale: 0, refused: 0, error: 1 },
+      place: { hit: 1, miss: 0, stale: 0, refused: 0, error: 0 }
     })
   })
 
@@ -44,6 +47,14 @@ describe('MetricsService', () => {
       refused: 2,
       error: 1
     })
+  })
+
+  it('counts a place the source does not know as a miss, not an error', async () => {
+    const metrics = new MetricsService()
+    await expect(
+      metrics.track('place', Promise.reject(new PlaceNotFoundError()))
+    ).rejects.toBeInstanceOf(PlaceNotFoundError)
+    expect(metrics.snapshot().cache.place).toMatchObject({ miss: 1, error: 0 })
   })
 
   it('returns a copy that does not change the counters', () => {

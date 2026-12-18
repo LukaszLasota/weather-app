@@ -53,7 +53,7 @@ describe('forecastResponseSchema', () => {
       humidity: 86,
       precipitation: 0,
       weatherCode: 3,
-      cloudCover: 100,
+      windGusts: 18,
       pressure: 1021.4,
       windSpeed: 9.7,
       windDirection: 250,
@@ -98,6 +98,12 @@ describe('forecastResponseSchema', () => {
     ['17 days', { daily: [...response.daily, response.daily[0]] }]
   ])('rejects a forecast with %s', (_name, change) => {
     expect(forecastResponseSchema.safeParse({ ...response, ...change }).success).toBe(false)
+  })
+
+  it('rejects current conditions without wind gusts (an entry from before they were added)', () => {
+    const old: Record<string, unknown> = { ...response.current }
+    delete old.windGusts
+    expect(forecastResponseSchema.safeParse({ ...response, current: old }).success).toBe(false)
   })
 
   it('rejects a response without meta', () => {
