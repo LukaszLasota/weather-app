@@ -69,3 +69,19 @@
     }
   }
 }
+
+/* The start page's "Now" card: no room (and no gap) without a card, except
+   before the stored places are read, when the head script found something to
+   show (NOW_HINT_SCRIPT): then the card's usual height, so nothing jumps. */
+.now-slot:empty {
+  display: none;
+}
+
+html[data-now] .now-slot.reserve:empty {
+  display: block;
+  min-height: 24.5rem;
+
+  @media (width >= 40rem) {
+    min-height: 14.5rem;
+  }
+}

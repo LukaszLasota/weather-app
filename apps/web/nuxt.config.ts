@@ -1,5 +1,5 @@
 import tailwindcss from '@tailwindcss/vite'
-import { THEME_SCRIPT } from './app/utils/theme-script'
+import { NOW_HINT_SCRIPT, THEME_SCRIPT } from './app/utils/theme-script'
 
 // Built as a static site (`nuxt generate`); the API is served under /api on the same host.
 export default defineNuxtConfig({
@@ -21,7 +21,10 @@ export default defineNuxtConfig({
       htmlAttrs: { lang: 'en' },
       title: 'WeatherHub',
       // Before the first paint, so a reload never flashes the other theme.
-      script: [{ innerHTML: THEME_SCRIPT, tagPosition: 'head' }]
+      script: [
+        { innerHTML: THEME_SCRIPT, tagPosition: 'head' },
+        { innerHTML: NOW_HINT_SCRIPT, tagPosition: 'head' }
+      ]
     }
   },
   // Type-check the Storybook config too: preview runs in the app, main in Node.

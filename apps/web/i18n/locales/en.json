@@ -7,11 +7,30 @@
     "otherLanguage": {
       "code": "PL",
       "label": "Wersja polska"
-    }
+    },
+    "forecast": "Forecast"
   },
   "home": {
     "title": "Weather from open public data",
-    "tagline": "A 16-day forecast for any place in the world, from Open-Meteo's open data."
+    "tagline": "A 16-day forecast for any place in the world, from Open-Meteo's open data.",
+    "now": {
+      "title": "Now in {place}",
+      "fromSaved": "The first of your places",
+      "fromLast": "Viewed last",
+      "dataFrom": "data from {time}",
+      "full": "Full 16-day forecast",
+      "fullFor": "Full 16-day forecast: {place}"
+    },
+    "places": {
+      "title": "Your places",
+      "count": "Saved in this browser ({count} of {max}).",
+      "empty": "You have no saved places yet. Search for a place and choose “Add to my places” on its page. The list stays in this browser.",
+      "add": "Add a place",
+      "remove": "Remove {place} from my places",
+      "removed": "Removed {place} from my places.",
+      "summary": "{weather} · wind {wind}",
+      "loading": "Loading the weather…"
+    }
   },
   "place": {
     "title": "Forecast",
@@ -21,6 +40,9 @@
     "dataFrom": "data from {time}",
     "save": "Add to my places",
     "saved": "In my places",
+    "saveAdded": "Added {place} to my places.",
+    "saveRemoved": "Removed {place} from my places.",
+    "saveFull": "You already have {max} places. Remove one on the start page to add a new one.",
     "now": {
       "title": "Now",
       "feelsLike": "Feels like",

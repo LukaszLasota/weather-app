@@ -2,6 +2,7 @@ import { mockComponent, mountSuspended, registerEndpoint } from '@nuxt/test-util
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
 import App from '~/app.vue'
+import { LAST_PLACE_KEY, MAX_PLACES, PLACES_KEY, usePlacesStore } from '~/stores/places'
 import { forecastFixture, krakow } from '../../forecast-fixture'
 import { expectNoAxeViolations } from '../../axe'
 
@@ -27,7 +28,17 @@ beforeEach(() => {
   registerEndpoint('/api/forecast', () => forecast())
 })
 
+/** Sets a stored value as another tab would, so the store picks it up. */
+function store(key: string, value: unknown) {
+  const raw = value === null ? null : JSON.stringify(value)
+  if (raw === null) localStorage.removeItem(key)
+  else localStorage.setItem(key, raw)
+  window.dispatchEvent(new StorageEvent('storage', { key, newValue: raw }))
+}
+
 afterEach(async () => {
+  store(PLACES_KEY, null)
+  store(LAST_PLACE_KEY, null)
   document.body.innerHTML = ''
   await useNuxtApp().$i18n.setLocale('en')
 })
@@ -93,6 +104,70 @@ describe('place page', () => {
     // No name to show: a plain heading, no placeholders left pulsing.
     expect(wrapper.get('h1').text()).toBe('Forecast')
     expect(wrapper.find('.animate-pulse').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('adds the place to my places and takes it off again', async () => {
+    const wrapper = await open('/en/place/3094802-krakow')
+    await vi.waitFor(() => expect(wrapper.findAll('[data-bar]')).toHaveLength(16))
+    const button = () => wrapper.findAll('button').find((b) => /my places/i.test(b.text()))!
+    const said = () => wrapper.findAll('main p[role="status"]').map((p) => p.text())
+    expect(button().text()).toBe('Add to my places')
+    await button().trigger('click')
+    expect(usePlacesStore().places).toEqual([
+      {
+        id: 3094802,
+        names: { en: 'Kraków' },
+        admin1: 'Małopolskie',
+        country: 'Polska',
+        latitude: 50.06143,
+        longitude: 19.93658
+      }
+    ])
+    expect(button().text()).toBe('In my places')
+    expect(said()).toContain('Added Kraków to my places.')
+    await button().trigger('click')
+    expect(usePlacesStore().has(3094802)).toBe(false)
+    expect(said()).toContain('Removed Kraków from my places.')
+    // The page also became the place viewed last: the "Forecast" link.
+    const nav = wrapper.get('nav a[href="/en/place/3094802-krakow"]')
+    expect(nav.text()).toBe('Forecast')
+    expect(nav.attributes('aria-current')).toBe('page')
+    await expectNoAxeViolations(document.body)
+    wrapper.unmount()
+  })
+
+  it('says so when my places are full', async () => {
+    store(
+      PLACES_KEY,
+      Array.from({ length: MAX_PLACES }, (_, i) => ({
+        id: i + 1,
+        names: { en: `Place ${i + 1}` },
+        admin1: null,
+        country: null,
+        latitude: 0,
+        longitude: 0
+      }))
+    )
+    const wrapper = await open('/en/place/3094802-krakow')
+    await vi.waitFor(() => expect(wrapper.findAll('[data-bar]')).toHaveLength(16))
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Add to my places')!
+      .trigger('click')
+    const message = wrapper.findAll('main p[role="status"]').find((p) => /20 places/.test(p.text()))
+    expect(message?.text()).toBe(
+      'You already have 20 places. Remove one on the start page to add a new one.'
+    )
+    expect(message?.classes()).not.toContain('sr-only')
+    expect(usePlacesStore().has(3094802)).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('offers no saving for my location', async () => {
+    const wrapper = await open('/en/place/@50.06,19.94')
+    await vi.waitFor(() => expect(wrapper.findAll('[data-bar]')).toHaveLength(16))
+    expect(wrapper.findAll('button').some((b) => /my places/i.test(b.text()))).toBe(false)
     wrapper.unmount()
   })
 

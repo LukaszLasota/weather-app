@@ -1,5 +1,6 @@
 import type { ForecastResponse, Place } from '@weatherhub/shared'
 import { onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
+import { usePlacesStore } from '~/stores/places'
 import { ApiFailure, apiGet } from '~/utils/api'
 import { parsePlaceSlug } from '~/utils/place-slug'
 
@@ -14,14 +15,6 @@ export interface PlaceView {
 }
 
 export type PlaceForecastStatus = 'loading' | 'ready' | 'not_found' | 'error'
-
-/** The place viewed last, for the "Forecast" link (stage 2, task 9). */
-export const LAST_PLACE_KEY = 'weatherhub:last-place:v1'
-
-export interface LastPlace {
-  slug: string
-  name: string
-}
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
@@ -46,14 +39,6 @@ const isForecast = (body: unknown): body is ForecastResponse =>
   Array.isArray(body.hourly) &&
   Array.isArray(body.daily)
 
-function remember(last: LastPlace) {
-  try {
-    localStorage.setItem(LAST_PLACE_KEY, JSON.stringify(last))
-  } catch {
-    // Full or blocked storage: nothing to remember.
-  }
-}
-
 /**
  * The place and its forecast for a page address (`3094802-krakow` or
  * `@50.06,19.94`). A bad address is `not_found` without a request, and so
@@ -67,6 +52,7 @@ export function usePlaceForecast(slug: Ref<string>, locale: Ref<'pl' | 'en'>) {
   const failure = shallowRef<ApiFailure | null>(null)
   // Taken now: load() also runs from a click, outside the setup context.
   const { t } = useNuxtApp().$i18n
+  const places = usePlacesStore()
 
   let controller: AbortController | undefined
   let disposed = false
@@ -129,7 +115,14 @@ export function usePlaceForecast(slug: Ref<string>, locale: Ref<'pl' | 'en'>) {
       if (!isForecast(body)) throw new ApiFailure('unknown')
       forecast.value = body
       status.value = 'ready'
-      remember({ slug: slug.value, name: view.name })
+      places.remember({
+        slug: slug.value,
+        id: view.id,
+        lang: locale.value,
+        name: view.name,
+        latitude: view.latitude,
+        longitude: view.longitude
+      })
     } catch (error) {
       if (current.signal.aborted) return
       const known =

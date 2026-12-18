@@ -1,0 +1,154 @@
+import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { useNuxtApp } from '#imports'
+import App from '~/app.vue'
+import { clearSharedForecasts } from '~/composables/useForecast'
+import { clearAskedNames } from '~/composables/usePlaceName'
+import { LAST_PLACE_KEY, PLACES_KEY, usePlacesStore, type SavedPlace } from '~/stores/places'
+import { forecastFixture, krakow } from '../../forecast-fixture'
+import { expectNoAxeViolations } from '../../axe'
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+
+const saved = (id: number, name: string, latitude: number): SavedPlace => ({
+  id,
+  names: { pl: name },
+  admin1: null,
+  country: null,
+  latitude,
+  longitude: 20
+})
+const KRAKOW = saved(3094802, 'Kraków', 50.06)
+const GDANSK = saved(3099434, 'Gdańsk', 54.35)
+const LIZBONA = saved(2267057, 'Lizbona', 38.72)
+
+/** Puts values in storage as another tab would, so the store picks them up. */
+function store(key: string, value: unknown) {
+  const raw = value === null ? null : JSON.stringify(value)
+  if (raw === null) localStorage.removeItem(key)
+  else localStorage.setItem(key, raw)
+  window.dispatchEvent(new StorageEvent('storage', { key, newValue: raw }))
+}
+
+let placeCalls: string[]
+let placeName: (lang: string | null) => string
+
+beforeEach(() => {
+  clearSharedForecasts()
+  clearAskedNames()
+  placeCalls = []
+  placeName = () => 'Kraków'
+  // Gdańsk's forecast fails; the others answer, each with its own temperature.
+  registerEndpoint('/api/forecast', (event: { path: string }) => {
+    const lat = new URL(event.path, 'http://x').searchParams.get('lat')
+    if (lat === '54.35') return json({ error: 'source_unavailable' }, 503)
+    return json(forecastFixture((f) => (f.current.temperature = lat === '38.72' ? 14.9 : 6.8)))
+  })
+  registerEndpoint('/api/places/3094802', (event: { path: string }) => {
+    const lang = new URL(event.path, 'http://x').searchParams.get('lang')
+    placeCalls.push(new URL(event.path, 'http://x').search)
+    return json({ ...krakow, name: placeName(lang) })
+  })
+})
+
+afterEach(async () => {
+  store(PLACES_KEY, null)
+  store(LAST_PLACE_KEY, null)
+  document.body.innerHTML = ''
+  await useNuxtApp().$i18n.setLocale('en')
+})
+
+async function open(route = '/en') {
+  return mountSuspended(App, { route, attachTo: document.body })
+}
+
+const cards = () => [...document.querySelectorAll<HTMLElement>('main ul > li')].slice(0, -1)
+const nb = (text: string | null | undefined) => (text ?? '').replaceAll('\u00a0', ' ')
+
+describe('start page', () => {
+  it('shows the first place now and a card per place; a failing card keeps to itself', async () => {
+    store(PLACES_KEY, [KRAKOW, GDANSK, LIZBONA])
+    const wrapper = await open()
+    await vi.waitFor(() => expect(nb(cards()[2]?.textContent)).toContain('14.9 °C'))
+    expect(cards()).toHaveLength(3)
+    expect(nb(cards()[0]!.textContent)).toContain('6.8 °C')
+    await vi.waitFor(() =>
+      expect(cards()[1]!.textContent).toContain('The data source is not responding right now.')
+    )
+    expect(cards()[1]!.querySelector('a')!.textContent).toContain('Gdańsk')
+    expect(wrapper.get('main').text()).toContain('Saved in this browser (3 of 20).')
+
+    const now = wrapper.get('main section')
+    expect(now.get('h2').text()).toBe('Now in Kraków')
+    expect(nb(now.text())).toContain('The first of your places')
+    expect(now.get('a').attributes('href')).toBe('/en/place/3094802-krakow')
+    expect(
+      [...document.querySelectorAll('main ul > li button[aria-label]')].map((b) =>
+        b.getAttribute('aria-label')
+      )
+    ).toEqual([
+      'Remove Kraków from my places',
+      'Remove Gdańsk from my places',
+      'Remove Lizbona from my places'
+    ])
+    await expectNoAxeViolations(document.body)
+    wrapper.unmount()
+  })
+
+  it('asks once for a name missing in this language and keeps it', async () => {
+    placeName = (lang) => (lang === 'en' ? 'Cracow' : 'Kraków')
+    store(PLACES_KEY, [KRAKOW])
+    const wrapper = await open()
+    await vi.waitFor(() => expect(cards()[0]?.textContent).toContain('Cracow'))
+    // The now card and the place's card want the same name: one request.
+    expect(placeCalls).toEqual(['?lang=en'])
+    expect(usePlacesStore().places[0]!.names).toEqual({ pl: 'Kraków', en: 'Cracow' })
+    expect(wrapper.get('main section h2').text()).toBe('Now in Cracow')
+    wrapper.unmount()
+  })
+
+  it('shows the place viewed last when none is saved', async () => {
+    store(LAST_PLACE_KEY, {
+      slug: '@50.06,19.94',
+      id: null,
+      names: {},
+      latitude: 50.06,
+      longitude: 19.94
+    })
+    const wrapper = await open()
+    await vi.waitFor(() => expect(nb(wrapper.get('main section').text())).toContain('6.8 °C'))
+    expect(wrapper.get('main section h2').text()).toBe('Now in My location')
+    expect(wrapper.get('main section').text()).toContain('Viewed last')
+    expect(wrapper.get('main section a').attributes('href')).toBe('/en/place/@50.06,19.94')
+    wrapper.unmount()
+  })
+
+  it('invites a search when nothing is saved, and takes the user there', async () => {
+    const wrapper = await open()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('You have no saved places yet.'))
+    expect(wrapper.findAll('main section')).toHaveLength(1)
+    await expectNoAxeViolations(document.body)
+    const add = wrapper.findAll('main button').find((b) => b.text().includes('Add a place'))!
+    await add.trigger('click')
+    expect(document.activeElement).toBe(document.querySelector('[role="search"] input'))
+    wrapper.unmount()
+  })
+
+  it('removes a place, says so and keeps the focus on the list', async () => {
+    store(PLACES_KEY, [KRAKOW, LIZBONA])
+    const wrapper = await open()
+    await vi.waitFor(() => expect(cards()).toHaveLength(2))
+    const remove = wrapper.get('button[aria-label="Remove Lizbona from my places"]')
+    await remove.trigger('click')
+    await nextTick()
+    expect(cards()).toHaveLength(1)
+    expect(usePlacesStore().has(LIZBONA.id)).toBe(false)
+    expect(wrapper.findAll('main p[role="status"]').map((p) => p.text())).toContain(
+      'Removed Lizbona from my places.'
+    )
+    expect(document.activeElement?.textContent?.trim()).toBe('Your places')
+    wrapper.unmount()
+  })
+})

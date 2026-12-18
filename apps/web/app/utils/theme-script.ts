@@ -11,3 +11,11 @@ const oneOf = (values: readonly string[]) => JSON.stringify(values)
  * broken JSON count as no saved theme. Plain ES5: it runs before any build output.
  */
 export const THEME_SCRIPT = `(function(){var t;try{var s=JSON.parse(localStorage.getItem('weatherhub:settings:v1')||'null');if(s&&${oneOf(TEMPERATURE_UNITS)}.indexOf(s.temperatureUnit)>=0&&${oneOf(WIND_UNITS)}.indexOf(s.windUnit)>=0)t=s.theme}catch(e){}try{var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d)}catch(e){}})()`
+
+/**
+ * Runs in <head> too: marks <html> with data-now when this browser keeps a
+ * saved place or a place viewed last, so the start page can hold room for its
+ * "Now" card before the stored list is read (no jump on load). Only a hint:
+ * the card itself checks the stored values. Plain ES5, as above.
+ */
+export const NOW_HINT_SCRIPT = `(function(){try{var p=JSON.parse(localStorage.getItem('weatherhub:places:v1')||'null'),l=JSON.parse(localStorage.getItem('weatherhub:last-place:v2')||'null');if((p&&p.length>0)||(l&&typeof l==='object'))document.documentElement.setAttribute('data-now','')}catch(e){}})()`
