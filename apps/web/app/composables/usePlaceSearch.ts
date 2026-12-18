@@ -7,10 +7,26 @@ export type PlaceSearchStatus = 'idle' | 'loading' | 'done' | 'error'
 const DEBOUNCE_MS = 300
 
 /**
- * Whether a query is worth sending: 2 letters or digits at least, as the API
- * requires (punctuation or invisible characters alone would only earn a 400).
+ * Letters or digits a query needs before it is sent. The API takes 2, but
+ * 2 letters match too much to help and each new query costs a fetch.
  */
-const searchable = (q: string) => (q.match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= 2
+export const MIN_LETTERS = 3
+
+/** The API's limit on a query (packages/shared placeSearchQuerySchema). */
+export const MAX_QUERY_LENGTH = 100
+
+/** Control characters other than tab, line feed and carriage return (as the API). */
+const CONTROL = /(?![\t\n\r])\p{Cc}/u
+
+/**
+ * Whether a query is worth sending, by the API's own rules: 2 to 100
+ * characters, no control characters, and MIN_LETTERS letters or digits. Anything
+ * else would only earn a 400 (and cost a request).
+ */
+const searchable = (q: string) =>
+  q.length <= MAX_QUERY_LENGTH &&
+  !CONTROL.test(q) &&
+  (q.match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= MIN_LETTERS
 
 /**
  * Place suggestions for a text box: waits 300 ms after the last change, and
@@ -34,7 +50,6 @@ export function usePlaceSearch(query: Ref<string>, locale: Ref<'pl' | 'en'>) {
   async function run(q: string, lang: 'pl' | 'en') {
     const current = new AbortController()
     controller = current
-    status.value = 'loading'
     try {
       const body = await apiGet<PlaceSearchResponse>(
         '/api/places/search',
@@ -42,6 +57,8 @@ export function usePlaceSearch(query: Ref<string>, locale: Ref<'pl' | 'en'>) {
         current.signal
       )
       if (current.signal.aborted) return
+      // Not our API's answer (an HTML page from a misrouted /api, say).
+      if (!Array.isArray(body?.results)) throw new ApiFailure('unknown')
       results.value = body.results
       failure.value = null
       status.value = 'done'
@@ -65,6 +82,9 @@ export function usePlaceSearch(query: Ref<string>, locale: Ref<'pl' | 'en'>) {
         status.value = 'idle'
         return
       }
+      // Loading from the first key, not from the request: the old results no
+      // longer match the text, so nothing may offer them meanwhile.
+      status.value = 'loading'
       timer = setTimeout(() => void run(q, lang), DEBOUNCE_MS)
     },
     { immediate: true }

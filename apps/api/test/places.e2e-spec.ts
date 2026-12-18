@@ -61,13 +61,19 @@ describe('GET /api/places/search', () => {
     expect(client.searchPlaces).not.toHaveBeenCalled()
   })
 
-  it("counts new searches against the client's new-places quota", async () => {
+  it('allows 60 new searches a minute (the place quota stops at 10)', async () => {
+    for (let i = 0; i < 60; i++) await search(`?q=place${i}`).expect(200)
+    expect(client.searchPlaces).toHaveBeenCalledTimes(60)
+    // The 61st request meets the per-address request limit (60 a minute)
+    // before the search quota; its own windows are tested in new-places-quota.spec.
+    await search('?q=place60').expect(429)
+    expect(client.searchPlaces).toHaveBeenCalledTimes(60)
+  })
+
+  it('keeps searches and new places apart', async () => {
     for (let i = 0; i < 10; i++) await search(`?q=place${i}`).expect(200)
-    const refused = await search('?q=place10').expect(429)
-    expect(refused.body).toMatchObject({ error: 'too_many_new_places' })
-    expect(client.searchPlaces).toHaveBeenCalledTimes(10)
-    // Cached searches still answer.
-    await search('?q=place0').expect(200)
+    // The search quota is far from used up, and the place quota is untouched.
+    await lookup('3094802').expect(200)
   })
 })
 

@@ -87,8 +87,23 @@ describe('apiGet', () => {
     const controller = new AbortController()
     const result = apiGet('/api/test/abort', {}, controller.signal).catch((e: unknown) => e)
     controller.abort()
-    const error = await result
+    const error = (await result) as Error
     expect(error).not.toBeInstanceOf(ApiFailure)
-    expect(controller.signal.aborted).toBe(true)
+    expect(error.name).toBe('AbortError')
+  })
+
+  it('does not call at all with a signal that is already aborted', async () => {
+    let called = false
+    registerEndpoint('/api/test/pre-abort', () => {
+      called = true
+      return { ok: true }
+    })
+    const controller = new AbortController()
+    controller.abort()
+    const error = (await apiGet('/api/test/pre-abort', {}, controller.signal).catch(
+      (e: unknown) => e
+    )) as Error
+    expect(error.name).toBe('AbortError')
+    expect(called).toBe(false)
   })
 })

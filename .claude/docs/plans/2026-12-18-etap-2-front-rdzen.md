@@ -482,7 +482,7 @@
 - Wynik kroków 1–4 (2026-12-18):
   - Adres miejsca składa `placePath(locale, slug)` (`utils/place-path.ts`), a nie `localePath()`: ten dodaje prefiks języka tylko do tras, które zna, a strony miejsca jeszcze nie ma (zadanie 7).
   - `apiGet` ściga `$fetch` z przerwaniem i limitem 10 s (`Promise.race`), więc kończy się także wtedy, gdy `fetch` zignoruje sygnał. `AbortSignal.any` jest za nowe dla przeglądarek, pod które budujemy. `retry: 0`, bo `ofetch` domyślnie powtarza GET przy 429 i 5xx, a każde powtórzenie może kosztować zapytanie do źródła. Mapowanie: 429 → `rate_limited`; 502, 503, 504 → `unavailable`; 404 → `not_found`; 400 → `invalid`; brak odpowiedzi albo limit czasu → `network`; reszta → `unknown`. `Retry-After` jako sekundy albo data HTTP.
-  - `usePlaceSearch` wysyła zapytanie dopiero przy 2 literach lub cyfrach (jak schemat API), więc same znaki interpunkcyjne nie dają 400. Nie importuje nic z `@weatherhub/shared` poza typami: Zod nie trafia do paczki klienta.
+  - `usePlaceSearch` wysyła zapytanie dopiero przy kilku literach lub cyfrach (od decyzji niżej: 3), więc same znaki interpunkcyjne nie dają 400. Nie importuje nic z `@weatherhub/shared` poza typami: Zod nie trafia do paczki klienta.
   - `useGeolocation` ma poza limitem przeglądarki (10 s, nie liczy czasu na decyzję o zgodzie) własny limit 60 s: niektóre przeglądarki nie odpowiadają wcale po zamknięciu okna zgody.
   - Escape zamyka listę i zostawia tekst. Pole `type="search"` czyściłoby się samo, więc obsługa na elemencie wokół pola blokuje akcję domyślną i sama zamyka listę (`ComboboxInput` nie przekazuje dalej własnego `@keydown`).
   - Liczba wyników idzie przez `Intl.PluralRules` (polskie formy one, few, many, other), a nie przez pluralizację vue-i18n.
@@ -496,6 +496,21 @@
     - widok 390 px zgodny z makietą.
   - Czytnik ekranu (NVDA, Orca): nie sprawdzony, bo w WSL go nie ma. Role i nazwy sprawdzają testy i axe.
   - Strona miejsca powstaje w zadaniu 7. Do tego czasu link z wyszukiwarki pokazuje stronę błędu 404.
+  - Po review Fable (2026-12-18):
+    - pole ma `maxlength="100"`, a `usePlaceSearch` stosuje te same zasady co schemat API: do 100 znaków, bez znaków sterujących (minimum liter: niżej);
+    - czas po 429 jest w sekundach do 90 s, potem w minutach, a od 90 minut w godzinach (limit godzinowy dawał „3540 s”);
+    - odpowiedź bez listy `results`, np. strona HTML, daje błąd `unknown` zamiast wyjątku;
+    - każda zmiana tekstu zamyka starą listę, więc Enter nie otworzy miejsca dla wcześniejszego tekstu;
+    - „Moja lokalizacja” nie przenosi na stronę miejsca, gdy użytkownik zdążył opuścić Start;
+    - komunikat geolokalizacji to `UiAlert` z nowym `urgent` (`role="alert"`): region `status` wstawiony od razu z tekstem czytniki często pomijają;
+    - region stanu wyszukiwarki nie dostaje `display: none`, gdy jest pusty.
+    - Zostaje bez zmian:
+      - lista zasłania region stanu: liczbę wyników widać na samej liście;
+      - limit 60 s na zgodę: zgoda po minucie daje komunikat „Spróbuj ponownie”.
+  - Po decyzji Łukasza (2026-12-18), w tym samym PR:
+    - wyszukiwanie ma w API własny limit `SearchQuota`: 60 nowych wyszukiwań na minutę, 300 na godzinę, 600 na dobę na klienta. Wcześniej dzieliło limit nowych miejsc (10 na minutę, 100 na godzinę, 300 na dobę) z prognozą i stroną miejsca, a przy wolnym pisaniu dwa, trzy wyszukiwania mogły dać 429. Minutę i tak ogranicza ogólny limit 60 zapytań na adres. Godzina i doba to moja propozycja: doba to 12% dziennego budżetu (5000);
+    - wyszukiwarka wysyła zapytanie dopiero od 3 liter lub cyfr (`MIN_LETTERS`), API dalej przyjmuje 2;
+    - `usePlaceSearch` ma stan `loading` od pierwszego klawisza, a lista otwiera się tylko przy `done`: strzałka w dół nie pokaże wyników dla starszego tekstu (druga uwaga Fable).
 
 ### Zadanie 7: Strona miejsca (bez wykresu)
 

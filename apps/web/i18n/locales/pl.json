@@ -25,8 +25,13 @@
       "other": "{count} wyniku"
     },
     "noResults": "Brak wyników dla „{query}”. Sprawdź pisownię albo wpisz większą miejscowość w pobliżu.",
-    "rateLimited": "Za dużo wyszukiwań naraz. Spróbuj ponownie za {seconds} s.",
+    "rateLimited": "Za dużo wyszukiwań naraz. Spróbuj ponownie za {wait}.",
     "rateLimitedSoon": "Za dużo wyszukiwań naraz. Spróbuj ponownie za chwilę.",
+    "wait": {
+      "seconds": "{n} s",
+      "minutes": "{n} min",
+      "hours": "{n} godz."
+    },
     "unavailable": "Wyszukiwarka chwilowo nie działa. Spróbuj ponownie za kilka minut.",
     "network": "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.",
     "failed": "Nie udało się wyszukać. Spróbuj ponownie.",

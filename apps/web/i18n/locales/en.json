@@ -25,8 +25,13 @@
       "other": "{count} results"
     },
     "noResults": "No results for “{query}”. Check the spelling or try a larger town nearby.",
-    "rateLimited": "Too many searches at once. Try again in {seconds} s.",
+    "rateLimited": "Too many searches at once. Try again in {wait}.",
     "rateLimitedSoon": "Too many searches at once. Try again in a moment.",
+    "wait": {
+      "seconds": "{n} s",
+      "minutes": "{n} min",
+      "hours": "{n} h"
+    },
     "unavailable": "Search is not working right now. Try again in a few minutes.",
     "network": "No connection to the server. Check your internet and try again.",
     "failed": "The search failed. Try again.",

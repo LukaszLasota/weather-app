@@ -9,15 +9,17 @@ import {
   ComboboxRoot,
   ComboboxViewport
 } from 'reka-ui'
-import { usePlaceSearch } from '~/composables/usePlaceSearch'
+import { MAX_QUERY_LENGTH, usePlaceSearch } from '~/composables/usePlaceSearch'
 import { placePath } from '~/utils/place-path'
 import { placeSlug } from '~/utils/place-slug'
 
 // Place search with suggestions (WAI-ARIA combobox from Reka UI). The API
 // filters, so the list shows its answer as is (ignore-filter). One live region
 // under the box says what is going on: searching, how many results, nothing
-// found, or why it failed. Escape only closes the list: the browser's own
-// "clear a search field on Escape" is prevented, so the text stays.
+// found, or why it failed. It stays in the page even when empty (no
+// display: none), so screen readers hear its first message too. Escape only
+// closes the list: the browser's own "clear a search field on Escape" is
+// prevented, so the text stays.
 const { t, locale, locales } = useI18n()
 
 const query = ref('')
@@ -26,13 +28,19 @@ const { results, status, failure } = usePlaceSearch(query, lang)
 
 const wantOpen = ref(false)
 const open = computed({
-  get: () => wantOpen.value && results.value.length > 0,
+  // Only answers for the current text: while a newer query waits, even
+  // ArrowDown (which Reka lets open the list) shows nothing older.
+  get: () => wantOpen.value && status.value === 'done' && results.value.length > 0,
   set: (value: boolean) => {
     wantOpen.value = value
   }
 })
 watch(results, (list) => {
   if (list.length > 0) wantOpen.value = true
+})
+// Typing on closes the old list: Enter must not open a place for an older text.
+watch(query, () => {
+  wantOpen.value = false
 })
 
 const inputId = useId()
@@ -54,10 +62,7 @@ const message = computed(() => {
     }
     case 'error': {
       const f = failure.value
-      if (f?.kind === 'rate_limited')
-        return f.retryAfterSeconds
-          ? t('search.rateLimited', { seconds: f.retryAfterSeconds })
-          : t('search.rateLimitedSoon')
+      if (f?.kind === 'rate_limited') return rateLimited(f.retryAfterSeconds)
       if (f?.kind === 'unavailable') return t('search.unavailable')
       if (f?.kind === 'network') return t('search.network')
       return t('search.failed')
@@ -72,6 +77,18 @@ const messageClass = computed(() =>
     ? 'border-warning-border bg-warning-bg text-warning-text'
     : 'border-border bg-surface text-muted'
 )
+
+/** The wait after a 429 in seconds, minutes or hours (an hour limit can mean 3540 s). */
+function rateLimited(seconds: number | null): string {
+  if (!seconds) return t('search.rateLimitedSoon')
+  if (seconds <= 90)
+    return t('search.rateLimited', { wait: t('search.wait.seconds', { n: seconds }) })
+  if (seconds < 5400)
+    return t('search.rateLimited', {
+      wait: t('search.wait.minutes', { n: Math.ceil(seconds / 60) })
+    })
+  return t('search.rateLimited', { wait: t('search.wait.hours', { n: Math.ceil(seconds / 3600) }) })
+}
 
 /** "Małopolskie, Polska": the region and country under the name. */
 const where = (place: Place) => [place.admin1, place.country].filter(Boolean).join(', ')
@@ -108,6 +125,7 @@ async function go(place: Place | undefined) {
           :id="inputId"
           v-model="query"
           type="search"
+          :maxlength="MAX_QUERY_LENGTH"
           autocomplete="off"
           :placeholder="t('search.placeholder')"
           :aria-describedby="message ? statusId : undefined"
@@ -139,7 +157,7 @@ async function go(place: Place | undefined) {
     <p
       :id="statusId"
       role="status"
-      class="rounded-xl border px-3.5 py-3 empty:hidden"
+      class="rounded-xl border px-3.5 py-3 empty:border-0 empty:p-0"
       :class="messageClass"
     >
       {{ message }}

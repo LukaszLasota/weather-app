@@ -1,6 +1,11 @@
 <script setup lang="ts">
-// An error interrupts (role="alert"); info and warnings wait their turn (role="status").
-const { tone = 'info' } = defineProps<{ tone?: 'info' | 'warning' | 'error' }>()
+// An error interrupts (role="alert"); info and warnings wait their turn
+// (role="status"). `urgent` makes any tone an alert: for a message that
+// appears with its text at once (v-if), which a status region may not announce.
+const { tone = 'info', urgent = false } = defineProps<{
+  tone?: 'info' | 'warning' | 'error'
+  urgent?: boolean
+}>()
 
 const toneClass = computed(
   () =>
@@ -14,7 +19,7 @@ const toneClass = computed(
 
 <template>
   <div
-    :role="tone === 'error' ? 'alert' : 'status'"
+    :role="urgent || tone === 'error' ? 'alert' : 'status'"
     class="rounded-lg border px-4 py-3"
     :class="toneClass"
   >

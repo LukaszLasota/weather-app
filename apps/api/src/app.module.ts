@@ -11,7 +11,7 @@ import { ForecastController } from './forecast/forecast.controller.js'
 import { ForecastService } from './forecast/forecast.service.js'
 import { HealthController } from './health/health.controller.js'
 import { IpThrottlerGuard } from './http/ip-throttler.guard.js'
-import { NewPlacesQuota } from './http/new-places-quota.js'
+import { NewPlacesQuota, SearchQuota } from './http/new-places-quota.js'
 import { ObservabilityModule } from './observability/observability.module.js'
 import { StatusController } from './observability/status.controller.js'
 import { OpenMeteoModule } from './open-meteo/open-meteo.module.js'
@@ -39,8 +39,10 @@ export class AppModule {
       providers: [
         { provide: APP_CONFIG, useValue: config },
         { provide: APP_GUARD, useClass: IpThrottlerGuard },
-        // One quota for the whole app: forecast and search share it.
+        // One quota for the whole app: forecast cells and place lookups share
+        // it; searches have their own, higher one.
         { provide: NewPlacesQuota, useFactory: () => new NewPlacesQuota() },
+        { provide: SearchQuota, useFactory: () => new SearchQuota() },
         ForecastService,
         PlacesService,
         CacheCleanupService

@@ -99,9 +99,9 @@ describe('usePlaceSearch', () => {
     s.stop()
   })
 
-  it('stays idle below 2 letters or digits, without a query', async () => {
+  it('stays idle below 3 letters or digits, without a query', async () => {
     const s = setup()
-    for (const q of ['k', '  k  ', '--', 'k.', '\u200Bk']) {
+    for (const q of ['k', 'kr', ' k r ', '--', 'kr.', '\u200Bkr', 'kr\u0007ak', 'k'.repeat(101)]) {
       s.query.value = q
       await vi.advanceTimersByTimeAsync(400)
       expect(s.status.value).toBe('idle')
@@ -136,6 +136,32 @@ describe('usePlaceSearch', () => {
     expect(s.failure.value?.kind).toBe('rate_limited')
     expect(s.failure.value?.retryAfterSeconds).toBe(30)
     expect(s.results.value).toEqual([])
+  })
+
+  it('is loading from the first key, before the request', async () => {
+    const s = setup()
+    s.query.value = 'kra'
+    await vi.advanceTimersByTimeAsync(300)
+    calls[0]!.resolve({ results: [place(1, 'Kraków')] })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(s.status.value).toBe('done')
+    s.query.value = 'krak'
+    await nextTick()
+    expect(s.status.value).toBe('loading')
+    expect(calls).toHaveLength(1)
+    s.stop()
+  })
+
+  it('treats an answer without a result list as a failure', async () => {
+    const s = setup()
+    s.query.value = 'lizb'
+    await vi.advanceTimersByTimeAsync(300)
+    calls[0]!.resolve('<!doctype html>' as unknown as PlaceSearchResponse)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(s.status.value).toBe('error')
+    expect(s.failure.value?.kind).toBe('unknown')
+    expect(s.results.value).toEqual([])
+    s.stop()
   })
 
   it('turns other errors into an unknown failure', async () => {

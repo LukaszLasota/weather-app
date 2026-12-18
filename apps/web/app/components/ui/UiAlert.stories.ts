@@ -22,6 +22,8 @@ type Story = StoryObj<typeof meta>
 export const Info: Story = {}
 export const Warning: Story = { args: { tone: 'warning' } }
 export const Error: Story = { args: { tone: 'error' } }
+/** A warning that appears at once with its text: role="alert". */
+export const UrgentWarning: Story = { args: { tone: 'warning', urgent: true } }
 export const WithoutTitle: Story = {
   render: (args) => ({
     components: { UiAlert },

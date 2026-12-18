@@ -111,6 +111,39 @@ describe('PlaceSearch', () => {
     expect(options()).toHaveLength(0)
   })
 
+  it('closes the old list as soon as the text changes', async () => {
+    const { input } = await typeInto('kra')
+    await vi.waitFor(() => expect(options()).toHaveLength(2))
+    await input.setValue('krakz')
+    await vi.waitFor(() => expect(input.attributes('aria-expanded')).toBe('false'))
+    await input.trigger('keydown', { key: 'Enter' })
+    // ArrowDown would let Reka reopen the list: still nothing for the old text.
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    expect(input.attributes('aria-expanded')).toBe('false')
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('caps the text at the API limit of 100 characters', async () => {
+    const { input } = await typeInto('')
+    expect(input.attributes('maxlength')).toBe('100')
+  })
+
+  it.each([
+    ['3540', 'Too many searches at once. Try again in 59 min.'],
+    ['86400', 'Too many searches at once. Try again in 24 h.'],
+    ['', 'Too many searches at once. Try again in a moment.']
+  ])('words a Retry-After of %j', async (retryAfter, text) => {
+    answer = () =>
+      json(
+        { statusCode: 429, error: 'Too Many Requests', message: 'x' },
+        429,
+        retryAfter ? { 'retry-after': retryAfter } : {}
+      )
+    await typeInto('lizb')
+    await vi.waitFor(() => expect(status()).toBe(text))
+  })
+
   it('shows the wait from Retry-After on a 429', async () => {
     answer = () =>
       json({ statusCode: 429, error: 'Too Many Requests', message: 'x' }, 429, {

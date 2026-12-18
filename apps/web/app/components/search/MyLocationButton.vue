@@ -11,10 +11,18 @@ const { locate, status, error } = useGeolocation()
 
 const busy = computed(() => status.value === 'locating')
 
+// The answer can come long after the click (the permission prompt waits for
+// the user): if they have left this page by then, stay where they are.
+let active = true
+onBeforeUnmount(() => {
+  active = false
+})
+
 async function onClick() {
   if (busy.value) return
   try {
     const { lat, lon } = await locate()
+    if (!active) return
     await navigateTo(placePath(locale.value, coordsSlug(lat, lon)))
   } catch {
     // The message comes from `error`.
@@ -42,7 +50,7 @@ async function onClick() {
       </svg>
       {{ busy ? t('search.locating') : t('search.myLocation') }}
     </button>
-    <UiAlert v-if="error" tone="warning" class="basis-full">
+    <UiAlert v-if="error" tone="warning" urgent class="basis-full">
       {{ t(`search.geo.${error}`) }}
     </UiAlert>
   </div>

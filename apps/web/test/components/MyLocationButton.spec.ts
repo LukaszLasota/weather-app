@@ -38,4 +38,17 @@ describe('MyLocationButton', () => {
     await expectNoAxeViolations(host, { isolated: true })
     wrapper.unmount()
   })
+
+  it('stays put when the answer comes after leaving the page', async () => {
+    let answer!: PositionCallback
+    geolocation((ok) => {
+      answer = ok
+    })
+    const wrapper = await mountSuspended(MyLocationButton)
+    await wrapper.get('button').trigger('click')
+    wrapper.unmount()
+    answer({ coords: { latitude: 50.06143, longitude: 19.93658 } } as GeolocationPosition)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(navigate).not.toHaveBeenCalled()
+  })
 })
