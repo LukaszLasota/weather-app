@@ -40,6 +40,23 @@
       "W": "from the west",
       "NW": "from the north-west"
     },
+    "hourly": {
+      "title": "Next 48 hours",
+      "summary": "From {min} ({minAt}) to {max} ({maxAt}), {precipitation} of precipitation in total.",
+      "summaryNoPrecipitation": "From {min} ({minAt}) to {max} ({maxAt}).",
+      "noData": "The model gave no hourly forecast.",
+      "now": "now",
+      "temperature": "Temperature",
+      "precipitation": "Precipitation",
+      "precipitationLegend": "Precipitation (mm/h)",
+      "showTable": "Show as a table",
+      "hideTable": "Hide the table",
+      "legend": "Legend",
+      "caption": "Hourly forecast: {place}",
+      "hour": "Hour",
+      "probability": "Chance of precipitation",
+      "wind": "Wind"
+    },
     "daily": {
       "title": "16-day forecast",
       "day": "Day",

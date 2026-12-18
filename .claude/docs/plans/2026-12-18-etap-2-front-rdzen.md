@@ -55,6 +55,7 @@
 - **Q5 Miejsce w adresie:**
   - `/pl/place/3094802-krakow`: id z GeoNames i nowy endpoint `GET /api/places/:id?lang=` (cache 30 dni);
   - „Moja lokalizacja” to `/pl/place/@50.06,19.94` z podpisem „Twoja lokalizacja”.
+  - Prośba Łukasza (2026-12-18): po „Moja lokalizacja” nagłówek ma pokazywać najbliższe miasto lub miejscowość, nie „Moja lokalizacja”. Źródło jak w `master-plan.md` („Nazwa miejsca po kliknięciu”): własna tabela GeoNames i najbliższe miejsce do punktu (Open-Meteo nie ma wyszukiwania odwrotnego). Termin: zadanie 11 (zgoda 2026-12-18).
 - **Q6 i Q9 Bieżące warunki:** dochodzą porywy (`wind_gusts_10m`), wypada zachmurzenie (`cloud_cover`). Zostaje 10 zmiennych i koszt 1,0. Widzialności nie ma.
 - **Q7 „Twoje miejsca”:**
   - `localStorage`, najwyżej 20 miejsc w kolejności dodania;
@@ -564,7 +565,7 @@
   - Po review Fable: nagłówek bez szkieletów, gdy nazwa się nie wczytała; jeden region `role="status"` dla wszystkich stanów (ogłasza też „Nie znaleziono miejsca”); nowy adres czyści starą nazwę; odpowiedź bez poprawnego `utcOffsetSeconds` to błąd; kod WMO 1–2 to „Częściowo pochmurno”.
   - Do zadania 9: `weatherhub:last-place:v1` trzyma nazwę w języku z chwili zapisu (dla współrzędnych „Moja lokalizacja”); link „Prognoza” powinien to uwzględnić. Świadomie zostaje: „Dziś” liczone przy wczytaniu, więc karta otwarta po północy miejsca pokazuje wczorajszy dzień do odświeżenia.
 - [x] **Krok 4:** testy zielone. W DDEV: Kraków, Lizbona, Tokio (inna strefa), `@50.06,19.94` i nieistniejące id. Szkielety bez przesunięć układu. Wynik: wszystkie pięć adresów działa; Tokio pokazuje czas miejsca (02:05). CLS mierzony w Chromium: 0,003–0,017 na komputerze i telefonie (próg „dobry” to 0,1); wyjątek to komunikat o nieświeżych danych, który wsuwa się nad treść (0,05).
-- [ ] **Krok 5:** gate, Fable (medium), commit `feat(web): add the place page with current and 16-day forecast`, PR, CI i DeepSeek, merge, sprawdzenie głębokiego linku na produkcji.
+- [x] **Krok 5:** gate, Fable (medium), commit `feat(web): add the place page with current and 16-day forecast`, PR, CI i DeepSeek, merge, sprawdzenie głębokiego linku na produkcji. Zrobione: PR #40 (DeepSeek: request changes, poprawki i odpowiedzi w PR, potem approve); produkcja sprawdzona w Chromium.
 
 ### Zadanie 8: Wykres 48 godzin
 
@@ -588,7 +589,7 @@
 - ECharts przez `echarts/core` z `LineChart`, `BarChart`, `GridComponent`, `TooltipComponent`, `MarkLineComponent`, `AriaComponent`, `CanvasRenderer`; komponent importowany leniwie (`defineAsyncComponent`).
 - Tabela: `<table>` z `<caption>`, godzina, temperatura, opad, szansa opadu i wiatr; domyślnie ukryta, a przycisk ma `aria-expanded`.
 
-- [ ] **Krok 1:** testy:
+- [x] **Krok 1:** testy:
   - `buildHourlyOption`:
     - 48 punktów;
     - `null` zostaje `null` w danych serii;
@@ -596,14 +597,25 @@
     - jednostka `°F` przeliczona;
   - `hourlySummary` z przykładowych danych daje dokładny tekst, a z samymi `null` daje komunikat „brak danych”;
   - `HourlySection`: przycisk pokazuje tabelę z 48 wierszami, axe bez naruszeń.
-- [ ] **Krok 2:** testy dają FAIL.
-- [ ] **Krok 3:** instalacja `echarts` i `vue-echarts` (zgoda Q13), implementacja.
-- [ ] **Krok 4:**
+- [x] **Krok 2:** testy dają FAIL.
+- [x] **Krok 3:** instalacja `echarts` i `vue-echarts` (zgoda Q13), implementacja.
+- [x] **Krok 4:**
   - testy zielone;
   - `pnpm --filter @weatherhub/web build`: kod ECharts nie występuje w chunkach ładowanych przez `/pl/index.html` (grep w `dist/_nuxt` po `echarts` i mapa wejść z `.output`);
   - rozmiar chunka wykresu (gzip) zapisany tutaj;
   - w przeglądarce oba motywy i `prefers-reduced-motion`.
 - [ ] **Krok 5:** gate, Fable (medium), commit `feat(web): add the 48-hour chart with a data table`, PR, CI i DeepSeek, merge.
+- Wynik kroków 1–4 (2026-12-18):
+  - Kolejność jak w zadaniu 7: testy i kod pisane razem, bez osobnego przebiegu FAIL.
+  - Odstępstwa od interfejsu:
+    - `buildHourlyOption` ma dodatkowo `labels` (teraz, nazwy serii, opis dla czytników z podsumowaniem), `animation` (fałsz przy `prefers-reduced-motion`) i `narrow` (na telefonie godzina na osi co 12 h, nie co 6 h);
+    - wykres ładuje się przez `<LazyHourlyChart>` (leniwy komponent Nuxta), a nie `defineAsyncComponent`;
+    - godziny w podsumowaniu mają dzień („pt 18, 04:00”), bo w 48 godzinach się powtarzają;
+    - bez opadu w danych podsumowanie podaje sam zakres; bez temperatur mówi „Model nie podał prognozy godzinowej.”
+  - Kolory wykresu czytane z tokenów `--wh-*` i odświeżane przez `MutationObserver` na klasie `<html>`. Północ i „teraz” to linie `markLine`; „teraz” wyżej niż nazwy dni, żeby się nie nakładały.
+  - Testy komponentów zastępują wykres (`mockComponent`), bo happy-dom nie ma canvasu; opcje wykresu testuje `hourly-chart.spec.ts`.
+  - Build: kod ECharts tylko w jednym chunku, który importuje leniwie chunk strony miejsca; `/pl/index.html` go nie wczytuje. Rozmiar: 554 KB, 186 KB gzip (`LineChart`, `BarChart`, siatka, tooltip, `markLine`, `aria`, canvas).
+  - DDEV (Chromium): Kraków na 1280 px i 390 px, ciemny motyw z °F i `prefers-reduced-motion`, Tokio; brak błędów w konsoli, brak poziomego przewijania strony (tabela przewija się w swoim regionie), CLS 0,003–0,008.
 
 ### Zadanie 9: Start i „Twoje miejsca”
 
@@ -681,4 +693,28 @@
   - samą klawiaturą i na 390 px.
 
   Lista znalezisk w tym planie, poprawki w tym samym PR-ze, jeśli są małe.
-- [ ] **Krok 4:** gate, Fable (medium) na całości etapu (`git diff` od początku etapu), commit `feat(web): add the data sources page and close stage 2`, PR, CI i DeepSeek, merge, smoke produkcji, etap 2 zaznaczony w `master-plan.md`.
+- [ ] **Krok 4:** gate, Fable (medium) na całości etapu (`git diff` od początku etapu), commit `feat(web): add the data sources page and close stage 2`, PR, CI i DeepSeek, merge, smoke produkcji. Etap 2 w `master-plan.md` zaznaczam dopiero po zadaniu 11.
+
+### Zadanie 11: Nazwa najbliższego miejsca dla „Moja lokalizacja”
+
+Dodane 2026-12-18 na prośbę Łukasza. Ta sama tabela posłuży w etapie 4 do nazwy miejsca po kliknięciu w mapę.
+
+**Gałąź:** `feat/nearest-place`.
+
+**Cel:** strona `/pl/place/@50.06,19.94` pokazuje w nagłówku najbliższą miejscowość (np. „Kraków”) i jej region, a „Moja lokalizacja” zostaje tylko wtedy, gdy w pobliżu nie ma żadnej.
+
+**Do ustalenia przed kodem (pytania do Łukasza):**
+- który plik GeoNames (np. `cities1000` albo `cities500`), czyli rozmiar tabeli na hostingu;
+- czy nazwy po polsku i angielsku z `alternateNames` (duży plik) czy tylko nazwa główna;
+- maksymalna odległość, powyżej której zostaje „Moja lokalizacja”;
+- jak tabela trafia na produkcję (import w CI przy deployu czy jednorazowo) i jak często ją odświeżać.
+
+**Szkic:**
+- tabela miejsc w MariaDB (migracja Drizzle) z indeksem po szerokości i długości;
+- import z pliku GeoNames skryptem, idempotentny;
+- `GET /api/places/nearest?lat=&lon=&lang=` w tym samym kształcie co `GET /api/places/:id`, limity jak dla wyszukiwania;
+- front: `usePlaceForecast` dla współrzędnych pyta o najbliższe miejsce, błąd albo brak wyniku daje „Moja lokalizacja”;
+- GeoNames (CC BY 4.0) jest już na stronie „Źródła danych” z zadania 10.
+
+- [ ] **Krok 1:** odpowiedzi na pytania wyżej, potem rozpisanie kroków i testów w tym planie.
+- [ ] **Krok 2:** testy, implementacja, gate, Fable (medium), PR, CI i DeepSeek, merge, sprawdzenie na produkcji; etap 2 zaznaczony w `master-plan.md`.
