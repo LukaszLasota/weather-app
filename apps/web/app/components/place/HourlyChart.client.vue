@@ -70,6 +70,15 @@ const observer = new MutationObserver(() => (colors.value = readColors()))
 observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
 onBeforeUnmount(() => observer.disconnect())
 const reducedMotion = media('(prefers-reduced-motion: reduce)')
+const fontFamily = getComputedStyle(document.body).fontFamily || undefined
+
+// "Now" moves on with the clock: checked every minute while the chart is
+// shown. `nowHour` keeps its value within the hour, so the chart redraws
+// only when the place's local hour changes.
+const clock = shallowRef(new Date())
+const timer = window.setInterval(() => (clock.value = new Date()), 60_000)
+onBeforeUnmount(() => window.clearInterval(timer))
+const nowHour = computed(() => `${placeNow(utcOffsetSeconds, clock.value).slice(0, 13)}:00`)
 // Tailwind's sm breakpoint: below it the axis has room for fewer hours.
 const narrow = media('(max-width: 39.999rem)')
 
@@ -77,8 +86,7 @@ const option = computed(() =>
   buildHourlyOption(hours, {
     unit: settings.temperatureUnit,
     locale: f.tag.value,
-    // Read again with each new option (theme, units, language), not on a timer.
-    nowLocal: placeNow(utcOffsetSeconds),
+    nowLocal: nowHour.value,
     colors: colors.value,
     labels: {
       now: t('place.hourly.now'),
@@ -87,7 +95,8 @@ const option = computed(() =>
       description
     },
     animation: !reducedMotion.value,
-    narrow: narrow.value
+    narrow: narrow.value,
+    fontFamily
   })
 )
 </script>

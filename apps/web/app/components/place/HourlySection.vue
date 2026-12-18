@@ -72,13 +72,13 @@ const CELL = 'border-b border-border px-3 py-2'
           {{ t('place.hourly.temperature') }}
         </li>
         <li class="flex items-center gap-1.5">
-          <span aria-hidden="true" class="h-3 w-2.5 bg-accent opacity-45" />
+          <span aria-hidden="true" class="h-3 w-2.5 bg-accent" />
           {{ t('place.hourly.precipitationLegend') }}
         </li>
       </ul>
       <UiButton
         :disabled="!hours"
-        :aria-expanded="showTable"
+        :aria-expanded="showTable && !!hours"
         :aria-controls="tableId"
         @click="showTable = !showTable"
       >

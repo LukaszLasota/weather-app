@@ -10,22 +10,32 @@ afterEach(() => {
 
 // ECharts draws on a canvas, which happy-dom does not have; the chart's
 // option is tested in app/utils/hourly-chart.spec.ts.
-mockComponent('HourlyChart', { template: '<div data-chart />' })
+mockComponent('HourlyChart', {
+  props: ['hours', 'utcOffsetSeconds', 'description'],
+  template:
+    '<div data-chart :data-hours="hours.length" :data-offset="utcOffsetSeconds" :data-description="description" />'
+})
 
 const nb = (text: string) => text.replaceAll('\u00a0', ' ')
 
 describe('HourlySection', () => {
   it('sums up the 48 hours and shows them as a table on request', async () => {
-    const { hourly, location } = forecastFixture()
+    const { hourly } = forecastFixture()
     const wrapper = await mountSuspended(HourlySection, {
-      props: { hours: hourly, utcOffsetSeconds: location.utcOffsetSeconds, placeName: 'Kraków' },
+      props: { hours: hourly, utcOffsetSeconds: 32_400, placeName: 'Kraków' },
       attachTo: document.body
     })
     expect(wrapper.get('h2').text()).toBe('Next 48 hours')
     expect(nb(wrapper.get('p').text())).toBe(
       'From 5 °C (Thu 17, 15:00) to 9 °C (Thu 17, 19:00), 0 mm of precipitation in total.'
     )
-    expect(wrapper.find('[data-chart]').exists()).toBe(true)
+    // The chart gets the place's offset, to put "now" on the place's hour.
+    const chart = wrapper.get('[data-chart]')
+    expect(chart.attributes('data-hours')).toBe('48')
+    expect(chart.attributes('data-offset')).toBe('32400')
+    expect(nb(chart.attributes('data-description')!)).toBe(
+      'Next 48 hours. From 5 °C (Thu 17, 15:00) to 9 °C (Thu 17, 19:00), 0 mm of precipitation in total.'
+    )
 
     const button = wrapper.get('button')
     const region = wrapper.get('[role="region"]')

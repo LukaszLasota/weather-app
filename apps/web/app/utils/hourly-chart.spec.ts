@@ -104,6 +104,17 @@ describe('buildHourlyOption', () => {
     expect(interval(true)).toBe(11)
   })
 
+  it('draws precipitation solid, on an axis of at least 2 whole millimetres', () => {
+    const option = buildHourlyOption(hours(), options()) as {
+      yAxis: { max?: (extent: { max: number }) => number }[]
+    }
+    const bar = bars(option) as unknown as { itemStyle: Record<string, unknown> }
+    expect(bar.itemStyle).toEqual({ color: '#1d4ed8' })
+    const max = option.yAxis[1]!.max!
+    expect(max({ max: 0 })).toBe(2)
+    expect(max({ max: 3.7 })).toBe(4)
+  })
+
   it('converts temperatures to °F', () => {
     const option = buildHourlyOption(
       hours((h) => (h[0]!.temperature = 6.8)),

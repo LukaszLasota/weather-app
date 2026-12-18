@@ -35,6 +35,8 @@ export interface HourlyChartOptions {
   labels: HourlyChartLabels
   /** False when the user prefers reduced motion. */
   animation: boolean
+  /** The page's font, so the canvas text matches the rest. */
+  fontFamily?: string
   /** A phone-width chart: an hour on the axis every 12 hours, not every 6. */
   narrow?: boolean
 }
@@ -57,7 +59,16 @@ function moment(time: string, locale: string): string {
 
 export function buildHourlyOption(
   hours: ForecastHour[],
-  { unit, locale, nowLocal, colors, labels, animation, narrow = false }: HourlyChartOptions
+  {
+    unit,
+    locale,
+    nowLocal,
+    colors,
+    labels,
+    animation,
+    narrow = false,
+    fontFamily = 'sans-serif'
+  }: HourlyChartOptions
 ): EChartsCoreOption {
   const times = hours.map((hour) => hour.time)
   // "Now" sits on the hour it falls in; a stale forecast may not have it.
@@ -81,13 +92,14 @@ export function buildHourlyOption(
   const axisLabel = { color: colors.muted, fontSize: 12 }
   return {
     animation,
+    textStyle: { fontFamily },
     aria: { enabled: true, label: { description: labels.description }, decal: { show: true } },
     grid: { left: 44, right: 52, top: 48, bottom: 28 },
     tooltip: {
       trigger: 'axis',
       backgroundColor: colors.surface,
       borderColor: colors.border,
-      textStyle: { color: colors.text },
+      textStyle: { color: colors.text, fontFamily },
       // From the API's own values, so °F and missing hours read as in the table.
       formatter: (params: { dataIndex: number }[]) => {
         const hour = hours[params[0]?.dataIndex ?? -1]
@@ -125,8 +137,9 @@ export function buildHourlyOption(
       {
         type: 'value',
         min: 0,
-        // Light rain should look light: the axis reaches at least 2 mm.
-        max: (extent: { max: number }) => Math.max(extent.max, 2),
+        // Light rain should look light: the axis reaches at least 2 mm, and
+        // a whole number so the top tick reads cleanly.
+        max: (extent: { max: number }) => Math.max(Math.ceil(extent.max), 2),
         splitLine: { show: false },
         axisLabel: {
           ...axisLabel,
@@ -140,7 +153,9 @@ export function buildHourlyOption(
         type: 'bar',
         yAxisIndex: 1,
         barMaxWidth: 8,
-        itemStyle: { color: colors.accent, opacity: 0.45 },
+        // Solid: the accent has 3:1 against the card in both themes (WCAG 1.4.11);
+        // a see-through bar would not.
+        itemStyle: { color: colors.accent },
         data: hours.map((hour) => (known(hour.precipitation) ? hour.precipitation : null))
       },
       {

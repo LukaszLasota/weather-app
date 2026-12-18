@@ -12,7 +12,10 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
   })
 
 // ECharts needs a canvas, which happy-dom does not have.
-mockComponent('HourlyChart', { template: '<div data-chart />' })
+mockComponent('HourlyChart', {
+  props: ['utcOffsetSeconds'],
+  template: '<div data-chart :data-offset="utcOffsetSeconds" />'
+})
 
 let place: () => Response
 let forecast: () => Response
@@ -45,7 +48,7 @@ describe('place page', () => {
     await vi.waitFor(() => expect(document.title).toBe('Kraków · WeatherHub'))
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     expect(wrapper.get('main').text()).toContain('Najbliższe 48 godzin')
-    expect(wrapper.find('[data-chart]').exists()).toBe(true)
+    expect(wrapper.get('[data-chart]').attributes('data-offset')).toBe('3600')
     await expectNoAxeViolations(document.body)
     wrapper.unmount()
   })
