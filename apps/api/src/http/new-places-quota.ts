@@ -14,6 +14,16 @@ export interface NewPlacesLimits {
   day: number
 }
 
+/** New places (forecast cells and place lookups) a client may fetch from the source. */
+export const NEW_PLACES_LIMITS: NewPlacesLimits = { minute: 10, hour: 100, day: 300 }
+
+/**
+ * New searches a client may send to the source. Higher than NEW_PLACES_LIMITS:
+ * a search box asks as the user types, and every search is cached for 30
+ * days, so common names cost nothing after the first visitor.
+ */
+export const SEARCH_LIMITS: NewPlacesLimits = { minute: 60, hour: 300, day: 600 }
+
 type Kind = keyof NewPlacesLimits
 const KINDS: readonly Kind[] = ['minute', 'hour', 'day']
 /** More clients than this are counted together in one shared entry. */
@@ -47,7 +57,7 @@ export class NewPlacesQuota {
   private sweptDay = Number.NaN
 
   constructor(
-    private readonly limits: NewPlacesLimits = { minute: 10, hour: 100, day: 300 },
+    private readonly limits: NewPlacesLimits = NEW_PLACES_LIMITS,
     private readonly clock: () => number = () => Date.now()
   ) {}
 
@@ -109,6 +119,13 @@ export class NewPlacesQuota {
     const today = windowStart('day', new Date(now)).getTime()
     this.sweptDay = today
     for (const [key, entry] of this.entries) if (entry.day.start !== today) this.entries.delete(key)
+  }
+}
+
+/** The same counting with SEARCH_LIMITS: searches have a quota of their own. */
+export class SearchQuota extends NewPlacesQuota {
+  constructor(limits: NewPlacesLimits = SEARCH_LIMITS, clock?: () => number) {
+    super(limits, clock)
   }
 }
 

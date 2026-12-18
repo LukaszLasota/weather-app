@@ -26,7 +26,7 @@ export class StatusController {
     operationId: 'getStatus',
     summary: 'Cache, source and budget counters of the running process',
     description:
-      "Counters start at zero when the process starts. Per kind of cache entry: `hit`, `stale` and `miss` (loaded from the source) were served; `refused` were not because our limits said no (the call budget, a 429 from the source or the block it set, the client's new-places quota); `error` were not because the source or the database failed. `upstream.calls` counts finished calls to Open-Meteo; one that got a 429 counts in `upstream.errors` too. `budget` and `blockedUntil` are null when the database does not answer; the status is still 200."
+      "Counters start at zero when the process starts. Per kind of cache entry: `hit`, `stale` and `miss` (loaded from the source) were served; `refused` were not because our limits said no (the call budget, a 429 from the source or the block it set, the client's new-places or search quota); `error` were not because the source or the database failed. `upstream.calls` counts finished calls to Open-Meteo; one that got a 429 counts in `upstream.errors` too. `budget` and `blockedUntil` are null when the database does not answer; the status is still 200."
   })
   @ApiOkBody('StatusResponse', 'The status')
   @ApiThrottled()

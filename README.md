@@ -43,7 +43,7 @@ Every error has the shape `{ statusCode, error, message }` (except the health ch
 - `source_unavailable` (503): Open-Meteo or the database does not answer;
 - `budget_exhausted` (503, with `Retry-After`);
 - `source_error` (502): Open-Meteo sent something unusable;
-- `too_many_new_places` (429, with `Retry-After`);
+- `too_many_new_places` (429, with `Retry-After`): the new-places or the search quota is used up;
 - `place_not_found` (404): no place has this id.
 
 The per-address request limit answers 429 with `error: "Too Many Requests"` and `Retry-After`.
@@ -61,7 +61,7 @@ Open-Meteo's free tier allows 600 calls a minute, 5,000 an hour, 10,000 a day an
 - **HTTP caching.** Fresh responses get `Cache-Control: public, max-age=<seconds left>` (at most a day for a search or a place) and a weak `ETag`.
 - **Budget.** Every call is counted in the minute, hour, day and month windows (UTC), using the cost Open-Meteo reports in `X-RateLimit-Cost`. Calls stop at half of each limit: 300, 2,500, 5,000 and 150,000. A 429 from Open-Meteo stops all calls for its `Retry-After`, else until the window its message names ends, else for an hour (at least a minute, at most 31 days).
 - **Database down.** If the database is down, the budget cannot be checked, so the API does not call the source and answers 503 (fail closed). Cached data is unreachable then too.
-- **Per-client limits.** Each address gets 60 requests a minute, counted together across all routes but `/api/health` (docs files are not counted either). It also gets at most 10 places new to the cache a minute, 100 an hour and 300 a day, so one client cannot spend the budget. Fresh hits do not count against the new-places limit; a stale hit's background refresh does, and when the limit is used up the stale data is served without a refresh. The address is the last `X-Forwarded-For` value when the request comes from the local proxy. It is used for limits only, never for access.
+- **Per-client limits.** Each address gets 60 requests a minute, counted together across all routes but `/api/health` (docs files are not counted either). It also gets at most 10 places new to the cache a minute, 100 an hour and 300 a day (forecasts and place lookups), and 60 new searches a minute (in practice the request limit), 300 an hour and 600 a day (a search box asks as the user types), so one client cannot spend the budget. Fresh hits do not count against the new-places limit; a stale hit's background refresh does, and when the limit is used up the stale data is served without a refresh. The address is the last `X-Forwarded-For` value when the request comes from the local proxy. It is used for limits only, never for access.
 
 ## Observability
 
@@ -99,7 +99,7 @@ The setup fits one process on shared hosting. The next steps, roughly in order, 
    Worth it as soon as traffic grows past what one process answers comfortably; the load test below handled about 770 cached forecasts a second.
 2. **Several instances, and Redis.** The cache and the budget counters already live in the database, so several instances share them. Redis, as a second implementation of the `CacheStore` interface (`get`, `set`, `deleteExpired`), would only make the cache faster. What each process keeps in memory is the real work:
    - single-flight loads and the 60 s refresh backoff;
-   - the throttler and the new-places quota, whose limits multiply by the number of instances;
+   - the throttler and the new-places and search quotas, whose limits multiply by the number of instances;
    - the call costs and 429 blocks the client could not write to the database yet;
    - the `/api/status` counters.
 

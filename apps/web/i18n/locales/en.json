@@ -13,6 +13,37 @@
     "title": "Weather from open public data",
     "tagline": "A 16-day forecast for any place in the world, from Open-Meteo's open data."
   },
+  "search": {
+    "label": "Search for a place",
+    "placeholder": "e.g. Kraków, Lisbon, Oslo",
+    "listLabel": "Suggestions",
+    "loading": "Searching…",
+    "results": {
+      "one": "{count} result",
+      "few": "{count} results",
+      "many": "{count} results",
+      "other": "{count} results"
+    },
+    "noResults": "No results for “{query}”. Check the spelling or try a larger town nearby.",
+    "rateLimited": "Too many searches at once. Try again in {wait}.",
+    "rateLimitedSoon": "Too many searches at once. Try again in a moment.",
+    "wait": {
+      "seconds": "{n} s",
+      "minutes": "{n} min",
+      "hours": "{n} h"
+    },
+    "unavailable": "Search is not working right now. Try again in a few minutes.",
+    "network": "No connection to the server. Check your internet and try again.",
+    "failed": "The search failed. Try again.",
+    "myLocation": "My location",
+    "locating": "Finding your location…",
+    "geo": {
+      "denied": "The browser did not share your location. Allow it in the site settings or search for a place by name.",
+      "unavailable": "Your location could not be found. Try again.",
+      "timeout": "Your location could not be found. Try again.",
+      "unsupported": "This browser does not support location."
+    }
+  },
   "units": {
     "dialog": "Units",
     "temperature": "Temperature",

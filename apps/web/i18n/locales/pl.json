@@ -13,6 +13,37 @@
     "title": "Pogoda z otwartych danych publicznych",
     "tagline": "Prognoza na 16 dni dla każdego miejsca na świecie, z otwartych danych Open-Meteo."
   },
+  "search": {
+    "label": "Szukaj miejsca",
+    "placeholder": "np. Zakopane, Gdańsk, Lizbona",
+    "listLabel": "Podpowiedzi",
+    "loading": "Szukamy…",
+    "results": {
+      "one": "{count} wynik",
+      "few": "{count} wyniki",
+      "many": "{count} wyników",
+      "other": "{count} wyniku"
+    },
+    "noResults": "Brak wyników dla „{query}”. Sprawdź pisownię albo wpisz większą miejscowość w pobliżu.",
+    "rateLimited": "Za dużo wyszukiwań naraz. Spróbuj ponownie za {wait}.",
+    "rateLimitedSoon": "Za dużo wyszukiwań naraz. Spróbuj ponownie za chwilę.",
+    "wait": {
+      "seconds": "{n} s",
+      "minutes": "{n} min",
+      "hours": "{n} godz."
+    },
+    "unavailable": "Wyszukiwarka chwilowo nie działa. Spróbuj ponownie za kilka minut.",
+    "network": "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.",
+    "failed": "Nie udało się wyszukać. Spróbuj ponownie.",
+    "myLocation": "Moja lokalizacja",
+    "locating": "Ustalamy lokalizację…",
+    "geo": {
+      "denied": "Przeglądarka nie udostępniła lokalizacji. Zezwól na nią w ustawieniach strony albo wyszukaj miejsce po nazwie.",
+      "unavailable": "Nie udało się ustalić lokalizacji. Spróbuj ponownie.",
+      "timeout": "Nie udało się ustalić lokalizacji. Spróbuj ponownie.",
+      "unsupported": "Ta przeglądarka nie obsługuje lokalizacji."
+    }
+  },
   "units": {
     "dialog": "Jednostki",
     "temperature": "Temperatura",

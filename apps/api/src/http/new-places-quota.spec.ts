@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MAX_TRACKED_CLIENTS,
   NewPlacesQuota,
+  SearchQuota,
   TooManyNewPlacesError,
   onceForRequest
 } from './new-places-quota.js'
@@ -154,5 +155,27 @@ describe('onceForRequest', () => {
     expect(take).toThrow(error)
     expect(take).toThrow(error)
     expect(calls).toBe(1)
+  })
+})
+
+describe('SearchQuota', () => {
+  it('allows 60 searches a minute, 300 an hour and 600 a day by default', () => {
+    let now = T0
+    const q = new SearchQuota(undefined, () => now)
+    for (let i = 0; i < 60; i++) q.take('a')
+    expect(retryAtOf(() => q.take('a'))).toEqual(new Date(T0 + 60_000))
+    for (let m = 1; m < 5; m++) {
+      now = T0 + m * 60_000
+      for (let i = 0; i < 60; i++) q.take('a')
+    }
+    now = T0 + 5 * 60_000
+    expect(retryAtOf(() => q.take('a'))).toEqual(new Date(T0 + 3_600_000))
+    // 300 in the next hour reach 600 for the day: refused until midnight.
+    for (let m = 0; m < 5; m++) {
+      now = T0 + 3_600_000 + m * 60_000
+      for (let i = 0; i < 60; i++) q.take('a')
+    }
+    now = T0 + 2 * 3_600_000
+    expect(retryAtOf(() => q.take('a'))).toEqual(MIDNIGHT)
   })
 })

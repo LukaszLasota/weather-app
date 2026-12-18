@@ -18,6 +18,11 @@ describe('Ui components', () => {
       })
       expect(wrapper.attributes('role'), tone).toBe(role)
     }
+    const urgent = await mountSuspended(UiAlert, {
+      props: { tone: 'warning', urgent: true },
+      slots: { default: () => 'x' }
+    })
+    expect(urgent.attributes('role')).toBe('alert')
   })
 
   it('UiIconButton is named by its label and is a toggle only when pressed is given', async () => {
