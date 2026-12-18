@@ -16,6 +16,7 @@
   "place": {
     "title": "Prognoza",
     "loading": "Wczytujemy prognozę…",
+    "loaded": "Prognoza wczytana.",
     "myLocation": "Moja lokalizacja",
     "dataFrom": "dane z {time}",
     "save": "Dodaj do moich miejsc",
@@ -110,8 +111,8 @@
   "weather": {
     "clear": "Bezchmurnie",
     "clear-night": "Bezchmurnie",
-    "partly-cloudy": "Pochmurno z przejaśnieniami",
-    "partly-cloudy-night": "Pochmurno z przejaśnieniami",
+    "partly-cloudy": "Częściowo pochmurno",
+    "partly-cloudy-night": "Częściowo pochmurno",
     "cloudy": "Pochmurno",
     "fog": "Mgła",
     "drizzle": "Mżawka",

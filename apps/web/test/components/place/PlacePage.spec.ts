@@ -48,6 +48,8 @@ describe('place page', () => {
   it('says the place is not found and offers the search', async () => {
     const wrapper = await open('/en/place/not-a-place')
     await vi.waitFor(() => expect(wrapper.get('h1').text()).toBe('Place not found'))
+    // Announced: the live region outlives the swap of the page's content.
+    expect(wrapper.get('main p.sr-only[role="status"]').text()).toBe('Place not found')
     expect(wrapper.find('[role="search"] input').exists()).toBe(true)
     expect(wrapper.get('main a[href="/en"]').text()).toBe('Back to home')
     await vi.waitFor(() => expect(document.title).toBe('Place not found · WeatherHub'))
@@ -80,6 +82,9 @@ describe('place page', () => {
         'Too many requests at once. Try again in 30 s.'
       )
     )
+    // No name to show: a plain heading, no placeholders left pulsing.
+    expect(wrapper.get('h1').text()).toBe('Forecast')
+    expect(wrapper.find('.animate-pulse').exists()).toBe(false)
     wrapper.unmount()
   })
 

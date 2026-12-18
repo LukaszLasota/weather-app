@@ -27,8 +27,9 @@ afterEach(() => vi.mocked(apiGet).mockReset())
 
 function start(slug: string, locale: 'pl' | 'en' = 'en') {
   const scope = effectScope()
-  const state = scope.run(() => usePlaceForecast(ref(slug), ref(locale)))!
-  return { ...state, stop: () => scope.stop() }
+  const address = ref(slug)
+  const state = scope.run(() => usePlaceForecast(address, ref(locale)))!
+  return { ...state, address, stop: () => scope.stop() }
 }
 
 const settled = async (status: { value: string }) =>
@@ -142,6 +143,45 @@ describe('usePlaceForecast', () => {
     await new Promise((r) => setTimeout(r, 10))
     expect(place.value).toBeNull()
     expect(status.value).toBe('loading')
+  })
+
+  it('drops the old place when the address changes mid-flight', async () => {
+    let release!: () => void
+    answers.set(
+      '/api/forecast',
+      () => new Promise((resolve) => (release = () => resolve(forecastFixture())))
+    )
+    const { place, status, address, stop } = start('3094802')
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'))
+    expect(place.value?.name).toBe('Kraków')
+    const first = vi.mocked(apiGet).mock.calls[1]![2]!
+    const releaseFirst = release
+
+    address.value = '@50.06,19.94'
+    await nextTick()
+    expect(first.aborted).toBe(true)
+    await vi.waitFor(() => expect(place.value?.name).toBe('My location'))
+    await vi.waitFor(() => expect(release).not.toBe(releaseFirst))
+    // The first answer arrives late: it must not count.
+    releaseFirst()
+    await new Promise((r) => setTimeout(r, 10))
+    expect(status.value).toBe('loading')
+    release()
+    await settled(status)
+    expect(status.value).toBe('ready')
+    expect(place.value?.id).toBeNull()
+    stop()
+  })
+
+  it('treats a forecast without a usable offset as a failure', async () => {
+    answers.set('/api/forecast', () =>
+      forecastFixture((f) => (f.location.utcOffsetSeconds = Number.NaN))
+    )
+    const { status, failure, stop } = start('3094802')
+    await settled(status)
+    expect(status.value).toBe('error')
+    expect(failure.value?.kind).toBe('unknown')
+    stop()
   })
 
   it('keeps going when storage is blocked', async () => {

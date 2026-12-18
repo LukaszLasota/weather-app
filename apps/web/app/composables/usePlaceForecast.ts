@@ -37,6 +37,8 @@ const isPlace = (body: unknown): body is Place =>
 const isForecast = (body: unknown): body is ForecastResponse =>
   isObject(body) &&
   isObject(body.location) &&
+  // Times of the place are computed from it: a bad value would throw in render.
+  Number.isFinite(body.location.utcOffsetSeconds) &&
   isObject(body.current) &&
   isObject(body.meta) &&
   Array.isArray(body.hourly) &&
@@ -66,6 +68,8 @@ export function usePlaceForecast(slug: Ref<string>, locale: Ref<'pl' | 'en'>) {
 
   let controller: AbortController | undefined
   let disposed = false
+  /** The address of the last load: a retry keeps its name on screen, a new address does not. */
+  let loadedSlug: string | null = null
 
   async function load() {
     // The hydration hook can fire after the page is gone.
@@ -74,6 +78,8 @@ export function usePlaceForecast(slug: Ref<string>, locale: Ref<'pl' | 'en'>) {
     const current = new AbortController()
     controller = current
     const target = parsePlaceSlug(slug.value)
+    if (slug.value !== loadedSlug) place.value = null
+    loadedSlug = slug.value
     failure.value = null
     forecast.value = null
     if (!target) {

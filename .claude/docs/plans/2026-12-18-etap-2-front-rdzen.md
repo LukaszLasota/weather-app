@@ -561,6 +561,8 @@
   - Karta „O danych” bez linku „Źródła danych” (strona w zadaniu 10).
   - Klucze `wait.*` przeniesione z `search.wait` do wspólnego obszaru, `retryWaitText` używane przez wyszukiwarkę i stronę miejsca.
   - Ładowanie startuje po hydratacji, więc strona prerenderowana (np. z linków przykładowych w zadaniu 9) zgadza się z HTML-em z serwera.
+  - Po review Fable: nagłówek bez szkieletów, gdy nazwa się nie wczytała; jeden region `role="status"` dla wszystkich stanów (ogłasza też „Nie znaleziono miejsca”); nowy adres czyści starą nazwę; odpowiedź bez poprawnego `utcOffsetSeconds` to błąd; kod WMO 1–2 to „Częściowo pochmurno”.
+  - Do zadania 9: `weatherhub:last-place:v1` trzyma nazwę w języku z chwili zapisu (dla współrzędnych „Moja lokalizacja”); link „Prognoza” powinien to uwzględnić. Świadomie zostaje: „Dziś” liczone przy wczytaniu, więc karta otwarta po północy miejsca pokazuje wczorajszy dzień do odświeżenia.
 - [x] **Krok 4:** testy zielone. W DDEV: Kraków, Lizbona, Tokio (inna strefa), `@50.06,19.94` i nieistniejące id. Szkielety bez przesunięć układu. Wynik: wszystkie pięć adresów działa; Tokio pokazuje czas miejsca (02:05). CLS mierzony w Chromium: 0,003–0,017 na komputerze i telefonie (próg „dobry” to 0,1); wyjątek to komunikat o nieświeżych danych, który wsuwa się nad treść (0,05).
 - [ ] **Krok 5:** gate, Fable (medium), commit `feat(web): add the place page with current and 16-day forecast`, PR, CI i DeepSeek, merge, sprawdzenie głębokiego linku na produkcji.
 

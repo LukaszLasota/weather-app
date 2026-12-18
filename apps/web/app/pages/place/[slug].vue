@@ -42,6 +42,13 @@ const errorText = computed(() => {
   return t('place.error.failed')
 })
 
+const statusText = computed(() => {
+  if (status.value === 'loading') return t('place.loading')
+  if (status.value === 'not_found') return t('place.notFound.title')
+  if (status.value === 'ready') return t('place.loaded')
+  return ''
+})
+
 function onRetry() {
   retry()
   // The button goes away with the message: keep focus on the page, not on <body>.
@@ -57,36 +64,40 @@ useHead({
 </script>
 
 <template>
-  <PlaceNotFound v-if="status === 'not_found'" />
-  <div v-else class="flex flex-col gap-6">
-    <div class="flex flex-wrap items-end justify-between gap-3">
-      <PlaceHeader :place="place" />
-      <SavePlaceButton v-if="canSave && place" :saved="false" />
-    </div>
-    <p role="status" class="sr-only">{{ status === 'loading' ? t('place.loading') : '' }}</p>
-    <UiAlert
-      v-if="status === 'error'"
-      :tone="failure?.kind === 'rate_limited' ? 'warning' : 'error'"
-      urgent
-      class="flex flex-col items-start gap-3"
-    >
-      <template #title>{{ t('place.error.title') }}</template>
-      <p>{{ errorText }}</p>
-      <UiButton variant="primary" @click="onRetry">{{ t('place.error.retry') }}</UiButton>
-    </UiAlert>
-    <StaleNotice v-if="forecast" :forecast="forecast" />
-    <div
-      v-if="status !== 'error'"
-      :aria-busy="status === 'loading'"
-      class="flex flex-wrap items-start gap-6"
-    >
-      <div class="flex min-w-0 flex-[999_1_35rem] flex-col gap-6">
-        <CurrentConditions :current="forecast?.current ?? null" :data-time="dataTime" />
-        <DailyForecast :days="forecast?.daily ?? null" :today="today" />
+  <div class="contents">
+    <!-- One live region for every state, so "not found" is announced too
+         (the branches below replace each other). -->
+    <p role="status" class="sr-only">{{ statusText }}</p>
+    <PlaceNotFound v-if="status === 'not_found'" />
+    <div v-else class="flex flex-col gap-6">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <PlaceHeader :place="place" :loading="status === 'loading'" />
+        <SavePlaceButton v-if="canSave && place" :saved="false" />
       </div>
-      <div class="flex min-w-0 flex-[1_1_20rem] flex-col gap-4">
-        <SunCard :day="todayForecast" />
-        <DataNote :timezone="forecast?.location.timezone ?? null" />
+      <UiAlert
+        v-if="status === 'error'"
+        :tone="failure?.kind === 'rate_limited' ? 'warning' : 'error'"
+        urgent
+        class="flex flex-col items-start gap-3"
+      >
+        <template #title>{{ t('place.error.title') }}</template>
+        <p>{{ errorText }}</p>
+        <UiButton variant="primary" @click="onRetry">{{ t('place.error.retry') }}</UiButton>
+      </UiAlert>
+      <StaleNotice v-if="forecast" :forecast="forecast" />
+      <div
+        v-if="status !== 'error'"
+        :aria-busy="status === 'loading'"
+        class="flex flex-wrap items-start gap-6"
+      >
+        <div class="flex min-w-0 flex-[999_1_35rem] flex-col gap-6">
+          <CurrentConditions :current="forecast?.current ?? null" :data-time="dataTime" />
+          <DailyForecast :days="forecast?.daily ?? null" :today="today" />
+        </div>
+        <div class="flex min-w-0 flex-[1_1_20rem] flex-col gap-4">
+          <SunCard :day="todayForecast" />
+          <DataNote :timezone="forecast?.location.timezone ?? null" />
+        </div>
       </div>
     </div>
   </div>

@@ -16,6 +16,7 @@
   "place": {
     "title": "Forecast",
     "loading": "Loading the forecast…",
+    "loaded": "Forecast loaded.",
     "myLocation": "My location",
     "dataFrom": "data from {time}",
     "save": "Add to my places",
