@@ -148,5 +148,8 @@ describe('readLastPlace', () => {
     expect(readLastPlace({ ...last, slug: '@1,2' })).toBeNull()
     expect(readLastPlace({ ...last, id: null })).toBeNull()
     expect(readLastPlace({ ...last, names: {} })).toBeNull()
+    const here = { slug: '@1,2', id: null, names: {}, latitude: 1, longitude: 2 }
+    expect(readLastPlace({ ...here, latitude: 50 })).toBeNull()
+    expect(readLastPlace({ ...here, longitude: 20 })).toBeNull()
   })
 })

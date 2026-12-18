@@ -100,7 +100,9 @@ export function readLastPlace(value: unknown): LastPlace | null {
   const fits =
     address !== null &&
     (value.id === null
-      ? address.kind === 'coords'
+      ? address.kind === 'coords' &&
+        address.lat === value.latitude &&
+        address.lon === value.longitude
       : isId(value.id) && address.kind === 'id' && address.id === value.id)
   if (
     !fits ||

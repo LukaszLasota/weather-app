@@ -147,6 +147,28 @@ describe('start page', () => {
     wrapper.unmount()
   })
 
+  it('asks again for a place removed during its lookup and added back', async () => {
+    let answer!: () => void
+    placeName = (lang) => (lang === 'en' ? 'Cracow' : 'Kraków')
+    registerEndpoint('/api/places/3094802', async (event: { path: string }) => {
+      placeCalls.push(new URL(event.path, 'http://x').search)
+      if (placeCalls.length === 1) await new Promise<void>((resolve) => (answer = resolve))
+      return json({ ...krakow, name: 'Cracow' })
+    })
+    store(PLACES_KEY, [KRAKOW])
+    const wrapper = await open('/en')
+    await vi.waitFor(() => expect(placeCalls).toHaveLength(1))
+    store(PLACES_KEY, [])
+    answer()
+    // The answer comes for a place no longer saved; let it settle (it only
+    // has to be handled before the place comes back).
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    store(PLACES_KEY, [KRAKOW])
+    await vi.waitFor(() => expect(cards()[0]?.textContent).toContain('Cracow'))
+    expect(placeCalls).toHaveLength(2)
+    wrapper.unmount()
+  })
+
   it('asks for names after the forecasts, and stops on "too many requests"', async () => {
     const order: string[] = []
     registerEndpoint('/api/forecast', () => {

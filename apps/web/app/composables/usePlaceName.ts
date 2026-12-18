@@ -48,9 +48,11 @@ export function usePlaceName(
     }
     try {
       const body = await apiGet<Place>(`/api/places/${id}`, { lang: want })
-      // setName keeps it only for a place still saved or viewed last.
       if (typeof body?.name === 'string') places.setName(id, want, body.name)
-      else asked.delete(key)
+      // Kept only for a place still saved or viewed last: one removed
+      // meanwhile and added again must be able to ask once more.
+      if (!places.has(id) && places.lastPlace?.id !== id) asked.delete(key)
+      else if (typeof body?.name !== 'string') asked.delete(key)
     } catch (error) {
       asked.delete(key)
       if (error instanceof ApiFailure && error.kind === 'rate_limited')
