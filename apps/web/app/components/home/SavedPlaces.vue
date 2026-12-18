@@ -25,12 +25,7 @@ function remove(id: number, name: string) {
 <template>
   <section :aria-labelledby="titleId" class="flex flex-col gap-3">
     <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-      <h2
-        :id="titleId"
-        ref="title"
-        tabindex="-1"
-        class="font-display text-[1.375rem] font-bold focus:outline-none"
-      >
+      <h2 :id="titleId" ref="title" tabindex="-1" class="font-display text-[1.375rem] font-bold">
         {{ t('home.places.title') }}
       </h2>
       <p v-if="hydrated && places.places.length" class="text-sm text-muted">
