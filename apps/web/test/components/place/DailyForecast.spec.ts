@@ -57,6 +57,19 @@ describe('DailyForecast', () => {
     expect(bars[1]!.classes()).toContain('bg-warm')
   })
 
+  it('judges freezing by the high as shown in °F', async () => {
+    useSettingsStore().temperatureUnit = 'f'
+    const { daily } = forecastFixture((f) => {
+      // 33 °F and 32 °F as shown.
+      f.daily[0]!.temperatureMax = 0.3
+      f.daily[1]!.temperatureMax = 0
+    })
+    const wrapper = await mountSuspended(DailyForecast, { props: { days: daily } })
+    const bars = wrapper.findAll('[data-bar]')
+    expect(bars[0]!.classes()).toContain('bg-warm')
+    expect(bars[1]!.classes()).toContain('bg-accent')
+  })
+
   it('draws no bar for a day without a low', async () => {
     const { daily } = forecastFixture((f) => (f.daily[3]!.temperatureMin = null))
     const wrapper = await mountSuspended(DailyForecast, { props: { days: daily } })

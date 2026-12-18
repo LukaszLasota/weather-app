@@ -557,7 +557,7 @@
 - [x] **Krok 2:** testy dają FAIL. Uwaga: testy i kod powstawały razem, więc osobnego przebiegu z FAIL nie było.
 - [x] **Krok 3:** implementacja według makiety „Prognoza (etap 2)”.
   - Odstępstwa od makiety: godzina pobrania danych („dane z 15:05”) jest w karcie „Teraz”, nie w nagłówku (w nagłówku dopisywana po wczytaniu przesuwała układ); „Opad” bez „(1 h)”, bo Open-Meteo liczy bieżące warunki w krokach 15-minutowych i okresu sumy nie podajemy, dopóki nie jest potwierdzony; kierunek wiatru słowami („z zachodu”), bo litera „W” po polsku myli się ze wschodem; wiatr na telefonie zajmuje cały wiersz.
-  - Pasek dnia niebieski, gdy pokazane maksimum to najwyżej 0°, w pozostałe dni pomarańczowy.
+  - Pasek dnia niebieski, gdy pokazane maksimum to najwyżej punkt zamarzania (0 °C albo 32 °F, po zaokrągleniu w wybranej jednostce), w pozostałe dni pomarańczowy.
   - Karta „O danych” bez linku „Źródła danych” (strona w zadaniu 10).
   - Klucze `wait.*` przeniesione z `search.wait` do wspólnego obszaru, `retryWaitText` używane przez wyszukiwarkę i stronę miejsca.
   - Ładowanie startuje po hydratacji, więc strona prerenderowana (np. z linków przykładowych w zadaniu 9) zgadza się z HTML-em z serwera.

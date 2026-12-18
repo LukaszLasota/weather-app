@@ -51,7 +51,9 @@ const KINDS: Record<number, WeatherKind> = {
  * a clear or partly cloudy sky. A missing or unknown code gives 'unknown'.
  */
 export function weatherKind(code: number | null, isDay: boolean | null = true): WeatherKind {
-  const kind = (code !== null && Object.hasOwn(KINDS, code) && KINDS[code]) || 'unknown'
+  // hasOwnProperty, not Object.hasOwn: the latter is missing before Safari 15.4.
+  const known = code !== null && Object.prototype.hasOwnProperty.call(KINDS, code)
+  const kind = (known && KINDS[code]) || 'unknown'
   if (isDay !== false) return kind
   if (kind === 'clear') return 'clear-night'
   if (kind === 'partly-cloudy') return 'partly-cloudy-night'

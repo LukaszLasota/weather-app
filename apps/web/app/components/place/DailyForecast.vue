@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { FORECAST_DAYS, type ForecastDay } from '@weatherhub/shared'
+import { useSettingsStore } from '~/stores/settings'
 import { weatherKind } from '~/utils/weather-code'
 
 // 16 days, one row each, with the day's range as a bar on a scale shared by
@@ -14,6 +15,14 @@ const f = useFormat()
 const titleId = useId()
 
 const known = (value: number | null): value is number => value !== null && Number.isFinite(value)
+
+const settings = useSettingsStore()
+
+/** Whether a high, rounded as shown in the chosen unit, is at freezing or below. */
+const freezing = (celsius: number) =>
+  settings.temperatureUnit === 'f'
+    ? Math.round((celsius * 9) / 5 + 32) <= 32
+    : Math.round(celsius) <= 0
 
 const scale = computed(() => {
   const ranged = (days ?? []).filter((d) => known(d.temperatureMin) && known(d.temperatureMax))
@@ -37,9 +46,9 @@ const rows = computed(() =>
         ? {
             left: `${((day.temperatureMin - s.low) / s.span) * 100}%`,
             width: `${(Math.max(day.temperatureMax - day.temperatureMin, 0) / s.span) * 100}%`,
-            // A day that stays at or below freezing (as shown, rounded) reads
-            // as cold at a glance.
-            cold: Math.round(day.temperatureMax) <= 0
+            // A day whose shown high is at or below freezing (0 °C, 32 °F)
+            // reads as cold at a glance.
+            cold: freezing(day.temperatureMax)
           }
         : null
     return {
