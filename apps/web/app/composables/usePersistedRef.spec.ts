@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
+import { useNuxtApp } from '#imports'
 import { usePersistedRef } from './usePersistedRef'
 
 const KEY = 'weatherhub:test:v1'
@@ -72,9 +73,26 @@ describe('usePersistedRef', () => {
     expect(state.value).toEqual({ count: 7 })
     window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: 'broken' }))
     expect(state.value).toEqual({ count: 0 })
+    // Another tab cleared all storage.
+    window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: '{"count":8}' }))
     window.dispatchEvent(new StorageEvent('storage', { key: null, newValue: null }))
     expect(state.value).toEqual({ count: 0 })
     stop()
+  })
+
+  it('waits for hydration to end before reading', async () => {
+    localStorage.setItem(KEY, '{"count":6}')
+    const nuxtApp = useNuxtApp()
+    nuxtApp.isHydrating = true
+    try {
+      const { state, stop } = create()
+      expect(state.value).toEqual({ count: 0 })
+      await nuxtApp.callHook('app:suspense:resolve')
+      expect(state.value).toEqual({ count: 6 })
+      stop()
+    } finally {
+      nuxtApp.isHydrating = false
+    }
   })
 
   it('stops listening when its scope ends', () => {

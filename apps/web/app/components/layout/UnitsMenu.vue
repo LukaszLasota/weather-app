@@ -34,23 +34,20 @@ const groups = computed(() => [
     }
   }
 ])
-
-const buttonLabel = computed(() =>
-  t('units.button', {
-    temperature: t(`units.name.${settings.temperatureUnit}`),
-    wind: t(`units.name.${settings.windUnit}`)
-  })
+// The accessible name holds the visible symbols (WCAG 2.5.3) after "Units:".
+const symbols = computed(
+  () =>
+    `${t(`units.symbol.${settings.temperatureUnit}`)} · ${t(`units.symbol.${settings.windUnit}`)}`
 )
 </script>
 
 <template>
   <PopoverRoot>
     <PopoverTrigger
-      :aria-label="buttonLabel"
+      :aria-label="`${t('units.dialog')}: ${symbols}`"
       class="inline-flex min-h-11 items-center rounded-lg border border-border bg-surface px-3 font-semibold text-text hover:bg-accent-soft"
     >
-      {{ t(`units.symbol.${settings.temperatureUnit}`) }} ·
-      {{ t(`units.symbol.${settings.windUnit}`) }}
+      {{ symbols }}
     </PopoverTrigger>
     <PopoverPortal>
       <PopoverContent

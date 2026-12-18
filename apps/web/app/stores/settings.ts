@@ -30,7 +30,14 @@ function useSystemDark() {
   const dark = shallowRef(false)
   if (import.meta.client && typeof window.matchMedia === 'function') {
     const query = window.matchMedia('(prefers-color-scheme: dark)')
-    dark.value = query.matches
+    // Like the stored settings, read after hydration: the prerendered page
+    // was built without a system preference.
+    const read = () => {
+      dark.value = query.matches
+    }
+    const nuxtApp = tryUseNuxtApp()
+    if (nuxtApp?.isHydrating) nuxtApp.hooks.hookOnce('app:suspense:resolve', read)
+    else read()
     const onChange = (event: { matches: boolean }) => (dark.value = event.matches)
     query.addEventListener('change', onChange)
     onScopeDispose(() => query.removeEventListener('change', onChange))

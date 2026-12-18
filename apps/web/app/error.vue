@@ -5,6 +5,7 @@ import type { NuxtError } from '#app'
 // itself says "not found" and points back home.
 const { error } = defineProps<{ error: NuxtError }>()
 const { t } = useI18n()
+useAppHead()
 
 const notFound = computed(() => error.statusCode === 404)
 useHead({

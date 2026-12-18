@@ -385,6 +385,15 @@
   - Fonty z `@fontsource-variable` w `_nuxt/`; preload tylko Inter latin i latin-ext (te same pliki co w CSS).
   - Zrzuty statycznego buildu w headless Chromium: oba motywy i 390 px zgodne z makietą. W nawigacji na razie tylko Start: Prognoza i Źródła danych dochodzą z zadaniami 9 i 10, a link do GitHuba czeka, aż repo będzie publiczne.
   - Pokrycie: `app/utils`, `app/composables`, `app/stores` 100% linii.
+  - Po review Fable (2026-12-18):
+    - `THEME_SCRIPT` przy nieczytelnym magazynie albo złym JSON-ie idzie za motywem systemu (jak store), zamiast niczego nie zmieniać, co zmienia interfejs z planu;
+    - preferencja systemu też jest czytana po hydratacji, a wtyczka motywu ustawia klasę raz po hydratacji, potem śledzi zmiany;
+    - `lang` i preload fontu w `useAppHead()`, używanym też przez `error.vue`;
+    - link języka na stronie błędu prowadzi na Start drugiej wersji;
+    - nazwy dostępne zawierają widoczny tekst (WCAG 2.5.3);
+    - linki nawigacji i logo mają 44 px;
+    - ciśnienie bez grupowania cyfr, a „-0” jest usuwane bez `signDisplay`, które rzuca w starszych przeglądarkach.
+    - Uwaga o długości dnia przy zmianie czasu odrzucona: zmiana jest w nocy, przed wschodem; ujemna długość (dzień polarny) daje `null`.
 
 ### Zadanie 5: Storybook dla design systemu
 

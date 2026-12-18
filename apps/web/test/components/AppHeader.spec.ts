@@ -24,10 +24,9 @@ describe('AppHeader', () => {
   it('opens the units menu from the keyboard, changes a unit and gives focus back', async () => {
     const wrapper = await mountSuspended(AppHeader, { route: '/pl', attachTo: document.body })
     const trigger = wrapper.get<HTMLButtonElement>('button[aria-haspopup="dialog"]')
+    // The accessible name holds the visible text (WCAG 2.5.3).
     expect(trigger.text()).toBe('°C · km/h')
-    expect(trigger.attributes('aria-label')).toBe(
-      'Jednostki: stopnie Celsjusza, kilometry na godzinę. Zmień'
-    )
+    expect(trigger.attributes('aria-label')).toBe('Jednostki: °C · km/h')
 
     // A native button in the tab order: browsers open it with Enter and Space
     // (happy-dom does not simulate that activation, so the test clicks).
@@ -37,13 +36,14 @@ describe('AppHeader', () => {
     await trigger.trigger('click')
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     expect(dialog()!.getAttribute('aria-label')).toBe('Jednostki')
+    await expectNoAxeViolations(document.body)
 
     // Arrow keys move through a radio group and select (Reka UI roving focus).
     const celsius = dialog()!.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')!
     celsius.focus()
     celsius.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
     await vi.waitFor(() => expect(useSettingsStore().temperatureUnit).toBe('f'))
-    expect(trigger.text()).toBe('°F · km/h')
+    expect(trigger.attributes('aria-label')).toBe('Jednostki: °F · km/h')
 
     document.activeElement!.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
@@ -57,9 +57,10 @@ describe('AppHeader', () => {
     const wrapper = await mountSuspended(AppHeader, { route: '/pl', attachTo: document.body })
     const link = wrapper.get('a[hreflang]')
     expect(link.attributes('href')).toBe('/en')
-    expect(link.attributes('lang')).toBe('en-GB')
-    expect(link.attributes('aria-label')).toBe('English version')
-    expect(link.text()).toBe('EN')
+    expect(link.attributes('hreflang')).toBe('en-GB')
+    // Visible "EN" first, then its meaning, read in English.
+    expect(link.text()).toBe('EN, English version')
+    expect(link.get('span').attributes('lang')).toBe('en-GB')
     wrapper.unmount()
   })
 

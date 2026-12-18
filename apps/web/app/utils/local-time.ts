@@ -1,3 +1,6 @@
+// `locale` is the page's BCP 47 tag (pl-PL, en-GB from the i18n locale's
+// `language`): a bare "en" would give the US order of day and month.
+//
 // Times from the API are the place's local wall-clock time without an offset
 // ("2026-12-17T15:00"). They are formatted as UTC so the browser's own time
 // zone never shifts them.
@@ -41,6 +44,8 @@ export function dayLength(
 ): { hours: number; minutes: number } | null {
   if (!sunrise || !sunset) return null
   const minutes = Math.round((asUtc(sunset).getTime() - asUtc(sunrise).getTime()) / MINUTE_MS)
+  // Polar day or night can give odd pairs; there is no day length to show then.
+  if (minutes < 0) return null
   return { hours: Math.floor(minutes / 60), minutes: minutes % 60 }
 }
 

@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+import { useNuxtApp } from '#imports'
 import { SETTINGS_KEY, useSettingsStore } from './settings'
 
 function prefersDark(matches: boolean) {
@@ -67,6 +68,20 @@ describe('useSettingsStore', () => {
     change(false)
     settings.toggleTheme()
     expect(settings.theme).toBe('dark')
+  })
+
+  it('reads the system preference only after hydration, like the prerendered page', async () => {
+    prefersDark(true)
+    const nuxtApp = useNuxtApp()
+    nuxtApp.isHydrating = true
+    try {
+      const settings = useSettingsStore()
+      expect(settings.isDark).toBe(false)
+      await nuxtApp.callHook('app:suspense:resolve')
+      expect(settings.isDark).toBe(true)
+    } finally {
+      nuxtApp.isHydrating = false
+    }
   })
 
   it('follows a change of the system theme while set to system', () => {

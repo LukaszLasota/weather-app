@@ -8,7 +8,7 @@ const { t } = useI18n()
       <NuxtLinkLocale
         to="/"
         :aria-label="t('nav.home')"
-        class="flex items-center gap-2.5 text-text no-underline"
+        class="flex min-h-11 items-center gap-2.5 text-text no-underline"
       >
         <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
           <circle cx="12" cy="12" r="5" class="stroke-warm" stroke-width="2" />

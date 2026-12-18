@@ -18,13 +18,18 @@ describe('formatTemperature', () => {
     [0, 'f', 'en', '32 °F'],
     [-12.25, 'c', 'pl', '-12,3 °C'],
     [-0.04, 'c', 'pl', '0 °C'],
+    [-0.05, 'c', 'pl', '-0,1 °C'],
     [20, 'f', 'pl', '68 °F']
   ] as const)('%d in %s for %s is %s', (value, unit, locale, expected) => {
     expect(formatTemperature(value, unit, locale)).toBe(nb(expected))
   })
 
-  it('shows a dash for a missing value', () => {
+  it('shows a dash for a missing value or one that is not a number', () => {
     expect(formatTemperature(null, 'c', 'pl')).toBe('—')
+    expect(formatTemperature(Number.NaN, 'c', 'pl')).toBe('—')
+    expect(formatTemperature(Number.POSITIVE_INFINITY, 'f', 'en')).toBe('—')
+    expect(formatWind(Number.NaN, 'ms', 'pl')).toBe('—')
+    expect(compassPoint(Number.NaN)).toBeNull()
   })
 })
 
@@ -47,7 +52,7 @@ describe('other values', () => {
   it('formats precipitation in mm, pressure in hPa and percentages', () => {
     expect(formatPrecipitation(0.25, 'pl')).toBe(nb('0,3 mm'))
     expect(formatPrecipitation(null, 'pl')).toBe('—')
-    expect(formatPressure(1013.7, 'en')).toBe(nb('1,014 hPa'))
+    expect(formatPressure(1013.7, 'en')).toBe(nb('1014 hPa'))
     expect(formatPressure(null, 'en')).toBe('—')
     expect(formatPercent(96, 'pl')).toBe('96%')
     expect(formatPercent(96, 'en')).toBe('96%')

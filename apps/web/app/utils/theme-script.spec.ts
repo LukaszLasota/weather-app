@@ -38,8 +38,9 @@ describe('THEME_SCRIPT', () => {
     expect(run(null, false)).toEqual(['keep'])
   })
 
-  it('changes nothing when the saved settings cannot be read', () => {
-    expect(run('{not json', true)).toEqual(['keep'])
-    expect(run(null, true, true)).toEqual(['keep'])
+  it('follows the system when the saved settings cannot be read', () => {
+    expect(run('{not json', true)).toEqual(['dark', 'keep'])
+    expect(run(null, true, true)).toEqual(['dark', 'keep'])
+    expect(run('null', false)).toEqual(['keep'])
   })
 })

@@ -11,7 +11,7 @@ const items = [{ to: '/', label: 'nav.start' }] as const
       v-for="item in items"
       :key="item.to"
       :to="item.to"
-      class="rounded-lg px-3 py-2.5 font-medium text-muted no-underline aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent"
+      class="inline-flex min-h-11 items-center rounded-lg px-3 font-medium text-muted no-underline aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent"
     >
       {{ t(item.label) }}
     </NuxtLinkLocale>

@@ -24,6 +24,7 @@ describe('local time of a place', () => {
     expect(dayLength('2026-12-15T07:28', '2026-12-15T15:41')).toEqual({ hours: 8, minutes: 13 })
     expect(dayLength(null, '2026-12-15T15:41')).toBeNull()
     expect(dayLength('2026-12-15T07:28', null)).toBeNull()
+    expect(dayLength('2026-12-15T12:00', '2026-12-15T11:00')).toBeNull()
   })
 
   it("gives the place's current time in the API's format", () => {

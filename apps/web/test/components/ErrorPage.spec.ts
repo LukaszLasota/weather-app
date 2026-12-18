@@ -1,5 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createError, useNuxtApp } from '#imports'
 import ErrorPage from '~/error.vue'
 import { expectNoAxeViolations } from '../axe'
@@ -20,6 +20,10 @@ describe('error.vue', () => {
     expect(wrapper.get('h1').text()).toBe('Nie ma takiej strony')
     const home = wrapper.get('main a[href="/pl"]')
     expect(home.text()).toBe('Wróć na Start')
+    // The error page replaces app.vue, so it sets the page language itself.
+    await vi.waitFor(() => expect(document.documentElement.lang).toBe('pl-PL'))
+    // No English twin of an unknown page: the language link goes to the English home.
+    expect(wrapper.get('a[hreflang]').attributes('href')).toBe('/en')
     await expectNoAxeViolations(wrapper.element)
     wrapper.unmount()
   })

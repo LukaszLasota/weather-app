@@ -15,7 +15,6 @@
   },
   "units": {
     "dialog": "Units",
-    "button": "Units: {temperature}, {wind}. Change",
     "temperature": "Temperature",
     "wind": "Wind",
     "option": {
@@ -24,13 +23,6 @@
       "kmh": "km/h",
       "ms": "m/s",
       "mph": "mph"
-    },
-    "name": {
-      "c": "degrees Celsius",
-      "f": "degrees Fahrenheit",
-      "kmh": "kilometres per hour",
-      "ms": "metres per second",
-      "mph": "miles per hour"
     },
     "symbol": {
       "c": "°C",
