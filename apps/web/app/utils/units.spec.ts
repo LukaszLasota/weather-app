@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   compassPoint,
+  formatCoordinates,
+  formatDegrees,
   formatPercent,
   formatPrecipitation,
   formatPressure,
@@ -77,5 +79,27 @@ describe('compassPoint', () => {
 
   it('has no point for a missing direction', () => {
     expect(compassPoint(null)).toBeNull()
+  })
+})
+
+describe('formatDegrees', () => {
+  it.each([
+    [6.8, 'c', 'pl', '7°'],
+    [-4.2, 'c', 'pl', '-4°'],
+    [-0.4, 'c', 'pl', '0°'],
+    [0, 'f', 'en', '32°'],
+    [null, 'c', 'en', '—']
+  ] as const)('%s in %s for %s is %s', (value, unit, locale, expected) => {
+    expect(formatDegrees(value, unit, locale)).toBe(expected)
+  })
+})
+
+describe('formatCoordinates', () => {
+  it('names the hemispheres and uses the page language', () => {
+    // A no-break space before each letter; a plain one after the comma.
+    const coords = (text: string) => text.replaceAll('° ', '°\u00a0')
+    expect(formatCoordinates(50.06, 19.94, 'pl')).toBe(coords('50,06° N, 19,94° E'))
+    expect(formatCoordinates(-33.87, -70.6, 'en')).toBe(coords('33.87° S, 70.6° W'))
+    expect(formatCoordinates(0, -0.004, 'en')).toBe(coords('0° N, 0° E'))
   })
 })

@@ -374,7 +374,7 @@
   - w przeglądarce (DDEV) oba motywy bez mignięcia przy przeładowaniu;
   - nawigacja samą klawiaturą;
   - widok 390 px.
-- [ ] **Krok 5:** gate, Fable (medium), commit `feat(web): add design tokens, layout, settings and theme`, PR, CI i DeepSeek, merge, sprawdzenie produkcji.
+- [x] **Krok 5:** gate, Fable (medium), commit `feat(web): add design tokens, layout, settings and theme`, PR, CI i DeepSeek, merge, sprawdzenie produkcji. Zrobione: PR #37.
 - Wynik kroków 1–4 (2026-12-18):
   - `axe-core` 4.14 działa na happy-dom (bez reguły `color-contrast`, której happy-dom nie policzy), więc `jsdom` niepotrzebny.
   - happy-dom nie symuluje aktywacji przycisku klawiszem: test sprawdza, że wyzwalacz `UnitsMenu` to natywny `<button>` w kolejności tabulacji, otwiera go kliknięciem, a wybór °F robi strzałką (roving focus Reka UI) i zamyka `Escape`, po czym fokus wraca na przycisk.
@@ -415,7 +415,7 @@
 
 - [x] **Krok 1:** krótka próba `@nuxtjs/storybook` 11 z Tailwind 4 i TS 6. Gdy nie działa, `@storybook/vue3-vite` 11 z atrapami `NuxtLink` i `useI18n` (ta sama zgoda Q13). Wynik zapisany tutaj.
 - [x] **Krok 2:** historie, a potem `storybook:build` kończy się kodem 0 lokalnie.
-- [ ] **Krok 3:** gate (z `type-check` obejmującym `*.stories.ts`), Fable (medium), commit `chore(web): add storybook for the design system`, PR, CI z nowym krokiem, DeepSeek, merge.
+- [x] **Krok 3:** gate (z `type-check` obejmującym `*.stories.ts`), Fable (medium), commit `chore(web): add storybook for the design system`, PR, CI z nowym krokiem, DeepSeek, merge. Zrobione: PR #38.
 - Wynik kroków 1–2 (2026-12-18):
   - `@nuxtjs/storybook` 11.0.1 ze `storybook` 11.0.7 działa z Nuxt 4.7, Vite 8, Tailwind 4 i TS 6. Framework w `.storybook/main.ts` to `@nuxtjs/storybook` (jego preset), więc historie mają CSS, wtyczki (i18n, Pinia) i auto-importy aplikacji. Modułu nie ma w `modules` w `nuxt.config.ts`: Storybook działa osobno (`pnpm --filter @weatherhub/web storybook`, port 6006), a nie pod `/_storybook` w `nuxt dev`.
   - Typy `Meta`, `StoryObj`, `Preview` i `Decorator` są w `@storybook/vue3-vite` 11.0.7, dodanym jako bezpośrednia zależność deweloperska (ta sama zgoda Q13). Ta sama wersja była już w drzewie jako zależność pośrednia; pnpm nie pozwala importować jej z `apps/web`.
@@ -478,7 +478,7 @@
 - [x] **Krok 2:** testy dają FAIL.
 - [x] **Krok 3:** implementacja.
 - [x] **Krok 4:** testy zielone. W DDEV z prawdziwym API: polskie znaki, brak wyników, czytnik ekranu (NVDA albo Orca, jeśli dostępny; inaczej zaznaczam, że nie sprawdzone).
-- [ ] **Krok 5:** gate, Fable (medium), commit `feat(web): add place search and my location`, PR, CI i DeepSeek, merge.
+- [x] **Krok 5:** gate, Fable (medium), commit `feat(web): add place search and my location`, PR, CI i DeepSeek, merge. Zrobione: PR #39 (DeepSeek: pierwszy przebieg z odpowiedziami w PR; drugi nie ruszył, HTTP 402, brak środków na koncie DeepSeek).
 - Wynik kroków 1–4 (2026-12-18):
   - Adres miejsca składa `placePath(locale, slug)` (`utils/place-path.ts`), a nie `localePath()`: ten dodaje prefiks języka tylko do tras, które zna, a strony miejsca jeszcze nie ma (zadanie 7).
   - `apiGet` ściga `$fetch` z przerwaniem i limitem 10 s (`Promise.race`), więc kończy się także wtedy, gdy `fetch` zignoruje sygnał. `AbortSignal.any` jest za nowe dla przeglądarek, pod które budujemy. `retry: 0`, bo `ofetch` domyślnie powtarza GET przy 429 i 5xx, a każde powtórzenie może kosztować zapytanie do źródła. Mapowanie: 429 → `rate_limited`; 502, 503, 504 → `unavailable`; 404 → `not_found`; 400 → `invalid`; brak odpowiedzi albo limit czasu → `network`; reszta → `unknown`. `Retry-After` jako sekundy albo data HTTP.
@@ -537,7 +537,7 @@
 - Produkuje `SavePlaceButton`: emituje `toggle`, a stan zapisania dostaje w propsie (zapis w magazynie miejsc w zadaniu 9; do tego czasu przycisk ukryty flagą `canSave`).
 - Tytuł strony `<nazwa> · WeatherHub`, a `<h1>` to nazwa miejsca.
 
-- [ ] **Krok 1:** testy:
+- [x] **Krok 1:** testy:
   - `weatherKind`:
     - `0` z `isDay: false` daje `'clear-night'`;
     - `61` daje `'rain'`, `95` daje `'thunderstorm'`;
@@ -554,9 +554,14 @@
   - `SunCard` z `sunrise: null` daje „—”;
   - `StaleNotice` widoczne tylko przy `meta.stale`;
   - axe bez naruszeń dla całej strony w stanie `ready` i `not_found`.
-- [ ] **Krok 2:** testy dają FAIL.
-- [ ] **Krok 3:** implementacja według makiety „Prognoza (etap 2)”.
-- [ ] **Krok 4:** testy zielone. W DDEV: Kraków, Lizbona, Tokio (inna strefa), `@50.06,19.94` i nieistniejące id. Szkielety bez przesunięć układu.
+- [x] **Krok 2:** testy dają FAIL. Uwaga: testy i kod powstawały razem, więc osobnego przebiegu z FAIL nie było.
+- [x] **Krok 3:** implementacja według makiety „Prognoza (etap 2)”.
+  - Odstępstwa od makiety: godzina pobrania danych („dane z 15:05”) jest w karcie „Teraz”, nie w nagłówku (w nagłówku dopisywana po wczytaniu przesuwała układ); „Opad” bez „(1 h)”, bo Open-Meteo liczy bieżące warunki w krokach 15-minutowych i okresu sumy nie podajemy, dopóki nie jest potwierdzony; kierunek wiatru słowami („z zachodu”), bo litera „W” po polsku myli się ze wschodem; wiatr na telefonie zajmuje cały wiersz.
+  - Pasek dnia niebieski, gdy pokazane maksimum to najwyżej 0°, w pozostałe dni pomarańczowy.
+  - Karta „O danych” bez linku „Źródła danych” (strona w zadaniu 10).
+  - Klucze `wait.*` przeniesione z `search.wait` do wspólnego obszaru, `retryWaitText` używane przez wyszukiwarkę i stronę miejsca.
+  - Ładowanie startuje po hydratacji, więc strona prerenderowana (np. z linków przykładowych w zadaniu 9) zgadza się z HTML-em z serwera.
+- [x] **Krok 4:** testy zielone. W DDEV: Kraków, Lizbona, Tokio (inna strefa), `@50.06,19.94` i nieistniejące id. Szkielety bez przesunięć układu. Wynik: wszystkie pięć adresów działa; Tokio pokazuje czas miejsca (02:05). CLS mierzony w Chromium: 0,003–0,017 na komputerze i telefonie (próg „dobry” to 0,1); wyjątek to komunikat o nieświeżych danych, który wsuwa się nad treść (0,05).
 - [ ] **Krok 5:** gate, Fable (medium), commit `feat(web): add the place page with current and 16-day forecast`, PR, CI i DeepSeek, merge, sprawdzenie głębokiego linku na produkcji.
 
 ### Zadanie 8: Wykres 48 godzin

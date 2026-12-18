@@ -13,6 +13,69 @@
     "title": "Weather from open public data",
     "tagline": "A 16-day forecast for any place in the world, from Open-Meteo's open data."
   },
+  "place": {
+    "title": "Forecast",
+    "loading": "Loading the forecast…",
+    "myLocation": "My location",
+    "dataFrom": "data from {time}",
+    "save": "Add to my places",
+    "saved": "In my places",
+    "now": {
+      "title": "Now",
+      "feelsLike": "Feels like",
+      "wind": "Wind",
+      "gusts": "gusts up to {value}",
+      "humidity": "Humidity",
+      "pressure": "Pressure",
+      "precipitation": "Precipitation"
+    },
+    "windFrom": {
+      "N": "from the north",
+      "NE": "from the north-east",
+      "E": "from the east",
+      "SE": "from the south-east",
+      "S": "from the south",
+      "SW": "from the south-west",
+      "W": "from the west",
+      "NW": "from the north-west"
+    },
+    "daily": {
+      "title": "16-day forecast",
+      "day": "Day",
+      "min": "Min",
+      "max": "Max",
+      "precipitation": "Precip.",
+      "wind": "Wind",
+      "today": "Today",
+      "row": "{day}: {weather}, {min} to {max}, precipitation {precipitation}, wind up to {wind}."
+    },
+    "sun": {
+      "title": "Sun today",
+      "sunrise": "Sunrise",
+      "sunset": "Sunset",
+      "dayLength": "Day length: {value}",
+      "duration": "{hours} h {minutes} min"
+    },
+    "data": {
+      "title": "About the data",
+      "grid": "Open-Meteo forecast for a 0.1° grid (about 11 km). Current conditions refresh every 15 minutes, the forecast every hour.",
+      "zone": "Times are the place's local time: {zone}."
+    },
+    "stale": "Showing data from {time}. The source is not responding right now, so we will try to refresh it on your next visit.",
+    "error": {
+      "title": "The forecast could not be loaded",
+      "unavailable": "The data source is not responding right now. Try again in a few minutes.",
+      "network": "No connection to the server. Check your internet and try again.",
+      "failed": "Something went wrong on our side. Try again.",
+      "rateLimited": "Too many requests at once. Try again in {wait}.",
+      "rateLimitedSoon": "Too many requests at once. Try again in a moment.",
+      "retry": "Try again"
+    },
+    "notFound": {
+      "title": "Place not found",
+      "text": "This address is wrong or the place is not in GeoNames. Search for it again."
+    }
+  },
   "search": {
     "label": "Search for a place",
     "placeholder": "e.g. Kraków, Lisbon, Oslo",
@@ -27,11 +90,6 @@
     "noResults": "No results for “{query}”. Check the spelling or try a larger town nearby.",
     "rateLimited": "Too many searches at once. Try again in {wait}.",
     "rateLimitedSoon": "Too many searches at once. Try again in a moment.",
-    "wait": {
-      "seconds": "{n} s",
-      "minutes": "{n} min",
-      "hours": "{n} h"
-    },
     "unavailable": "Search is not working right now. Try again in a few minutes.",
     "network": "No connection to the server. Check your internet and try again.",
     "failed": "The search failed. Try again.",
@@ -43,6 +101,25 @@
       "timeout": "Your location could not be found. Try again.",
       "unsupported": "This browser does not support location."
     }
+  },
+  "wait": {
+    "seconds": "{n} s",
+    "minutes": "{n} min",
+    "hours": "{n} h"
+  },
+  "weather": {
+    "clear": "Clear sky",
+    "clear-night": "Clear sky",
+    "partly-cloudy": "Partly cloudy",
+    "partly-cloudy-night": "Partly cloudy",
+    "cloudy": "Overcast",
+    "fog": "Fog",
+    "drizzle": "Drizzle",
+    "rain": "Rain",
+    "snow": "Snow",
+    "showers": "Showers",
+    "thunderstorm": "Thunderstorm",
+    "unknown": "No weather data"
   },
   "units": {
     "dialog": "Units",
