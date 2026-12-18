@@ -43,7 +43,7 @@ Every error has the shape `{ statusCode, error, message }` (except the health ch
 - `source_unavailable` (503): Open-Meteo or the database does not answer;
 - `budget_exhausted` (503, with `Retry-After`);
 - `source_error` (502): Open-Meteo sent something unusable;
-- `too_many_new_places` (429, with `Retry-After`);
+- `too_many_new_places` (429, with `Retry-After`): the new-places or the search quota is used up;
 - `place_not_found` (404): no place has this id.
 
 The per-address request limit answers 429 with `error: "Too Many Requests"` and `Retry-After`.
@@ -99,7 +99,7 @@ The setup fits one process on shared hosting. The next steps, roughly in order, 
    Worth it as soon as traffic grows past what one process answers comfortably; the load test below handled about 770 cached forecasts a second.
 2. **Several instances, and Redis.** The cache and the budget counters already live in the database, so several instances share them. Redis, as a second implementation of the `CacheStore` interface (`get`, `set`, `deleteExpired`), would only make the cache faster. What each process keeps in memory is the real work:
    - single-flight loads and the 60 s refresh backoff;
-   - the throttler and the new-places quota, whose limits multiply by the number of instances;
+   - the throttler and the new-places and search quotas, whose limits multiply by the number of instances;
    - the call costs and 429 blocks the client could not write to the database yet;
    - the `/api/status` counters.
 

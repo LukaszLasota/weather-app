@@ -26,7 +26,7 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
     headers: { 'content-type': 'application/json', ...headers }
   })
 
-let answer: () => Response
+let answer: () => Response | Promise<Response>
 
 beforeEach(() => {
   answer = () =>
@@ -114,6 +114,8 @@ describe('PlaceSearch', () => {
   it('closes the old list as soon as the text changes', async () => {
     const { input } = await typeInto('kra')
     await vi.waitFor(() => expect(options()).toHaveLength(2))
+    // The newer query never answers, so the check does not race the debounce.
+    answer = () => new Promise<Response>(() => {})
     await input.setValue('krakz')
     await vi.waitFor(() => expect(input.attributes('aria-expanded')).toBe('false'))
     await input.trigger('keydown', { key: 'Enter' })

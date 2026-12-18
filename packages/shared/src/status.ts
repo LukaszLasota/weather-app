@@ -6,7 +6,7 @@ const count = z.number().int().nonnegative()
  * How requests for one kind of cache entry went since the process started:
  * served fresh (`hit`), stale (`stale`) or loaded from the source (`miss`);
  * not served because our limits said no (`refused`: the call budget, a 429
- * from the source or the block it set, the client's new-places quota) or
+ * from the source or the block it set, the client's new-places or search quota) or
  * because the source or the database failed (`error`).
  */
 export const cacheCountsSchema = z.object({

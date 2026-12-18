@@ -66,7 +66,7 @@ export function ApiSourceErrors(): MethodDecorator {
     ApiResponse({
       status: 429,
       description:
-        'Too many requests from this address, or too many new places (`too_many_new_places`)',
+        'Too many requests from this address, or too many new places or new searches (`too_many_new_places`)',
       schema: error,
       headers: retryAfter('Seconds to wait; always sent')
     }),

@@ -3,6 +3,7 @@ import { apiErrorSchema, placeSchema, placeSearchResponseSchema } from '@weather
 import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CachedFetcher } from '../src/cache/cached-fetcher.js'
+import { SearchQuota } from '../src/http/new-places-quota.js'
 import { normalizeQuery } from '../src/places/places.service.js'
 import { UpstreamError } from '../src/open-meteo/open-meteo.client.js'
 import { type App, MemoryStore, createApiApp, fakeClient } from './api-test-app.js'
@@ -68,6 +69,15 @@ describe('GET /api/places/search', () => {
     // before the search quota; its own windows are tested in new-places-quota.spec.
     await search('?q=place60').expect(429)
     expect(client.searchPlaces).toHaveBeenCalledTimes(60)
+  })
+
+  it('refuses a new search once the search quota is used up', async () => {
+    const quota = app.get(SearchQuota)
+    for (let i = 0; i < 60; i++) quota.take('198.51.100.7')
+    const refused = await search('?q=lizbona').expect(429)
+    expect(refused.body).toMatchObject({ error: 'too_many_new_places' })
+    expect(refused.headers['retry-after']).toBeDefined()
+    expect(client.searchPlaces).not.toHaveBeenCalled()
   })
 
   it('keeps searches and new places apart', async () => {
