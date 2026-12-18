@@ -1,4 +1,4 @@
-import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { mockComponent, mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
 import App from '~/app.vue'
@@ -10,6 +10,9 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
     status,
     headers: { 'content-type': 'application/json', ...headers }
   })
+
+// ECharts needs a canvas, which happy-dom does not have.
+mockComponent('HourlyChart', { template: '<div data-chart />' })
 
 let place: () => Response
 let forecast: () => Response
@@ -41,6 +44,8 @@ describe('place page', () => {
     )
     await vi.waitFor(() => expect(document.title).toBe('Kraków · WeatherHub'))
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.get('main').text()).toContain('Najbliższe 48 godzin')
+    expect(wrapper.find('[data-chart]').exists()).toBe(true)
     await expectNoAxeViolations(document.body)
     wrapper.unmount()
   })

@@ -40,6 +40,23 @@
       "W": "z zachodu",
       "NW": "z północnego zachodu"
     },
+    "hourly": {
+      "title": "Najbliższe 48 godzin",
+      "summary": "Od {min} ({minAt}) do {max} ({maxAt}), opad razem {precipitation}.",
+      "summaryNoPrecipitation": "Od {min} ({minAt}) do {max} ({maxAt}).",
+      "noData": "Model nie podał prognozy godzinowej.",
+      "now": "teraz",
+      "temperature": "Temperatura",
+      "precipitation": "Opad",
+      "precipitationLegend": "Opad (mm/h)",
+      "showTable": "Pokaż jako tabelę",
+      "hideTable": "Ukryj tabelę",
+      "legend": "Legenda",
+      "caption": "Prognoza godzinowa: {place}",
+      "hour": "Godzina",
+      "probability": "Szansa opadu",
+      "wind": "Wiatr"
+    },
     "daily": {
       "title": "Prognoza na 16 dni",
       "day": "Dzień",

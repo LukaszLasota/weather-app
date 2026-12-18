@@ -589,7 +589,7 @@
 - ECharts przez `echarts/core` z `LineChart`, `BarChart`, `GridComponent`, `TooltipComponent`, `MarkLineComponent`, `AriaComponent`, `CanvasRenderer`; komponent importowany leniwie (`defineAsyncComponent`).
 - Tabela: `<table>` z `<caption>`, godzina, temperatura, opad, szansa opadu i wiatr; domyślnie ukryta, a przycisk ma `aria-expanded`.
 
-- [ ] **Krok 1:** testy:
+- [x] **Krok 1:** testy:
   - `buildHourlyOption`:
     - 48 punktów;
     - `null` zostaje `null` w danych serii;
@@ -597,14 +597,25 @@
     - jednostka `°F` przeliczona;
   - `hourlySummary` z przykładowych danych daje dokładny tekst, a z samymi `null` daje komunikat „brak danych”;
   - `HourlySection`: przycisk pokazuje tabelę z 48 wierszami, axe bez naruszeń.
-- [ ] **Krok 2:** testy dają FAIL.
-- [ ] **Krok 3:** instalacja `echarts` i `vue-echarts` (zgoda Q13), implementacja.
-- [ ] **Krok 4:**
+- [x] **Krok 2:** testy dają FAIL.
+- [x] **Krok 3:** instalacja `echarts` i `vue-echarts` (zgoda Q13), implementacja.
+- [x] **Krok 4:**
   - testy zielone;
   - `pnpm --filter @weatherhub/web build`: kod ECharts nie występuje w chunkach ładowanych przez `/pl/index.html` (grep w `dist/_nuxt` po `echarts` i mapa wejść z `.output`);
   - rozmiar chunka wykresu (gzip) zapisany tutaj;
   - w przeglądarce oba motywy i `prefers-reduced-motion`.
 - [ ] **Krok 5:** gate, Fable (medium), commit `feat(web): add the 48-hour chart with a data table`, PR, CI i DeepSeek, merge.
+- Wynik kroków 1–4 (2026-12-18):
+  - Kolejność jak w zadaniu 7: testy i kod pisane razem, bez osobnego przebiegu FAIL.
+  - Odstępstwa od interfejsu:
+    - `buildHourlyOption` ma dodatkowo `labels` (teraz, nazwy serii, opis dla czytników z podsumowaniem), `animation` (fałsz przy `prefers-reduced-motion`) i `narrow` (na telefonie godzina na osi co 12 h, nie co 6 h);
+    - wykres ładuje się przez `<LazyHourlyChart>` (leniwy komponent Nuxta), a nie `defineAsyncComponent`;
+    - godziny w podsumowaniu mają dzień („pt 18, 04:00”), bo w 48 godzinach się powtarzają;
+    - bez opadu w danych podsumowanie podaje sam zakres; bez temperatur mówi „Model nie podał prognozy godzinowej.”
+  - Kolory wykresu czytane z tokenów `--wh-*` i odświeżane przez `MutationObserver` na klasie `<html>`. Północ i „teraz” to linie `markLine`; „teraz” wyżej niż nazwy dni, żeby się nie nakładały.
+  - Testy komponentów zastępują wykres (`mockComponent`), bo happy-dom nie ma canvasu; opcje wykresu testuje `hourly-chart.spec.ts`.
+  - Build: kod ECharts tylko w jednym chunku, który importuje leniwie chunk strony miejsca; `/pl/index.html` go nie wczytuje. Rozmiar: 554 KB, 186 KB gzip (`LineChart`, `BarChart`, siatka, tooltip, `markLine`, `aria`, canvas).
+  - DDEV (Chromium): Kraków na 1280 px i 390 px, ciemny motyw z °F i `prefers-reduced-motion`, Tokio; brak błędów w konsoli, brak poziomego przewijania strony (tabela przewija się w swoim regionie), CLS 0,003–0,008.
 
 ### Zadanie 9: Start i „Twoje miejsca”
 

@@ -92,6 +92,11 @@ useHead({
       >
         <div class="flex min-w-0 flex-[999_1_35rem] flex-col gap-6">
           <CurrentConditions :current="forecast?.current ?? null" :data-time="dataTime" />
+          <HourlySection
+            :hours="forecast?.hourly ?? null"
+            :utc-offset-seconds="forecast?.location.utcOffsetSeconds"
+            :place-name="place?.name ?? null"
+          />
           <DailyForecast :days="forecast?.daily ?? null" :today="today" />
         </div>
         <div class="flex min-w-0 flex-[1_1_20rem] flex-col gap-4">
