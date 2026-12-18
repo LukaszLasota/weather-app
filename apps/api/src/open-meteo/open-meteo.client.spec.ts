@@ -151,6 +151,16 @@ describe('OpenMeteoClient', () => {
     await expect(client.getPlace(1, 'pl')).rejects.toBeInstanceOf(UpstreamError)
   })
 
+  it('rejects a place whose id is not the one asked for', async () => {
+    fetchFn.mockResolvedValue(json(fixture('get-place-krakow-pl')))
+    await expect(client.getPlace(756135, 'pl')).rejects.toMatchObject({ kind: 'bad_response' })
+  })
+
+  it('does not take another "not found" 400 for an unknown place', async () => {
+    fetchFn.mockResolvedValue(json({ error: true, reason: 'Language not found' }, 400))
+    await expect(client.getPlace(3094802, 'pl')).rejects.toMatchObject({ kind: 'bad_response' })
+  })
+
   it('treats a 400 from the search as a bad response, never as not found', async () => {
     fetchFn.mockResolvedValue(json({ error: true, reason: 'Location ID not found.' }, 400))
     await expect(client.searchPlaces('kra', 'pl')).rejects.toMatchObject({ kind: 'bad_response' })
@@ -253,6 +263,14 @@ describe('OpenMeteoClient', () => {
     })
     expect(budget.record.mock.calls).toEqual([[1.6, NOW]])
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('counts a place lookup whose 400 body stalls as the source being slow', async () => {
+    vi.useFakeTimers()
+    stalledBody(400, {})
+    const outcome = client.getPlace(3094802, 'pl').catch((err: unknown) => err)
+    await vi.advanceTimersByTimeAsync(UPSTREAM_TIMEOUT_MS)
+    expect(await outcome).toMatchObject({ name: 'UpstreamError', kind: 'unavailable' })
   })
 
   it('blocks for an hour on a 429 whose body stalls', async () => {

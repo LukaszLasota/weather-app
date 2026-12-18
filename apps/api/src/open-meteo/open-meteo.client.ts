@@ -133,7 +133,10 @@ export class OpenMeteoClient {
   async getPlace(id: number, lang: Language): Promise<Place> {
     const url = new URL(GET_URL)
     url.search = new URLSearchParams({ id: String(id), language: lang }).toString()
-    return this.call(url, ESTIMATED_COST.place, mapPlace, { notFoundOn400: true })
+    const place = await this.call(url, ESTIMATED_COST.place, mapPlace, { notFoundOn400: true })
+    // Never cache another place under this id.
+    if (place.id !== id) throw new UpstreamError('bad_response')
+    return place
   }
 
   /**
@@ -198,8 +201,12 @@ export class OpenMeteoClient {
         // Only the source's own words make it "not found": any other 400
         // means the request or the API changed.
         const reason = await readReason(response)
-        if (reason && /not found/i.test(reason)) throw new PlaceNotFoundError()
-        throw new UpstreamError('bad_response', response.status)
+        if (reason && /location id not found/i.test(reason)) throw new PlaceNotFoundError()
+        // The time limit can cut the body off; that is the source being slow.
+        throw new UpstreamError(
+          controller.signal.aborted ? 'unavailable' : 'bad_response',
+          response.status
+        )
       }
       if (!response.ok) {
         await response.body?.cancel().catch(() => undefined)

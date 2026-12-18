@@ -4,6 +4,7 @@ import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CachedFetcher } from '../src/cache/cached-fetcher.js'
 import { normalizeQuery } from '../src/places/places.service.js'
+import { UpstreamError } from '../src/open-meteo/open-meteo.client.js'
 import { type App, MemoryStore, createApiApp, fakeClient } from './api-test-app.js'
 
 let app: INestApplication<App>
@@ -101,6 +102,12 @@ describe('GET /api/places/:id', () => {
     expect(response.headers['cache-control']).toBe('no-store')
     await lookup('999999999?lang=pl').expect(404)
     expect(client.getPlace).toHaveBeenCalledTimes(2)
+  })
+
+  it('answers 502 source_error when the source sends an unusable answer', async () => {
+    client.getPlace.mockRejectedValueOnce(new UpstreamError('bad_response', 400))
+    const response = await lookup('3094802?lang=pl').expect(502)
+    expect(response.body).toMatchObject({ error: 'source_error' })
   })
 
   it.each(['abc', '0', '-5', '1.5', '2147483648', '3094802?lang=de'])(
