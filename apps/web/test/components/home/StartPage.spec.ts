@@ -169,7 +169,7 @@ describe('start page', () => {
     wrapper.unmount()
   })
 
-  it('asks for names after the forecasts, and stops on "too many requests"', async () => {
+  it('asks for names after the forecasts, and waits out "too many requests"', async () => {
     const order: string[] = []
     registerEndpoint('/api/forecast', () => {
       order.push('forecast')
@@ -177,7 +177,10 @@ describe('start page', () => {
     })
     registerEndpoint('/api/places/3099434', () => {
       order.push('name')
-      return json({ error: 'too_many_new_places' }, 429)
+      return new Response(JSON.stringify({ error: 'too_many_new_places' }), {
+        status: 429,
+        headers: { 'content-type': 'application/json', 'retry-after': '1' }
+      })
     })
     registerEndpoint('/api/places/2267057', () => {
       order.push('name')
@@ -189,11 +192,38 @@ describe('start page', () => {
     ])
     const wrapper = await open()
     await vi.waitFor(() => expect(order).toContain('name'))
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    // Two forecasts first (the now card shares the first), then one name:
-    // after the 429 the other name is not asked for.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    // Two forecasts first (the now card shares the first), then one name;
+    // the other waits the second the 429 asked for.
     expect(order).toEqual(['forecast', 'forecast', 'name'])
     expect(cards()[1]!.textContent).toContain('Lizbona')
+    await vi.waitFor(() => expect(cards()[1]!.textContent).toContain('Lisbon'), {
+      timeout: 3000
+    })
+    expect(order).toEqual(['forecast', 'forecast', 'name', 'name'])
+    wrapper.unmount()
+  })
+
+  it('asks no name for a place removed while waiting', async () => {
+    const order: string[] = []
+    registerEndpoint('/api/places/3099434', () => {
+      order.push('gdansk')
+      return new Response(JSON.stringify({ error: 'too_many_new_places' }), {
+        status: 429,
+        headers: { 'content-type': 'application/json', 'retry-after': '1' }
+      })
+    })
+    registerEndpoint('/api/places/2267057', () => {
+      order.push('lizbona')
+      return json({ ...krakow, name: 'Lisbon' })
+    })
+    registerEndpoint('/api/forecast', () => json(forecastFixture()))
+    store(PLACES_KEY, [GDANSK, LIZBONA])
+    const wrapper = await open()
+    await vi.waitFor(() => expect(order).toEqual(['gdansk']))
+    store(PLACES_KEY, [GDANSK])
+    await new Promise((resolve) => setTimeout(resolve, 1300))
+    expect(order).toEqual(['gdansk'])
     wrapper.unmount()
   })
 

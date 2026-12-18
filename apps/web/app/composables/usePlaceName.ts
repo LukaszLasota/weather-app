@@ -5,19 +5,25 @@ import { ApiFailure, apiGet } from '~/utils/api'
 
 // Names come from the same per-address quota of new places as forecasts, so
 // they wait: each card asks only once its forecast has settled, one lookup at
-// a time, and none while the API says "too many" (its wait, else a minute).
-// A name asked for (or being asked for) is not asked for again in this page;
-// a failed one may be asked for again on the next change of place or language.
+// a time, and after a 429 the rest of the queue waits as long as the API
+// says (else a minute). A name asked for (or waiting its turn) is not asked
+// for again in this page; a failed one may be asked for again on the next
+// change of place or language.
 const asked = new Set<string>()
 let queue: Promise<void> = Promise.resolve()
 /** Until when (ms) no name is asked for, after a 429. */
 let pausedUntil = 0
+/** The longest pause kept, whatever the API says (5 minutes). */
+const MAX_PAUSE_MS = 5 * 60_000
+/** Changes when the queue is dropped, so lookups still waiting give up. */
+let generation = 0
 
-/** Forgets which names were asked for, and any pause (tests). */
+/** Forgets which names were asked for, any pause and any waiting lookup (tests). */
 export function clearAskedNames() {
   asked.clear()
   queue = Promise.resolve()
   pausedUntil = 0
+  generation++
 }
 
 /**
@@ -41,22 +47,36 @@ export function usePlaceName(
     return p.names[lang.value] ?? p.names.pl ?? p.names.en ?? ''
   })
 
-  async function ask(id: number, want: PlaceLanguage, key: string) {
-    if (Date.now() < pausedUntil) {
+  /** The place is still saved or viewed last, so its name is still wanted. */
+  const wanted = (id: number) => places.has(id) || places.lastPlace?.id === id
+  /** The name learnt meanwhile (from another card or tab). */
+  const known = (id: number, want: PlaceLanguage) =>
+    (places.places.find((p) => p.id === id)?.names ??
+      (places.lastPlace?.id === id ? places.lastPlace.names : {}))[want]
+
+  async function ask(id: number, want: PlaceLanguage, key: string, mine: number) {
+    const wait = pausedUntil - Date.now()
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
+    if (mine !== generation) return
+    // Removed while waiting: no request; added back later, it asks again.
+    if (!wanted(id)) {
       asked.delete(key)
       return
     }
+    if (known(id, want)) return
     try {
       const body = await apiGet<Place>(`/api/places/${id}`, { lang: want })
+      if (mine !== generation) return
       if (typeof body?.name === 'string') places.setName(id, want, body.name)
       // Kept only for a place still saved or viewed last: one removed
       // meanwhile and added again must be able to ask once more.
-      if (!places.has(id) && places.lastPlace?.id !== id) asked.delete(key)
+      if (!wanted(id)) asked.delete(key)
       else if (typeof body?.name !== 'string') asked.delete(key)
     } catch (error) {
+      if (mine !== generation) return
       asked.delete(key)
       if (error instanceof ApiFailure && error.kind === 'rate_limited')
-        pausedUntil = Date.now() + (error.retryAfterSeconds ?? 60) * 1000
+        pausedUntil = Date.now() + Math.min((error.retryAfterSeconds ?? 60) * 1000, MAX_PAUSE_MS)
     }
   }
 
@@ -68,7 +88,8 @@ export function usePlaceName(
     if (asked.has(key)) return
     asked.add(key)
     const id = p.id
-    queue = queue.then(() => ask(id, want, key))
+    const mine = generation
+    queue = queue.then(() => ask(id, want, key, mine))
   }
 
   onMounted(() => {
