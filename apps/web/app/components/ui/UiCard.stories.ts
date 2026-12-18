@@ -21,6 +21,7 @@ type Story = StoryObj<typeof meta>
 
 export const WithTitle: Story = {}
 export const SubsectionHeading: Story = { args: { headingLevel: 3 } }
+export const DeepHeading: Story = { args: { headingLevel: 4 } }
 export const WithoutTitle: Story = {
   render: (args) => ({
     components: { UiCard },

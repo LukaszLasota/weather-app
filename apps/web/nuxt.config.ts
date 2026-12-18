@@ -24,14 +24,14 @@ export default defineNuxtConfig({
       script: [{ innerHTML: THEME_SCRIPT, tagPosition: 'head' }]
     }
   },
-  // Every page lives under /pl/ or /en/ with the same path names. The bare root
-  // is public/index.html (plus a 302 in .htaccess), since the prefix strategy
-  // renders no page there. Messages load per locale as separate chunks.
   // Type-check the Storybook config too: preview runs in the app, main in Node.
   typescript: {
     tsConfig: { include: ['../.storybook/preview.ts'] },
     nodeTsConfig: { include: ['../.storybook/main.ts'] }
   },
+  // Every page lives under /pl/ or /en/ with the same path names. The bare root
+  // is public/index.html (plus a 302 in .htaccess), since the prefix strategy
+  // renders no page there. Messages load per locale as separate chunks.
   i18n: {
     locales: [
       { code: 'pl', language: 'pl-PL', name: 'Polski', file: 'pl.json' },
