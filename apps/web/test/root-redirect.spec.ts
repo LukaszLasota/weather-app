@@ -8,12 +8,17 @@ const html = readFileSync(join(import.meta.dirname, '../public/index.html'), 'ut
 const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? ''
 
 /** Runs the page's script with a fake browser; returns where it sent the visitor. */
-function redirect(cookie: string, languages: readonly string[]): string | undefined {
+function redirect(
+  cookie: string,
+  languages: readonly string[],
+  search = '',
+  hash = ''
+): string | undefined {
   const replace = vi.fn<(url: string) => void>()
   runInNewContext(script, {
     document: { cookie },
     navigator: { languages, language: languages[0] },
-    location: { replace }
+    location: { replace, search, hash }
   })
   return replace.mock.calls[0]?.[0]
 }
@@ -44,8 +49,12 @@ describe('the root redirect page (public/index.html)', () => {
     runInNewContext(script, {
       document: { cookie: '' },
       navigator: { language: 'pl-PL' },
-      location: { replace }
+      location: { replace, search: '', hash: '' }
     })
     expect(replace).toHaveBeenCalledWith('/pl/')
+  })
+
+  it('keeps the query and the fragment', () => {
+    expect(redirect('', ['pl'], '?q=Krak%C3%B3w', '#today')).toBe('/pl/?q=Krak%C3%B3w#today')
   })
 })

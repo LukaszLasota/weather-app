@@ -12,7 +12,8 @@
         var saved = /(?:^|;\s*)i18n_redirected=(pl|en)(?:;|$)/.exec(document.cookie)
         var first = (navigator.languages && navigator.languages[0]) || navigator.language || ''
         var locale = saved ? saved[1] : /^pl(?:-|$)/i.test(first) ? 'pl' : 'en'
-        location.replace('/' + locale + '/')
+        // Keeps the query and fragment, as the server's 302 keeps the query.
+        location.replace('/' + locale + '/' + location.search + location.hash)
       })()
     </script>
   </head>

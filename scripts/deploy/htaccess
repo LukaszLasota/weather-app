@@ -24,8 +24,10 @@ RewriteRule ^$ /en/ [R=302,L,E=ROOT_REDIRECT:1]
 
 # Deep links of the static app (e.g. /pl/place/3094802-krakow) get the app shell, also
 # when they name a directory without its own page (a parent of prerendered
-# pages). Missing build assets and message files stay 404, so Nuxt notices a
-# stale page and reloads.
+# pages). Missing build assets stay 404, so Nuxt notices a stale page and
+# reloads. Missing message files (/_i18n/) stay 404 too: a tab left open
+# across a deploy then shows message keys after a language switch until it
+# reloads, which beats parsing the app shell as JSON.
 RewriteCond %{REQUEST_URI} !^/_nuxt/
 RewriteCond %{REQUEST_URI} !^/_i18n/
 RewriteCond %{REQUEST_FILENAME} !-f
@@ -42,6 +44,7 @@ RewriteRule ^ /200.html [L]
   Header always set X-Frame-Options "DENY"
   # The root redirect depends on both; caches must not share one answer.
   Header always set Vary "Accept-Language, Cookie" env=ROOT_REDIRECT
+  Header always set Cache-Control "no-store" env=ROOT_REDIRECT
   # Pages are revalidated on every visit, so a deploy shows up at once.
   # Build assets have hashed names: _nuxt/.htaccess caches them for a year.
   <FilesMatch "\.html$">
