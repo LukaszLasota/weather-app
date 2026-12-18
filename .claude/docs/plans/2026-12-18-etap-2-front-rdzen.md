@@ -55,6 +55,7 @@
 - **Q5 Miejsce w adresie:**
   - `/pl/place/3094802-krakow`: id z GeoNames i nowy endpoint `GET /api/places/:id?lang=` (cache 30 dni);
   - „Moja lokalizacja” to `/pl/place/@50.06,19.94` z podpisem „Twoja lokalizacja”.
+  - Prośba Łukasza (2026-12-18): po „Moja lokalizacja” nagłówek ma pokazywać najbliższe miasto lub miejscowość, nie „Moja lokalizacja”. Źródło jak w `master-plan.md` („Nazwa miejsca po kliknięciu”): własna tabela GeoNames i najbliższe miejsce do punktu (Open-Meteo nie ma wyszukiwania odwrotnego). Termin do decyzji: osobne zadanie w etapie 2 albo razem z mapą w etapie 4.
 - **Q6 i Q9 Bieżące warunki:** dochodzą porywy (`wind_gusts_10m`), wypada zachmurzenie (`cloud_cover`). Zostaje 10 zmiennych i koszt 1,0. Widzialności nie ma.
 - **Q7 „Twoje miejsca”:**
   - `localStorage`, najwyżej 20 miejsc w kolejności dodania;
@@ -564,7 +565,7 @@
   - Po review Fable: nagłówek bez szkieletów, gdy nazwa się nie wczytała; jeden region `role="status"` dla wszystkich stanów (ogłasza też „Nie znaleziono miejsca”); nowy adres czyści starą nazwę; odpowiedź bez poprawnego `utcOffsetSeconds` to błąd; kod WMO 1–2 to „Częściowo pochmurno”.
   - Do zadania 9: `weatherhub:last-place:v1` trzyma nazwę w języku z chwili zapisu (dla współrzędnych „Moja lokalizacja”); link „Prognoza” powinien to uwzględnić. Świadomie zostaje: „Dziś” liczone przy wczytaniu, więc karta otwarta po północy miejsca pokazuje wczorajszy dzień do odświeżenia.
 - [x] **Krok 4:** testy zielone. W DDEV: Kraków, Lizbona, Tokio (inna strefa), `@50.06,19.94` i nieistniejące id. Szkielety bez przesunięć układu. Wynik: wszystkie pięć adresów działa; Tokio pokazuje czas miejsca (02:05). CLS mierzony w Chromium: 0,003–0,017 na komputerze i telefonie (próg „dobry” to 0,1); wyjątek to komunikat o nieświeżych danych, który wsuwa się nad treść (0,05).
-- [ ] **Krok 5:** gate, Fable (medium), commit `feat(web): add the place page with current and 16-day forecast`, PR, CI i DeepSeek, merge, sprawdzenie głębokiego linku na produkcji.
+- [x] **Krok 5:** gate, Fable (medium), commit `feat(web): add the place page with current and 16-day forecast`, PR, CI i DeepSeek, merge, sprawdzenie głębokiego linku na produkcji. Zrobione: PR #40 (DeepSeek: request changes, poprawki i odpowiedzi w PR, potem approve); produkcja sprawdzona w Chromium.
 
 ### Zadanie 8: Wykres 48 godzin
 
