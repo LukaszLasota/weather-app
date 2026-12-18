@@ -14,11 +14,7 @@ export default defineNuxtConfig({
   // Components by file name (AppHeader, UiButton), whatever folder they sit in.
   components: [{ path: '~/components', pathPrefix: false }],
   // Fonts are served from our own host (no third-party requests).
-  css: [
-    '@fontsource-variable/inter',
-    '@fontsource-variable/space-grotesk',
-    '~/assets/css/main.css'
-  ],
+  css: ['~/assets/css/fonts.css', '~/assets/css/main.css'],
   app: {
     head: {
       // The app shell (200.html) before hydration; app.vue sets the page's own language.

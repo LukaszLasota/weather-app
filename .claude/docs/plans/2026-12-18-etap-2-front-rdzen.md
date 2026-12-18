@@ -382,7 +382,7 @@
   - `usePersistedRef` czyta `localStorage` dopiero po hydratacji (`app:suspense:resolve`), żeby prerenderowany HTML i pierwszy render klienta się zgadzały; motyw przed pierwszym malowaniem ustawia `THEME_SCRIPT` (w `<head>` przed arkuszem CSS), a potem klasę `dark` prowadzi wtyczka `theme.client.ts`.
   - Przełącznik motywu ma stałą etykietę „Tryb ciemny” z `aria-pressed` (zmiana etykiety razem ze stanem myli czytniki).
   - Komponenty bez prefiksu katalogu (`pathPrefix: false`). Limit czasu testów `web` 15 s: axe na całym layoucie pod pokryciem trwa kilka sekund.
-  - Fonty z `@fontsource-variable` w `_nuxt/`; preload tylko Inter latin i latin-ext (te same pliki co w CSS).
+  - Fonty z `@fontsource-variable` w `_nuxt/`, tylko latin i latin-ext: własne reguły `@font-face` w `assets/css/fonts.css`, bo CSS paczek deklaruje wszystkie podzbiory (cyrylica, greka, wietnamski; uwaga DeepSeeka). Preload tylko Inter latin i latin-ext.
   - Zrzuty statycznego buildu w headless Chromium: oba motywy i 390 px zgodne z makietą. W nawigacji na razie tylko Start: Prognoza i Źródła danych dochodzą z zadaniami 9 i 10, a link do GitHuba czeka, aż repo będzie publiczne.
   - Pokrycie: `app/utils`, `app/composables`, `app/stores` 100% linii.
   - Po review Fable (2026-12-18):
@@ -393,6 +393,7 @@
     - nazwy dostępne zawierają widoczny tekst (WCAG 2.5.3);
     - linki nawigacji i logo mają 44 px (po review DeepSeeka korzeń zostaje przy 16 px, a tekst ciała 15 px, bo przy `html { font-size: 15px }` `min-h-11` dawało 41,25 px);
     - ciśnienie bez grupowania cyfr, a „-0” jest usuwane bez `signDisplay`, które rzuca w starszych przeglądarkach.
+    - `THEME_SCRIPT` bierze zapisany motyw tylko z obiektu, który store uznaje za poprawny (te same listy jednostek), żeby po hydratacji motyw nie przeskakiwał (uwaga DeepSeeka).
     - Uwaga o długości dnia przy zmianie czasu odrzucona: zmiana jest w nocy, przed wschodem; ujemna długość (dzień polarny) daje `null`.
 
 ### Zadanie 5: Storybook dla design systemu

@@ -26,15 +26,25 @@ function run(stored: string | null, prefersDark = false, failStorage = false): s
   return [...classes].sort()
 }
 
+const saved = (theme: string, temperatureUnit = 'c', windUnit = 'kmh') =>
+  JSON.stringify({ temperatureUnit, windUnit, theme })
+
 describe('THEME_SCRIPT', () => {
   it('follows a saved theme', () => {
-    expect(run('{"theme":"dark"}')).toEqual(['dark', 'keep'])
-    expect(run('{"theme":"light"}', true)).toEqual(['keep'])
+    expect(run(saved('dark'))).toEqual(['dark', 'keep'])
+    expect(run(saved('light', 'f', 'mph'), true)).toEqual(['keep'])
+  })
+
+  it('ignores a saved theme the settings store would reject', () => {
+    // The store falls back to "system" for these, so the script must too.
+    expect(run('{"theme":"dark"}')).toEqual(['keep'])
+    expect(run(saved('dark', 'k'))).toEqual(['keep'])
+    expect(run(saved('light', 'c', 'knots'), true)).toEqual(['dark', 'keep'])
   })
 
   it('follows the system without a saved choice', () => {
     expect(run(null, true)).toEqual(['dark', 'keep'])
-    expect(run('{"theme":"system"}', true)).toEqual(['dark', 'keep'])
+    expect(run(saved('system'), true)).toEqual(['dark', 'keep'])
     expect(run(null, false)).toEqual(['keep'])
   })
 
