@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { usePlaceForecast } from '~/composables/usePlaceForecast'
+import { MAX_PLACES, usePlacesStore } from '~/stores/places'
 import { placeNow } from '~/utils/local-time'
-import { retryWaitText } from '~/utils/retry-wait'
+import { failureText } from '~/utils/failure-text'
+import { parsePlaceSlug } from '~/utils/place-slug'
 
 // The forecast for one place: /<locale>/place/3094802-krakow, or
 // /<locale>/place/@50.06,19.94 for "my location". The static build has no
@@ -14,8 +16,45 @@ const slug = computed(() => String(route.params.slug ?? ''))
 const language = computed(() => (locale.value === 'pl' ? 'pl' : 'en'))
 const { place, forecast, status, failure, retry } = usePlaceForecast(slug, language)
 
-// "Add to my places" waits for the list of places (stage 2, task 9).
-const canSave = false
+// "Add to my places": only a place with an id (not "my location") can be kept.
+const places = usePlacesStore()
+const savable = computed(() => (place.value?.id ?? null) !== null)
+const saved = computed(() => savable.value && places.has(place.value!.id!))
+/** A place address (not "my location") will get the button: hold its room while loading. */
+const savePending = computed(
+  () => status.value === 'loading' && !place.value && parsePlaceSlug(slug.value)?.kind === 'id'
+)
+/** What the last click did; a full list is shown, the rest only announced. */
+const saveMessage = ref<{ text: string; visible: boolean } | null>(null)
+watch(slug, () => (saveMessage.value = null))
+
+/** Says it again even when the text is the same (a second click on a full list). */
+function say(text: string, visible: boolean) {
+  saveMessage.value = null
+  void nextTick(() => (saveMessage.value = { text, visible }))
+}
+
+function toggleSave() {
+  const view = place.value
+  if (!view || view.id === null) return
+  if (places.has(view.id)) {
+    places.remove(view.id)
+    say(t('place.saveRemoved', { place: view.name }), false)
+    return
+  }
+  // Names already learnt for this place (in the other language) come along.
+  const known = places.lastPlace?.id === view.id ? places.lastPlace.names : {}
+  const result = places.add({
+    id: view.id,
+    names: { ...known, [language.value]: view.name },
+    admin1: view.admin1,
+    country: view.country,
+    latitude: view.latitude,
+    longitude: view.longitude
+  })
+  if (result === 'full') say(t('place.saveFull', { max: MAX_PLACES }), true)
+  else say(t('place.saveAdded', { place: view.name }), false)
+}
 
 /** The place's local date, to find today among the 16 days. */
 const today = computed(() =>
@@ -31,16 +70,7 @@ const dataTime = computed(() =>
     : null
 )
 
-const errorText = computed(() => {
-  const kind = failure.value?.kind
-  if (kind === 'rate_limited') {
-    const wait = retryWaitText(failure.value!.retryAfterSeconds, t)
-    return wait ? t('place.error.rateLimited', { wait }) : t('place.error.rateLimitedSoon')
-  }
-  if (kind === 'unavailable') return t('place.error.unavailable')
-  if (kind === 'network') return t('place.error.network')
-  return t('place.error.failed')
-})
+const errorText = computed(() => failureText(failure.value, t))
 
 const statusText = computed(() => {
   if (status.value === 'loading') return t('place.loading')
@@ -72,7 +102,16 @@ useHead({
     <div v-else class="flex flex-col gap-6">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <PlaceHeader :place="place" :loading="status === 'loading'" />
-        <SavePlaceButton v-if="canSave && place" :saved="false" />
+        <UiSkeleton v-if="savePending" width="13rem" height="2.75rem" />
+        <div v-else-if="savable" class="flex flex-col items-start sm:items-end">
+          <SavePlaceButton :saved="saved" @toggle="toggleSave" />
+          <p
+            role="status"
+            :class="saveMessage?.visible ? 'mt-2 max-w-80 text-sm text-warning-text' : 'sr-only'"
+          >
+            {{ saveMessage?.text }}
+          </p>
+        </div>
       </div>
       <UiAlert
         v-if="status === 'error'"

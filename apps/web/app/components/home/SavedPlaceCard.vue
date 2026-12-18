@@ -1,0 +1,80 @@
+<script setup lang="ts">
+import { useForecast } from '~/composables/useForecast'
+import { usePlaceName } from '~/composables/usePlaceName'
+import type { SavedPlace } from '~/stores/places'
+import { failureText } from '~/utils/failure-text'
+import { placePath } from '~/utils/place-path'
+import { placeSlug } from '~/utils/place-slug'
+import { weatherKind } from '~/utils/weather-code'
+
+// One saved place: its current weather as a link to its page, and a button
+// to remove it. Each card loads on its own, so one failure stays in its card.
+const { place } = defineProps<{ place: SavedPlace }>()
+const emit = defineEmits<{ remove: [name: string] }>()
+const { t, locale } = useI18n()
+const f = useFormat()
+
+const { forecast, status, failure, retry } = useForecast(() => place)
+// The forecast goes first: a missing name waits for it (none after a failure).
+const name = usePlaceName(
+  () => place,
+  () => status.value === 'ready'
+)
+
+const current = computed(() => forecast.value?.current ?? null)
+const kind = computed(() => weatherKind(current.value?.weatherCode ?? null, current.value?.isDay))
+const summary = computed(() =>
+  current.value
+    ? t('home.places.summary', {
+        weather: t(`weather.${kind.value}`),
+        wind: f.wind(current.value.windSpeed)
+      })
+    : ''
+)
+const to = computed(() => placePath(locale.value, placeSlug({ id: place.id, name: name.value })))
+</script>
+
+<template>
+  <li class="relative flex flex-col rounded-[14px] border border-border bg-surface">
+    <NuxtLink
+      :to="to"
+      class="flex min-h-30 flex-col gap-1 py-4 pr-14 pl-4 text-text no-underline hover:bg-accent-soft/40"
+    >
+      <span class="font-semibold break-words">{{ name }}</span>
+      <template v-if="status === 'ready' && current">
+        <span class="flex items-center gap-2.5">
+          <WeatherIcon :kind="kind" :size="28" />
+          <span class="font-display text-[1.75rem] leading-tight font-bold">
+            {{ f.temperature(current.temperature) }}
+          </span>
+        </span>
+        <span class="text-sm text-muted">{{ summary }}</span>
+      </template>
+      <template v-else-if="status === 'loading'">
+        <span class="sr-only">{{ t('home.places.loading') }}</span>
+        <UiSkeleton width="7rem" height="2.25rem" />
+        <UiSkeleton width="10rem" height="1.25rem" />
+      </template>
+    </NuxtLink>
+    <!-- Outside the link: a button may not sit inside one. -->
+    <div v-if="status === 'error'" class="flex flex-col items-start gap-2 px-4 pb-4 text-sm">
+      <p>{{ failureText(failure, t) }}</p>
+      <UiButton @click="retry()">{{ t('place.error.retry') }}</UiButton>
+    </div>
+    <button
+      type="button"
+      :aria-label="t('home.places.remove', { place: name })"
+      class="absolute top-1.5 right-1.5 inline-flex size-11 items-center justify-center rounded-lg text-muted hover:bg-accent-soft hover:text-text"
+      @click="emit('remove', name)"
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path
+          d="M6 6l12 12M18 6 6 18"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        />
+      </svg>
+    </button>
+  </li>
+</template>

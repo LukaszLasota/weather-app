@@ -1,8 +1,10 @@
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import { forecastFixture, krakow } from '../../test/forecast-fixture'
 import { ApiFailure, apiGet } from '../utils/api'
-import { LAST_PLACE_KEY, usePlaceForecast } from './usePlaceForecast'
+import { LAST_PLACE_KEY, usePlacesStore } from '../stores/places'
+import { usePlaceForecast } from './usePlaceForecast'
 
 vi.mock('../utils/api', async (original) => ({
   ...(await original<typeof import('../utils/api')>()),
@@ -13,6 +15,8 @@ const answers = new Map<string, () => unknown>()
 
 beforeEach(() => {
   localStorage.clear()
+  // A fresh list of places for each test.
+  setActivePinia(createPinia())
   answers.clear()
   answers.set('/api/places/3094802', () => krakow)
   answers.set('/api/forecast', () => forecastFixture())
@@ -56,7 +60,45 @@ describe('usePlaceForecast', () => {
     ])
     expect(JSON.parse(localStorage.getItem(LAST_PLACE_KEY)!)).toEqual({
       slug: '3094802-krakow',
-      name: 'Kraków'
+      id: 3094802,
+      names: { pl: 'Kraków' },
+      latitude: 50.06143,
+      longitude: 19.93658
+    })
+    stop()
+  })
+
+  it('keeps the name learnt in the other language, and renames a saved place', async () => {
+    const places = usePlacesStore()
+    places.add({
+      id: 3094802,
+      names: { pl: 'Kraków' },
+      admin1: null,
+      country: null,
+      latitude: 50.06,
+      longitude: 19.94
+    })
+    const first = start('3094802-krakow', 'pl')
+    await settled(first.status)
+    first.stop()
+    // The second visit, in English.
+    answers.set('/api/places/3094802', () => ({ ...krakow, name: 'Krakow' }))
+    const second = start('3094802-krakow', 'en')
+    await settled(second.status)
+    expect(places.lastPlace?.names).toEqual({ pl: 'Kraków', en: 'Krakow' })
+    expect(places.places[0]!.names).toEqual({ pl: 'Kraków', en: 'Krakow' })
+    second.stop()
+  })
+
+  it('remembers my location without a name', async () => {
+    const { status, stop } = start('@50.06,19.94')
+    await settled(status)
+    expect(usePlacesStore().lastPlace).toEqual({
+      slug: '@50.06,19.94',
+      id: null,
+      names: {},
+      latitude: 50.06,
+      longitude: 19.94
     })
     stop()
   })

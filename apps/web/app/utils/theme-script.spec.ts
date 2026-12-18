@@ -1,6 +1,6 @@
 import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
-import { THEME_SCRIPT } from './theme-script'
+import { NOW_HINT_SCRIPT, THEME_SCRIPT } from './theme-script'
 
 /** Runs the head script with a fake browser; returns the classes on <html>. */
 function run(stored: string | null, prefersDark = false, failStorage = false): string[] {
@@ -52,5 +52,38 @@ describe('THEME_SCRIPT', () => {
     expect(run('{not json', true)).toEqual(['dark', 'keep'])
     expect(run(null, true, true)).toEqual(['dark', 'keep'])
     expect(run('null', false)).toEqual(['keep'])
+  })
+})
+
+describe('NOW_HINT_SCRIPT', () => {
+  function hint(stored: Record<string, string>, failStorage = false): boolean {
+    const attributes = new Set<string>()
+    runInNewContext(NOW_HINT_SCRIPT, {
+      localStorage: {
+        getItem: (key: string) => {
+          if (failStorage) throw new Error('denied')
+          return stored[key] ?? null
+        }
+      },
+      document: { documentElement: { setAttribute: (name: string) => attributes.add(name) } }
+    })
+    return attributes.has('data-now')
+  }
+
+  it('marks the page when a place is saved or was viewed', () => {
+    expect(hint({ 'weatherhub:places:v1': '[{"id":1}]' })).toBe(true)
+    expect(hint({ 'weatherhub:last-place:v2': '{"slug":"1"}' })).toBe(true)
+  })
+
+  it('leaves it alone otherwise, also when storage fails', () => {
+    expect(hint({})).toBe(false)
+    expect(hint({ 'weatherhub:places:v1': '[]' })).toBe(false)
+    expect(hint({ 'weatherhub:places:v1': '{not json' })).toBe(false)
+    expect(hint({ 'weatherhub:places:v1': '[{"id":1}]' }, true)).toBe(false)
+    // Corrupted values the store would reject: no room held for nothing.
+    expect(hint({ 'weatherhub:places:v1': '"abc"' })).toBe(false)
+    expect(hint({ 'weatherhub:places:v1': '[1,null,{"id":"1"}]' })).toBe(false)
+    expect(hint({ 'weatherhub:last-place:v2': '[]' })).toBe(false)
+    expect(hint({ 'weatherhub:last-place:v2': '{"name":"A"}' })).toBe(false)
   })
 })

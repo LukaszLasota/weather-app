@@ -604,7 +604,7 @@
   - `pnpm --filter @weatherhub/web build`: kod ECharts nie występuje w chunkach ładowanych przez `/pl/index.html` (grep w `dist/_nuxt` po `echarts` i mapa wejść z `.output`);
   - rozmiar chunka wykresu (gzip) zapisany tutaj;
   - w przeglądarce oba motywy i `prefers-reduced-motion`.
-- [ ] **Krok 5:** gate, Fable (medium), commit `feat(web): add the 48-hour chart with a data table`, PR, CI i DeepSeek, merge.
+- [x] **Krok 5:** gate, Fable (medium), commit `feat(web): add the 48-hour chart with a data table`, PR, CI i DeepSeek, merge. Zrobione: PR #41 (Fable approve, poprawki w `20ae713`; DeepSeek approve bez uwag); na produkcji wykres, podsumowanie i tabela dla Krakowa i Tokio, bez błędów w konsoli.
 - Wynik kroków 1–4 (2026-12-18):
   - Kolejność jak w zadaniu 7: testy i kod pisane razem, bez osobnego przebiegu FAIL.
   - Odstępstwa od interfejsu:
@@ -644,7 +644,7 @@
 - `NowCard`: pierwsze zapisane miejsce, inaczej ostatnio oglądane, inaczej `EmptyPlaces` z zachętą do wyszukania.
 - Pełna lista miejsc pyta API najwyżej 20 razy naraz przy otwarciu Startu, a odpowiedzi przychodzą z cache API.
 
-- [ ] **Krok 1:** testy:
+- [x] **Krok 1:** testy:
   - `add` 21. miejsca daje `'full'`, a ponowne dodanie daje `'exists'`;
   - magazyn z 25 poprawnymi wpisami daje 20;
   - obiekt zamiast tablicy daje `[]`;
@@ -653,10 +653,22 @@
   - po zmianie języka karta z `names: { pl }` pyta `/api/places/:id?lang=en` raz i zapisuje nazwę;
   - `SavePlaceButton` przełącza `has(id)`;
   - axe bez naruszeń dla Startu z miejscami i bez miejsc.
-- [ ] **Krok 2:** testy dają FAIL.
-- [ ] **Krok 3:** implementacja według makiety „Start (etap 2)”.
-- [ ] **Krok 4:** testy zielone. W DDEV: dodanie, usunięcie i zmiana języka; dwie karty przeglądarki zsynchronizowane; tryb prywatny przeglądarki.
+- [x] **Krok 2:** testy dają FAIL.
+- [x] **Krok 3:** implementacja według makiety „Start (etap 2)”.
+- [x] **Krok 4:** testy zielone. W DDEV: dodanie, usunięcie i zmiana języka; dwie karty przeglądarki zsynchronizowane; tryb prywatny przeglądarki.
 - [ ] **Krok 5:** gate, Fable (medium), commit `feat(web): add saved places and the now card on the start page`, PR, CI i DeepSeek, merge.
+- Wynik kroków 1–4 (2026-12-18):
+  - Kolejność jak w zadaniach 7 i 8: testy i kod pisane razem.
+  - Magazyn `usePlacesStore` trzyma też ostatnio oglądane miejsce: `weatherhub:last-place:v2` z `id`, `names: { pl?, en? }` i współrzędnymi (v1 miał jedną nazwę w języku wizyty i nie miał współrzędnych, więc jest pomijany). Strona miejsca dopisuje nazwę w bieżącym języku do ostatniego i do zapisanego miejsca. Odczyt jest łagodny: złe wpisy, powtórki i nadmiar ponad 20 odpadają, reszta zostaje.
+  - Nazwa brakująca w bieżącym języku: `usePlaceName` pyta `/api/places/:id?lang=` raz na stronę (karta „Teraz” i karta miejsca dzielą to pytanie) i zapisuje wynik.
+  - Prognoza dla kart: `useForecast` z jednym zapytaniem na punkt przez 5 minut, więc pierwsze miejsce w karcie „Teraz” i na liście to jedno zapytanie.
+  - Odstępstwa od makiety: tytuł „Teraz: Kraków” zamiast „Teraz w Krakowie” (bez odmiany nazw); bez miejsc i bez ostatnio oglądanego karta „Teraz” znika, a sekcja „Twoje miejsca” zachęca do wyszukania (`EmptyPlaces`); „Dodaj miejsce” przenosi fokus do wyszukiwarki.
+  - „Dodaj do moich miejsc”: tylko dla miejsca z id (nie dla „Moja lokalizacja”). Dodanie i usunięcie są ogłaszane; pełna lista (20) daje widoczny komunikat. Po usunięciu karty fokus wraca na nagłówek „Twoje miejsca”.
+  - Nawigacja: „Prognoza” prowadzi do ostatnio oglądanego miejsca i jest zaznaczona na każdej stronie miejsca.
+  - Bez przesunięć układu: skrypt w `<head>` (`NOW_HINT_SCRIPT`) oznacza stronę, gdy przeglądarka ma zapisane albo oglądane miejsce, i Start trzyma miejsce na kartę „Teraz” do odczytu magazynu; na telefonie nawigacja ma zawsze własny wiersz; przycisk zapisu ma zaślepkę na czas ładowania.
+  - Nazwy brakujące w bieżącym języku idą z tej samej puli co prognozy, więc czekają: karta pyta o nazwę dopiero po swojej prognozie, po jednej naraz, a po 429 reszta kolejki czeka tyle, ile każe API (bez nagłówka minutę), i pyta dalej (bez miejsc usuniętych w międzyczasie); nazwy po nieudanej prognozie nie są pobierane. Zapisanie miejsca bierze też nazwę w drugim języku, jeśli jest znana z ostatnio oglądanego.
+  - Ryzyko (świadomie): limit API 10 nowych miejsc na minutę. Wpisy cache starsze niż okno nieświeżości (48 h) to nowe miejsca, więc przy ponad 10 takich zapisanych miejscach część kart dostanie 429 z czasem oczekiwania i własnym „Spróbuj ponownie”. Nieświeże wpisy przychodzą bez limitu.
+  - DDEV (Chromium, tryb incognito): Start z 4 miejscami i bez miejsc na 1280 px i 390 px, oba języki (nazwy dobrane po angielsku: Krakow, Gdansk, Lisbon); strona miejsca z przyciskiem; brak błędów w konsoli; CLS 0–0,005 na Starcie i 0,004–0,01 na stronie miejsca. Synchronizacja dwóch kart przeglądarki sprawdzona testami przez zdarzenie `storage`, nie w dwóch prawdziwych kartach.
 
 ### Zadanie 10: Źródła danych, stopka, domknięcie etapu
 

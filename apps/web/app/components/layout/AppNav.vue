@@ -1,19 +1,32 @@
 <script setup lang="ts">
-// Stage 2 links: Start now; "Forecast" (the last place viewed) and "Data
-// sources" join with their pages (plan, tasks 9 and 10).
-const { t } = useI18n()
-const items = [{ to: '/', label: 'nav.start' }] as const
+import { usePlacesStore } from '~/stores/places'
+import { placePath } from '~/utils/place-path'
+
+// Stage 2 links: Start, and "Forecast" for the place viewed last once there
+// is one. "Data sources" joins with its page (plan, task 10).
+const { t, locale } = useI18n()
+const places = usePlacesStore()
+const forecast = computed(() =>
+  places.lastPlace ? placePath(locale.value, places.lastPlace.slug) : null
+)
+
+const LINK =
+  'inline-flex min-h-11 items-center rounded-lg px-3 font-medium text-muted no-underline aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent'
 </script>
 
 <template>
-  <nav :aria-label="t('nav.label')" class="flex flex-auto flex-wrap gap-1">
-    <NuxtLinkLocale
-      v-for="item in items"
-      :key="item.to"
-      :to="item.to"
-      class="inline-flex min-h-11 items-center rounded-lg px-3 font-medium text-muted no-underline aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent"
+  <!-- A row of its own on phones: "Forecast" appears once a place has been
+       viewed, and must not push the header onto another line when it does. -->
+  <nav :aria-label="t('nav.label')" class="flex flex-auto flex-wrap gap-1 max-sm:basis-full">
+    <NuxtLinkLocale to="/" :class="LINK">{{ t('nav.start') }}</NuxtLinkLocale>
+    <!-- Every place page counts as "Forecast", not only the one linked. -->
+    <NuxtLink
+      v-if="forecast"
+      :to="forecast"
+      :class="LINK"
+      :aria-current="$route.path.includes('/place/') ? 'page' : undefined"
     >
-      {{ t(item.label) }}
-    </NuxtLinkLocale>
+      {{ t('nav.forecast') }}
+    </NuxtLink>
   </nav>
 </template>

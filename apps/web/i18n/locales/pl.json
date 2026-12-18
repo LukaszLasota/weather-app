@@ -7,11 +7,30 @@
     "otherLanguage": {
       "code": "EN",
       "label": "English version"
-    }
+    },
+    "forecast": "Prognoza"
   },
   "home": {
     "title": "Pogoda z otwartych danych publicznych",
-    "tagline": "Prognoza na 16 dni dla każdego miejsca na świecie, z otwartych danych Open-Meteo."
+    "tagline": "Prognoza na 16 dni dla każdego miejsca na świecie, z otwartych danych Open-Meteo.",
+    "now": {
+      "title": "Teraz: {place}",
+      "fromSaved": "Pierwsze z Twoich miejsc",
+      "fromLast": "Ostatnio oglądane",
+      "dataFrom": "dane z {time}",
+      "full": "Pełna prognoza na 16 dni",
+      "fullFor": "Pełna prognoza na 16 dni: {place}"
+    },
+    "places": {
+      "title": "Twoje miejsca",
+      "count": "Zapisane w tej przeglądarce ({count} z {max}).",
+      "empty": "Nie masz jeszcze zapisanych miejsc. Wyszukaj miejsce i na jego stronie wybierz „Dodaj do moich miejsc”. Lista zostaje w tej przeglądarce.",
+      "add": "Dodaj miejsce",
+      "remove": "Usuń {place} z moich miejsc",
+      "removed": "Usunięto {place} z moich miejsc.",
+      "summary": "{weather} · wiatr {wind}",
+      "loading": "Wczytujemy pogodę…"
+    }
   },
   "place": {
     "title": "Prognoza",
@@ -21,6 +40,9 @@
     "dataFrom": "dane z {time}",
     "save": "Dodaj do moich miejsc",
     "saved": "W moich miejscach",
+    "saveAdded": "Dodano {place} do moich miejsc.",
+    "saveRemoved": "Usunięto {place} z moich miejsc.",
+    "saveFull": "Masz już {max} miejsc. Usuń któreś na stronie startowej, żeby dodać nowe.",
     "now": {
       "title": "Teraz",
       "feelsLike": "Odczuwalna",

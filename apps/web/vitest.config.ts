@@ -5,6 +5,9 @@ export default defineVitestConfig({
     environment: 'nuxt',
     // Mounting the whole layout and running axe takes seconds under coverage.
     testTimeout: 15_000,
+    // Starting the Nuxt environment for a file (beforeAll) took over the
+    // default 10 s on a busy CI runner with coverage.
+    hookTimeout: 30_000,
     // Not UTC: times of a place must not depend on the browser's time zone.
     env: { TZ: 'America/New_York' },
     coverage: {
