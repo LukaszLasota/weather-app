@@ -1,10 +1,49 @@
 {
-  "home": {
-    "tagline": "Weather and climate from open public data",
-    "api": {
-      "checking": "Checking the API…",
-      "ok": "API is up",
-      "down": "API unavailable"
+  "nav": {
+    "skip": "Skip to content",
+    "label": "Main navigation",
+    "home": "WeatherHub, home page",
+    "start": "Home",
+    "otherLanguage": {
+      "code": "PL",
+      "label": "Wersja polska"
     }
+  },
+  "home": {
+    "title": "Weather from open public data",
+    "tagline": "A 16-day forecast for any place in the world, from Open-Meteo's open data."
+  },
+  "units": {
+    "dialog": "Units",
+    "temperature": "Temperature",
+    "wind": "Wind",
+    "option": {
+      "c": "Degrees Celsius (°C)",
+      "f": "Degrees Fahrenheit (°F)",
+      "kmh": "km/h",
+      "ms": "m/s",
+      "mph": "mph"
+    },
+    "symbol": {
+      "c": "°C",
+      "f": "°F",
+      "kmh": "km/h",
+      "ms": "m/s",
+      "mph": "mph"
+    }
+  },
+  "theme": {
+    "dark": "Dark mode"
+  },
+  "errors": {
+    "notFoundTitle": "Page not found",
+    "notFoundText": "The address is wrong, or the page has moved.",
+    "genericTitle": "Something went wrong",
+    "genericText": "Reload the page or go back home.",
+    "backHome": "Back to home"
+  },
+  "footer": {
+    "label": "Footer",
+    "attribution": "Weather data: Open-Meteo (CC BY 4.0). Place names: GeoNames (CC BY 4.0)."
   }
 }

@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest'
+import { dayLength, formatLocalDay, formatLocalTime, placeNow } from './local-time'
+
+// vitest.config.ts runs the tests in America/New_York: the place's local time
+// must not shift with the browser's time zone.
+describe('local time of a place', () => {
+  it('runs in a time zone other than UTC', () => {
+    expect(new Date('2026-12-17T03:00:00Z').getTimezoneOffset()).not.toBe(0)
+  })
+
+  it('formats the hour as given', () => {
+    expect(formatLocalTime('2026-12-17T03:00', 'pl')).toBe('03:00')
+    expect(formatLocalTime('2026-12-17T15:00', 'en')).toBe('15:00')
+  })
+
+  it('formats the day as given', () => {
+    expect(formatLocalDay('2026-12-16', 'pl', 'short')).toBe('śr 16')
+    expect(formatLocalDay('2026-12-16', 'en', 'short')).toBe('Wed 16')
+    expect(formatLocalDay('2026-12-16', 'pl', 'long')).toBe('środa, 16 grudnia')
+    expect(formatLocalDay('2026-12-16T23:30', 'en-GB', 'long')).toBe('Wednesday 16 December')
+  })
+
+  it('measures the day between sunrise and sunset', () => {
+    expect(dayLength('2026-12-15T07:28', '2026-12-15T15:41')).toEqual({ hours: 8, minutes: 13 })
+    expect(dayLength(null, '2026-12-15T15:41')).toBeNull()
+    expect(dayLength('2026-12-15T07:28', null)).toBeNull()
+    expect(dayLength('2026-12-15T12:00', '2026-12-15T11:00')).toBeNull()
+  })
+
+  it("gives the place's current time in the API's format", () => {
+    expect(placeNow(3600, new Date('2026-12-17T14:30:00Z'))).toBe('2026-12-17T15:30')
+    expect(placeNow(-18000, new Date('2026-12-17T02:05:59Z'))).toBe('2026-12-16T21:05')
+  })
+})

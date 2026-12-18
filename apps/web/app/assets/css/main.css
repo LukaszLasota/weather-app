@@ -1,1 +1,71 @@
 @import 'tailwindcss';
+@import './tokens.css';
+
+/* dark: utilities follow the class THEME_SCRIPT and the settings store set. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tailwind colour names for the tokens: bg-surface, text-muted, border-input-border… */
+@theme inline {
+  --color-bg: var(--wh-bg);
+  --color-surface: var(--wh-surface);
+  --color-text: var(--wh-text);
+  --color-muted: var(--wh-muted);
+  --color-border: var(--wh-border);
+  --color-input-border: var(--wh-input-border);
+  --color-accent: var(--wh-accent);
+  --color-accent-soft: var(--wh-accent-soft);
+  --color-on-accent: var(--wh-on-accent);
+  --color-focus: var(--wh-focus);
+  --color-warm: var(--wh-warm);
+  --color-warm-soft: var(--wh-warm-soft);
+  --color-track: var(--wh-track);
+  --color-table-head: var(--wh-table-head);
+  --color-skeleton: var(--wh-skeleton);
+  --color-info-bg: var(--wh-info-bg);
+  --color-info-border: var(--wh-info-border);
+  --color-warning-bg: var(--wh-warning-bg);
+  --color-warning-border: var(--wh-warning-border);
+  --color-warning-text: var(--wh-warning-text);
+  --color-error-bg: var(--wh-error-bg);
+  --color-error-border: var(--wh-error-border);
+  --color-error-text: var(--wh-error-text);
+  --shadow-popover: var(--wh-shadow);
+  --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+  --font-display: 'Space Grotesk Variable', 'Inter Variable', Inter, system-ui, sans-serif;
+}
+
+@layer base {
+  /* The root stays at the browser's 16 px: Tailwind sizes are in rem, so
+     min-h-11 / size-11 give the 44 px targets. Body text is 15 px (mockups). */
+  html {
+    background: var(--wh-bg);
+    color: var(--wh-text);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+  }
+
+  body {
+    font-size: 0.9375rem;
+  }
+
+  /* One visible focus ring for every control (WCAG 2.4.7). */
+  :focus-visible {
+    outline: 2px solid var(--wh-focus);
+    outline-offset: 2px;
+  }
+
+  a {
+    color: inherit;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

@@ -1,15 +1,27 @@
 import tailwindcss from '@tailwindcss/vite'
+import { THEME_SCRIPT } from './app/utils/theme-script'
 
 // Built as a static site (`nuxt generate`); the API is served under /api on the same host.
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-15',
-  modules: ['@nuxt/eslint', '@nuxt/test-utils/module', '@nuxtjs/i18n'],
-  css: ['~/assets/css/main.css'],
+  modules: [
+    '@nuxt/eslint',
+    '@nuxt/test-utils/module',
+    '@nuxtjs/i18n',
+    '@pinia/nuxt',
+    'reka-ui/nuxt'
+  ],
+  // Components by file name (AppHeader, UiButton), whatever folder they sit in.
+  components: [{ path: '~/components', pathPrefix: false }],
+  // Fonts are served from our own host (no third-party requests).
+  css: ['~/assets/css/fonts.css', '~/assets/css/main.css'],
   app: {
     head: {
       // The app shell (200.html) before hydration; app.vue sets the page's own language.
       htmlAttrs: { lang: 'en' },
-      title: 'WeatherHub'
+      title: 'WeatherHub',
+      // Before the first paint, so a reload never flashes the other theme.
+      script: [{ innerHTML: THEME_SCRIPT, tagPosition: 'head' }]
     }
   },
   // Every page lives under /pl/ or /en/ with the same path names. The bare root

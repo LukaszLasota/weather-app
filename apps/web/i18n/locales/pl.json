@@ -1,10 +1,49 @@
 {
-  "home": {
-    "tagline": "Pogoda i klimat z otwartych danych publicznych",
-    "api": {
-      "checking": "Sprawdzam API…",
-      "ok": "API działa",
-      "down": "API niedostępne"
+  "nav": {
+    "skip": "Przejdź do treści",
+    "label": "Główna nawigacja",
+    "home": "WeatherHub, strona startowa",
+    "start": "Start",
+    "otherLanguage": {
+      "code": "EN",
+      "label": "English version"
     }
+  },
+  "home": {
+    "title": "Pogoda z otwartych danych publicznych",
+    "tagline": "Prognoza na 16 dni dla każdego miejsca na świecie, z otwartych danych Open-Meteo."
+  },
+  "units": {
+    "dialog": "Jednostki",
+    "temperature": "Temperatura",
+    "wind": "Wiatr",
+    "option": {
+      "c": "Stopnie Celsjusza (°C)",
+      "f": "Stopnie Fahrenheita (°F)",
+      "kmh": "km/h",
+      "ms": "m/s",
+      "mph": "mph"
+    },
+    "symbol": {
+      "c": "°C",
+      "f": "°F",
+      "kmh": "km/h",
+      "ms": "m/s",
+      "mph": "mph"
+    }
+  },
+  "theme": {
+    "dark": "Tryb ciemny"
+  },
+  "errors": {
+    "notFoundTitle": "Nie ma takiej strony",
+    "notFoundText": "Adres jest błędny albo strona zmieniła miejsce.",
+    "genericTitle": "Coś poszło nie tak",
+    "genericText": "Odśwież stronę albo wróć na Start.",
+    "backHome": "Wróć na Start"
+  },
+  "footer": {
+    "label": "Stopka",
+    "attribution": "Dane pogodowe: Open-Meteo (CC BY 4.0). Nazwy miejsc: GeoNames (CC BY 4.0)."
   }
 }

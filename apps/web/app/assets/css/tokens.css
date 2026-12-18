@@ -1,0 +1,60 @@
+/*
+ * Colour tokens from the accepted stage 2 mockups. app/utils/contrast.spec.ts
+ * checks every text/background pair (4.5:1) and input borders and focus rings
+ * (3:1) in both themes. THEME_SCRIPT puts .dark on <html> before paint.
+ */
+:root {
+  --wh-bg: #f4f6f8;
+  --wh-surface: #ffffff;
+  --wh-text: #0f172a;
+  --wh-muted: #475569;
+  --wh-border: #e2e8f0;
+  --wh-input-border: #7a879b;
+  --wh-accent: #1d4ed8;
+  --wh-accent-soft: #eaf0ff;
+  --wh-on-accent: #ffffff;
+  --wh-focus: #1d4ed8;
+  --wh-warm: #c2410c;
+  --wh-warm-soft: #fff1e8;
+  --wh-track: #eef2f6;
+  --wh-table-head: #f8fafc;
+  --wh-skeleton: #e2e8f0;
+  --wh-info-bg: #eaf0ff;
+  --wh-info-border: #bfd0fb;
+  --wh-warning-bg: #fef3c7;
+  --wh-warning-border: #f2d58a;
+  --wh-warning-text: #7c2d12;
+  --wh-error-bg: #fee2e2;
+  --wh-error-border: #f5b5b5;
+  --wh-error-text: #7f1d1d;
+  --wh-shadow: 0 8px 24px rgb(15 23 42 / 0.12);
+  color-scheme: light;
+}
+
+.dark {
+  --wh-bg: #0b1220;
+  --wh-surface: #111a2e;
+  --wh-text: #e5eaf3;
+  --wh-muted: #a3b0c2;
+  --wh-border: #26344f;
+  --wh-input-border: #6b7c98;
+  --wh-accent: #8ab4ff;
+  --wh-accent-soft: #1a2a4a;
+  --wh-on-accent: #0b1220;
+  --wh-focus: #8ab4ff;
+  --wh-warm: #fda766;
+  --wh-warm-soft: #3a2416;
+  --wh-track: #1f2b44;
+  --wh-table-head: #16213a;
+  --wh-skeleton: #1f2b44;
+  --wh-info-bg: #1a2a4a;
+  --wh-info-border: #2f4a7a;
+  --wh-warning-bg: #3a2a0a;
+  --wh-warning-border: #6b4e12;
+  --wh-warning-text: #fcd34d;
+  --wh-error-bg: #3b1219;
+  --wh-error-border: #7a2a35;
+  --wh-error-text: #fecaca;
+  --wh-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+  color-scheme: dark;
+}
