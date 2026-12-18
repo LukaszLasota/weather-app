@@ -170,5 +170,12 @@ describe('SearchQuota', () => {
     }
     now = T0 + 5 * 60_000
     expect(retryAtOf(() => q.take('a'))).toEqual(new Date(T0 + 3_600_000))
+    // 300 in the next hour reach 600 for the day: refused until midnight.
+    for (let m = 0; m < 5; m++) {
+      now = T0 + 3_600_000 + m * 60_000
+      for (let i = 0; i < 60; i++) q.take('a')
+    }
+    now = T0 + 2 * 3_600_000
+    expect(retryAtOf(() => q.take('a'))).toEqual(MIDNIGHT)
   })
 })

@@ -46,6 +46,16 @@ describe('useGeolocation', () => {
     expect(geo.error.value).toBe('unsupported')
   })
 
+  it('reports a browser that throws instead of answering', async () => {
+    fakeGeolocation(() => {
+      throw new Error('blocked')
+    })
+    const geo = useGeolocation()
+    await expect(geo.locate()).rejects.toThrow('unavailable')
+    expect(geo.status.value).toBe('error')
+    expect(geo.error.value).toBe('unavailable')
+  })
+
   it('gives up when the browser never answers', async () => {
     vi.useFakeTimers()
     fakeGeolocation(() => {})

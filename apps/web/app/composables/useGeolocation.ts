@@ -46,15 +46,20 @@ export function useGeolocation() {
         reject(new Error(kind))
       }
       const guard = setTimeout(() => fail('timeout'), GIVE_UP_MS)
-      geolocation.getCurrentPosition(
-        (position) => {
-          if (!settle()) return
-          status.value = 'done'
-          resolve({ lat: position.coords.latitude, lon: position.coords.longitude })
-        },
-        (positionError) => fail(KINDS[positionError.code] ?? 'unavailable'),
-        { timeout: POSITION_TIMEOUT_MS, maximumAge: 600_000, enableHighAccuracy: false }
-      )
+      // Some embedded browsers throw here instead of calling back.
+      try {
+        geolocation.getCurrentPosition(
+          (position) => {
+            if (!settle()) return
+            status.value = 'done'
+            resolve({ lat: position.coords.latitude, lon: position.coords.longitude })
+          },
+          (positionError) => fail(KINDS[positionError.code] ?? 'unavailable'),
+          { timeout: POSITION_TIMEOUT_MS, maximumAge: 600_000, enableHighAccuracy: false }
+        )
+      } catch {
+        fail('unavailable')
+      }
     })
   }
 

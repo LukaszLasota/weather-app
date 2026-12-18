@@ -1,5 +1,3 @@
-import { FetchError } from 'ofetch'
-
 export type ApiFailureKind =
   'rate_limited' | 'unavailable' | 'not_found' | 'invalid' | 'network' | 'unknown'
 
@@ -69,9 +67,12 @@ export async function apiGet<T>(
     ])
   } catch (error) {
     if (signal?.aborted) throw error
-    const status = error instanceof FetchError ? error.response?.status : undefined
+    // $fetch's FetchError carries the response; read it by shape, as `ofetch`
+    // is Nuxt's dependency, not ours.
+    const response = (error as { response?: Response } | null)?.response
+    const status = response?.status
     if (status === undefined) throw new ApiFailure('network', null, { cause: error })
-    const seconds = retryAfter((error as FetchError).response?.headers.get('retry-after'))
+    const seconds = retryAfter(response?.headers.get('retry-after'))
     throw new ApiFailure(kindOf(status), seconds, { cause: error })
   } finally {
     clearTimeout(timer)
