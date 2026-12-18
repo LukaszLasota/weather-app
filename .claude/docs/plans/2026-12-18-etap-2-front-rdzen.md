@@ -55,7 +55,7 @@
 - **Q5 Miejsce w adresie:**
   - `/pl/place/3094802-krakow`: id z GeoNames i nowy endpoint `GET /api/places/:id?lang=` (cache 30 dni);
   - „Moja lokalizacja” to `/pl/place/@50.06,19.94` z podpisem „Twoja lokalizacja”.
-  - Prośba Łukasza (2026-12-18): po „Moja lokalizacja” nagłówek ma pokazywać najbliższe miasto lub miejscowość, nie „Moja lokalizacja”. Źródło jak w `master-plan.md` („Nazwa miejsca po kliknięciu”): własna tabela GeoNames i najbliższe miejsce do punktu (Open-Meteo nie ma wyszukiwania odwrotnego). Termin do decyzji: osobne zadanie w etapie 2 albo razem z mapą w etapie 4.
+  - Prośba Łukasza (2026-12-18): po „Moja lokalizacja” nagłówek ma pokazywać najbliższe miasto lub miejscowość, nie „Moja lokalizacja”. Źródło jak w `master-plan.md` („Nazwa miejsca po kliknięciu”): własna tabela GeoNames i najbliższe miejsce do punktu (Open-Meteo nie ma wyszukiwania odwrotnego). Termin: zadanie 11 (zgoda 2026-12-18).
 - **Q6 i Q9 Bieżące warunki:** dochodzą porywy (`wind_gusts_10m`), wypada zachmurzenie (`cloud_cover`). Zostaje 10 zmiennych i koszt 1,0. Widzialności nie ma.
 - **Q7 „Twoje miejsca”:**
   - `localStorage`, najwyżej 20 miejsc w kolejności dodania;
@@ -682,4 +682,28 @@
   - samą klawiaturą i na 390 px.
 
   Lista znalezisk w tym planie, poprawki w tym samym PR-ze, jeśli są małe.
-- [ ] **Krok 4:** gate, Fable (medium) na całości etapu (`git diff` od początku etapu), commit `feat(web): add the data sources page and close stage 2`, PR, CI i DeepSeek, merge, smoke produkcji, etap 2 zaznaczony w `master-plan.md`.
+- [ ] **Krok 4:** gate, Fable (medium) na całości etapu (`git diff` od początku etapu), commit `feat(web): add the data sources page and close stage 2`, PR, CI i DeepSeek, merge, smoke produkcji. Etap 2 w `master-plan.md` zaznaczam dopiero po zadaniu 11.
+
+### Zadanie 11: Nazwa najbliższego miejsca dla „Moja lokalizacja”
+
+Dodane 2026-12-18 na prośbę Łukasza. Ta sama tabela posłuży w etapie 4 do nazwy miejsca po kliknięciu w mapę.
+
+**Gałąź:** `feat/nearest-place`.
+
+**Cel:** strona `/pl/place/@50.06,19.94` pokazuje w nagłówku najbliższą miejscowość (np. „Kraków”) i jej region, a „Moja lokalizacja” zostaje tylko wtedy, gdy w pobliżu nie ma żadnej.
+
+**Do ustalenia przed kodem (pytania do Łukasza):**
+- który plik GeoNames (np. `cities1000` albo `cities500`), czyli rozmiar tabeli na hostingu;
+- czy nazwy po polsku i angielsku z `alternateNames` (duży plik) czy tylko nazwa główna;
+- maksymalna odległość, powyżej której zostaje „Moja lokalizacja”;
+- jak tabela trafia na produkcję (import w CI przy deployu czy jednorazowo) i jak często ją odświeżać.
+
+**Szkic:**
+- tabela miejsc w MariaDB (migracja Drizzle) z indeksem po szerokości i długości;
+- import z pliku GeoNames skryptem, idempotentny;
+- `GET /api/places/nearest?lat=&lon=&lang=` w tym samym kształcie co `GET /api/places/:id`, limity jak dla wyszukiwania;
+- front: `usePlaceForecast` dla współrzędnych pyta o najbliższe miejsce, błąd albo brak wyniku daje „Moja lokalizacja”;
+- GeoNames (CC BY 4.0) jest już na stronie „Źródła danych” z zadania 10.
+
+- [ ] **Krok 1:** odpowiedzi na pytania wyżej, potem rozpisanie kroków i testów w tym planie.
+- [ ] **Krok 2:** testy, implementacja, gate, Fable (medium), PR, CI i DeepSeek, merge, sprawdzenie na produkcji; etap 2 zaznaczony w `master-plan.md`.
