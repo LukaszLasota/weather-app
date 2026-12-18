@@ -154,6 +154,7 @@ describe('OpenMeteoClient', () => {
   it('rejects a place whose id is not the one asked for', async () => {
     fetchFn.mockResolvedValue(json(fixture('get-place-krakow-pl')))
     await expect(client.getPlace(756135, 'pl')).rejects.toMatchObject({ kind: 'bad_response' })
+    expect(metrics.snapshot().upstream).toEqual({ calls: 1, errors: 1, budgetRejections: 0 })
   })
 
   it('does not take another "not found" 400 for an unknown place', async () => {

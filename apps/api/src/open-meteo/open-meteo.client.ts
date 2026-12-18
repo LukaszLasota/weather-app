@@ -133,10 +133,13 @@ export class OpenMeteoClient {
   async getPlace(id: number, lang: Language): Promise<Place> {
     const url = new URL(GET_URL)
     url.search = new URLSearchParams({ id: String(id), language: lang }).toString()
-    const place = await this.call(url, ESTIMATED_COST.place, mapPlace, { notFoundOn400: true })
-    // Never cache another place under this id.
-    if (place.id !== id) throw new UpstreamError('bad_response')
-    return place
+    const mapOwnPlace = (raw: unknown): Place => {
+      const place = mapPlace(raw)
+      // Never cache another place under this id; inside the map, so it counts as an upstream error.
+      if (place.id !== id) throw new Error(`Asked for place ${id}, got ${place.id}`)
+      return place
+    }
+    return this.call(url, ESTIMATED_COST.place, mapOwnPlace, { notFoundOn400: true })
   }
 
   /**

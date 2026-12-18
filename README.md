@@ -28,7 +28,7 @@ curl 'https://weatherhub.ddev.site/api/forecast?lat=50.06&lon=19.94'
 # {"location":{"latitude":50.1,"longitude":19.9,"timezone":"Europe/Warsaw",...},
 #  "current":{"time":"2026-12-18T14:00","temperature":1.4,"weatherCode":3,"windGusts":18.4,...},
 #  "hourly":[...48 hours...],"daily":[...16 days...],
-#  "meta":{"currentFetchedAt":"2026-12-17T16:31:02.000Z","forecastFetchedAt":"...","stale":false}}
+#  "meta":{"currentFetchedAt":"2026-12-18T13:04:12.000Z","forecastFetchedAt":"...","stale":false}}
 
 curl 'https://weatherhub.ddev.site/api/places/search?q=Krak%C3%B3w&lang=pl'
 # {"results":[{"id":3094802,"name":"Kraków","latitude":50.06143,"longitude":19.93658,"country":"Polska",...}]}
