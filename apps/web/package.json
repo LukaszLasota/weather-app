@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@nuxtjs/i18n": "^10.8.0",
     "@weatherhub/shared": "workspace:*",
     "nuxt": "^4.7.1",
     "vue": "^3.5.47"

@@ -1,0 +1,10 @@
+{
+  "home": {
+    "tagline": "Weather and climate from open public data",
+    "api": {
+      "checking": "Checking the API…",
+      "ok": "API is up",
+      "down": "API unavailable"
+    }
+  }
+}

@@ -35,9 +35,23 @@ has() {
   }
 }
 
-check_home() {
+# The bare root sends visitors to a language: a 302 from .htaccess (by the
+# i18n_redirected cookie or Accept-Language, so it must vary on both), or the
+# static redirect page where the server ignores that rule.
+check_root() {
   local r
   r=$(fetch "$base/") || { reason="request failed"; return 1; }
+  if status_is "$r" 302; then
+    has "$r" '^location: \(https://[^/]*\)\{0,1\}/\(pl\|en\)/[[:space:]]*$' &&
+      has "$r" '^vary:.*accept-language' && has "$r" '^vary:.*cookie'
+  else
+    status_is "$r" 200 && has "$r" 'location.replace' && has "$r" 'href="/pl/"'
+  fi
+}
+
+check_home() {
+  local r
+  r=$(fetch "$base/pl/") || { reason="request failed"; return 1; }
   status_is "$r" 200 && has "$r" 'WeatherHub' &&
     has "$r" '^strict-transport-security: max-age=' &&
     has "$r" '^x-content-type-options: nosniff' &&
@@ -65,7 +79,7 @@ check_assets() {
 
 check_deep_link() {
   local r
-  r=$(fetch "$base/miejsce/nie-istnieje") || { reason="request failed"; return 1; }
+  r=$(fetch "$base/pl/place/nie-istnieje") || { reason="request failed"; return 1; }
   status_is "$r" 200 && has "$r" 'WeatherHub' && has "$r" '^cache-control: no-cache'
 }
 
@@ -114,7 +128,7 @@ check_https_redirect() {
   }
 }
 
-for check in check_home check_assets check_deep_link check_health check_bare_api check_api_docs \
+for check in check_root check_home check_assets check_deep_link check_health check_bare_api check_api_docs \
   check_validation check_https_redirect; do
   for ((attempt = 1; ; attempt++)); do
     reason=''

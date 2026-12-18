@@ -13,6 +13,9 @@ after(() => {
 })
 
 const page = '<title>WeatherHub</title><script type="module" src="/_nuxt/App.js"></script>'
+const rootPage =
+  '<html lang="en"><title>WeatherHub</title><script>location.replace("/en/")</script>' +
+  '<noscript><a href="/pl/">Polski</a></noscript></html>'
 const docs =
   '{"openapi":"3.0.0","paths":{"/api/forecast":{},"/api/places/search":{},"/api/places/{id}":{}}}'
 const secure = 'strict-transport-security: max-age=86400\r\nx-content-type-options: nosniff\r\n'
@@ -20,10 +23,11 @@ const secure = 'strict-transport-security: max-age=86400\r\nx-content-type-optio
 /** Responses of a healthy site, by path; `changes` replaces some of them. */
 function site(changes = {}) {
   return {
-    '/': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\n${page}`,
+    '/': `HTTP/2 302\r\n${secure}location: https://x.test/en/\r\nvary: Accept-Language, Cookie\r\n\r\n`,
+    '/pl/': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\n${page}`,
     '/_nuxt/App.js': `HTTP/2 200\r\ncache-control: public, max-age=31536000, immutable\r\n\r\n`,
     '/_nuxt/smoke-missing.js': `HTTP/2 404\r\n${secure}\r\nNot Found`,
-    '/miejsce/nie-istnieje': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\n${page}`,
+    '/pl/place/nie-istnieje': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\n${page}`,
     '/api/health': `HTTP/2 200\r\n${secure}content-type: application/json\r\n\r\n{"status":"ok"}`,
     '/api': `HTTP/2 404\r\n${secure}content-type: application/json; charset=utf-8\r\n\r\n{}`,
     '/api/docs-json': `HTTP/2 200\r\n${secure}content-type: application/json; charset=utf-8\r\n\r\n${docs}`,
@@ -79,20 +83,43 @@ test('passes a healthy site', () => {
   assert.match(result.out, /OK/)
 })
 
+test('passes a root that serves the redirect page instead of a 302', () => {
+  const result = smoke(
+    site({ '/': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\n${rootPage}` })
+  )
+  assert.equal(result.code, 0, result.err)
+})
+
 test('retries a check that fails once', () => {
   const result = smoke(site({ '/api/health': ['HTTP/2 502\r\n\r\nbad', site()['/api/health']] }))
   assert.equal(result.code, 0, result.err)
 })
 
 for (const [name, changes, reason] of [
+  ['a root that fails', { '/': `HTTP/2 500\r\n${secure}\r\nerror` }, /check_root/],
+  [
+    'a root that redirects somewhere else',
+    { '/': `HTTP/2 302\r\n${secure}location: https://x.test/login\r\n\r\n` },
+    /check_root/
+  ],
+  [
+    'a root redirect without Vary',
+    { '/': `HTTP/2 302\r\n${secure}location: https://x.test/pl/\r\n\r\n` },
+    /check_root.*vary/i
+  ],
+  [
+    'a root page without the redirect script',
+    { '/': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\n${page}` },
+    /check_root/
+  ],
   [
     'a page without HSTS',
-    { '/': `HTTP/2 200\r\ncache-control: no-cache\r\n\r\n${page}` },
+    { '/pl/': `HTTP/2 200\r\ncache-control: no-cache\r\n\r\n${page}` },
     /check_home/
   ],
   [
     'a page without a build script',
-    { '/': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\nx WeatherHub` },
+    { '/pl/': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\nx WeatherHub` },
     /no \/_nuxt\/ script/
   ],
   ['an asset without a long cache', { '/_nuxt/App.js': 'HTTP/2 200\r\n\r\n' }, /check_assets/],
@@ -110,12 +137,12 @@ for (const [name, changes, reason] of [
   ],
   [
     'a deep link without the app shell',
-    { '/miejsce/nie-istnieje': 'HTTP/2 404\r\n\r\n' },
+    { '/pl/place/nie-istnieje': 'HTTP/2 404\r\n\r\n' },
     /check_deep_link/
   ],
   [
     'a cached deep link',
-    { '/miejsce/nie-istnieje': `HTTP/2 200\r\n${secure}\r\n${page}` },
+    { '/pl/place/nie-istnieje': `HTTP/2 200\r\n${secure}\r\n${page}` },
     /check_deep_link.*no-cache/
   ],
   [

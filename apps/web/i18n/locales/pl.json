@@ -1,0 +1,10 @@
+{
+  "home": {
+    "tagline": "Pogoda i klimat z otwartych danych publicznych",
+    "api": {
+      "checking": "Sprawdzam API…",
+      "ok": "API działa",
+      "down": "API niedostępne"
+    }
+  }
+}

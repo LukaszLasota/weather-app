@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>WeatherHub</title>
+    <script>
+      // Same logic as app/utils/pick-locale.ts (test/root-redirect.spec.ts
+      // checks they agree): the saved choice, then the browser's first language.
+      ;(function () {
+        var saved = /(?:^|;\s*)i18n_redirected=(pl|en)(?:;|$)/.exec(document.cookie)
+        var first = (navigator.languages && navigator.languages[0]) || navigator.language || ''
+        var locale = saved ? saved[1] : /^pl(?:-|$)/i.test(first) ? 'pl' : 'en'
+        location.replace('/' + locale + '/')
+      })()
+    </script>
+  </head>
+  <body>
+    <noscript>
+      <p>
+        <a href="/pl/" hreflang="pl" lang="pl">WeatherHub po polsku</a> ·
+        <a href="/en/" hreflang="en">WeatherHub in English</a>
+      </p>
+    </noscript>
+  </body>
+</html>

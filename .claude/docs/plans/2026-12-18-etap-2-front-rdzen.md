@@ -197,7 +197,7 @@
   OpenAPI: ścieżka `/api/places/{id}`.
 - Klucz cache bieżących warunków `current:v2:<lat>:<lon>`. Stare wpisy `v1` wygasają same.
 
-- [ ] **Krok 1:** testy:
+- [x] **Krok 1:** testy:
   - shared:
     - `placeIdParamsSchema`: `'0'`, `'-1'`, `'1.5'`, `'abc'`, `'2147483648'` dają błąd, a `'3094802'` daje `3094802`;
     - `forecastCurrentSchema` wymaga `windGusts`.
@@ -212,15 +212,16 @@
     - nieznane id daje 404 `place_not_found` i `no-store`;
     - `/api/places/abc` daje 400;
     - `/api/places/search?q=kra&lang=pl` dalej daje 200 (kolejność tras).
-- [ ] **Krok 2:** `pnpm --filter @weatherhub/shared test` i `pnpm --filter @weatherhub/api test` dają FAIL.
-- [ ] **Krok 3:** implementacja według interfejsów.
-- [ ] **Krok 4:** testy zielone. Do tego `ddev exec -s web 'pnpm --filter @weatherhub/api test:coverage:all'` (próg 80%). W DDEV `curl /api/places/3094802?lang=pl` i `/api/forecast?lat=50.06&lon=19.94` mają `windGusts`.
-- [ ] **Krok 5:**
+- [x] **Krok 2:** `pnpm --filter @weatherhub/shared test` i `pnpm --filter @weatherhub/api test` dają FAIL.
+- [x] **Krok 3:** implementacja według interfejsów.
+- [x] **Krok 4:** testy zielone. Do tego `ddev exec -s web 'pnpm --filter @weatherhub/api test:coverage:all'` (próg 80%). W DDEV `curl /api/places/3094802?lang=pl` i `/api/forecast?lat=50.06&lon=19.94` mają `windGusts`.
+- [x] **Krok 5:**
   - pełny gate i grep zakazanych nazw;
   - Fable (medium);
   - commit `feat(api): add place lookup by id and wind gusts`;
   - push, PR (assignee), CI i DeepSeek, odpowiedzi;
   - merge, a po deployu `curl` produkcji na `/api/places/3094802?lang=pl`.
+- Wynik (2026-12-18): PR #35 zmergowany, deploy zielony. Na produkcji `/api/places/3094802?lang=pl` 200 z `public, max-age=86400`, nieznane id 404, prognoza ma `windGusts`. Po review Fable: 404 tylko dla „Location ID not found”, 400 z ciałem uciętym przez limit czasu to `source_unavailable`, miejsce z innym id niż żądane to błąd źródła. Po review DeepSeeka: ta ostatnia kontrola liczy się w `upstream.errors`. Świadomie bez zmian: miejsce usunięte później z GeoNames jest odświeżane co minutę przez okno stale (rzadkie, ograniczone limitem).
 
 ### Zadanie 3: Języki i adresy
 
@@ -262,7 +263,7 @@
   - `Vary: Accept-Language, Cookie` na odpowiedzi dla `/`.
 - Klucze i18n zaczynają się od nazwy obszaru: `nav.*`, `home.*`, `place.*`, `search.*`, `units.*`, `theme.*`, `errors.*`, `weather.*`, `sources.*`, `footer.*`.
 
-- [ ] **Krok 1:** testy:
+- [x] **Krok 1:** testy:
   - `pickLocale('i18n_redirected=en', ['pl-PL'])` daje `'en'`;
   - `pickLocale('', ['pl-PL', 'en'])` daje `'pl'`;
   - `pickLocale('', ['en-US', 'pl'])` daje `'en'`;
@@ -270,9 +271,9 @@
   - `root-redirect.spec.ts`: skrypt z `public/index.html` uruchomiony z atrapą `document.cookie`, `navigator.languages` i `location.replace` daje te same wyniki;
   - `locales.spec.ts`: zbiory kluczy `pl.json` i `en.json` równe, żadna wartość pusta;
   - `smoke.test.mjs`: `check_root` przyjmuje 302 na `/pl/` i 200 ze stroną przekierowania, a odrzuca 500.
-- [ ] **Krok 2:** testy dają FAIL.
-- [ ] **Krok 3:** instalacja `@nuxtjs/i18n` (zgoda Q13), konfiguracja, pliki tłumaczeń, strona przekierowania, `.htaccess`, `smoke.sh`.
-- [ ] **Krok 4:** sprawdzenia:
+- [x] **Krok 2:** testy dają FAIL.
+- [x] **Krok 3:** instalacja `@nuxtjs/i18n` (zgoda Q13), konfiguracja, pliki tłumaczeń, strona przekierowania, `.htaccess`, `smoke.sh`.
+- [x] **Krok 4:** sprawdzenia:
   - `pnpm --filter @weatherhub/web build`;
   - w `dist/` są `index.html` (nasza strona przekierowania, nie nadpisana), `pl/index.html`, `en/index.html` i `200.html`;
   - `<html lang>` w `pl/index.html` to `pl-PL`;
@@ -282,6 +283,13 @@
   - na produkcji `curl -H 'Accept-Language: pl'`, `-H 'Accept-Language: en'` i z ciasteczkiem na `/`;
   - wynik zapisany tu: czy LiteSpeed obsługuje regułę i czy LSCache nie psuje `Vary`;
   - jeśli reguła nie działa, osobny PR ją usuwa, a zostaje sama strona przekierowania.
+- Wynik kroków 1–4 (2026-12-18):
+  - `nuxt generate` zostawia nasze `index.html` (ostrzeżenie NUXT_B4015 jest spodziewane: przy strategii `prefix` nie ma strony `/`); `pl/index.html` ma `lang="pl-PL"`, `en/index.html` `en-GB`, `200.html` `en`.
+  - Opcji `lazy` w 10.8 nie ma: pliki z `file` ładują się osobno same. W statycznym buildzie klient pobiera `/_i18n/<hash>/<język>/messages.json`, które `generate` zapisuje jako pliki; `.htaccess` wyłącza `/_i18n/` z fallbacku `200.html`, tak jak `/_nuxt/`.
+  - Reguła `.htaccess` sprawdzona na Apache 2.4 w jednorazowym kontenerze: bez nagłówków `/en/`, `Accept-Language: pl-PL,…` i `PL` dają `/pl/`, `en-US,pl` i `plx` dają `/en/`, ciasteczko `en` wygrywa z polskim językiem, `de` jest pomijane; `Vary: Accept-Language,Cookie` tylko na tej odpowiedzi.
+  - W `nuxt dev` `/` serwuje stronę przekierowania, `/pl/` i `/en/` mają właściwy `lang` i tekst.
+  - Smoke: `check_root` (302 na `/pl/` lub `/en/` z `Vary`, albo 200 ze stroną przekierowania), `check_home` na `/pl/`, `check_deep_link` na `/pl/place/nie-istnieje`.
+  - Ostrzeżenie „I18n baseUrl is required” zostaje do zadania z SEO: domeny produkcji nie wpisujemy do repo.
 
 ### Zadanie 4: Design system, layout, ustawienia
 

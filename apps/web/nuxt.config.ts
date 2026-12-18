@@ -3,12 +3,30 @@ import tailwindcss from '@tailwindcss/vite'
 // Built as a static site (`nuxt generate`); the API is served under /api on the same host.
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-15',
-  modules: ['@nuxt/eslint', '@nuxt/test-utils/module'],
+  modules: ['@nuxt/eslint', '@nuxt/test-utils/module', '@nuxtjs/i18n'],
   css: ['~/assets/css/main.css'],
   app: {
     head: {
-      htmlAttrs: { lang: 'pl' },
+      // The app shell (200.html) before hydration; app.vue sets the page's own language.
+      htmlAttrs: { lang: 'en' },
       title: 'WeatherHub'
+    }
+  },
+  // Every page lives under /pl/ or /en/ with the same path names. The bare root
+  // is public/index.html (plus a 302 in .htaccess), since the prefix strategy
+  // renders no page there. Messages load per locale as separate chunks.
+  i18n: {
+    locales: [
+      { code: 'pl', language: 'pl-PL', name: 'Polski', file: 'pl.json' },
+      { code: 'en', language: 'en-GB', name: 'English', file: 'en.json' }
+    ],
+    strategy: 'prefix',
+    defaultLocale: 'en',
+    detectBrowserLanguage: {
+      useCookie: true,
+      cookieKey: 'i18n_redirected',
+      redirectOn: 'root',
+      fallbackLocale: 'en'
     }
   },
   vite: {
