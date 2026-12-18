@@ -14,7 +14,9 @@ const announcement = ref('')
 
 function remove(id: number, name: string) {
   places.remove(id)
-  announcement.value = t('home.places.removed', { place: name })
+  // Cleared first, so a second place with the same name is announced too.
+  announcement.value = ''
+  void nextTick(() => (announcement.value = t('home.places.removed', { place: name })))
   // The removed card took the focused button with it.
   title.value?.focus()
 }

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
 import { usePersistedRef } from '~/composables/usePersistedRef'
+import { parsePlaceSlug } from '~/utils/place-slug'
 
 export type PlaceLanguage = 'pl' | 'en'
 /** A place's name in the languages it has been seen in. */
@@ -94,18 +95,26 @@ export function readPlaces(value: unknown): SavedPlace[] {
 export function readLastPlace(value: unknown): LastPlace | null {
   if (!isObject(value)) return null
   const kept = names(value.names)
+  // The address must lead back to the same place: its id, or a position.
+  const address = isText(value.slug) ? parsePlaceSlug(value.slug) : null
+  const fits =
+    address !== null &&
+    (value.id === null
+      ? address.kind === 'coords'
+      : isId(value.id) && address.kind === 'id' && address.id === value.id)
   if (
-    !isText(value.slug) ||
-    !(value.id === null || isId(value.id)) ||
+    !fits ||
     !kept ||
+    // A place by id is shown by name: it needs one.
+    (value.id !== null && Object.keys(kept).length === 0) ||
     !inRange(value.latitude, 90) ||
     !inRange(value.longitude, 180)
   ) {
     return null
   }
   return {
-    slug: value.slug,
-    id: value.id,
+    slug: value.slug as string,
+    id: value.id as number | null,
     names: kept,
     latitude: value.latitude,
     longitude: value.longitude
@@ -119,6 +128,15 @@ export const usePlacesStore = defineStore('places', () => {
   // Stored as found and read leniently: one bad entry must not cost the rest.
   const storedPlaces = usePersistedRef<unknown>(PLACES_KEY, [], anything)
   const storedLast = usePersistedRef<unknown>(LAST_PLACE_KEY, null, anything)
+
+  // The old format of the last place (one name, no position) is not read.
+  if (import.meta.client) {
+    try {
+      localStorage.removeItem('weatherhub:last-place:v1')
+    } catch {
+      // Storage off: nothing was kept there either.
+    }
+  }
 
   const places = computed(() => readPlaces(storedPlaces.value))
   const lastPlace = computed(() => readLastPlace(storedLast.value))

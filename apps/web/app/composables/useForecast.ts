@@ -1,6 +1,7 @@
 import type { ForecastResponse } from '@weatherhub/shared'
 import { onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { ApiFailure, apiGet } from '~/utils/api'
+import { isForecast } from './usePlaceForecast'
 
 export type ForecastStatus = 'loading' | 'ready' | 'error'
 
@@ -15,19 +16,6 @@ const REUSE_MS = 5 * 60_000
 // The start page shows a place in the "Now" card and in its own card: one
 // request serves both. Failures are not kept, so a retry asks again.
 const shared = new Map<string, { at: number; answer: Promise<ForecastResponse> }>()
-
-const isForecast = (body: unknown): body is ForecastResponse => {
-  const b = body as Partial<ForecastResponse> | null
-  return (
-    typeof b === 'object' &&
-    b !== null &&
-    typeof b.current === 'object' &&
-    b.current !== null &&
-    Array.isArray(b.daily) &&
-    typeof b.location?.utcOffsetSeconds === 'number' &&
-    Math.abs(b.location.utcOffsetSeconds) <= 86_400
-  )
-}
 
 function request({ latitude, longitude }: Coordinates): Promise<ForecastResponse> {
   const key = `${latitude},${longitude}`

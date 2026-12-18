@@ -109,6 +109,66 @@ describe('start page', () => {
     wrapper.unmount()
   })
 
+  it('asks for a name again after a language change, once per language', async () => {
+    placeName = (lang) => (lang === 'en' ? 'Cracow' : 'Kraków')
+    store(PLACES_KEY, [KRAKOW])
+    await useNuxtApp().$i18n.setLocale('pl')
+    const wrapper = await open('/pl')
+    await vi.waitFor(() => expect(nb(cards()[0]?.textContent)).toContain('6,8 °C'))
+    expect(placeCalls).toEqual([])
+    await useNuxtApp().$i18n.setLocale('en')
+    await vi.waitFor(() => expect(cards()[0]!.textContent).toContain('Cracow'))
+    expect(placeCalls).toEqual(['?lang=en'])
+    await useNuxtApp().$i18n.setLocale('pl')
+    await vi.waitFor(() => expect(cards()[0]!.textContent).toContain('Kraków'))
+    // Both names are kept now: no more questions.
+    await useNuxtApp().$i18n.setLocale('en')
+    await nextTick()
+    expect(placeCalls).toEqual(['?lang=en'])
+    expect(usePlacesStore().places[0]!.names).toEqual({ pl: 'Kraków', en: 'Cracow' })
+    wrapper.unmount()
+  })
+
+  it('asks for names after the forecasts, and stops on "too many requests"', async () => {
+    const order: string[] = []
+    registerEndpoint('/api/forecast', () => {
+      order.push('forecast')
+      return json(forecastFixture())
+    })
+    registerEndpoint('/api/places/3099434', () => {
+      order.push('name')
+      return json({ error: 'too_many_new_places' }, 429)
+    })
+    registerEndpoint('/api/places/2267057', () => {
+      order.push('name')
+      return json({ ...krakow, name: 'Lisbon' })
+    })
+    store(PLACES_KEY, [
+      { ...GDANSK, latitude: 54.36 },
+      { ...LIZBONA, latitude: 38.73 }
+    ])
+    const wrapper = await open()
+    await vi.waitFor(() => expect(order).toContain('name'))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    // Two forecasts first (the now card shares the first), then one name:
+    // after the 429 the other name is not asked for.
+    expect(order).toEqual(['forecast', 'forecast', 'name'])
+    expect(cards()[1]!.textContent).toContain('Lizbona')
+    wrapper.unmount()
+  })
+
+  it('follows a change made in another tab', async () => {
+    store(PLACES_KEY, [KRAKOW, LIZBONA])
+    const wrapper = await open()
+    await vi.waitFor(() => expect(cards()).toHaveLength(2))
+    store(PLACES_KEY, [LIZBONA])
+    await nextTick()
+    expect(cards()).toHaveLength(1)
+    expect(cards()[0]!.textContent).toContain('Lizbona')
+    await vi.waitFor(() => expect(wrapper.get('main section h2').text()).toBe('Now in Lizbona'))
+    wrapper.unmount()
+  })
+
   it('shows the place viewed last when none is saved', async () => {
     store(LAST_PLACE_KEY, {
       slug: '@50.06,19.94',
@@ -145,8 +205,10 @@ describe('start page', () => {
     await nextTick()
     expect(cards()).toHaveLength(1)
     expect(usePlacesStore().has(LIZBONA.id)).toBe(false)
-    expect(wrapper.findAll('main p[role="status"]').map((p) => p.text())).toContain(
-      'Removed Lizbona from my places.'
+    await vi.waitFor(() =>
+      expect(wrapper.findAll('main p[role="status"]').map((p) => p.text())).toContain(
+        'Removed Lizbona from my places.'
+      )
     )
     expect(document.activeElement?.textContent?.trim()).toBe('Your places')
     wrapper.unmount()

@@ -27,7 +27,8 @@ const isPlace = (body: unknown): body is Place =>
   Number.isFinite(body.latitude) &&
   Number.isFinite(body.longitude)
 
-const isForecast = (body: unknown): body is ForecastResponse =>
+/** Whether an answer has the shape the forecast components read. */
+export const isForecast = (body: unknown): body is ForecastResponse =>
   isObject(body) &&
   isObject(body.location) &&
   // Times of the place are computed from it: a value out of a day's range

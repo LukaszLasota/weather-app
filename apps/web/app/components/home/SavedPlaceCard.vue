@@ -14,8 +14,12 @@ const emit = defineEmits<{ remove: [name: string] }>()
 const { t, locale } = useI18n()
 const f = useFormat()
 
-const name = usePlaceName(() => place)
 const { forecast, status, failure, retry } = useForecast(() => place)
+// The forecast goes first: a missing name waits until it has settled.
+const name = usePlaceName(
+  () => place,
+  () => status.value !== 'loading'
+)
 
 const current = computed(() => forecast.value?.current ?? null)
 const kind = computed(() => weatherKind(current.value?.weatherCode ?? null, current.value?.isDay))

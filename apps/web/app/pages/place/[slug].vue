@@ -28,26 +28,32 @@ const savePending = computed(
 const saveMessage = ref<{ text: string; visible: boolean } | null>(null)
 watch(slug, () => (saveMessage.value = null))
 
+/** Says it again even when the text is the same (a second click on a full list). */
+function say(text: string, visible: boolean) {
+  saveMessage.value = null
+  void nextTick(() => (saveMessage.value = { text, visible }))
+}
+
 function toggleSave() {
   const view = place.value
   if (!view || view.id === null) return
   if (places.has(view.id)) {
     places.remove(view.id)
-    saveMessage.value = { text: t('place.saveRemoved', { place: view.name }), visible: false }
+    say(t('place.saveRemoved', { place: view.name }), false)
     return
   }
+  // Names already learnt for this place (in the other language) come along.
+  const known = places.lastPlace?.id === view.id ? places.lastPlace.names : {}
   const result = places.add({
     id: view.id,
-    names: { [language.value]: view.name },
+    names: { ...known, [language.value]: view.name },
     admin1: view.admin1,
     country: view.country,
     latitude: view.latitude,
     longitude: view.longitude
   })
-  saveMessage.value =
-    result === 'full'
-      ? { text: t('place.saveFull', { max: MAX_PLACES }), visible: true }
-      : { text: t('place.saveAdded', { place: view.name }), visible: false }
+  if (result === 'full') say(t('place.saveFull', { max: MAX_PLACES }), true)
+  else say(t('place.saveAdded', { place: view.name }), false)
 }
 
 /** The place's local date, to find today among the 16 days. */

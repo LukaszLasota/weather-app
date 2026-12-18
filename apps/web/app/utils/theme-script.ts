@@ -18,4 +18,4 @@ export const THEME_SCRIPT = `(function(){var t;try{var s=JSON.parse(localStorage
  * "Now" card before the stored list is read (no jump on load). Only a hint:
  * the card itself checks the stored values. Plain ES5, as above.
  */
-export const NOW_HINT_SCRIPT = `(function(){try{var p=JSON.parse(localStorage.getItem('weatherhub:places:v1')||'null'),l=JSON.parse(localStorage.getItem('weatherhub:last-place:v2')||'null');if((p&&p.length>0)||(l&&typeof l==='object'))document.documentElement.setAttribute('data-now','')}catch(e){}})()`
+export const NOW_HINT_SCRIPT = `(function(){try{var p=JSON.parse(localStorage.getItem('weatherhub:places:v1')||'null'),l=JSON.parse(localStorage.getItem('weatherhub:last-place:v2')||'null');var some=false;if(Object.prototype.toString.call(p)==='[object Array]')for(var i=0;i<p.length;i++)if(p[i]&&typeof p[i].id==='number')some=true;if(some||(l&&typeof l.slug==='string'))document.documentElement.setAttribute('data-now','')}catch(e){}})()`

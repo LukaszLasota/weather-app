@@ -80,5 +80,10 @@ describe('NOW_HINT_SCRIPT', () => {
     expect(hint({ 'weatherhub:places:v1': '[]' })).toBe(false)
     expect(hint({ 'weatherhub:places:v1': '{not json' })).toBe(false)
     expect(hint({ 'weatherhub:places:v1': '[{"id":1}]' }, true)).toBe(false)
+    // Corrupted values the store would reject: no room held for nothing.
+    expect(hint({ 'weatherhub:places:v1': '"abc"' })).toBe(false)
+    expect(hint({ 'weatherhub:places:v1': '[1,null,{"id":"1"}]' })).toBe(false)
+    expect(hint({ 'weatherhub:last-place:v2': '[]' })).toBe(false)
+    expect(hint({ 'weatherhub:last-place:v2': '{"name":"A"}' })).toBe(false)
   })
 })

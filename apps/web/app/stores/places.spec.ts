@@ -74,6 +74,17 @@ describe('usePlacesStore', () => {
     expect(places.places[0]!.names.en).toBe('Krakow')
   })
 
+  it('keeps no name for a place gone meanwhile, and none across places', () => {
+    const places = usePlacesStore()
+    places.remember({ slug: '1-a', id: 1, lang: 'pl', name: 'A', latitude: 1, longitude: 2 })
+    places.remember({ slug: '2-b', id: 2, lang: 'en', name: 'B', latitude: 1, longitude: 2 })
+    expect(places.lastPlace?.names).toEqual({ en: 'B' })
+    // A late answer for a place no longer saved nor viewed last.
+    places.setName(1, 'en', 'A late')
+    expect(places.places).toEqual([])
+    expect(places.lastPlace?.names).toEqual({ en: 'B' })
+  })
+
   it('reads the list saved by another visit', () => {
     localStorage.setItem(PLACES_KEY, JSON.stringify([place(7)]))
     expect(usePlacesStore().places.map((p) => p.id)).toEqual([7])
@@ -124,12 +135,18 @@ describe('readLastPlace', () => {
   it('accepts a place and a position, and rejects the old format', () => {
     const last = { slug: '1-a', id: 1, names: { en: 'A' }, latitude: 1, longitude: 2 }
     expect(readLastPlace(last)).toEqual(last)
-    expect(readLastPlace({ ...last, id: null, names: {} })).toEqual({
-      ...last,
-      id: null,
-      names: {}
-    })
+    const here = { ...last, slug: '@1,2', id: null, names: {} }
+    expect(readLastPlace(here)).toEqual(here)
     expect(readLastPlace({ slug: '1-a', name: 'A' })).toBeNull()
     expect(readLastPlace([])).toBeNull()
+  })
+
+  it('rejects an address that leads elsewhere, and a place without a name', () => {
+    const last = { slug: '1-a', id: 1, names: { en: 'A' }, latitude: 1, longitude: 2 }
+    expect(readLastPlace({ ...last, slug: 'oops' })).toBeNull()
+    expect(readLastPlace({ ...last, slug: '2-b' })).toBeNull()
+    expect(readLastPlace({ ...last, slug: '@1,2' })).toBeNull()
+    expect(readLastPlace({ ...last, id: null })).toBeNull()
+    expect(readLastPlace({ ...last, names: {} })).toBeNull()
   })
 })

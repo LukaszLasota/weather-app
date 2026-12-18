@@ -22,8 +22,12 @@ const source = computed(() => {
   return last ? { place: last, saved: false, slug: last.slug } : null
 })
 
-const name = usePlaceName(() => source.value?.place ?? null)
 const { forecast, status, failure, retry } = useForecast(() => source.value?.place ?? null)
+// The forecast goes first: a missing name waits until it has settled.
+const name = usePlaceName(
+  () => source.value?.place ?? null,
+  () => status.value !== 'loading'
+)
 
 const current = computed(() => forecast.value?.current ?? null)
 const kind = computed(() => weatherKind(current.value?.weatherCode ?? null, current.value?.isDay))

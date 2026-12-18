@@ -125,10 +125,10 @@ describe('place page', () => {
       }
     ])
     expect(button().text()).toBe('In my places')
-    expect(said()).toContain('Added Kraków to my places.')
+    await vi.waitFor(() => expect(said()).toContain('Added Kraków to my places.'))
     await button().trigger('click')
     expect(usePlacesStore().has(3094802)).toBe(false)
-    expect(said()).toContain('Removed Kraków from my places.')
+    await vi.waitFor(() => expect(said()).toContain('Removed Kraków from my places.'))
     // The page also became the place viewed last: the "Forecast" link.
     const nav = wrapper.get('nav a[href="/en/place/3094802-krakow"]')
     expect(nav.text()).toBe('Forecast')
@@ -155,7 +155,10 @@ describe('place page', () => {
       .findAll('button')
       .find((b) => b.text() === 'Add to my places')!
       .trigger('click')
-    const message = wrapper.findAll('main p[role="status"]').find((p) => /20 places/.test(p.text()))
+    const full = () =>
+      wrapper.findAll('main p[role="status"]').find((p) => /20 places/.test(p.text()))
+    await vi.waitFor(() => expect(full()).toBeTruthy())
+    const message = full()
     expect(message?.text()).toBe(
       'You already have 20 places. Remove one on the start page to add a new one.'
     )
