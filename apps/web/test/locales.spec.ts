@@ -13,6 +13,7 @@ const AREAS = [
   'home',
   'place',
   'search',
+  'wait',
   'units',
   'theme',
   'errors',

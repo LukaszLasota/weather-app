@@ -45,6 +45,27 @@ export function formatTemperature(
   return `${number(value, locale, 1)}${NBSP}°${unit.toUpperCase()}`
 }
 
+/** A whole number of degrees without the scale letter, for tight columns: "−4°" is "-4°". */
+export function formatDegrees(
+  celsius: number | null,
+  unit: TemperatureUnit,
+  locale: string
+): string {
+  if (missing(celsius)) return MISSING
+  const value = unit === 'f' ? (celsius * 9) / 5 + 32 : celsius
+  return `${number(value, locale, 0)}°`
+}
+
+/** "50,06° N, 19,94° E": two decimal places, as a place address keeps them. */
+export function formatCoordinates(lat: number, lon: number, locale: string): string {
+  const part = (value: number, positive: string, negative: string) => {
+    // The hemisphere of the shown value: -0.004 prints as 0, not "0° W".
+    const shown = Number(value.toFixed(2))
+    return `${number(Math.abs(shown), locale, 2)}°${NBSP}${shown < 0 ? negative : positive}`
+  }
+  return `${part(lat, 'N', 'S')}, ${part(lon, 'E', 'W')}`
+}
+
 export function formatWind(kmh: number | null, unit: WindUnit, locale: string): string {
   if (missing(kmh)) return MISSING
   if (unit === 'ms') return `${number(kmh / KMH_PER_MS, locale, 1)}${NBSP}m/s`

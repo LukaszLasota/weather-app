@@ -13,6 +13,70 @@
     "title": "Pogoda z otwartych danych publicznych",
     "tagline": "Prognoza na 16 dni dla każdego miejsca na świecie, z otwartych danych Open-Meteo."
   },
+  "place": {
+    "title": "Prognoza",
+    "loading": "Wczytujemy prognozę…",
+    "loaded": "Prognoza wczytana.",
+    "myLocation": "Moja lokalizacja",
+    "dataFrom": "dane z {time}",
+    "save": "Dodaj do moich miejsc",
+    "saved": "W moich miejscach",
+    "now": {
+      "title": "Teraz",
+      "feelsLike": "Odczuwalna",
+      "wind": "Wiatr",
+      "gusts": "porywy do {value}",
+      "humidity": "Wilgotność",
+      "pressure": "Ciśnienie",
+      "precipitation": "Opad"
+    },
+    "windFrom": {
+      "N": "z północy",
+      "NE": "z północnego wschodu",
+      "E": "ze wschodu",
+      "SE": "z południowego wschodu",
+      "S": "z południa",
+      "SW": "z południowego zachodu",
+      "W": "z zachodu",
+      "NW": "z północnego zachodu"
+    },
+    "daily": {
+      "title": "Prognoza na 16 dni",
+      "day": "Dzień",
+      "min": "Min",
+      "max": "Maks",
+      "precipitation": "Opad",
+      "wind": "Wiatr",
+      "today": "Dziś",
+      "row": "{day}: {weather}, od {min} do {max}, opad {precipitation}, wiatr do {wind}."
+    },
+    "sun": {
+      "title": "Słońce dziś",
+      "sunrise": "Wschód",
+      "sunset": "Zachód",
+      "dayLength": "Długość dnia: {value}",
+      "duration": "{hours} h {minutes} min"
+    },
+    "data": {
+      "title": "O danych",
+      "grid": "Prognoza Open-Meteo dla siatki co 0,1° (ok. 11 km). Bieżące warunki odświeżamy co 15 minut, prognozę co godzinę.",
+      "zone": "Godziny podajemy w czasie miejsca: {zone}."
+    },
+    "stale": "Pokazujemy dane z {time}. Źródło chwilowo nie odpowiada, więc spróbujemy je odświeżyć przy następnym wejściu.",
+    "error": {
+      "title": "Nie udało się pobrać prognozy",
+      "unavailable": "Źródło danych chwilowo nie odpowiada. Spróbuj ponownie za kilka minut.",
+      "network": "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.",
+      "failed": "Coś poszło nie tak po naszej stronie. Spróbuj ponownie.",
+      "rateLimited": "Za dużo zapytań naraz. Spróbuj ponownie za {wait}.",
+      "rateLimitedSoon": "Za dużo zapytań naraz. Spróbuj ponownie za chwilę.",
+      "retry": "Spróbuj ponownie"
+    },
+    "notFound": {
+      "title": "Nie znaleziono miejsca",
+      "text": "Ten adres jest niepoprawny albo miejsca nie ma w bazie GeoNames. Wyszukaj je ponownie."
+    }
+  },
   "search": {
     "label": "Szukaj miejsca",
     "placeholder": "np. Zakopane, Gdańsk, Lizbona",
@@ -27,11 +91,6 @@
     "noResults": "Brak wyników dla „{query}”. Sprawdź pisownię albo wpisz większą miejscowość w pobliżu.",
     "rateLimited": "Za dużo wyszukiwań naraz. Spróbuj ponownie za {wait}.",
     "rateLimitedSoon": "Za dużo wyszukiwań naraz. Spróbuj ponownie za chwilę.",
-    "wait": {
-      "seconds": "{n} s",
-      "minutes": "{n} min",
-      "hours": "{n} godz."
-    },
     "unavailable": "Wyszukiwarka chwilowo nie działa. Spróbuj ponownie za kilka minut.",
     "network": "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.",
     "failed": "Nie udało się wyszukać. Spróbuj ponownie.",
@@ -43,6 +102,25 @@
       "timeout": "Nie udało się ustalić lokalizacji. Spróbuj ponownie.",
       "unsupported": "Ta przeglądarka nie obsługuje lokalizacji."
     }
+  },
+  "wait": {
+    "seconds": "{n} s",
+    "minutes": "{n} min",
+    "hours": "{n} godz."
+  },
+  "weather": {
+    "clear": "Bezchmurnie",
+    "clear-night": "Bezchmurnie",
+    "partly-cloudy": "Częściowo pochmurno",
+    "partly-cloudy-night": "Częściowo pochmurno",
+    "cloudy": "Pochmurno",
+    "fog": "Mgła",
+    "drizzle": "Mżawka",
+    "rain": "Deszcz",
+    "snow": "Śnieg",
+    "showers": "Przelotne opady",
+    "thunderstorm": "Burza",
+    "unknown": "Brak danych o pogodzie"
   },
   "units": {
     "dialog": "Jednostki",

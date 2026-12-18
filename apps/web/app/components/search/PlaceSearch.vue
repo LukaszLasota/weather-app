@@ -12,6 +12,7 @@ import {
 import { MAX_QUERY_LENGTH, usePlaceSearch } from '~/composables/usePlaceSearch'
 import { placePath } from '~/utils/place-path'
 import { placeSlug } from '~/utils/place-slug'
+import { retryWaitText } from '~/utils/retry-wait'
 
 // Place search with suggestions (WAI-ARIA combobox from Reka UI). The API
 // filters, so the list shows its answer as is (ignore-filter). One live region
@@ -80,14 +81,8 @@ const messageClass = computed(() =>
 
 /** The wait after a 429 in seconds, minutes or hours (an hour limit can mean 3540 s). */
 function rateLimited(seconds: number | null): string {
-  if (!seconds) return t('search.rateLimitedSoon')
-  if (seconds <= 90)
-    return t('search.rateLimited', { wait: t('search.wait.seconds', { n: seconds }) })
-  if (seconds < 5400)
-    return t('search.rateLimited', {
-      wait: t('search.wait.minutes', { n: Math.ceil(seconds / 60) })
-    })
-  return t('search.rateLimited', { wait: t('search.wait.hours', { n: Math.ceil(seconds / 3600) }) })
+  const wait = retryWaitText(seconds, t)
+  return wait ? t('search.rateLimited', { wait }) : t('search.rateLimitedSoon')
 }
 
 /** "Małopolskie, Polska": the region and country under the name. */
