@@ -463,7 +463,7 @@
   - region `aria-live` z liczbą wyników albo komunikatem błędu.
 - `MyLocationButton` prowadzi do `/<locale>/place/<coordsSlug>` i pokazuje błąd przez `UiAlert`.
 
-- [ ] **Krok 1:** testy:
+- [x] **Krok 1:** testy:
   - `parsePlaceSlug('3094802-krakow')` daje id `3094802`;
   - `parsePlaceSlug('@50.06,19.94')` daje współrzędne;
   - `parsePlaceSlug('abc')`, `'@999,0'`, `'0-x'`, `'@50.06'` dają `null`;
@@ -475,10 +475,27 @@
   - `apiGet` z odpowiedzią 503 `budget_exhausted` daje `kind: 'unavailable'`;
   - `useGeolocation` z odmową daje `error === 'denied'`;
   - `PlaceSearch`: strzałka w dół i Enter prowadzą do adresu miejsca, `Escape` zamyka listę, axe bez naruszeń.
-- [ ] **Krok 2:** testy dają FAIL.
-- [ ] **Krok 3:** implementacja.
-- [ ] **Krok 4:** testy zielone. W DDEV z prawdziwym API: polskie znaki, brak wyników, czytnik ekranu (NVDA albo Orca, jeśli dostępny; inaczej zaznaczam, że nie sprawdzone).
+- [x] **Krok 2:** testy dają FAIL.
+- [x] **Krok 3:** implementacja.
+- [x] **Krok 4:** testy zielone. W DDEV z prawdziwym API: polskie znaki, brak wyników, czytnik ekranu (NVDA albo Orca, jeśli dostępny; inaczej zaznaczam, że nie sprawdzone).
 - [ ] **Krok 5:** gate, Fable (medium), commit `feat(web): add place search and my location`, PR, CI i DeepSeek, merge.
+- Wynik kroków 1–4 (2026-12-18):
+  - Adres miejsca składa `placePath(locale, slug)` (`utils/place-path.ts`), a nie `localePath()`: ten dodaje prefiks języka tylko do tras, które zna, a strony miejsca jeszcze nie ma (zadanie 7).
+  - `apiGet` ściga `$fetch` z przerwaniem i limitem 10 s (`Promise.race`), więc kończy się także wtedy, gdy `fetch` zignoruje sygnał. `AbortSignal.any` jest za nowe dla przeglądarek, pod które budujemy. `retry: 0`, bo `ofetch` domyślnie powtarza GET przy 429 i 5xx, a każde powtórzenie może kosztować zapytanie do źródła. Mapowanie: 429 → `rate_limited`; 502, 503, 504 → `unavailable`; 404 → `not_found`; 400 → `invalid`; brak odpowiedzi albo limit czasu → `network`; reszta → `unknown`. `Retry-After` jako sekundy albo data HTTP.
+  - `usePlaceSearch` wysyła zapytanie dopiero przy 2 literach lub cyfrach (jak schemat API), więc same znaki interpunkcyjne nie dają 400. Nie importuje nic z `@weatherhub/shared` poza typami: Zod nie trafia do paczki klienta.
+  - `useGeolocation` ma poza limitem przeglądarki (10 s, nie liczy czasu na decyzję o zgodzie) własny limit 60 s: niektóre przeglądarki nie odpowiadają wcale po zamknięciu okna zgody.
+  - Escape zamyka listę i zostawia tekst. Pole `type="search"` czyściłoby się samo, więc obsługa na elemencie wokół pola blokuje akcję domyślną i sama zamyka listę (`ComboboxInput` nie przekazuje dalej własnego `@keydown`).
+  - Liczba wyników idzie przez `Intl.PluralRules` (polskie formy one, few, many, other), a nie przez pluralizację vue-i18n.
+  - Jeden region `role="status"` pod polem: „Szukamy…”, liczba wyników, brak wyników albo błąd (limit z liczbą sekund). Lista ma wysokość do 24 rem albo do dostępnego miejsca i przewija się.
+  - Test `axe` dla komponentu bez layoutu wyłącza tylko regułę `region` (opcja `isolated` w `test/axe.ts`).
+  - Sprawdzone w DDEV z prawdziwym API w headless Chromium, sterowanym przez DevTools Protocol:
+    - „łódź” daje 10 wyników z województwem i krajem;
+    - strzałka i Enter prowadzą do `/pl/place/<id>-krakow`;
+    - Escape zamyka listę z zachowaniem tekstu;
+    - „xyzzzq” daje komunikat o braku wyników;
+    - widok 390 px zgodny z makietą.
+  - Czytnik ekranu (NVDA, Orca): nie sprawdzony, bo w WSL go nie ma. Role i nazwy sprawdzają testy i axe.
+  - Strona miejsca powstaje w zadaniu 7. Do tego czasu link z wyszukiwarki pokazuje stronę błędu 404.
 
 ### Zadanie 7: Strona miejsca (bez wykresu)
 

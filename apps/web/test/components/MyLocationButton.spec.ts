@@ -1,0 +1,41 @@
+import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import MyLocationButton from '~/components/search/MyLocationButton.vue'
+import { expectNoAxeViolations } from '../axe'
+
+const { navigate } = vi.hoisted(() => ({ navigate: vi.fn() }))
+mockNuxtImport('navigateTo', () => navigate)
+
+function geolocation(answer: (ok: PositionCallback, fail: PositionErrorCallback) => void) {
+  vi.stubGlobal('navigator', {
+    ...navigator,
+    geolocation: { getCurrentPosition: answer }
+  })
+}
+
+beforeEach(() => navigate.mockReset())
+afterEach(() => vi.unstubAllGlobals())
+
+describe('MyLocationButton', () => {
+  it('opens the forecast for the rounded position', async () => {
+    geolocation((ok) =>
+      ok({ coords: { latitude: 50.06143, longitude: 19.93658 } } as GeolocationPosition)
+    )
+    const wrapper = await mountSuspended(MyLocationButton)
+    await wrapper.get('button').trigger('click')
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/en/place/@50.06,19.94'))
+  })
+
+  it('explains a refusal instead of leaving the page empty', async () => {
+    geolocation((_ok, fail) => fail!({ code: 1 } as GeolocationPositionError))
+    const host = document.body.appendChild(document.createElement('div'))
+    const wrapper = await mountSuspended(MyLocationButton, { attachTo: host })
+    await wrapper.get('button').trigger('click')
+    await vi.waitFor(() =>
+      expect(wrapper.text()).toContain('The browser did not share your location.')
+    )
+    expect(navigate).not.toHaveBeenCalled()
+    await expectNoAxeViolations(host, { isolated: true })
+    wrapper.unmount()
+  })
+})
