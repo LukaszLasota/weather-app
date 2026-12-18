@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest'
+import {
+  compassPoint,
+  formatPercent,
+  formatPrecipitation,
+  formatPressure,
+  formatTemperature,
+  formatWind
+} from './units'
+
+// Values and units are joined with a no-break space, so they never wrap apart.
+const nb = (text: string) => text.replaceAll(' ', '\u00a0')
+
+describe('formatTemperature', () => {
+  it.each([
+    [6.8, 'c', 'pl', '6,8 °C'],
+    [6.8, 'c', 'en', '6.8 °C'],
+    [0, 'f', 'en', '32 °F'],
+    [-12.25, 'c', 'pl', '-12,3 °C'],
+    [-0.04, 'c', 'pl', '0 °C'],
+    [20, 'f', 'pl', '68 °F']
+  ] as const)('%d in %s for %s is %s', (value, unit, locale, expected) => {
+    expect(formatTemperature(value, unit, locale)).toBe(nb(expected))
+  })
+
+  it('shows a dash for a missing value', () => {
+    expect(formatTemperature(null, 'c', 'pl')).toBe('—')
+  })
+})
+
+describe('formatWind', () => {
+  it.each([
+    [36, 'ms', 'pl', '10 m/s'],
+    [11.2, 'kmh', 'pl', '11 km/h'],
+    [11.2, 'ms', 'pl', '3,1 m/s'],
+    [16.09344, 'mph', 'en', '10 mph']
+  ] as const)('%d km/h as %s for %s is %s', (value, unit, locale, expected) => {
+    expect(formatWind(value, unit, locale)).toBe(nb(expected))
+  })
+
+  it('shows a dash for a missing value', () => {
+    expect(formatWind(null, 'kmh', 'en')).toBe('—')
+  })
+})
+
+describe('other values', () => {
+  it('formats precipitation in mm, pressure in hPa and percentages', () => {
+    expect(formatPrecipitation(0.25, 'pl')).toBe(nb('0,3 mm'))
+    expect(formatPrecipitation(null, 'pl')).toBe('—')
+    expect(formatPressure(1013.7, 'en')).toBe(nb('1,014 hPa'))
+    expect(formatPressure(null, 'en')).toBe('—')
+    expect(formatPercent(96, 'pl')).toBe('96%')
+    expect(formatPercent(96, 'en')).toBe('96%')
+    expect(formatPercent(null, 'en')).toBe('—')
+  })
+})
+
+describe('compassPoint', () => {
+  it.each([
+    [0, 'N'],
+    [350, 'N'],
+    [22.4, 'N'],
+    [22.5, 'NE'],
+    [90, 'E'],
+    [200, 'S'],
+    [247.5, 'W'],
+    [315, 'NW'],
+    [360, 'N']
+  ] as const)('%d° is %s', (degrees, expected) => {
+    expect(compassPoint(degrees)).toBe(expected)
+  })
+
+  it('has no point for a missing direction', () => {
+    expect(compassPoint(null)).toBeNull()
+  })
+})

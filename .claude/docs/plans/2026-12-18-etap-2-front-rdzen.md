@@ -278,7 +278,7 @@
   - w `dist/` są `index.html` (nasza strona przekierowania, nie nadpisana), `pl/index.html`, `en/index.html` i `200.html`;
   - `<html lang>` w `pl/index.html` to `pl-PL`;
   - w `nuxt dev` `/` przechodzi na język przeglądarki.
-- [ ] **Krok 5:**
+- [x] **Krok 5:**
   - gate, Fable (medium), commit `feat(web): add pl and en routes with a root language redirect`, PR, CI i DeepSeek, merge;
   - na produkcji `curl -H 'Accept-Language: pl'`, `-H 'Accept-Language: en'` i z ciasteczkiem na `/`;
   - wynik zapisany tu: czy LiteSpeed obsługuje regułę i czy LSCache nie psuje `Vary`;
@@ -290,6 +290,7 @@
   - W `nuxt dev` `/` serwuje stronę przekierowania, `/pl/` i `/en/` mają właściwy `lang` i tekst.
   - Smoke: `check_root` (302 na `/pl/` lub `/en/` z `Vary`, albo 200 ze stroną przekierowania), `check_home` na `/pl/`, `check_deep_link` na `/pl/place/nie-istnieje`.
   - Ostrzeżenie „I18n baseUrl is required” zostaje do zadania z SEO: domeny produkcji nie wpisujemy do repo.
+- Wynik kroku 5 (2026-12-18): PR #36 zmergowany, deploy i smoke zielone. LiteSpeed obsługuje regułę: `/` bez nagłówków daje 302 na `/en/`, `Accept-Language: pl-PL,…` na `/pl/`, ciasteczko `en` wygrywa z polskim językiem; `Vary: Accept-Language, Cookie` i `Cache-Control: no-store` tylko na tej odpowiedzi (flaga `E=` i `Header … env=` działają). LiteSpeed dodaje sam `Vary: User-Agent` do pozostałych odpowiedzi, co niczego nie psuje. `/pl/` ma `lang="pl-PL"` i polski tekst, pliki `/_i18n/<hash>/<język>/messages.json` dają 200 z JSON-em, brakujący 404. Reguła zostaje. Uwaga DeepSeeka o `set -e` w `check_root` nie trafiła (sprawdzenia biegną w warunku `if`), bez zmian.
 
 ### Zadanie 4: Design system, layout, ustawienia
 
@@ -342,7 +343,7 @@
   - stopka z podpisem źródeł (pełna treść w zadaniu 10).
 - `test/axe.ts`: `expectNoAxeViolations(element: Element): Promise<void>`, bez reguły `color-contrast`, bo kontrast pilnuje `contrast.spec.ts`.
 
-- [ ] **Krok 1:** testy:
+- [x] **Krok 1:** testy:
   - `formatTemperature(6.8, 'c', 'pl')` daje `'6,8 °C'`;
   - `formatTemperature(0, 'f', 'en')` daje `'32 °F'`;
   - `formatTemperature(null, 'c', 'pl')` daje `'—'`;
@@ -363,17 +364,27 @@
     - `LanguageSwitch` prowadzi do tej samej strony w drugim języku;
     - axe bez naruszeń;
   - `error.vue` z nieznanym adresem pokazuje link do Startu.
-- [ ] **Krok 2:** testy dają FAIL.
-- [ ] **Krok 3:**
+- [x] **Krok 2:** testy dają FAIL.
+- [x] **Krok 3:**
   - instalacja `pinia`, `@pinia/nuxt`, `reka-ui` i `axe-core` (zgoda Q13);
   - fonty po zgodzie Z2;
   - próba `axe-core` na happy-dom; wynik zapisany tutaj. Gdy nie działa, pytam o `jsdom`.
-- [ ] **Krok 4:**
+- [x] **Krok 4:**
   - testy zielone, pokrycie ≥ 80% w trzech katalogach;
   - w przeglądarce (DDEV) oba motywy bez mignięcia przy przeładowaniu;
   - nawigacja samą klawiaturą;
   - widok 390 px.
 - [ ] **Krok 5:** gate, Fable (medium), commit `feat(web): add design tokens, layout, settings and theme`, PR, CI i DeepSeek, merge, sprawdzenie produkcji.
+- Wynik kroków 1–4 (2026-12-18):
+  - `axe-core` 4.14 działa na happy-dom (bez reguły `color-contrast`, której happy-dom nie policzy), więc `jsdom` niepotrzebny.
+  - happy-dom nie symuluje aktywacji przycisku klawiszem: test sprawdza, że wyzwalacz `UnitsMenu` to natywny `<button>` w kolejności tabulacji, otwiera go kliknięciem, a wybór °F robi strzałką (roving focus Reka UI) i zamyka `Escape`, po czym fokus wraca na przycisk.
+  - Liczby z jednostką łączy twarda spacja (`6,8\u00a0°C`), żeby się nie łamały. Funkcje dat dostają tag języka strony (`pl-PL`, `en-GB`): samo `en` daje format amerykański.
+  - `usePersistedRef` czyta `localStorage` dopiero po hydratacji (`app:suspense:resolve`), żeby prerenderowany HTML i pierwszy render klienta się zgadzały; motyw przed pierwszym malowaniem ustawia `THEME_SCRIPT` (w `<head>` przed arkuszem CSS), a potem klasę `dark` prowadzi wtyczka `theme.client.ts`.
+  - Przełącznik motywu ma stałą etykietę „Tryb ciemny” z `aria-pressed` (zmiana etykiety razem ze stanem myli czytniki).
+  - Komponenty bez prefiksu katalogu (`pathPrefix: false`). Limit czasu testów `web` 15 s: axe na całym layoucie pod pokryciem trwa kilka sekund.
+  - Fonty z `@fontsource-variable` w `_nuxt/`; preload tylko Inter latin i latin-ext (te same pliki co w CSS).
+  - Zrzuty statycznego buildu w headless Chromium: oba motywy i 390 px zgodne z makietą. W nawigacji na razie tylko Start: Prognoza i Źródła danych dochodzą z zadaniami 9 i 10, a link do GitHuba czeka, aż repo będzie publiczne.
+  - Pokrycie: `app/utils`, `app/composables`, `app/stores` 100% linii.
 
 ### Zadanie 5: Storybook dla design systemu
 

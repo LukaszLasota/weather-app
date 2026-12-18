@@ -12,9 +12,14 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/space-grotesk": "^5.3.1",
     "@nuxtjs/i18n": "^10.8.0",
+    "@pinia/nuxt": "^1.0.4",
     "@weatherhub/shared": "workspace:*",
     "nuxt": "^4.7.1",
+    "pinia": "^4.1.1",
+    "reka-ui": "^2.12.0",
     "vue": "^3.5.47"
   },
   "devDependencies": {
@@ -22,6 +27,7 @@
     "@nuxt/test-utils": "^4.5.0",
     "@tailwindcss/vite": "^4.3.5",
     "@vue/test-utils": "^2.6.0",
+    "axe-core": "^4.14.1",
     "eslint": "catalog:",
     "happy-dom": "^21.0.4",
     "tailwindcss": "^4.3.5",
