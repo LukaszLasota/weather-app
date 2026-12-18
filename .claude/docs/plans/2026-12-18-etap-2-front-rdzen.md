@@ -323,7 +323,7 @@
   - `dayLength(sunrise: string | null, sunset: string | null): { hours: number; minutes: number } | null`;
   - `placeNow(utcOffsetSeconds: number, now?: Date): string`: lokalny czas miejsca w formacie API, do znacznika „teraz”.
 - `contrastRatio(foreground: string, background: string): number` (WCAG 2.x, kolory hex).
-- `THEME_SCRIPT: string`: ustawia klasę `dark` na `<html>` na podstawie `weatherhub:settings:v1` i `prefers-color-scheme`, a przy wyjątku nic nie zmienia.
+- `THEME_SCRIPT: string`: ustawia klasę `dark` na `<html>` na podstawie `weatherhub:settings:v1` i `prefers-color-scheme`; nieczytelny magazyn albo zły JSON liczą się jak brak zapisanego motywu (idzie za systemem, jak store). Zmiana po review Fable 2026-12-18; wcześniej: „przy wyjątku nic nie zmienia”.
 - `usePersistedRef<T>(key: string, fallback: T, isValid: (value: unknown) => value is T): Ref<T>`:
   - czyta tylko w przeglądarce, a zły kształt albo wyjątek daje `fallback`;
   - zapisuje przy zmianie, a wyjątek zapisu połyka;
@@ -391,7 +391,7 @@
     - `lang` i preload fontu w `useAppHead()`, używanym też przez `error.vue`;
     - link języka na stronie błędu prowadzi na Start drugiej wersji;
     - nazwy dostępne zawierają widoczny tekst (WCAG 2.5.3);
-    - linki nawigacji i logo mają 44 px;
+    - linki nawigacji i logo mają 44 px (po review DeepSeeka korzeń zostaje przy 16 px, a tekst ciała 15 px, bo przy `html { font-size: 15px }` `min-h-11` dawało 41,25 px);
     - ciśnienie bez grupowania cyfr, a „-0” jest usuwane bez `signDisplay`, które rzuca w starszych przeglądarkach.
     - Uwaga o długości dnia przy zmianie czasu odrzucona: zmiana jest w nocy, przed wschodem; ujemna długość (dzień polarny) daje `null`.
 

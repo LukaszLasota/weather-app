@@ -35,12 +35,17 @@
 }
 
 @layer base {
+  /* The root stays at the browser's 16 px: Tailwind sizes are in rem, so
+     min-h-11 / size-11 give the 44 px targets. Body text is 15 px (mockups). */
   html {
     background: var(--wh-bg);
     color: var(--wh-text);
     font-family: var(--font-sans);
-    font-size: 15px;
     line-height: 1.5;
+  }
+
+  body {
+    font-size: 0.9375rem;
   }
 
   /* One visible focus ring for every control (WCAG 2.4.7). */
