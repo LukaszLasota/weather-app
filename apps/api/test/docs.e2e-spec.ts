@@ -69,6 +69,7 @@ describe('OpenAPI docs', () => {
         '/api/forecast',
         '/api/places/search',
         '/api/places/{id}',
+        '/api/places/nearest',
         '/api/health',
         '/api/status'
       ])
@@ -119,6 +120,16 @@ describe('OpenAPI docs', () => {
     for (const status of ['400', '404', '429', '502', '503']) {
       expect(responseRef(get, status), status).toBe('#/components/schemas/ApiError')
     }
+  })
+
+  it('documents the nearest place with its query, 404 and Place component', () => {
+    const get = doc.paths['/api/places/nearest']?.get
+    const params = Object.fromEntries((get?.parameters ?? []).map((p) => [p.name, p]))
+    expect(params.lat).toMatchObject({ in: 'query', required: true })
+    expect(params.lon).toMatchObject({ in: 'query', required: true })
+    expect(params.lang).toMatchObject({ in: 'query', required: false })
+    expect(responseRef(get, '200')).toBe('#/components/schemas/Place')
+    expect(responseRef(get, '404')).toBe('#/components/schemas/ApiError')
   })
 
   it('documents the status route with its own component and only the throttler error', () => {

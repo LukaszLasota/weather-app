@@ -50,10 +50,12 @@ export function ApiThrottled(): MethodDecorator {
 }
 
 /** The 404 of the place lookup. */
-export function ApiPlaceNotFound(): MethodDecorator {
+export function ApiPlaceNotFound(
+  description = 'The source knows no place with this id (`place_not_found`)'
+): MethodDecorator {
   return ApiResponse({
     status: 404,
-    description: 'The source knows no place with this id (`place_not_found`)',
+    description,
     schema: ref('ApiError')
   })
 }

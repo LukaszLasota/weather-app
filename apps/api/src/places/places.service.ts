@@ -8,11 +8,12 @@ import {
 } from '@weatherhub/shared'
 import { z } from 'zod'
 import { type CachePolicy, CachedFetcher } from '../cache/cached-fetcher.js'
+import { GeoPlacesStore } from '../geo-places/geo-places.store.js'
 import { cacheControl } from '../http/cache-headers.js'
 import { NewPlacesQuota, SearchQuota, onceForRequest } from '../http/new-places-quota.js'
 import { currentRequest } from '../http/request-context.js'
 import { MetricsService } from '../observability/metrics.service.js'
-import { OpenMeteoClient } from '../open-meteo/open-meteo.client.js'
+import { OpenMeteoClient, PlaceNotFoundError } from '../open-meteo/open-meteo.client.js'
 
 const DAY_MS = 86_400_000
 export const SEARCH_POLICY: CachePolicy = { freshMs: 30 * DAY_MS, staleMs: 30 * DAY_MS }
@@ -39,7 +40,8 @@ export class PlacesService {
     private readonly client: OpenMeteoClient,
     private readonly quota: NewPlacesQuota,
     private readonly searchQuota: SearchQuota,
-    private readonly metrics: MetricsService
+    private readonly metrics: MetricsService,
+    private readonly geo: GeoPlacesStore
   ) {}
 
   /**
@@ -63,6 +65,21 @@ export class PlacesService {
       body: result.value,
       cacheControl: cacheControl([result], new Date(), SEARCH_MAX_AGE_SECONDS)
     }
+  }
+
+  /**
+   * The place nearest to the point (GeoNames, 5 km at most), named in `lang`
+   * like a lookup by id. No place that near throws PlaceNotFoundError; the
+   * table read failing (or the table missing) a StorageUnavailableError.
+   */
+  async nearest(
+    lat: number,
+    lon: number,
+    lang: Language
+  ): Promise<{ body: Place; cacheControl: string }> {
+    const id = await this.geo.nearest(lat, lon)
+    if (id === null) throw new PlaceNotFoundError('No place within 5 km')
+    return this.lookup(id, lang)
   }
 
   /** Up to 10 places matching `q`, named in `lang`. A search new to the cache takes one fetch from the search quota. */

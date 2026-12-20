@@ -36,8 +36,8 @@ export class UpstreamError extends Error {
 
 /** The source knows no place with the id asked for (a 400 "Location ID not found"). */
 export class PlaceNotFoundError extends Error {
-  constructor() {
-    super('No place with this id')
+  constructor(message = 'No place with this id') {
+    super(message)
     this.name = 'PlaceNotFoundError'
   }
 }

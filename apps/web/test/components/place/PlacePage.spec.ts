@@ -20,12 +20,15 @@ mockComponent('HourlyChart', {
 
 let place: () => Response
 let forecast: () => Response
+let nearest: () => Response
 
 beforeEach(() => {
   place = () => json(krakow)
   forecast = () => json(forecastFixture())
   registerEndpoint('/api/places/3094802', () => place())
   registerEndpoint('/api/forecast', () => forecast())
+  nearest = () => json({ statusCode: 404, error: 'place_not_found', message: 'No place' }, 404)
+  registerEndpoint('/api/places/nearest', () => nearest())
 })
 
 /** Sets a stored value as another tab would, so the store picks it up. */
@@ -192,10 +195,25 @@ describe('place page', () => {
     wrapper.unmount()
   })
 
-  it('names a position "my location"', async () => {
+  it('names a position "my location" when no place is near', async () => {
     const wrapper = await open('/en/place/@50.06,19.94')
     await vi.waitFor(() => expect(wrapper.findAll('[data-bar]')).toHaveLength(16))
     expect(wrapper.get('h1').text()).toBe('My location')
+    wrapper.unmount()
+  })
+
+  it('names a position after the nearest place, with its region and own point', async () => {
+    nearest = () => json(krakow)
+    await useNuxtApp().$i18n.setLocale('pl')
+    const wrapper = await open('/pl/place/@50.07,19.95')
+    await vi.waitFor(() => expect(wrapper.findAll('[data-bar]')).toHaveLength(16))
+    expect(wrapper.get('h1').text()).toBe('Kraków')
+    expect(wrapper.get('main').text().replaceAll('\u00a0', ' ')).toContain(
+      'Małopolskie, Polska · 50,07° N, 19,95° E'
+    )
+    await vi.waitFor(() => expect(document.title).toBe('Kraków · WeatherHub'))
+    // Still a position: nothing to save.
+    expect(wrapper.findAll('button').some((b) => /moich miejsc/i.test(b.text()))).toBe(false)
     wrapper.unmount()
   })
 })

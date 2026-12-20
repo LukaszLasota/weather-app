@@ -8,6 +8,13 @@
       "when": 1797505519396,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1797783211855,
+      "tag": "0001_geo_places",
+      "breakpoints": true
     }
   ]
 }

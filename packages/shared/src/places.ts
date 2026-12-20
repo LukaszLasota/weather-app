@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { latitudeParam, longitudeParam } from './query.js'
 
 export const languageSchema = z.enum(['pl', 'en'])
 export type Language = z.infer<typeof languageSchema>
@@ -60,6 +61,14 @@ export const placeLookupQuerySchema = z.object({
   lang: languageSchema.default('en').meta({ description: 'Language of the names', example: 'pl' })
 })
 export type PlaceLookupQuery = z.infer<typeof placeLookupQuerySchema>
+
+/** GET /api/places/nearest query: a point and the language of the names. */
+export const placeNearestQuerySchema = z.object({
+  lat: latitudeParam.meta({ description: 'Latitude, -90 to 90', example: '50.06' }),
+  lon: longitudeParam.meta({ description: 'Longitude, -180 to 180', example: '19.94' }),
+  lang: languageSchema.default('en').meta({ description: 'Language of the names', example: 'pl' })
+})
+export type PlaceNearestQuery = z.infer<typeof placeNearestQuerySchema>
 
 /** One place from the geocoding source (GeoNames ids). */
 export const placeSchema = z.object({

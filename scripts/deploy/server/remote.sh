@@ -191,6 +191,10 @@ deploy() {
     prev=$(current_release)
     die "migrations failed${prev:+; kept ${prev#releases/}}"
   fi
+  # The place table only names a position after the nearest town: without it
+  # the site works and says "My location", so a failed import does not stop
+  # the deploy (the next deploy tries again while the table is empty).
+  "$BIN/ensure-api.sh" geonames "$dir" || echo "remote: place import failed; deploying without it"
   mv "$dir" "$BASE/releases/$id"
   trap - EXIT
 

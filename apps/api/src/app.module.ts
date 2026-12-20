@@ -6,9 +6,11 @@ import { CacheCleanupService } from './cache/cache-cleanup.service.js'
 import { CacheModule } from './cache/cache.module.js'
 import { APP_CONFIG } from './config/config.js'
 import type { AppConfig } from './config/config.js'
-import { DatabaseModule } from './db/database.module.js'
+import type { MySql2Database } from 'drizzle-orm/mysql2'
+import { DRIZZLE, DatabaseModule } from './db/database.module.js'
 import { ForecastController } from './forecast/forecast.controller.js'
 import { ForecastService } from './forecast/forecast.service.js'
+import { GeoPlacesStore } from './geo-places/geo-places.store.js'
 import { HealthController } from './health/health.controller.js'
 import { IpThrottlerGuard } from './http/ip-throttler.guard.js'
 import { NewPlacesQuota, SearchQuota } from './http/new-places-quota.js'
@@ -43,6 +45,11 @@ export class AppModule {
         // it; searches have their own, higher one.
         { provide: NewPlacesQuota, useFactory: () => new NewPlacesQuota() },
         { provide: SearchQuota, useFactory: () => new SearchQuota() },
+        {
+          provide: GeoPlacesStore,
+          inject: [DRIZZLE],
+          useFactory: (db: MySql2Database) => new GeoPlacesStore(db)
+        },
         ForecastService,
         PlacesService,
         CacheCleanupService

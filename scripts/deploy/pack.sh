@@ -18,7 +18,8 @@ cp -R apps/web/.output/public "$stage/web"
 cp scripts/deploy/htaccess "$stage/web/.htaccess"
 cp scripts/deploy/htaccess-assets "$stage/web/_nuxt/.htaccess"
 # Fail here, not on the server.
-for f in api/dist/main.js api/dist/migrate.js api/drizzle/meta/_journal.json api/package.json \
+for f in api/dist/main.js api/dist/migrate.js api/dist/geonames-import.js \
+  api/drizzle/meta/_journal.json api/package.json \
   web/index.html web/200.html web/_nuxt/.htaccess; do
   [ -f "$stage/$f" ] || {
     echo "pack: the release has no $f" >&2

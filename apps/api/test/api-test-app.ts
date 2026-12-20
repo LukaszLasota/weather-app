@@ -10,6 +10,7 @@ import { CachedFetcher } from '../src/cache/cached-fetcher.js'
 import type { AppConfig } from '../src/config/config.js'
 import { configureApp } from '../src/configure-app.js'
 import { DbHealth } from '../src/db/db-health.js'
+import { GeoPlacesStore } from '../src/geo-places/geo-places.store.js'
 import { mapCurrent, mapForecast, mapPlace, mapPlaces } from '../src/open-meteo/mappers.js'
 import { OpenMeteoClient, PlaceNotFoundError } from '../src/open-meteo/open-meteo.client.js'
 import { fixture } from './open-meteo-fixtures.js'
@@ -55,6 +56,15 @@ export function fakeClient() {
   }
 }
 
+/** A GeoPlacesStore that knows Kraków (3094802) within about 0.05° of its centre. */
+export function fakeGeo() {
+  return {
+    nearest: vi.fn<GeoPlacesStore['nearest']>((lat, lon) =>
+      Promise.resolve(Math.abs(lat - 50.06) < 0.05 && Math.abs(lon - 19.94) < 0.05 ? 3094802 : null)
+    )
+  }
+}
+
 /** A BudgetService with nothing spent and no block; tests change `usage`. */
 export function fakeBudget() {
   const window = (limit: number) => ({ used: 0, limit })
@@ -82,12 +92,14 @@ const config: AppConfig = {
 
 /**
  * The real AppModule and app setup without a database or network: the cache
- * in memory, a fake Open-Meteo client, the budget and the health check stubbed.
+ * in memory, a fake Open-Meteo client, the budget, the place table and the
+ * health check stubbed.
  */
 export async function createApiApp(
   store: MemoryStore,
   client: ReturnType<typeof fakeClient>,
-  budget: ReturnType<typeof fakeBudget> = fakeBudget()
+  budget: ReturnType<typeof fakeBudget> = fakeBudget(),
+  geo: ReturnType<typeof fakeGeo> = fakeGeo()
 ): Promise<{ app: INestApplication<App>; fetcher: CachedFetcher }> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] })
     .overrideProvider(CACHE_STORE)
@@ -96,6 +108,8 @@ export async function createApiApp(
     .useValue(client)
     .overrideProvider(BudgetService)
     .useValue(budget)
+    .overrideProvider(GeoPlacesStore)
+    .useValue(geo)
     .overrideProvider(DbHealth)
     .useValue({ check: () => Promise.resolve(true) })
     .compile()

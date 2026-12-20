@@ -4,7 +4,10 @@ import { usePlacesStore } from '~/stores/places'
 import { ApiFailure, apiGet } from '~/utils/api'
 import { parsePlaceSlug } from '~/utils/place-slug'
 
-/** What the page shows of a place; a position from "my location" has no id. */
+/**
+ * What the page shows of a place. A position ("my location") has no id: it
+ * carries the name of the nearest place, and its own coordinates.
+ */
 export interface PlaceView {
   id: number | null
   name: string
@@ -15,6 +18,17 @@ export interface PlaceView {
 }
 
 export type PlaceForecastStatus = 'loading' | 'ready' | 'not_found' | 'error'
+
+/** How long a position's page waits for its name before it shows "My location". */
+export const NAME_WAIT_MS = 1500
+
+/** What `promise` gives within `ms`, or undefined. */
+function firstOf<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
+  let resolveLate!: (value: undefined) => void
+  const late = new Promise<undefined>((resolve) => (resolveLate = resolve))
+  const timer = setTimeout(() => resolveLate(undefined), ms)
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer))
+}
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
@@ -77,6 +91,7 @@ export function usePlaceForecast(slug: Ref<string>, locale: Ref<'pl' | 'en'>) {
       return
     }
     status.value = 'loading'
+    let forecastRequest: Promise<ForecastResponse> | undefined
     try {
       let view: PlaceView
       if (target.kind === 'id') {
@@ -95,23 +110,28 @@ export function usePlaceForecast(slug: Ref<string>, locale: Ref<'pl' | 'en'>) {
           longitude: body.longitude
         }
       } else {
-        view = {
-          id: null,
-          name: t('place.myLocation'),
-          admin1: null,
-          country: null,
-          latitude: target.lat,
-          longitude: target.lon
+        // Both requests go out now. The name gets a moment (a cached place
+        // answers at once); after that the page goes on as "My location" and
+        // takes the name when it comes.
+        forecastRequest = getForecast(target.lat, target.lon, current.signal)
+        // Swallowed until awaited below, so a failure first seen there is not unhandled.
+        forecastRequest.catch(() => {})
+        const position = positionView(target.lat, target.lon)
+        const naming = nearestView(position, current.signal)
+        const named = await firstOf(naming, NAME_WAIT_MS)
+        view = named ?? position
+        if (named === undefined) {
+          const shown = view
+          void naming.then((late) => {
+            if (late && !current.signal.aborted && place.value === shown) place.value = late
+          })
         }
       }
       if (current.signal.aborted) return
       // The header can show the name while the forecast is on its way.
       place.value = view
-      const body = await apiGet<ForecastResponse>(
-        '/api/forecast',
-        { lat: view.latitude, lon: view.longitude },
-        current.signal
-      )
+      const body = await (forecastRequest ??
+        getForecast(view.latitude, view.longitude, current.signal))
       if (current.signal.aborted) return
       if (!isForecast(body)) throw new ApiFailure('unknown')
       forecast.value = body
@@ -135,6 +155,38 @@ export function usePlaceForecast(slug: Ref<string>, locale: Ref<'pl' | 'en'>) {
       }
       failure.value = known
       status.value = 'error'
+    }
+  }
+
+  const getForecast = (lat: number, lon: number, signal: AbortSignal) =>
+    apiGet<ForecastResponse>('/api/forecast', { lat, lon }, signal)
+
+  const positionView = (lat: number, lon: number): PlaceView => ({
+    id: null,
+    name: t('place.myLocation'),
+    admin1: null,
+    country: null,
+    latitude: lat,
+    longitude: lon
+  })
+
+  /**
+   * The position named after the nearest town or village (5 km at most), the
+   * way a place with an id is named; null when there is none or the name
+   * cannot be had. Never rejects.
+   */
+  async function nearestView(position: PlaceView, signal: AbortSignal): Promise<PlaceView | null> {
+    const { latitude: lat, longitude: lon } = position
+    try {
+      const body = await apiGet<Place>(
+        '/api/places/nearest',
+        { lat, lon, lang: locale.value },
+        signal
+      )
+      if (!isPlace(body)) return null
+      return { ...position, name: body.name, admin1: body.admin1, country: body.country }
+    } catch {
+      return null
     }
   }
 

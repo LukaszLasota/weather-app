@@ -35,6 +35,7 @@ The front end only talks to our API, at `/api` on the same address. Every reques
 | `GET /api/forecast?lat=&lon=` | current conditions, the next 48 hours and 16 days for a point (metric units) |
 | `GET /api/places/search?q=&lang=pl\|en` | up to 10 places matching a name, best first (`lang` defaults to `en`) |
 | `GET /api/places/:id?lang=pl\|en` | one place by its GeoNames id, e.g. for a page address that holds the id |
+| `GET /api/places/nearest?lat=&lon=&lang=pl\|en` | the town or village nearest to a point, within 5 km (404 `place_not_found` beyond), answered like `/api/places/:id`; names "my location" |
 | `GET /api/health` | `ok` or `degraded` (database down, 503), for the watchdog and the deploy check |
 | `GET /api/status` | counters of the running process (see Observability) |
 
@@ -171,6 +172,12 @@ The deploy secrets live in the GitHub environment `production` (Settings → Env
 - **Every statement can run twice.** MariaDB does not roll back DDL, so a migration cut off halfway has applied some statements and is not recorded. Edit the generated SQL to `CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS` and `ADD COLUMN IF NOT EXISTS`. `db:check` refuses those three without `IF NOT EXISTS`, and migrations whose `when` is not newer than the previous one (drizzle would skip them); any other kind of statement (a foreign key, a unique key, a data update) needs the same care by hand.
 
 When a deploy fails with `remote: migrations failed`, the old release keeps running. Fix the cause (the error code says which: a missing privilege, the database down, a statement MariaDB rejects) and deploy again: applied statements are skipped thanks to `IF NOT EXISTS`. If a statement can never succeed, fix it in the migration itself, which production has not recorded yet (only a finished migration lands in `__drizzle_migrations`), and deploy that commit. Never edit a migration that production has already recorded.
+
+### Place names (GeoNames)
+
+`/api/places/nearest` reads the `geo_places` table: id, name, country and point of about 270,000 populated places, from the GeoNames dumps `cities500.zip` (the world, 500 people and up) and `PL.zip` (every Polish village), without abandoned, historical and destroyed places and without parts of towns. A district of a Polish city with powiat rights (Kraków, Warszawa) is named after its city. The names a page shows come from Open-Meteo by the id, as for any other place.
+
+`dist/geonames-import.js` downloads both dumps, loads them into a work table and swaps it in at once; it prints one line, `geonames: imported <n> places`, `geonames: skipped (the table has places)` or `geonames: failed (<code>)`. A deploy runs it with `--if-empty` after the migrations (`ensure-api.sh geonames`), so only the first deploy downloads anything; a failed import is logged and the deploy goes on, with "My location" instead of a name until the next one. GeoNames changes slowly: refresh by hand every few months, on the server from `current/api`, with the same `node`, heap flags and `--env-file=../../shared/.env` as `ensure-api.sh`, and without `--if-empty`. Locally: `ddev exec "cd apps/api && node dist/geonames-import.js"`.
 
 ### Server layout
 
