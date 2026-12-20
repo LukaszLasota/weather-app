@@ -172,6 +172,8 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [lint, unit, build, audit, package]
     runs-on: ubuntu-latest
+    # A deploy takes under a minute; the first one also fills the place table,
+    # which ensure-api.sh cuts off after 5 minutes (GEONAMES_TIMEOUT).
     timeout-minutes: 10
     environment: production
     # One deploy at a time; a newer pending deploy replaces an older pending one.

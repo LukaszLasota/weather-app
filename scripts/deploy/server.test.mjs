@@ -1087,6 +1087,48 @@ test('migrations that hang are stopped and keep the current release', async () =
   assert.equal(await healthTag(port), 'A')
 })
 
+/** A fake dist/geonames-import.js: records its run, prints `line`, exits with `code`. */
+const importer = (line, code = 0) => `import { appendFileSync } from 'node:fs'
+  const flags = process.execArgv.filter((arg) => arg.startsWith('--max')).join(',')
+  appendFileSync(new URL('../../../../run/events', import.meta.url),
+    'geonames ' + process.argv.slice(2).join(' ') + ' ' + (process.env.DATABASE_URL ? 'env ' : '') + flags + '\\n')
+  console.log(${JSON.stringify(line)})
+  process.exit(${code})\n`
+
+test('a deploy fills the place table after the migrations, before the new API starts', async () => {
+  const { home, port } = await makeHome()
+  const result = deploy(home, 'A', 1, {
+    files: { 'api/dist/geonames-import.js': importer('geonames: imported 3 places') }
+  })
+  assert.equal(result.code, 0, result.err)
+  assert.match(result.out, /^geonames: imported 3 places$/m)
+  assert.deepEqual(takeEvents(home), [
+    `migrate A env ${HEAP_FLAGS}`,
+    `geonames --if-empty env ${HEAP_FLAGS}`,
+    'start A'
+  ])
+  assert.equal(await healthTag(port), 'A')
+})
+
+test('a failed or hanging place import does not stop the deploy', async () => {
+  const { home, port } = await makeHome()
+  const failed = deploy(home, 'A', 1, {
+    files: { 'api/dist/geonames-import.js': importer('geonames: failed (http_503)', 1) }
+  })
+  assert.equal(failed.code, 0, failed.err)
+  assert.match(failed.out, /^geonames: failed \(http_503\)$/m)
+  assert.match(failed.out, /^remote: place import failed; deploying without it$/m)
+  assert.equal(await healthTag(port), 'A')
+
+  const hung = deploy(home, 'B', 2, {
+    files: { 'api/dist/geonames-import.js': 'setInterval(() => {}, 1000)\n' },
+    env: { WEATHERHUB_GEONAMES_TIMEOUT: '1' }
+  })
+  assert.equal(hung.code, 0, hung.err)
+  assert.match(hung.out, /^geonames: failed \(timeout\)$/m)
+  assert.equal(await healthTag(port), 'B')
+})
+
 test('a crashing migration keeps its stack out of the deploy output', async () => {
   const { home } = await makeHome()
   const result = deploy(home, 'A', 1, {

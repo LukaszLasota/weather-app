@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Keeps the WeatherHub API running on the server. Cron runs `check` every
 # 15 minutes (the host advises against every minute, open-questions.md A2);
-# remote.sh runs `migrate` and `restart` on every deploy.
+# remote.sh runs `migrate`, `geonames` and `restart` on every deploy.
 #
 #   check     start the API when it is not running; restart it after three
 #             checks in a row without an answer, or when it uses too much memory
@@ -10,6 +10,9 @@
 #   status    print whether the API runs and what /api/health answers
 #   migrate <dir>
 #             apply the database migrations of the unpacked release <dir>
+#   geonames <dir>
+#             fill the place table (geo_places) with the importer of release
+#             <dir> when the table is empty; nothing for a release without one
 #
 # The API is a plain `node` process listening on 127.0.0.1:$PORT behind the
 # `.htaccess` proxy. The loopback interface and its ports are shared by every
@@ -36,6 +39,10 @@ MAX_RSS_KB=${WEATHERHUB_MAX_RSS_KB:-$((256 * 1024))}
 START_TIMEOUT=${WEATHERHUB_START_TIMEOUT:-30}
 # dist/migrate.js gives up after 60 s itself; this is the backstop.
 MIGRATE_TIMEOUT=${WEATHERHUB_MIGRATE_TIMEOUT:-120}
+# The import downloads about 16 MB and loads ~270k rows (16 s locally). Within
+# the deploy job's 10 minutes (ci.yml), with room for the rest of a deploy
+# (about 40 s): a slow GeoNames is cut off, logged, and tried again next deploy.
+GEONAMES_TIMEOUT=${WEATHERHUB_GEONAMES_TIMEOUT:-300}
 LOCK_WAIT=${WEATHERHUB_LOCK_WAIT:-60}
 # Heap limits measured for the shared 2 GB account (open-questions.md, A5).
 NODE_FLAGS=(--max-old-space-size=128 --max-semi-space-size=2)
@@ -268,6 +275,28 @@ migrate() {
   log "migrations applied for ${dir#"$BASE"/releases/}"
 }
 
+# Fills the place table with release $1's dist/geonames-import.js
+# --if-empty, run like migrate(): one line (no connection details) to the
+# deploy log, node's stderr to the API log. The import downloads the GeoNames
+# dumps, so it runs on the first deploy only (an empty table); a refresh is a
+# run by hand without --if-empty (README "Deployment").
+geonames() {
+  local dir node code=0
+  dir=$(cd -P -- "$1/api" 2> /dev/null && pwd) || die "no api/ in $1"
+  [ -f "$dir/dist/geonames-import.js" ] || return 0
+  node=$(conf "$BASE/shared/deploy.conf" NODE_BIN)
+  (cd -- "$dir" &&
+    exec env -i HOME="$HOME" PATH=/usr/bin:/bin NO_COLOR=1 \
+      timeout -k 10 "$GEONAMES_TIMEOUT" "$node" "${NODE_FLAGS[@]}" \
+      "--env-file=$BASE/shared/.env" dist/geonames-import.js --if-empty \
+      < /dev/null 2>> "$LOG" 8>&- 9>&-) || code=$?
+  if [ "$code" -ne 0 ]; then
+    if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then echo "geonames: failed (timeout)"; fi
+    log "place import failed (exit $code) for ${dir#"$BASE"/releases/}"
+    return 1
+  fi
+}
+
 status() {
   local pid
   if pid=$(our_pid); then
@@ -294,5 +323,9 @@ case "${1:-check}" in
     [ $# -eq 2 ] || die "usage: ensure-api.sh migrate <release dir>"
     migrate "$2"
     ;;
-  *) die "usage: ensure-api.sh [check|restart|stop|status|migrate <release dir>]" ;;
+  geonames)
+    [ $# -eq 2 ] || die "usage: ensure-api.sh geonames <release dir>"
+    geonames "$2"
+    ;;
+  *) die "usage: ensure-api.sh [check|restart|stop|status|migrate <release dir>|geonames <release dir>]" ;;
 esac

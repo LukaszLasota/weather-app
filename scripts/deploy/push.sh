@@ -29,7 +29,8 @@ commit=$(git rev-parse --verify --quiet "$commit^{commit}") || {
 DEPLOY_PATHS=(apps packages scripts/deploy .github/workflows/ci.yml .github/actions
   package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json .node-version)
 
-ssh_opts=(-p "$SSH_PORT" -o BatchMode=yes -o ConnectTimeout=20)
+# Keepalives: the first deploy's place import keeps the session silent for minutes.
+ssh_opts=(-p "$SSH_PORT" -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 -o ServerAliveCountMax=4)
 if [ -n "${SSH_KEY_FILE:-}" ]; then
   ssh_opts+=(-i "$SSH_KEY_FILE" -o IdentitiesOnly=yes)
 fi

@@ -735,5 +735,21 @@ Dodane 2026-12-18 na prośbę Łukasza. Ta sama tabela posłuży w etapie 4 do n
 - front: `usePlaceForecast` dla współrzędnych pyta o najbliższe miejsce, błąd albo brak wyniku daje „Moja lokalizacja”;
 - GeoNames (CC BY 4.0) jest już na stronie „Źródła danych” z zadania 10.
 
-- [ ] **Krok 1:** odpowiedzi na pytania wyżej, potem rozpisanie kroków i testów w tym planie.
+- [x] **Krok 1:** odpowiedzi na pytania wyżej, potem rozpisanie kroków i testów w tym planie.
+- Decyzje (Łukasz, 2026-12-20):
+  - dane: `cities500` (świat, od 500 mieszkańców) i wszystkie miejscowości z `PL.zip` (ok. 48 tys., także wsie bez liczby ludności), bez opuszczonych, historycznych i zniszczonych (`PPLQ`, `PPLH`, `PPLW`, `PPLCH`); razem ok. 275 tys. wierszy;
+  - tabela trzyma tylko id GeoNames, nazwę główną, kod kraju i współrzędne; nazwę po polsku i angielsku daje istniejące `GET /api/places/:id?lang=` (sprawdzone na 5 losowych wsiach z `PL.zip`: Open-Meteo zna je po id);
+  - najwyżej 5 km, dalej zostaje „Moja lokalizacja”;
+  - import poleceniem API (`dist/geonames-import.js`), które samo pobiera pliki z GeoNames; deploy uruchamia je z `--if-empty` (tylko pusta tabela), a odświeżenie ręcznie co kilka miesięcy, bez crona. Błąd importu nie zatrzymuje deployu: bez tabeli strona pokazuje „Moja lokalizacja”.
+- Kroki:
+  - tabela `geo_places` (migracja Drizzle): `id` (PK), `name`, `country_code`, `latitude` `decimal(7,5)`, `longitude` `decimal(8,5)`, indeks `(latitude, longitude)`;
+  - `geonames-import`: pobranie obu zipów, rozpakowanie strumieniem (`zlib`, bez nowej zależności), filtr klasy `P`, bez powtórek id, ładowanie partiami do tabeli roboczej i podmiana `RENAME TABLE`, więc odczyty nigdy nie widzą połowy danych; testy: parser wiersza, filtr, czytnik zip na małym archiwum, `--if-empty`;
+  - `GET /api/places/nearest?lat=&lon=&lang=`: prostokąt ±5 km w SQL, najbliższy po odległości po kole wielkim w kodzie, potem `lookup(id, lang)` (ten sam kształt i cache, limit nowych miejsc jak dla `/:id`); brak miejsca w 5 km to 404 `place_not_found`; testy jednostkowe i integracyjny na MariaDB (najbliższe, granica 5 km, przejście przez południk 180°);
+  - front: strona współrzędnych pyta o najbliższe miejsce i pokazuje jego nazwę i region; błąd albo 404 zostawia „Moja lokalizacja”; adres i przycisk zapisu bez zmian;
+  - deploy: `ensure-api.sh geonames <dir>` po migracjach, z limitem czasu, błąd tylko w logu; README (tabela, import, odświeżanie).
 - [ ] **Krok 2:** testy, implementacja, gate, Fable (medium), PR, CI i DeepSeek, merge, sprawdzenie na produkcji; etap 2 zaznaczony w `master-plan.md`.
+- Zmiany po pierwszym imporcie (2026-12-20): w środku Krakowa najbliższa była dzielnica („Śródmieście”, `PPLX`), a na Ursynowie „Ursynów” (w GeoNames zwykłe `PPL`). Dlatego:
+  - bez `PPLX` (części miejscowości);
+  - kolumna `shown_id`: miejsca w mieście na prawach powiatu (kod powiatu TERYT od 61, np. Kraków 1261, Warszawa 1465) dostają id najludniejszego miejsca tego powiatu, czyli samego miasta; endpoint zwraca `shown_id`. Sprawdzone lokalnie: Stare Miasto, Nowa Huta → Kraków; Ursynów, Śródmieście → Warszawa; tuż za granicą miasta „Mysiadło”;
+  - 404 dla najbliższego ma własny komunikat „No place within 5 km”.
+- Wynik lokalny: 268 501 miejsc w ok. 16 s; strona `@50.06,19.94` pokazuje „Kraków” z regionem i współrzędnymi punktu, morze „Moja lokalizacja”.
