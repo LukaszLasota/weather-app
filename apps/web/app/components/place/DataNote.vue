@@ -31,5 +31,8 @@ const zone = computed(() => {
     <p class="text-sm">{{ t('place.data.grid') }}</p>
     <p v-if="timezone" class="text-sm text-muted">{{ t('place.data.zone', { zone }) }}</p>
     <UiSkeleton v-else width="12rem" height="1.25rem" />
+    <NuxtLinkLocale to="/sources" class="self-start text-sm underline underline-offset-2">{{
+      t('place.data.sources')
+    }}</NuxtLinkLocale>
   </section>
 </template>

@@ -656,7 +656,7 @@
 - [x] **Krok 2:** testy dają FAIL.
 - [x] **Krok 3:** implementacja według makiety „Start (etap 2)”.
 - [x] **Krok 4:** testy zielone. W DDEV: dodanie, usunięcie i zmiana języka; dwie karty przeglądarki zsynchronizowane; tryb prywatny przeglądarki.
-- [ ] **Krok 5:** gate, Fable (medium), commit `feat(web): add saved places and the now card on the start page`, PR, CI i DeepSeek, merge.
+- [x] **Krok 5:** gate, Fable (medium), commit `feat(web): add saved places and the now card on the start page`, PR, CI i DeepSeek, merge (PR #42, 2026-12-18).
 - Wynik kroków 1–4 (2026-12-18):
   - Kolejność jak w zadaniach 7 i 8: testy i kod pisane razem.
   - Magazyn `usePlacesStore` trzyma też ostatnio oglądane miejsce: `weatherhub:last-place:v2` z `id`, `names: { pl?, en? }` i współrzędnymi (v1 miał jedną nazwę w języku wizyty i nie miał współrzędnych, więc jest pomijany). Strona miejsca dopisuje nazwę w bieżącym języku do ostatniego i do zapisanego miejsca. Odczyt jest łagodny: złe wpisy, powtórki i nadmiar ponad 20 odpadają, reszta zostaje.
@@ -695,16 +695,23 @@
   Pozostałe źródła z makiety (IMGW, GIOŚ, mapy) dochodzą w swoich etapach.
 - Stopka: podpis źródeł używanych w etapie 2 i linki: Źródła danych, GitHub. „Polityka prywatności” wchodzi w etapie 3.
 
-- [ ] **Krok 1:** testy:
+- [x] **Krok 1:** testy:
   - strona ma link do licencji CC BY 4.0 i nazwę Open-Meteo w obu językach;
   - stopka na każdej stronie ma link do `/<locale>/sources`;
   - axe bez naruszeń.
-- [ ] **Krok 2:** testy dają FAIL, potem implementacja i testy zielone.
-- [ ] **Krok 3:** przegląd całego etapu w DDEV:
+- [x] **Krok 2:** testy dają FAIL, potem implementacja i testy zielone.
+- [x] **Krok 3:** przegląd całego etapu w DDEV:
   - Start, wyszukiwanie, miejsce, wykres, zapis miejsca, zmiana języka, jednostek i motywu;
   - samą klawiaturą i na 390 px.
 
   Lista znalezisk w tym planie, poprawki w tym samym PR-ze, jeśli są małe.
+- Wynik kroków 1–3 (2026-12-20):
+  - `sources.spec.ts`: strona w obu językach (tytuł, Open-Meteo, GeoNames, linki do Open-Meteo i licencji, czasy odświeżania, axe na całej stronie), przełącznik języka prowadzi do `/en/sources`; stopka montowana osobno, bo przełączanie aplikacji między dwiema stronami w kolejnych testach psuje renderer testowy (`nextSibling` of null). Że stopka jest na każdej stronie, zapewnia układ `default.vue`.
+  - Treść strony opisuje stan z kodu API: warunki teraz 15 min, prognoza 1 h, wyszukiwanie i nazwy 30 dni, nieświeża kopia prognozy najwyżej około dwóch dni (48 h okna po 15 min albo 1 h świeżości). Linki w tekście i w stopce są podkreślone (WCAG 1.4.1; Tailwind zdejmuje podkreślenie). Link do GitHuba prowadzi do repo (publiczne).
+  - README: nowa sekcja „Front end” (strony, design system, języki, stan, wykres, dostępność, testy, Storybook).
+  - Przegląd w DDEV (Chromium, 390 px, sama klawiatura): wyszukiwanie („Krak”, pierwszy wynik podświetlony, Enter go wybiera, strzałka w dół idzie do drugiego), strona miejsca z wykresem i tabelą (48 wierszy), zapis miejsca, jednostki strzałkami w oknie, motyw, zmiana języka na tej samej stronie, Start z kartą „Teraz” i listą. Fokus widoczny na każdym elemencie, bez błędów w konsoli. Strona źródeł: CLS 0,058 tylko na serwerze deweloperskim (wstrzykiwanie CSS), na buildzie statycznym 0,000 na 1280 i 390 px, w obu motywach.
+  - Znaleziska: brak błędów do poprawy w tym etapie.
+  - Po review Fable całego etapu (2026-12-20, approve): link „Źródła danych” także w głównej nawigacji (plan, linia o nawigacji etapu 2) i w karcie „O danych” na stronie miejsca; link do GitHuba w stopce zostaje (Fable najpierw proponował go zdjąć, zakładając prywatne repo, ale repo jest publiczne); zdanie o nieświeżych danych doprecyzowane (kopia prognozy najwyżej sprzed około dwóch dni, godzina na stronie miejsca). Odłożone do audytu WCAG w etapie 3: fokus na `#main` po nawigacji w aplikacji (dziś zostaje na klikniętym linku; nie jest to błąd 2.1 AA). Bez zmian: wspólna klasa linków w tekście i wspólne „prędkość z kierunkiem” dla `NowCard` i `CurrentConditions` (kosmetyka).
 - [ ] **Krok 4:** gate, Fable (medium) na całości etapu (`git diff` od początku etapu), commit `feat(web): add the data sources page and close stage 2`, PR, CI i DeepSeek, merge, smoke produkcji. Etap 2 w `master-plan.md` zaznaczam dopiero po zadaniu 11.
 
 ### Zadanie 11: Nazwa najbliższego miejsca dla „Moja lokalizacja”

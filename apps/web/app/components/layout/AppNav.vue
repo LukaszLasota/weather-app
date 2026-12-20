@@ -2,8 +2,8 @@
 import { usePlacesStore } from '~/stores/places'
 import { placePath } from '~/utils/place-path'
 
-// Stage 2 links: Start, and "Forecast" for the place viewed last once there
-// is one. "Data sources" joins with its page (plan, task 10).
+// Stage 2 links: Start, "Forecast" for the place viewed last once there is
+// one, and Data sources.
 const { t, locale } = useI18n()
 const places = usePlacesStore()
 const forecast = computed(() =>
@@ -28,5 +28,6 @@ const LINK =
     >
       {{ t('nav.forecast') }}
     </NuxtLink>
+    <NuxtLinkLocale to="/sources" :class="LINK">{{ t('nav.sources') }}</NuxtLinkLocale>
   </nav>
 </template>

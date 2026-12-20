@@ -4,6 +4,7 @@
     "label": "Główna nawigacja",
     "home": "WeatherHub, strona startowa",
     "start": "Start",
+    "sources": "Źródła danych",
     "otherLanguage": {
       "code": "EN",
       "label": "English version"
@@ -99,7 +100,8 @@
     "data": {
       "title": "O danych",
       "grid": "Prognoza Open-Meteo dla siatki co 0,1° (ok. 11 km). Bieżące warunki odświeżamy co 15 minut, prognozę co godzinę.",
-      "zone": "Godziny podajemy w czasie miejsca: {zone}."
+      "zone": "Godziny podajemy w czasie miejsca: {zone}.",
+      "sources": "Więcej o źródłach danych"
     },
     "stale": "Pokazujemy dane z {time}. Źródło chwilowo nie odpowiada, więc spróbujemy je odświeżyć przy następnym wejściu.",
     "error": {
@@ -191,7 +193,24 @@
     "backHome": "Wróć na Start"
   },
   "footer": {
-    "label": "Stopka",
+    "links": "Linki w stopce",
+    "sources": "Źródła danych",
     "attribution": "Dane pogodowe: Open-Meteo (CC BY 4.0). Nazwy miejsc: GeoNames (CC BY 4.0)."
+  },
+  "sources": {
+    "title": "Źródła danych",
+    "intro": "WeatherHub pokazuje otwarte dane publiczne. Tu piszemy, skąd pochodzą, na jakiej licencji są udostępniane i jak są świeże.",
+    "openMeteo": {
+      "uses": "{source} dostarcza prognozę pogody (warunki teraz, najbliższe 48 godzin, 16 dni, wschód i zachód słońca) oraz wyszukiwanie miejsc.",
+      "licence": "Dane pogodowe są udostępniane na licencji {licence}.",
+      "places": "Nazwy miejsc pochodzą z bazy {geonames} (również CC BY 4.0), przez wyszukiwarkę miejsc Open-Meteo."
+    },
+    "fresh": {
+      "title": "Jak świeże są dane",
+      "current": "Warunki teraz: odświeżamy co 15 min.",
+      "forecast": "Prognoza godzinowa i dzienna: odświeżamy co godzinę.",
+      "places": "Wyniki wyszukiwania i nazwy miejsc: trzymamy przez 30 dni.",
+      "cache": "Nasz serwer zachowuje kopię każdej odpowiedzi, więc źródło dostaje mniej zapytań, a strona ładuje się szybciej. Gdy Open-Meteo nie odpowiada, pokazujemy ostatnią kopię prognozy (najwyżej sprzed około dwóch dni), a na stronie miejsca piszemy, z której jest godziny."
+    }
   }
 }

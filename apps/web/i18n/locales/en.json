@@ -4,6 +4,7 @@
     "label": "Main navigation",
     "home": "WeatherHub, home page",
     "start": "Home",
+    "sources": "Data sources",
     "otherLanguage": {
       "code": "PL",
       "label": "Wersja polska"
@@ -99,7 +100,8 @@
     "data": {
       "title": "About the data",
       "grid": "Open-Meteo forecast for a 0.1° grid (about 11 km). Current conditions refresh every 15 minutes, the forecast every hour.",
-      "zone": "Times are the place's local time: {zone}."
+      "zone": "Times are the place's local time: {zone}.",
+      "sources": "More about the data sources"
     },
     "stale": "Showing data from {time}. The source is not responding right now, so we will try to refresh it on your next visit.",
     "error": {
@@ -191,7 +193,24 @@
     "backHome": "Back to home"
   },
   "footer": {
-    "label": "Footer",
+    "links": "Footer links",
+    "sources": "Data sources",
     "attribution": "Weather data: Open-Meteo (CC BY 4.0). Place names: GeoNames (CC BY 4.0)."
+  },
+  "sources": {
+    "title": "Data sources",
+    "intro": "WeatherHub shows open public data. Here is where it comes from, under which licence, and how fresh it is.",
+    "openMeteo": {
+      "uses": "{source} provides the weather forecast (current conditions, the next 48 hours, 16 days, sunrise and sunset) and the place search.",
+      "licence": "The weather data is published under the {licence} licence.",
+      "places": "Place names come from the {geonames} database (also CC BY 4.0), through Open-Meteo's place search."
+    },
+    "fresh": {
+      "title": "How fresh the data is",
+      "current": "Current conditions: refreshed every 15 min.",
+      "forecast": "Hourly and daily forecast: refreshed every hour.",
+      "places": "Search results and place names: kept for 30 days.",
+      "cache": "Our server keeps a copy of each answer, so the source gets fewer requests and pages load faster. When Open-Meteo does not respond, we show the last copy of the forecast (at most about two days old), and the place page says what time it is from."
+    }
   }
 }
