@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Keeps the WeatherHub API running on the server. Cron runs `check` every
 # 15 minutes (the host advises against every minute, open-questions.md A2);
-# remote.sh runs `migrate`, `geonames` and `restart` on every deploy.
+# remote.sh runs `migrate`, `geonames` and `restart` on every deploy; cron
+# runs `climate-fill` once a night.
 #
 #   check     start the API when it is not running; restart it after three
 #             checks in a row without an answer, or when it uses too much memory
@@ -13,6 +14,9 @@
 #   geonames <dir>
 #             fill the place table (geo_places) with the importer of release
 #             <dir> when the table is empty; nothing for a release without one
+#   climate-fill
+#             prepare the climate normals of a few more Polish cells with the
+#             current release; its line goes to the API log and stdout
 #
 # The API is a plain `node` process listening on 127.0.0.1:$PORT behind the
 # `.htaccess` proxy. The loopback interface and its ports are shared by every
@@ -43,6 +47,9 @@ MIGRATE_TIMEOUT=${WEATHERHUB_MIGRATE_TIMEOUT:-120}
 # the deploy job's 10 minutes (ci.yml), with room for the rest of a deploy
 # (about 40 s): a slow GeoNames is cut off, logged, and tried again next deploy.
 GEONAMES_TIMEOUT=${WEATHERHUB_GEONAMES_TIMEOUT:-300}
+# Five cells, each about three minutes, with a wait for the next hour when
+# one hour cannot hold them all (README "Climate normals").
+CLIMATE_FILL_TIMEOUT=${WEATHERHUB_CLIMATE_FILL_TIMEOUT:-10800}
 LOCK_WAIT=${WEATHERHUB_LOCK_WAIT:-60}
 # Heap limits measured for the shared 2 GB account (open-questions.md, A5).
 NODE_FLAGS=(--max-old-space-size=128 --max-semi-space-size=2)
@@ -297,6 +304,29 @@ geonames() {
   fi
 }
 
+# Runs the current release's dist/climate-fill.js like migrate(): the API's
+# node, heap flags and shared/.env in a clean environment. Its one line goes
+# to the API log (and stdout, for a run by hand); node's stderr to the log.
+# One run at a time: the script holds a database lock.
+climate_fill() {
+  local dir node out code=0
+  dir=$(cd -P -- "$BASE/current/api" 2> /dev/null && pwd) || die "no current release"
+  [ -f "$dir/dist/climate-fill.js" ] || return 0
+  node=$(conf "$BASE/shared/deploy.conf" NODE_BIN)
+  out=$(cd -- "$dir" &&
+    exec env -i HOME="$HOME" PATH=/usr/bin:/bin NO_COLOR=1 \
+      timeout -k 10 "$CLIMATE_FILL_TIMEOUT" "$node" "${NODE_FLAGS[@]}" \
+      "--env-file=$BASE/shared/.env" dist/climate-fill.js \
+      < /dev/null 2>> "$LOG" 8>&- 9>&-) || code=$?
+  # 124/137: timeout stopped it before it could print its line.
+  if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then out="climate-fill: failed (timeout)"; fi
+  if [ -n "$out" ]; then
+    log "$out"
+    echo "$out"
+  fi
+  [ "$code" -eq 0 ]
+}
+
 status() {
   local pid
   if pid=$(our_pid); then
@@ -327,5 +357,6 @@ case "${1:-check}" in
     [ $# -eq 2 ] || die "usage: ensure-api.sh geonames <release dir>"
     geonames "$2"
     ;;
-  *) die "usage: ensure-api.sh [check|restart|stop|status|migrate <release dir>|geonames <release dir>]" ;;
+  climate-fill) climate_fill ;;
+  *) die "usage: ensure-api.sh [check|restart|stop|status|migrate <release dir>|geonames <release dir>|climate-fill]" ;;
 esac

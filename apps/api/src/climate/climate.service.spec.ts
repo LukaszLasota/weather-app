@@ -4,6 +4,7 @@ import type { NewPlacesQuota } from '../http/new-places-quota.js'
 import type { OpenMeteoClient } from '../open-meteo/open-meteo.client.js'
 import type { ClimateNormalsStore } from './climate-normals.store.js'
 import type { ClimatePreparer } from './climate-preparer.js'
+import type { PowerNormals } from './power-normals.js'
 import { ClimateService, datesAround, localDate } from './climate.service.js'
 
 const WARSAW = 3600
@@ -48,6 +49,7 @@ function service(entry: ReturnType<typeof recent>, now: string, withNormals = tr
     {} as NewPlacesQuota,
     store as unknown as ClimateNormalsStore,
     preparer as unknown as ClimatePreparer,
+    { normals: () => Promise.resolve(null) } as unknown as PowerNormals,
     () => Date.parse(now)
   )
 }

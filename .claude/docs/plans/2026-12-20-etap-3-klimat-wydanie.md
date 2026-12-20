@@ -73,17 +73,21 @@ Fakty z rozeznania (Fable, 2026-12-20):
   - odpowiedź: punkt i strefa, oczko normy, stan normy (`ready` ze źródłem i okresem, `preparing`, `unavailable` z godziną ponowienia), dni od dziś−30 do dziś+7 z wartością (przeszłe i dzisiejszy z prognozy, z flagą prognozy) i normą, gdy gotowa;
   - `Cache-Control`: `no-store` bez normy (strona pyta co minutę), przy gotowej normie do godziny, ale nie dłużej niż do północy w miejscu;
   - OpenAPI i testy e2e (gotowa, przygotowywana, pula pełna, limit osoby, błąd źródła).
-- [ ] **Krok 7:** README (trasa, tabela, koszty, przygotowanie w tle), gate, Fable (medium), PR, CI i DeepSeek, merge, sprawdzenie na produkcji (koszt pierwszego oczka w `/api/status`).
+- [x] **Krok 7:** README (trasa, tabela, koszty, przygotowanie w tle), gate, Fable (medium), PR, CI i DeepSeek, merge, sprawdzenie na produkcji (koszt pierwszego oczka w `/api/status`). PR #47, 2026-12-20: Kraków gotowy w ok. 1,5 min, ok. 392 wywołania.
 
 ## Zadanie 2: Zapas NASA POWER i nocne wypełnianie
 
-**Gałąź:** `feat/climate-fallback`.
+**Gałąź:** `feat/climate-fill`.
 
-- [ ] **Krok 1:** warunki NASA POWER (podpis, zasady zapytań, limity) i format odpowiedzi; decyzja, czy zapas także dla ostatnich 30 dni.
-- [ ] **Krok 2:** pobieranie normy z NASA POWER per oczko 0,5°, te same statystyki ze źródłem `power`; używane, gdy pula ERA5 jest pełna, limit osoby nie pozwala albo ERA5 zawiedzie. Oczko z ERA5 ma zawsze pierwszeństwo.
-- [ ] **Krok 3:** polecenie `dist/climate-fill.js`: lista oczek polskich miast od ok. 20 tys. mieszkańców (z GeoNames), potem reszta Polski; pobiera, dopóki pula nocy pozwala, i kończy jedną linią wyniku.
-- [ ] **Krok 4:** `ensure-api.sh climate-fill` i wpis crona na serwerze (np. 02:30), opis w README; testy skryptów.
-- [ ] **Krok 5:** gate, Fable, PR, CI i DeepSeek, merge, produkcja (pierwsza noc: ile oczek).
+Fakty (2026-12-20): NASA POWER daily point (`/api/temporal/daily/point`) jest bez klucza. Całe 30 lat (`T2M,T2M_MAX,T2M_MIN,PRECTOTCORR,PRECSNOLAND`) przychodzi w jednym zapytaniu: 2,2 s, 0,9 MB, bez braków (brak to `-999`). Siatka MERRA-2 ma ½° × ⅝°. Strona prosi o jedno zapytanie na oczko i ostrzega przed blokadą przy powtarzaniu. Liczbowego limitu nie podaje (jest 429). Podpis: „NASA Langley Research Center (LaRC) POWER Project”. Śnieg (`PRECSNOLAND`) jest w mm wody, więc przeliczamy na cm (×0,7, szacunkowo). Używamy `time-standard=UTC`.
+
+Decyzje (2026-12-20): kolejność miast z nowej kolumny `population` w `geo_places` (jednorazowy ponowny import przy deployu); noc bierze najwyżej połowę dziennej puli klimatu, czyli 5 oczek (ok. 1960 wywołań).
+
+- [x] **Krok 1:** warunki i format NASA POWER (wyżej). Zapas tylko dla normy; ostatnie dni zawsze z prognozy Open-Meteo.
+- [x] **Krok 2:** norma z NASA POWER per oczko ½° × ⅝° (kolumny oczka `decimal(6,3)`), te same statystyki ze źródłem `power`, zapisywana na stałe. Gdy oczko ERA5 nie jest gotowe, odpowiedź ma normę `power` (stan `ready`, `pending: true`, dopóki ERA5 się przygotowuje). Oczko z ERA5 ma zawsze pierwszeństwo. Jedno pobranie naraz na oczko, limit globalny (np. 60 nowych oczek POWER na godzinę) i limit osoby (wspólny z nowymi miejscami).
+- [x] **Krok 3:** `population` w `geo_places` (migracja, import zapisuje liczbę mieszkańców; `--if-empty` importuje też, gdy kolumna jest pusta); polecenie `dist/climate-fill.js`: oczka ERA5 miejsc w Polsce w kolejności największego miejsca w oczku, bez gotowych; do 5 oczek na noc, czeka na okna godziny; jedna linia wyniku.
+- [x] **Krok 4:** `ensure-api.sh climate-fill` i wpis crona na serwerze (02:30, zawsze po północy UTC), opis w README; testy skryptów.
+- [ ] **Krok 5:** gate, Fable, PR, CI i DeepSeek, merge, produkcja (ponowny import z liczbą mieszkańców, pierwsza noc).
 
 ## Zadanie 3: Front klimatu
 

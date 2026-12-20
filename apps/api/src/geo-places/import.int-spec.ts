@@ -19,7 +19,7 @@ const place = (
 ): GeoPlaceRow => ({
   id,
   cityKey: city?.key ?? null,
-  population: city?.population ?? 0,
+  population: city?.population ?? 100,
   name,
   countryCode: 'PL',
   latitude: 50 + (id % 10_000) / 1e5,
@@ -102,6 +102,25 @@ describe('importGeoPlaces against MariaDB', () => {
     expect(
       await importGeoPlaces(testDb.db, [rows(place(2))], { ifEmpty: true, minRows: 1 })
     ).toEqual({ status: 'imported', rows: 1 })
+  })
+
+  it('with ifEmpty, fills a table whose rows have no population yet', async () => {
+    await importGeoPlaces(testDb.db, [rows(place(1))], { minRows: 1 })
+    // As left by the deploys before the population column came.
+    await testDb.db.execute(sql`UPDATE geo_places SET population = 0`)
+    expect(
+      await importGeoPlaces(testDb.db, [rows(place(1), place(2, 'Kraków', null))], {
+        ifEmpty: true,
+        minRows: 1
+      })
+    ).toEqual({ status: 'imported', rows: 2 })
+    const stored = await testDb.db
+      .select({ id: geoPlaces.id, population: geoPlaces.population })
+      .from(geoPlaces)
+    expect(stored.sort((a, b) => a.id - b.id)).toEqual([
+      { id: 1, population: 100 },
+      { id: 2, population: 100 }
+    ])
   })
 
   it('drops the tables of a killed import, even when skipping', async () => {

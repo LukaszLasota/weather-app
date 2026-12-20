@@ -15,6 +15,8 @@ import {
 } from '../src/climate/climate-normals.store.js'
 import { ClimatePreparer, ClimateQuota } from '../src/climate/climate-preparer.js'
 import { datesAround, localDate } from '../src/climate/climate.service.js'
+import { PowerNormals } from '../src/climate/power-normals.js'
+import type { PowerClient } from '../src/climate/power.client.js'
 import type { DailyValues } from '../src/climate/normals.js'
 import type { AppConfig } from '../src/config/config.js'
 import { configureApp } from '../src/configure-app.js'
@@ -98,6 +100,13 @@ export function dailySeries(start: string, end: string): DailyValues[] {
   return days
 }
 
+/** A NASA POWER client that fails until a test gives it days (no network in tests). */
+export function fakePower() {
+  return {
+    daily: vi.fn<PowerClient['daily']>(() => Promise.reject(new Error('no NASA POWER in tests')))
+  }
+}
+
 /** A ClimateNormalsStore in memory; `failRead` makes every read throw. */
 export class MemoryNormals {
   readonly cells = new Map<string, ReadonlyMap<string, ClimateNormal>>()
@@ -157,7 +166,8 @@ export async function createApiApp(
   client: ReturnType<typeof fakeClient>,
   budget: ReturnType<typeof fakeBudget> = fakeBudget(),
   geo: ReturnType<typeof fakeGeo> = fakeGeo(),
-  normals: MemoryNormals = new MemoryNormals()
+  normals: MemoryNormals = new MemoryNormals(),
+  power: ReturnType<typeof fakePower> = fakePower()
 ): Promise<{ app: INestApplication<App>; fetcher: CachedFetcher }> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] })
     .overrideProvider(CACHE_STORE)
@@ -170,6 +180,11 @@ export async function createApiApp(
     .useValue(geo)
     .overrideProvider(ClimateNormalsStore)
     .useValue(normals)
+    .overrideProvider(PowerNormals)
+    .useFactory({
+      inject: [ClimateNormalsStore],
+      factory: (s: ClimateNormalsStore) => new PowerNormals(power as unknown as PowerClient, s)
+    })
     // Its waits (budget windows, retries) take no time here.
     .overrideProvider(ClimatePreparer)
     .useFactory({

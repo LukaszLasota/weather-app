@@ -82,11 +82,17 @@ export type ClimateDay = z.infer<typeof climateDaySchema>
 export const climateNormalsStateSchema = z.discriminatedUnion('status', [
   z.object({
     status: z.literal('ready'),
-    /** `era5`: ERA5 reanalysis (Open-Meteo), cells of 0.25°. */
-    source: z.literal('era5'),
+    /**
+     * `era5`: ERA5 reanalysis (Open-Meteo), cells of 0.25°. `power`: NASA
+     * POWER (MERRA-2), cells of ½° × ⅝°, a coarser stand-in while the ERA5
+     * cell is not ready; its snowfall is estimated from the water equivalent.
+     */
+    source: z.enum(['era5', 'power']),
     period: z.object({ from: year, to: year }),
     /** The grid cell's centre. */
-    cell: z.object({ latitude: z.number(), longitude: z.number() })
+    cell: z.object({ latitude: z.number(), longitude: z.number() }),
+    /** True while the ERA5 normals are being prepared: ask again in a minute for them. */
+    pending: z.boolean()
   }),
   /** Queued or being downloaded (a few minutes a cell); ask again in a minute. */
   z.object({ status: z.literal('preparing') }),
