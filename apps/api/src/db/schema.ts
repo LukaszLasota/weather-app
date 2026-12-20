@@ -5,6 +5,7 @@ import {
   datetime,
   decimal,
   index,
+  int,
   json,
   mysqlEnum,
   mysqlTable,
@@ -48,3 +49,26 @@ export const upstreamBlock = mysqlTable('upstream_block', {
   id: tinyint('id').primaryKey(),
   blockedUntil: datetime('blocked_until', { mode: 'date', fsp: 3 }).notNull()
 })
+
+/**
+ * Populated places from GeoNames (cities500 and every place in Poland), for
+ * the place nearest to a point. Filled by dist/geonames-import.js, not by the
+ * API; names in Polish or English come from the place lookup by id.
+ */
+export const geoPlaces = mysqlTable(
+  'geo_places',
+  {
+    /** The GeoNames id, the same as the place lookup's. */
+    id: int('id', { unsigned: true }).primaryKey(),
+    /**
+     * The place a point near this one is named after: the row itself, or
+     * for a part of a Polish city with powiat rights, the city.
+     */
+    shownId: int('shown_id', { unsigned: true }).notNull(),
+    name: varchar('name', { length: 200 }).notNull(),
+    countryCode: char('country_code', { length: 2 }).notNull(),
+    latitude: decimal('latitude', { precision: 7, scale: 5, mode: 'number' }).notNull(),
+    longitude: decimal('longitude', { precision: 8, scale: 5, mode: 'number' }).notNull()
+  },
+  (table) => [index('geo_places_lat_lon_idx').on(table.latitude, table.longitude)]
+)

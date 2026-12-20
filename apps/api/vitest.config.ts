@@ -10,7 +10,10 @@ export default defineConfig({
     // entry points only wire tested parts to the process.
     // The 80% line threshold is on test:coverage:all only (unit + int): in a
     // unit-only run, code that only the database tests reach counts as uncovered.
-    coverage: { include: ['src/**/*.ts'], exclude: ['src/main.ts', 'src/migrate.ts'] },
+    coverage: {
+      include: ['src/**/*.ts'],
+      exclude: ['src/main.ts', 'src/migrate.ts', 'src/geonames-import.ts']
+    },
     projects: [
       {
         extends: true,

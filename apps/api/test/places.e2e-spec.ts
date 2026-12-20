@@ -5,17 +5,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CachedFetcher } from '../src/cache/cached-fetcher.js'
 import { SearchQuota } from '../src/http/new-places-quota.js'
 import { normalizeQuery } from '../src/places/places.service.js'
+import { StorageUnavailableError } from '../src/db/storage-error.js'
 import { UpstreamError } from '../src/open-meteo/open-meteo.client.js'
-import { type App, MemoryStore, createApiApp, fakeClient } from './api-test-app.js'
+import {
+  type App,
+  MemoryStore,
+  createApiApp,
+  fakeBudget,
+  fakeClient,
+  fakeGeo
+} from './api-test-app.js'
 
 let app: INestApplication<App>
 let fetcher: CachedFetcher
 let client: ReturnType<typeof fakeClient>
+let geo: ReturnType<typeof fakeGeo>
 
 beforeEach(async () => {
   vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {})
   client = fakeClient()
-  ;({ app, fetcher } = await createApiApp(new MemoryStore(), client))
+  geo = fakeGeo()
+  ;({ app, fetcher } = await createApiApp(new MemoryStore(), client, fakeBudget(), geo))
 })
 afterEach(async () => {
   await fetcher.idle()
@@ -158,4 +168,44 @@ describe('normalizeQuery', () => {
     // Lower case first: İ lowers to i + a combining dot, which NFC cannot compose.
     expect(normalizeQuery('İzmir')).toBe('i\u0307zmir')
   })
+})
+
+const nearest = (query: string) =>
+  request(app.getHttpServer())
+    .get(`/api/places/nearest${query}`)
+    .set('X-Forwarded-For', '198.51.100.9')
+
+describe('GET /api/places/nearest', () => {
+  it('returns the nearest place like a lookup by id, in the language asked for', async () => {
+    const response = await nearest('?lat=50.07&lon=19.93&lang=pl').expect(200)
+    expect(placeSchema.parse(response.body)).toMatchObject({ id: 3094802, name: 'Kraków' })
+    expect(response.headers['cache-control']).toBe('public, max-age=86400')
+    expect(geo.nearest).toHaveBeenCalledWith(50.07, 19.93)
+    // The name comes from the same cached lookup as GET /api/places/3094802.
+    await lookup('3094802?lang=pl').expect(200)
+    expect(client.getPlace).toHaveBeenCalledTimes(1)
+  })
+
+  it('answers 404 place_not_found when no place lies within 5 km', async () => {
+    const response = await nearest('?lat=0&lon=0').expect(404)
+    expect(apiErrorSchema.parse(response.body)).toMatchObject({
+      error: 'place_not_found',
+      message: 'No place within 5 km'
+    })
+    expect(client.getPlace).not.toHaveBeenCalled()
+  })
+
+  it('answers 503 when the place table cannot be read', async () => {
+    geo.nearest.mockRejectedValueOnce(new StorageUnavailableError({ code: 'ER_NO_SUCH_TABLE' }))
+    const response = await nearest('?lat=50.06&lon=19.94').expect(503)
+    expect(apiErrorSchema.parse(response.body).statusCode).toBe(503)
+  })
+
+  it.each(['', '?lat=50', '?lat=91&lon=0', '?lat=50&lon=abc', '?lat=50&lon=19&lang=de'])(
+    'answers %s with 400 without reading the table',
+    async (query) => {
+      await nearest(query).expect(400)
+      expect(geo.nearest).not.toHaveBeenCalled()
+    }
+  )
 })

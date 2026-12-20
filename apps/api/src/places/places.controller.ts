@@ -4,10 +4,12 @@ import {
   type Place,
   type PlaceIdParams,
   type PlaceLookupQuery,
+  type PlaceNearestQuery,
   type PlaceSearchQuery,
   type PlaceSearchResponse,
   placeIdParamsSchema,
   placeLookupQuerySchema,
+  placeNearestQuerySchema,
   placeSearchQuerySchema
 } from '@weatherhub/shared'
 import type { ServerResponse } from 'node:http'
@@ -34,6 +36,26 @@ export class PlacesController {
     @Res({ passthrough: true }) res: ServerResponse
   ): Promise<PlaceSearchResponse> {
     const { body, cacheControl } = await this.places.search(query.q, query.lang)
+    res.setHeader('Cache-Control', cacheControl)
+    return body
+  }
+
+  /** GET /api/places/nearest?lat=&lon=&lang=pl|en. Declared before `:id`, like `search`. */
+  @Get('nearest')
+  @ApiOperation({
+    operationId: 'getNearestPlace',
+    summary: 'The place nearest to a point',
+    description:
+      'The GeoNames place (a town or village) nearest to the point, 5 km away at most, in the same shape as `GET /api/places/{id}`; 404 `place_not_found` when there is none that near. `Cache-Control` as for the place by id.'
+  })
+  @ApiOkBody('Place', 'The nearest place')
+  @ApiPlaceNotFound('No place within 5 km of the point (`place_not_found`)')
+  @ApiSourceErrors()
+  async nearest(
+    @Query({ schema: placeNearestQuerySchema }) query: PlaceNearestQuery,
+    @Res({ passthrough: true }) res: ServerResponse
+  ): Promise<Place> {
+    const { body, cacheControl } = await this.places.nearest(query.lat, query.lon, query.lang)
     res.setHeader('Cache-Control', cacheControl)
     return body
   }

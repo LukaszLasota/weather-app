@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   placeIdParamsSchema,
   placeLookupQuerySchema,
+  placeNearestQuerySchema,
   placeSchema,
   placeSearchQuerySchema,
   placeSearchResponseSchema,
@@ -106,5 +107,28 @@ describe('placeLookupQuerySchema', () => {
     expect(placeLookupQuerySchema.parse({})).toEqual({ lang: 'en' })
     expect(placeLookupQuerySchema.parse({ lang: 'pl' })).toEqual({ lang: 'pl' })
     expect(placeLookupQuerySchema.safeParse({ lang: 'de' }).success).toBe(false)
+  })
+})
+
+describe('placeNearestQuerySchema', () => {
+  it('reads a point and defaults to English', () => {
+    expect(placeNearestQuerySchema.parse({ lat: '50.06', lon: '19.94' })).toEqual({
+      lat: 50.06,
+      lon: 19.94,
+      lang: 'en'
+    })
+    expect(placeNearestQuerySchema.parse({ lat: '-33.9', lon: '151.2', lang: 'pl' }).lang).toBe(
+      'pl'
+    )
+  })
+
+  it.each([
+    ['no point', {}],
+    ['a latitude past 90', { lat: '91', lon: '0' }],
+    ['a longitude past 180', { lat: '0', lon: '180.5' }],
+    ['an empty value', { lat: '', lon: '0' }],
+    ['an unknown language', { lat: '0', lon: '0', lang: 'de' }]
+  ])('rejects %s', (_name, query) => {
+    expect(placeNearestQuerySchema.safeParse(query).success).toBe(false)
   })
 })

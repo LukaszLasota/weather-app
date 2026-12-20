@@ -73,7 +73,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
     if (exception instanceof TooManyNewPlacesError)
       return ours(429, 'too_many_new_places', 'Too many new places, try later', exception.retryAt)
     if (exception instanceof PlaceNotFoundError)
-      return ours(404, 'place_not_found', 'No place with this id')
+      return ours(404, 'place_not_found', exception.message)
     if (exception instanceof UpstreamError) {
       this.logger.warn(
         `Open-Meteo ${exception.kind}${exception.status ? ` (HTTP ${exception.status})` : ''}`
