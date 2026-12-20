@@ -13,7 +13,7 @@ import {
   dailyCallCost
 } from '../open-meteo/open-meteo.client.js'
 import type { ClimateCell, ClimateNormalsStore } from './climate-normals.store.js'
-import { type DailyValues, computeNormals, seriesRange } from './normals.js'
+import { type DailyValues, MONTH_DAYS, computeNormals, seriesRange } from './normals.js'
 
 /**
  * New cells a client may have prepared: each takes about 400, so an hour's
@@ -46,8 +46,6 @@ const TRIES = 2
 
 const YEARS_PER_CHUNK = 5
 const RETRY_DELAY_MS = 5_000
-/** Days read to tell whether a cell has normals (a cell is written whole or not at all). */
-const PROBE_DAYS = ['01-01', '02-29', '12-31']
 
 /**
  * The archive calls for one cell: CLIMATE_PERIOD in parts of five years,
@@ -92,6 +90,7 @@ export class ClimatePreparer {
   private readonly paused = new Map<string, number>()
   /** No new cell until then: the day's share is used up, or the source blocked us. */
   private closedUntil = 0
+  private lastSweep = Number.NEGATIVE_INFINITY
   private draining: Promise<void> | undefined
 
   constructor(
@@ -112,6 +111,7 @@ export class ClimatePreparer {
   request(cell: ClimateCell, ip: string): PrepareState {
     const key = cellKey(cell)
     const now = this.clock()
+    this.sweepPaused(now)
     if (this.queue.has(key)) return { status: 'preparing' }
     const pausedUntil = this.paused.get(key)
     if (pausedUntil !== undefined && pausedUntil > now) return unavailable(pausedUntil)
@@ -127,6 +127,18 @@ export class ClimatePreparer {
     this.queue.set(key, cell)
     this.draining ??= this.drain()
     return { status: 'preparing' }
+  }
+
+  /** Drops pauses that have ended, at most once a minute, so the map stays small. */
+  private sweepPaused(now: number): void {
+    if (now - this.lastSweep < 60_000) return
+    this.lastSweep = now
+    for (const [key, until] of this.paused) if (until <= now) this.paused.delete(key)
+  }
+
+  /** How many failed cells are paused (for tests). */
+  get pausedCount(): number {
+    return this.paused.size
   }
 
   /** Resolves when the queue is empty (for tests and shutdown). */
@@ -170,7 +182,8 @@ export class ClimatePreparer {
 
   private async prepare(cell: ClimateCell): Promise<void> {
     // A request may have queued the cell again just as its rows were written.
-    if (await this.store.read('era5', cell, PROBE_DAYS)) return
+    // Every day: a row that does not parse counts as none, and the cell is written again.
+    if (await this.store.read('era5', cell, MONTH_DAYS)) return
     const now = new Date(this.clock())
     const { windows } = await this.budget.usage(now)
     // Start only a cell the windows can hold whole: a cell cut off midway is wasted.

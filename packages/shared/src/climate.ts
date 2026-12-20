@@ -66,7 +66,11 @@ export type ClimateActual = z.infer<typeof climateActualSchema>
 export const climateDaySchema = z.object({
   /** Local date at the place, e.g. 2026-12-20. */
   date: z.string(),
-  /** True for today and later: the values are a forecast. */
+  /**
+   * True when the values are a forecast: the day the data was fetched on and
+   * later. Normally today and later; with stale data (`meta.stale`) also a
+   * few past days, and the newest days may have no values.
+   */
   forecast: z.boolean(),
   actual: climateActualSchema,
   /** The normal of this calendar day; null until the normals are ready. */

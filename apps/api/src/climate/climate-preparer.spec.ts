@@ -194,12 +194,13 @@ describe('ClimatePreparer', () => {
     expect(preparer.request(krakow, '1.1.1.1')).toEqual({ status: 'preparing' })
   })
 
-  it('skips a cell whose normals were written meanwhile', async () => {
+  it('skips a cell whose normals were written meanwhile, checking every day', async () => {
     read.mockResolvedValueOnce(new Map())
     preparer.request(krakow, '1.1.1.1')
     await preparer.idle()
     expect(archiveDaily).not.toHaveBeenCalled()
     expect(write).not.toHaveBeenCalled()
+    expect(read).toHaveBeenCalledWith('era5', krakow, MONTH_DAYS)
   })
 
   it('pauses a cell that failed, then lets it be tried again', async () => {
@@ -221,6 +222,17 @@ describe('ClimatePreparer', () => {
     expect(preparer.request(krakow, '1.1.1.1')).toEqual({ status: 'preparing' })
     await preparer.idle()
     expect(write).toHaveBeenCalledTimes(2)
+  })
+
+  it('forgets pauses that have ended', async () => {
+    archiveDaily.mockRejectedValue(new UpstreamError('unavailable'))
+    preparer.request(krakow, '1.1.1.1')
+    await preparer.idle()
+    expect(preparer.pausedCount).toBe(1)
+    now += FAILURE_PAUSE_MS + 60_000
+    archiveDaily.mockReturnValue(new Promise(() => {}))
+    preparer.request(gdansk, '2.2.2.2')
+    expect(preparer.pausedCount).toBe(0)
   })
 
   it('pauses a cell whose rows could not be written', async () => {
