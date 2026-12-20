@@ -41,8 +41,8 @@ const subtitle = computed(() => {
 const statusText = computed(() => {
   if (placeStatus.value === 'not_found') return t('place.notFound.title')
   if (status.value === 'loading') return t('climate.loading')
-  // While the normals are prepared ClimateNotice announces them instead.
-  if (status.value === 'ready' && ready.value) return t('climate.loaded')
+  // The first answer; how the normals change after it, ClimateNotice says.
+  if (status.value === 'ready') return t('climate.loaded')
   return ''
 })
 

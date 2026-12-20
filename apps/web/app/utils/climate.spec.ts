@@ -127,5 +127,18 @@ describe('isClimate', () => {
     expect(isClimate('<!doctype html>')).toBe(false)
     expect(isClimate({ ...climateFixture(), days: [] })).toBe(false)
     expect(isClimate({ ...climateFixture(), normals: null })).toBe(false)
+    // A missing value is not "no data": it would read as a verdict.
+    const days = climateFixture().days.map((day) => ({
+      ...day,
+      actual: { ...day.actual, temperatureMax: undefined }
+    }))
+    expect(isClimate({ ...climateFixture(), days })).toBe(false)
+    const text = climateFixture().days.map((day) => ({
+      ...day,
+      actual: { ...day.actual, snowfall: '0' }
+    }))
+    expect(isClimate({ ...climateFixture(), days: text })).toBe(false)
+    const noNormal = climateFixture().days.map(({ normal: _, ...day }) => day)
+    expect(isClimate({ ...climateFixture(), days: noNormal })).toBe(false)
   })
 })

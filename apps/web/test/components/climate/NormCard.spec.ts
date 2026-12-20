@@ -99,14 +99,57 @@ describe('NormCard', () => {
     expect(text(wrapper)).toContain("No data for today's high yet.")
   })
 
-  it('announces the normals being prepared, then ready', async () => {
-    const wrapper = await mountSuspended(NormCard, {
-      props: props({ climate: without({ status: 'preparing' }) })
+  describe('announces how the normals change, not the first answer', () => {
+    const standIn = (pending: boolean): ClimateResponse => ({
+      ...climateFixture(),
+      normals: {
+        status: 'ready',
+        source: 'power',
+        period: { from: 1991, to: 2020 },
+        cell: { latitude: 50, longitude: 20 },
+        pending
+      }
     })
-    const region = () => text(wrapper.get('p[role="status"]'))
-    expect(region()).toBe('Preparing the normal for this place.')
-    await wrapper.setProps({ climate: climateFixture() })
-    expect(region()).toBe('The normal is ready.')
+    const steps = async (...answers: ClimateResponse[]) => {
+      const wrapper = await mountSuspended(NormCard, { props: props({ climate: answers[0]! }) })
+      const said = [text(wrapper.get('p[role="status"]'))]
+      for (const climate of answers.slice(1)) {
+        await wrapper.setProps({ climate })
+        said.push(text(wrapper.get('p[role="status"]')))
+      }
+      return said
+    }
+
+    it('final normals at once: nothing', async () => {
+      expect(await steps(climateFixture())).toEqual([''])
+    })
+
+    it('prepared, then a stand-in, then ERA5', async () => {
+      expect(
+        await steps(without({ status: 'preparing' }), standIn(true), climateFixture())
+      ).toEqual([
+        'Preparing the normal for this place.',
+        expect.stringContaining('A first normal from NASA POWER'),
+        'The normal is ready.'
+      ])
+    })
+
+    it('a stand-in, then ERA5', async () => {
+      expect(await steps(standIn(true), climateFixture())).toEqual(['', 'The normal is ready.'])
+    })
+
+    it('a stand-in that stays: no "ready"', async () => {
+      expect(await steps(standIn(true), standIn(false))).toEqual([
+        '',
+        expect.stringContaining('the more precise ERA5 normal is not available right now')
+      ])
+    })
+
+    it('another place starts afresh', async () => {
+      const elsewhere = climateFixture()
+      elsewhere.location = { ...elsewhere.location, latitude: 52.2, longitude: 21 }
+      expect(await steps(standIn(true), elsewhere)).toEqual(['', ''])
+    })
   })
 
   it('offers a retry after a failure, and no link', async () => {

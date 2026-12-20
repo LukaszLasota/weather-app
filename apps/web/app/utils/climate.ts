@@ -37,6 +37,18 @@ export function verdictTone(verdict: ClimateVerdict): 'warm' | 'cool' | 'neutral
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
 
+/** The values of a day the components read: each a number, or null when unknown. */
+const ACTUAL_KEYS = [
+  'temperatureMax',
+  'temperatureMin',
+  'temperatureMean',
+  'precipitation',
+  'snowfall'
+] as const
+const isDayActual = (actual: unknown) =>
+  isObject(actual) &&
+  ACTUAL_KEYS.every((key) => actual[key] === null || typeof actual[key] === 'number')
+
 /**
  * Whether an answer has the shape the climate components read (the API's
  * schema is in @weatherhub/shared; zod stays out of the page bundle).
@@ -47,7 +59,13 @@ export function isClimate(body: unknown): body is ClimateResponse {
   return (
     Array.isArray(body.days) &&
     body.days.length > CLIMATE_PAST_DAYS &&
-    body.days.every((day) => isObject(day) && typeof day.date === 'string' && isObject(day.actual))
+    body.days.every(
+      (day) =>
+        isObject(day) &&
+        typeof day.date === 'string' &&
+        isDayActual(day.actual) &&
+        (day.normal === null || isObject(day.normal))
+    )
   )
 }
 

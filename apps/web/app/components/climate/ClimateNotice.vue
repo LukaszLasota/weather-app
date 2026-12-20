@@ -32,16 +32,35 @@ const retryTime = computed(() =>
     : null
 )
 
+// What the region says follows what came before on this place: the first
+// answer is not announced (the page says it loaded), a change is. Normals
+// being prepared, then a stand-in, then ERA5; or a stand-in that stays.
 const sawPreparing = ref(false)
+const sawPending = ref(false)
+watch(
+  () => (climate ? `${climate.location.latitude},${climate.location.longitude}` : ''),
+  (place, before) => {
+    // Another place (not a retry, which starts from no answer).
+    if (place && before && place !== before) sawPreparing.value = sawPending.value = false
+  }
+)
 watchEffect(() => {
-  if (normals.value?.status === 'preparing') sawPreparing.value = true
+  const current = normals.value
+  if (current?.status === 'preparing') sawPreparing.value = sawPending.value = true
+  if (current?.status === 'ready' && current.pending) sawPending.value = true
 })
 const announcement = computed(() => {
-  if (failure) return ''
-  if (normals.value?.status === 'preparing') {
+  const current = normals.value
+  if (failure || !current || current.status === 'unavailable') return ''
+  if (current.status === 'preparing') {
     return stalled ? t('climate.state.slow') : t('climate.state.preparingShort')
   }
-  return normals.value?.status === 'ready' && sawPreparing.value ? t('climate.state.readyNow') : ''
+  if (current.source === 'era5') return sawPending.value ? t('climate.state.readyNow') : ''
+  if (current.pending) {
+    if (stalled) return t('climate.state.standInSlow')
+    return sawPreparing.value ? t('climate.state.standInPending') : ''
+  }
+  return sawPending.value ? t('climate.state.standInFinal') : ''
 })
 </script>
 
