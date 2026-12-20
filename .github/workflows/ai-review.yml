@@ -2,10 +2,15 @@ name: AI review
 
 # Advisory review of each pull request by DeepSeek. It only comments;
 # merges are gated by CI, never by this workflow.
+# It runs on its own only when a pull request opens, is reopened or leaves draft; later
+# pushes are not reviewed automatically, to keep the API cost down. The final
+# review before a merge, or a retry after a skipped review, is started by
+# hand once the opening review has posted (a new run cancels a running one):
+#   gh workflow run ai-review.yml -f pr=<number>
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, reopened, ready_for_review]
   # Manual run for any pull request, also a merged one.
   workflow_dispatch:
     inputs:
