@@ -40,6 +40,9 @@ export function useFormat() {
       formatDegrees(celsius, settings.temperatureUnit, tag.value),
     temperatureDelta: (celsius: number | null) =>
       formatTemperatureDelta(celsius, settings.temperatureUnit, tag.value),
+    /** The size of a difference, for "warmer by 2.6 °C". */
+    temperatureDifference: (celsius: number | null) =>
+      formatTemperatureDelta(celsius, settings.temperatureUnit, tag.value, false),
     snow: (cm: number | null) => formatSnow(cm, tag.value),
     wind: (kmh: number | null) => formatWind(kmh, settings.windUnit, tag.value),
     precipitation: (mm: number | null) => formatPrecipitation(mm, tag.value),

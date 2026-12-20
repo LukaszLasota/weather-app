@@ -89,7 +89,7 @@ const details = computed(() => {
     </div>
     <dl v-if="status !== 'error'" class="grid flex-[1_1_22rem] grid-cols-2 gap-x-6 gap-y-3">
       <div v-for="item in details" :key="item.key">
-        <dt class="text-[0.8125rem] text-muted">{{ t(`place.now.${item.key}`) }}</dt>
+        <dt class="text-caption text-muted">{{ t(`place.now.${item.key}`) }}</dt>
         <dd v-if="item.value !== null" class="font-semibold">{{ item.value }}</dd>
         <dd v-else><UiSkeleton width="5rem" height="1.5rem" /></dd>
       </div>

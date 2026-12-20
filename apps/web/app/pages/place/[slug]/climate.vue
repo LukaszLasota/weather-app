@@ -1,0 +1,120 @@
+<script setup lang="ts">
+import { useClimate } from '~/composables/useClimate'
+import { usePlaceForecast } from '~/composables/usePlaceForecast'
+import { pastOf, pastTotals, todayOf } from '~/utils/climate'
+import { failureText } from '~/utils/failure-text'
+import { placePath } from '~/utils/place-path'
+import { formatCoordinates } from '~/utils/units'
+
+// The climate of one place: /<locale>/place/3094802-krakow/climate. The place
+// comes as on its forecast page (which also keeps it as the place viewed
+// last); the climate is asked for once its position is known.
+const route = useRoute()
+const { t, locale } = useI18n()
+const f = useFormat()
+
+const slug = computed(() => String(route.params.slug ?? ''))
+const language = computed(() => (locale.value === 'pl' ? 'pl' : 'en'))
+const placeState = usePlaceForecast(slug, language)
+const { place, status: placeStatus } = placeState
+const { climate, status, failure, retry } = useClimate(() => place.value)
+
+const forecastLink = computed(() => placePath(locale.value, slug.value))
+const normals = computed(() => climate.value?.normals ?? null)
+const ready = computed(() => (normals.value?.status === 'ready' ? normals.value : null))
+const today = computed(() => (climate.value ? todayOf(climate.value) : null))
+const totals = computed(() => (climate.value ? pastTotals(pastOf(climate.value)) : null))
+/** The place could not be had at all: nothing to ask the climate for. */
+const placeFailed = computed(() => placeStatus.value === 'error' && !place.value)
+
+const subtitle = computed(() => {
+  if (!ready.value) return null
+  const { source, period, cell } = ready.value
+  return t('climate.subtitle', {
+    ...period,
+    source: t(`climate.source.${source}`),
+    size: t(`climate.cellSize.${source}`),
+    cell: formatCoordinates(cell.latitude, cell.longitude, f.tag.value)
+  })
+})
+
+const statusText = computed(() => {
+  if (placeStatus.value === 'not_found') return t('place.notFound.title')
+  if (status.value === 'loading') return t('climate.loading')
+  if (status.value === 'ready') return t('climate.loaded')
+  return ''
+})
+
+useHead({
+  title: () =>
+    place.value
+      ? `${t('climate.pageTitle', { place: place.value.name })} · WeatherHub`
+      : `${t('climate.title')} · WeatherHub`
+})
+</script>
+
+<template>
+  <div class="contents">
+    <p role="status" class="sr-only">{{ statusText }}</p>
+    <PlaceNotFound v-if="placeStatus === 'not_found'" />
+    <div v-else class="flex flex-col gap-6">
+      <nav :aria-label="t('climate.title')" class="text-sm">
+        <NuxtLink :to="forecastLink" class="font-semibold text-accent no-underline">
+          <span aria-hidden="true">← </span
+          >{{ t('climate.back', { place: place?.name ?? t('place.title') }) }}
+        </NuxtLink>
+      </nav>
+      <div class="flex min-w-0 flex-col gap-1.5">
+        <h1 class="font-display text-title font-bold break-words sm:text-title-lg">
+          <template v-if="place">{{ t('climate.pageTitle', { place: place.name }) }}</template>
+          <template v-else>
+            <span class="sr-only">{{ t('climate.title') }}</span>
+            <UiSkeleton width="18rem" height="2.75rem" />
+          </template>
+        </h1>
+        <p v-if="subtitle" class="text-sm text-muted sm:text-body">{{ subtitle }}</p>
+      </div>
+
+      <UiAlert v-if="placeFailed" tone="error" urgent class="flex flex-col items-start gap-3">
+        <template #title>{{ t('climate.state.errorTitle') }}</template>
+        <p>{{ failureText(placeState.failure.value, t) }}</p>
+        <UiButton variant="primary" @click="placeState.retry">
+          {{ t('climate.state.retry') }}
+        </UiButton>
+      </UiAlert>
+      <template v-else>
+        <ClimateNotice
+          :climate="climate"
+          :failure="status === 'error' ? failure : null"
+          @retry="retry"
+        />
+        <div v-if="climate && ready" class="rounded-2xl bg-accent-soft px-4 py-4 sm:px-6 sm:py-5">
+          <ClimateSummary :climate="climate" />
+        </div>
+        <div v-if="climate && ready" :aria-busy="ready.pending" class="flex flex-col gap-6">
+          <ClimateWeek :climate="climate" />
+          <ClimatePast :climate="climate" />
+          <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-6">
+            <ClimateTotals v-if="totals" :totals="totals" />
+            <ClimateRecords
+              v-if="today?.normal"
+              :date="today.date"
+              :normal="today.normal"
+              :period="ready.period"
+            />
+          </div>
+        </div>
+        <div
+          v-else-if="status === 'loading' || normals?.status === 'preparing'"
+          class="flex flex-col gap-6"
+          aria-hidden="true"
+        >
+          <UiSkeleton height="5rem" />
+          <UiSkeleton height="18rem" />
+          <UiSkeleton height="16rem" />
+        </div>
+        <ClimateAbout :period="ready?.period ?? { from: 1991, to: 2020 }" />
+      </template>
+    </div>
+  </div>
+</template>

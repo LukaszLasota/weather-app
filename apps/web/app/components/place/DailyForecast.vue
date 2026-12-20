@@ -84,11 +84,11 @@ const COLUMNS =
     <h2 :id="titleId" class="font-display mb-2 text-lg font-bold sm:text-xl">
       {{ t('place.daily.title') }}
     </h2>
-    <ul class="flex flex-col text-sm sm:text-[0.9375rem]">
+    <ul class="flex flex-col text-sm sm:text-body">
       <li
         aria-hidden="true"
         :class="COLUMNS"
-        class="border-b border-border pb-2 text-[0.8125rem] text-muted"
+        class="border-b border-border pb-2 text-caption text-muted"
       >
         <span>{{ t('place.daily.day') }}</span>
         <span />

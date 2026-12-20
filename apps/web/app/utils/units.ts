@@ -57,17 +57,20 @@ export function formatDegrees(
 }
 
 /**
- * A difference of temperatures, signed: "+5,7 °C", "−0,4 °F". A difference
- * converts without the 32° offset.
+ * A difference of temperatures, signed ("+5,7 °C", "-0,4 °F") or as a size
+ * ("2,6 °C" warmer). A difference converts without the 32° offset.
  */
 export function formatTemperatureDelta(
   celsius: number | null,
   unit: TemperatureUnit,
-  locale: string
+  locale: string,
+  signed = true
 ): string {
   if (missing(celsius)) return MISSING
-  const text = number(unit === 'f' ? (celsius * 9) / 5 : celsius, locale, 1)
-  const sign = /^[0.,]+$/.test(text) || text.startsWith('-') || text.startsWith('−') ? '' : '+'
+  const value = unit === 'f' ? (celsius * 9) / 5 : celsius
+  const text = number(signed ? value : Math.abs(value), locale, 1)
+  const plain = !signed || /^[0.,]+$/.test(text) || text.startsWith('-')
+  const sign = plain ? '' : '+'
   return `${sign}${text}${NBSP}°${unit.toUpperCase()}`
 }
 

@@ -22,14 +22,14 @@ const length = computed(() => {
     <h2 :id="titleId" class="font-display text-lg font-bold">{{ t('place.sun.title') }}</h2>
     <dl class="grid grid-cols-2 gap-x-4 gap-y-2">
       <div>
-        <dt class="text-[0.8125rem] text-muted">{{ t('place.sun.sunrise') }}</dt>
+        <dt class="text-caption text-muted">{{ t('place.sun.sunrise') }}</dt>
         <dd class="font-semibold">
           <template v-if="day">{{ f.time(day.sunrise) }}</template>
           <UiSkeleton v-else width="3.5rem" height="1.5rem" />
         </dd>
       </div>
       <div>
-        <dt class="text-[0.8125rem] text-muted">{{ t('place.sun.sunset') }}</dt>
+        <dt class="text-caption text-muted">{{ t('place.sun.sunset') }}</dt>
         <dd class="font-semibold">
           <template v-if="day">{{ f.time(day.sunset) }}</template>
           <UiSkeleton v-else width="3.5rem" height="1.5rem" />

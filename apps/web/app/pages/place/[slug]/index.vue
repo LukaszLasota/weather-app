@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { useClimate } from '~/composables/useClimate'
 import { usePlaceForecast } from '~/composables/usePlaceForecast'
 import { MAX_PLACES, usePlacesStore } from '~/stores/places'
 import { placeNow } from '~/utils/local-time'
 import { failureText } from '~/utils/failure-text'
+import { climatePath, placePath } from '~/utils/place-path'
 import { parsePlaceSlug } from '~/utils/place-slug'
 
 // The forecast for one place: /<locale>/place/3094802-krakow, or
@@ -15,6 +17,10 @@ const f = useFormat()
 const slug = computed(() => String(route.params.slug ?? ''))
 const language = computed(() => (locale.value === 'pl' ? 'pl' : 'en'))
 const { place, forecast, status, failure, retry } = usePlaceForecast(slug, language)
+
+// "Against the normal": asked for as soon as the place's position is known.
+const climateState = useClimate(() => place.value)
+const climateLink = computed(() => climatePath(placePath(locale.value, slug.value)))
 
 // "Add to my places": only a place with an id (not "my location") can be kept.
 const places = usePlacesStore()
@@ -131,6 +137,13 @@ useHead({
       >
         <div class="flex min-w-0 flex-[999_1_35rem] flex-col gap-6">
           <CurrentConditions :current="forecast?.current ?? null" :data-time="dataTime" />
+          <NormCard
+            :climate="climateState.climate.value"
+            :status="climateState.status.value"
+            :failure="climateState.failure.value"
+            :climate-link="climateLink"
+            @retry="climateState.retry"
+          />
           <HourlySection
             :hours="forecast?.hourly ?? null"
             :utc-offset-seconds="forecast?.location.utcOffsetSeconds"

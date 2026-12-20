@@ -1,0 +1,194 @@
+import type { EChartsCoreOption } from 'echarts/core'
+import type { ChartColors } from './hourly-chart'
+import type { TemperatureUnit } from './units'
+
+// The two climate charts: a week of values on the band of their normal, and
+// 30 days of differences from the normal as bars. Only types come from
+// ECharts here, so this file (and its tests) stay out of the chart's chunk.
+
+export interface ClimateChartOptions {
+  unit: TemperatureUnit
+  /** BCP 47 tag of the page (pl-PL, en-GB). */
+  locale: string
+  colors: ChartColors
+  /** What a screen reader hears for the chart. */
+  description: string
+  /** False when the user prefers reduced motion. */
+  animation: boolean
+  fontFamily?: string
+  /** A phone-width chart: fewer labels on the axis. */
+  narrow?: boolean
+}
+
+/** A day of the week chart, in °C; `tooltip` lines are already in words. */
+export interface WeekPoint {
+  label: string
+  value: number | null
+  mean: number | null
+  p10: number | null
+  p90: number | null
+  tooltip: string[]
+}
+
+/** A day of the 30-day chart: its difference from the normal, in °C. */
+export interface PastBar {
+  label: string
+  difference: number | null
+  tooltip: string[]
+}
+
+const known = (value: number | null): value is number => value !== null && Number.isFinite(value)
+
+/** A temperature in the chosen unit, one decimal place. */
+export function toUnit(celsius: number | null, unit: TemperatureUnit): number | null {
+  if (!known(celsius)) return null
+  return Math.round((unit === 'f' ? (celsius * 9) / 5 + 32 : celsius) * 10) / 10
+}
+
+/** A difference of temperatures in the chosen unit (no 32° offset). */
+export function deltaToUnit(celsius: number | null, unit: TemperatureUnit): number | null {
+  if (!known(celsius)) return null
+  return Math.round((unit === 'f' ? (celsius * 9) / 5 : celsius) * 10) / 10
+}
+
+function base(
+  { colors, description, animation, fontFamily = 'sans-serif' }: ClimateChartOptions,
+  lines: string[][]
+) {
+  return {
+    animation,
+    textStyle: { fontFamily },
+    aria: { enabled: true, label: { description }, decal: { show: true } },
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      textStyle: { color: colors.text, fontFamily },
+      formatter: (params: { dataIndex: number }[]) =>
+        (lines[params[0]?.dataIndex ?? -1] ?? []).join('<br>')
+    }
+  }
+}
+
+function axisLabel(colors: ChartColors) {
+  return { color: colors.muted, fontSize: 12 }
+}
+
+export function buildWeekOption(
+  points: WeekPoint[],
+  options: ClimateChartOptions
+): EChartsCoreOption {
+  const { unit, locale, colors, narrow = false } = options
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 })
+  const low = points.map((p) => toUnit(p.p10, unit))
+  const high = points.map((p) => toUnit(p.p90, unit))
+  // The band is the 10th percentile plus the width up to the 90th, stacked.
+  // 'all': a negative 10th percentile is the base too (the default stacks
+  // negative and positive values apart, which would start the band at 0).
+  const width = high.map((h, i) => (h === null || low[i] === null ? null : h - low[i]!))
+  const quiet = {
+    stack: 'band',
+    stackStrategy: 'all',
+    showSymbol: false,
+    silent: true,
+    lineStyle: { opacity: 0 }
+  }
+  return {
+    ...base(
+      options,
+      points.map((p) => p.tooltip)
+    ),
+    grid: { left: 44, right: 16, top: 28, bottom: narrow ? 40 : 28 },
+    xAxis: {
+      type: 'category',
+      data: points.map((p) => p.label),
+      boundaryGap: false,
+      axisLine: { lineStyle: { color: colors.border } },
+      axisTick: { show: false },
+      // On a phone the day goes under its weekday, so 8 labels fit.
+      axisLabel: {
+        ...axisLabel(colors),
+        interval: 0,
+        formatter: (label: string) => (narrow ? label.replace(' ', '\n') : label)
+      }
+    },
+    yAxis: {
+      type: 'value',
+      scale: true,
+      minInterval: 1,
+      splitLine: { lineStyle: { color: colors.border } },
+      axisLabel: { ...axisLabel(colors), formatter: (v: number) => `${number.format(v)}°` }
+    },
+    series: [
+      { type: 'line', data: low, ...quiet },
+      {
+        type: 'line',
+        data: width,
+        ...quiet,
+        areaStyle: { color: colors.accent, opacity: 0.18 }
+      },
+      {
+        type: 'line',
+        data: points.map((p) => toUnit(p.mean, unit)),
+        showSymbol: false,
+        silent: true,
+        lineStyle: { color: colors.text, type: 'dashed', width: 2 }
+      },
+      {
+        type: 'line',
+        data: points.map((p) => toUnit(p.value, unit)),
+        symbol: 'circle',
+        symbolSize: 9,
+        lineStyle: { color: colors.warm, width: 3 },
+        itemStyle: { color: colors.warm, borderColor: colors.surface, borderWidth: 2 },
+        label: {
+          show: true,
+          position: 'top',
+          color: colors.text,
+          fontWeight: 600,
+          formatter: ({ value }: { value: number | null }) =>
+            value === null ? '' : `${number.format(value)}°`
+        }
+      }
+    ]
+  }
+}
+
+export function buildPastOption(bars: PastBar[], options: ClimateChartOptions): EChartsCoreOption {
+  const { unit, locale, colors, narrow = false } = options
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 })
+  return {
+    ...base(
+      options,
+      bars.map((b) => b.tooltip)
+    ),
+    grid: { left: 44, right: 16, top: 16, bottom: 28 },
+    xAxis: {
+      type: 'category',
+      data: bars.map((b) => b.label),
+      axisLine: { lineStyle: { color: colors.text, opacity: 0.6 } },
+      axisTick: { show: false },
+      axisLabel: { ...axisLabel(colors), interval: narrow ? 9 : 6 }
+    },
+    yAxis: {
+      type: 'value',
+      minInterval: 1,
+      splitLine: { lineStyle: { color: colors.border } },
+      axisLabel: {
+        ...axisLabel(colors),
+        formatter: (v: number) => `${v > 0 ? '+' : ''}${number.format(v)}°`
+      }
+    },
+    series: [
+      {
+        type: 'bar',
+        barCategoryGap: '25%',
+        data: bars.map((b) => {
+          const value = deltaToUnit(b.difference, unit)
+          // Solid colours: both have 3:1 against the card in both themes (WCAG 1.4.11).
+          return { value, itemStyle: { color: (value ?? 0) > 0 ? colors.warm : colors.accent } }
+        })
+      }
+    ]
+  }
+}

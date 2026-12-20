@@ -118,6 +118,11 @@ describe('formatTemperatureDelta', () => {
     expect(formatTemperatureDelta(value, unit, locale)).toBe(nb(expected))
   })
 
+  it('gives the size of a difference without its sign', () => {
+    expect(formatTemperatureDelta(-2.6, 'c', 'pl', false)).toBe(nb('2,6 °C'))
+    expect(formatTemperatureDelta(1.5, 'f', 'en', false)).toBe(nb('2.7 °F'))
+  })
+
   it('shows a dash for a missing value', () => {
     expect(formatTemperatureDelta(null, 'c', 'pl')).toBe('—')
   })

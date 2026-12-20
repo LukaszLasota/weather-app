@@ -65,7 +65,7 @@ const CELL = 'border-b border-border px-3 py-2'
     <div class="flex flex-wrap items-center justify-between gap-3">
       <ul
         :aria-label="t('place.hourly.legend')"
-        class="flex flex-wrap gap-x-5 gap-y-2 text-[0.8125rem] text-muted"
+        class="flex flex-wrap gap-x-5 gap-y-2 text-caption text-muted"
       >
         <li class="flex items-center gap-1.5">
           <span aria-hidden="true" class="w-4 border-t-3 border-warm" />

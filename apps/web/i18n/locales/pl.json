@@ -9,7 +9,8 @@
       "code": "EN",
       "label": "English version"
     },
-    "forecast": "Prognoza"
+    "forecast": "Prognoza",
+    "climate": "Klimat"
   },
   "home": {
     "title": "Pogoda z otwartych danych publicznych",
@@ -211,6 +212,130 @@
       "forecast": "Prognoza godzinowa i dzienna: odświeżamy co godzinę.",
       "places": "Wyniki wyszukiwania i nazwy miejsc: trzymamy przez 30 dni.",
       "cache": "Nasz serwer zachowuje kopię każdej odpowiedzi, więc źródło dostaje mniej zapytań, a strona ładuje się szybciej. Gdy Open-Meteo nie odpowiada, pokazujemy ostatnią kopię prognozy (najwyżej sprzed około dwóch dni), a na stronie miejsca piszemy, z której jest godziny."
+    }
+  },
+  "climate": {
+    "title": "Klimat",
+    "loading": "Wczytujemy dane o klimacie…",
+    "loaded": "Dane o klimacie wczytane.",
+    "pageTitle": "{place} na tle normy",
+    "subtitle": "Norma z lat {from}–{to} · {source}, oczko ok. {size} ({cell})",
+    "source": {
+      "era5": "reanaliza ERA5",
+      "power": "NASA POWER"
+    },
+    "cellSize": {
+      "era5": "25 km",
+      "power": "55 × 45 km"
+    },
+    "back": "Prognoza: {place}",
+    "card": {
+      "title": "Na tle normy",
+      "period": "porównanie z latami {from}–{to}",
+      "todayMax": "Dziś maksymalnie",
+      "usually": "Zwykle {mean}; w 9 na 10 lat od {p10} do {p90}.",
+      "nextDays": "Najbliższe dni, maksimum wobec normy",
+      "link": "Klimat: tydzień i ostatnie 30 dni na tle normy"
+    },
+    "verdict": {
+      "muchWarmer": "cieplej niż w 9 na 10 lat",
+      "warmer": "cieplej niż zwykle",
+      "normal": "w normie",
+      "cooler": "chłodniej niż zwykle",
+      "muchCooler": "chłodniej niż w 9 na 10 lat"
+    },
+    "verdictShort": {
+      "muchWarmer": "b. ciepło",
+      "warmer": "cieplej",
+      "normal": "w normie",
+      "cooler": "chłodniej",
+      "muchCooler": "b. zimno"
+    },
+    "band": {
+      "label": "{value}, {verdict}. Zwykle {mean}, w 9 na 10 lat od {p10} do {p90}, rekord {record} z {year} roku.",
+      "range": "9 na 10 lat",
+      "mean": "zwykle",
+      "value": "dziś",
+      "record": "rekord {value} ({year})"
+    },
+    "day": {
+      "today": "dziś",
+      "label": "{day}: maksimum {value}, zwykle {mean}, {verdict}"
+    },
+    "state": {
+      "standIn": "przybliżenie",
+      "standInPending": "Wstępna norma z NASA POWER (oczko ok. 55 × 45 km). Dokładniejszą z ERA5 przygotowujemy w tle, zwykle w 1–3 minuty; strona podmieni ją sama.",
+      "standInFinal": "Norma z NASA POWER (oczko ok. 55 × 45 km): dokładniejsza z ERA5 nie jest teraz dostępna.",
+      "preparing": "Przygotowujemy normę dla tego miejsca: 30 lat danych z archiwum. Zwykle trwa to 1–3 minuty, strona uzupełni się sama.",
+      "unavailableTitle": "Norma będzie dostępna po {time}",
+      "unavailable": "Na razie nie możemy przygotować normy dla nowego miejsca. Prognoza działa normalnie.",
+      "errorTitle": "Nie udało się pobrać danych o klimacie",
+      "retry": "Spróbuj ponownie"
+    },
+    "week": {
+      "title": "Dziś i 7 dni na tle normy",
+      "variable": "Temperatura",
+      "max": "Maks.",
+      "min": "Min.",
+      "maxName": "maksymalna",
+      "minName": "minimalna",
+      "chart": "Wykres: temperatura {name} na dziś i 7 dni na tle normy. Dni poza przedziałem 9 na 10 lat: {count} z 8. Szczegóły w tabeli pod wykresem.",
+      "legend": "Legenda",
+      "forecast": "Prognoza",
+      "usual": "Zwykle (średnia {from}–{to})",
+      "range": "9 na 10 lat",
+      "caption": "Temperatura {name}: prognoza i norma {from}–{to}",
+      "day": "Dzień",
+      "value": "Prognoza",
+      "mean": "Zwykle",
+      "spread": "9 na 10 lat",
+      "record": "Rekord",
+      "verdict": "Ocena",
+      "spreadValue": "{p10} … {p90}"
+    },
+    "past": {
+      "title": "Ostatnie 30 dni: o ile cieplej lub chłodniej niż zwykle",
+      "text": "Średnia temperatura doby wobec średniej z lat {from}–{to} dla tego dnia.",
+      "chart": "Wykres słupkowy: odchylenie średniej dobowej od normy przez ostatnie 30 dni. Średnio {mean}; dni cieplejszych od normy: {warmer}, chłodniejszych: {cooler}.",
+      "warmer": "Cieplej niż zwykle",
+      "cooler": "Chłodniej niż zwykle"
+    },
+    "rain": {
+      "title": "Opad, ostatnie 30 dni",
+      "normal": "Zwykle ok. {normal}, czyli {share} normy.",
+      "wet": "Dni z opadem od 1 mm: {days} (zwykle {normal})."
+    },
+    "snow": {
+      "title": "Śnieg, ostatnie 30 dni",
+      "estimate": "szacunkowo",
+      "normal": "Zwykle ok. {normal} świeżego śniegu w tym okresie."
+    },
+    "records": {
+      "title": "Rekordy dla {date}",
+      "max": "Najcieplej (maks.)",
+      "min": "Najzimniej (min.)",
+      "precipitation": "Największy opad",
+      "snow": "Najwięcej śniegu",
+      "value": "{value} · {year}",
+      "note": "Rekordy z lat {from}–{to} dla tego oczka, nie ze stacji."
+    },
+    "summary": {
+      "warmer": "Ostatnie 30 dni były cieplejsze od normy średnio o {value}.",
+      "cooler": "Ostatnie 30 dni były chłodniejsze od normy średnio o {value}.",
+      "normal": "Ostatnie 30 dni były blisko normy.",
+      "coldest": "Najzimniejsza noc: {value} ({date}).",
+      "rain": "Opadu było {value}, zwykle ok. {normal}.",
+      "standout": "Wyróżnia się {day}: {value}, {verdict}.",
+      "noStandout": "Najbliższy tydzień nie wychodzi poza to, co bywa w 9 na 10 lat."
+    },
+    "about": {
+      "title": "Skąd te liczby",
+      "text": "„Zwykle” to średnia z 30 lat ({from}–{to}) dla tego dnia, liczona z dni ±7 wokół niego. „9 na 10 lat” to przedział od 10. do 90. percentyla. Normy pochodzą z reanalizy ERA5 (Copernicus) przez Open-Meteo, a pomiary i prognoza z Open-Meteo. To dane modelowe dla oczka siatki, nie odczyty stacji.",
+      "sources": "Źródła danych"
+    },
+    "empty": {
+      "text": "Wybierz miejsce, żeby zobaczyć, jak dzisiejsza pogoda wypada na tle ostatnich 30 lat.",
+      "last": "Ostatnio oglądane: {place}"
     }
   }
 }

@@ -30,6 +30,15 @@
   --color-error-border: var(--wh-error-border);
   --color-error-text: var(--wh-error-text);
   --shadow-popover: var(--wh-shadow);
+  /* Type sizes the mockups use beyond Tailwind's scale: text-caption
+     (13 px: legends, small labels), text-body (15 px: the body text), and
+     the page heading, text-title with sm:text-title-lg. */
+  --text-caption: 0.8125rem;
+  --text-body: 0.9375rem;
+  --text-title: 2rem;
+  --text-title--line-height: 1.15;
+  --text-title-lg: 2.5rem;
+  --text-title-lg--line-height: 1.1;
   --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
   --font-display: 'Space Grotesk Variable', 'Inter Variable', Inter, system-ui, sans-serif;
 }
@@ -45,7 +54,7 @@
   }
 
   body {
-    font-size: 0.9375rem;
+    font-size: var(--text-body);
   }
 
   /* One visible focus ring for every control (WCAG 2.4.7). */
