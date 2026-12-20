@@ -6,7 +6,9 @@ import {
   formatPercent,
   formatPrecipitation,
   formatPressure,
+  formatSnow,
   formatTemperature,
+  formatTemperatureDelta,
   formatWind
 } from '~/utils/units'
 
@@ -36,6 +38,9 @@ export function useFormat() {
       formatTemperature(celsius, settings.temperatureUnit, tag.value),
     degrees: (celsius: number | null) =>
       formatDegrees(celsius, settings.temperatureUnit, tag.value),
+    temperatureDelta: (celsius: number | null) =>
+      formatTemperatureDelta(celsius, settings.temperatureUnit, tag.value),
+    snow: (cm: number | null) => formatSnow(cm, tag.value),
     wind: (kmh: number | null) => formatWind(kmh, settings.windUnit, tag.value),
     precipitation: (mm: number | null) => formatPrecipitation(mm, tag.value),
     pressure: (hpa: number | null) => formatPressure(hpa, tag.value),

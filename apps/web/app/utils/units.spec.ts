@@ -6,7 +6,9 @@ import {
   formatPercent,
   formatPrecipitation,
   formatPressure,
+  formatSnow,
   formatTemperature,
+  formatTemperatureDelta,
   formatWind
 } from './units'
 
@@ -101,5 +103,29 @@ describe('formatCoordinates', () => {
     expect(formatCoordinates(50.06, 19.94, 'pl')).toBe(coords('50,06° N, 19,94° E'))
     expect(formatCoordinates(-33.87, -70.6, 'en')).toBe(coords('33.87° S, 70.6° W'))
     expect(formatCoordinates(0, -0.004, 'en')).toBe(coords('0° N, 0° E'))
+  })
+})
+
+describe('formatTemperatureDelta', () => {
+  it.each([
+    [5.7, 'c', 'pl', '+5,7 °C'],
+    [-2.6, 'c', 'en', '-2.6 °C'],
+    [0.02, 'c', 'pl', '0 °C'],
+    [-0.04, 'c', 'pl', '0 °C'],
+    // A difference has no 32° offset: 10 °C apart is 18 °F apart.
+    [10, 'f', 'en', '+18 °F']
+  ] as const)('%d in %s for %s is %s', (value, unit, locale, expected) => {
+    expect(formatTemperatureDelta(value, unit, locale)).toBe(nb(expected))
+  })
+
+  it('shows a dash for a missing value', () => {
+    expect(formatTemperatureDelta(null, 'c', 'pl')).toBe('—')
+  })
+})
+
+describe('formatSnow', () => {
+  it('shows centimetres with one decimal place', () => {
+    expect(formatSnow(12.54, 'pl')).toBe(nb('12,5 cm'))
+    expect(formatSnow(null, 'en')).toBe('—')
   })
 })
