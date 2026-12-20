@@ -10,7 +10,7 @@ import {
   ComboboxViewport
 } from 'reka-ui'
 import { MAX_QUERY_LENGTH, usePlaceSearch } from '~/composables/usePlaceSearch'
-import { placePath } from '~/utils/place-path'
+import { climatePath, placePath } from '~/utils/place-path'
 import { placeSlug } from '~/utils/place-slug'
 import { retryWaitText } from '~/utils/retry-wait'
 
@@ -21,6 +21,10 @@ import { retryWaitText } from '~/utils/retry-wait'
 // display: none), so screen readers hear its first message too. Escape only
 // closes the list: the browser's own "clear a search field on Escape" is
 // prevented, so the text stays.
+const { target = 'forecast' } = defineProps<{
+  /** The page a picked place opens: its forecast, or its climate. */
+  target?: 'forecast' | 'climate'
+}>()
 const { t, locale, locales } = useI18n()
 
 const query = ref('')
@@ -100,7 +104,8 @@ function onEscape(event: KeyboardEvent) {
 async function go(place: Place | undefined) {
   if (!place) return
   wantOpen.value = false
-  await navigateTo(placePath(locale.value, placeSlug(place)))
+  const path = placePath(locale.value, placeSlug(place))
+  await navigateTo(target === 'climate' ? climatePath(path) : path)
 }
 </script>
 

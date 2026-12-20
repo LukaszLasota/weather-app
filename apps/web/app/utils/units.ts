@@ -56,6 +56,29 @@ export function formatDegrees(
   return `${number(value, locale, 0)}°`
 }
 
+/**
+ * A difference of temperatures, signed ("+5,7 °C", "-0,4 °F") or as a size
+ * ("2,6 °C" warmer). A difference converts without the 32° offset.
+ */
+export function formatTemperatureDelta(
+  celsius: number | null,
+  unit: TemperatureUnit,
+  locale: string,
+  signed = true
+): string {
+  if (missing(celsius)) return MISSING
+  const value = unit === 'f' ? (celsius * 9) / 5 : celsius
+  const text = number(signed ? value : Math.abs(value), locale, 1)
+  const plain = !signed || /^[0.,]+$/.test(text) || text.startsWith('-')
+  const sign = plain ? '' : '+'
+  return `${sign}${text}${NBSP}°${unit.toUpperCase()}`
+}
+
+/** Fresh snow in centimetres. */
+export function formatSnow(cm: number | null, locale: string): string {
+  return missing(cm) ? MISSING : `${number(cm, locale, 1)}${NBSP}cm`
+}
+
 /** "50,06° N, 19,94° E": two decimal places, as a place address keeps them. */
 export function formatCoordinates(lat: number, lon: number, locale: string): string {
   const part = (value: number, positive: string, negative: string) => {

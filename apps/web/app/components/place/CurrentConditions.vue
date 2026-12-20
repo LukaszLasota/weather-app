@@ -77,7 +77,7 @@ const details = computed<Detail[]>(() => [
     </div>
     <dl class="grid flex-[1_1_20rem] grid-cols-2 gap-x-6 gap-y-3">
       <div v-for="item in details" :key="item.key" :class="{ 'max-sm:col-span-2': item.wide }">
-        <dt class="text-[0.8125rem] text-muted">{{ t(`place.now.${item.key}`) }}</dt>
+        <dt class="text-caption text-muted">{{ t(`place.now.${item.key}`) }}</dt>
         <dd v-if="item.value !== undefined" class="font-semibold">
           {{ item.value }}
           <span v-if="item.extra" class="block text-sm font-normal text-muted">

@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { usePlacesStore } from '~/stores/places'
-import { placePath } from '~/utils/place-path'
+import { climatePath, placePath } from '~/utils/place-path'
 
-// Stage 2 links: Start, "Forecast" for the place viewed last once there is
-// one, and Data sources.
+// Start, "Forecast" for the place viewed last once there is one, "Climate"
+// (of that place, or a page to pick one), and Data sources.
 const { t, locale } = useI18n()
 const places = usePlacesStore()
 const forecast = computed(() =>
   places.lastPlace ? placePath(locale.value, places.lastPlace.slug) : null
 )
+
+const climate = computed(() => (forecast.value ? climatePath(forecast.value) : null))
+const route = useRoute()
+const onClimate = computed(() => /^\/\w+\/(climate|place\/[^/]+\/climate)\/?$/.test(route.path))
 
 const LINK =
   'inline-flex min-h-11 items-center rounded-lg px-3 font-medium text-muted no-underline aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent'
@@ -24,10 +28,19 @@ const LINK =
       v-if="forecast"
       :to="forecast"
       :class="LINK"
-      :aria-current="$route.path.includes('/place/') ? 'page' : undefined"
+      :aria-current="route.path.includes('/place/') && !onClimate ? 'page' : undefined"
     >
       {{ t('nav.forecast') }}
     </NuxtLink>
+    <NuxtLink
+      v-if="climate"
+      :to="climate"
+      :class="LINK"
+      :aria-current="onClimate ? 'page' : undefined"
+    >
+      {{ t('nav.climate') }}
+    </NuxtLink>
+    <NuxtLinkLocale v-else to="/climate" :class="LINK">{{ t('nav.climate') }}</NuxtLinkLocale>
     <NuxtLinkLocale to="/sources" :class="LINK">{{ t('nav.sources') }}</NuxtLinkLocale>
   </nav>
 </template>

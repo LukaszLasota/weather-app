@@ -19,9 +19,7 @@ const details = computed(() => {
 
 <template>
   <div class="flex min-w-0 flex-col gap-1.5">
-    <h1
-      class="font-display text-[2rem] leading-[1.15] font-bold break-words sm:text-[2.5rem] sm:leading-[1.1]"
-    >
+    <h1 class="font-display text-title font-bold break-words sm:text-title-lg">
       <template v-if="place">{{ place.name }}</template>
       <template v-else-if="!loading">{{ t('place.title') }}</template>
       <template v-else>
@@ -29,7 +27,7 @@ const details = computed(() => {
         <UiSkeleton width="14rem" height="2.75rem" />
       </template>
     </h1>
-    <p v-if="place" class="text-sm text-muted sm:text-[0.9375rem]">{{ details }}</p>
+    <p v-if="place" class="text-sm text-muted sm:text-body">{{ details }}</p>
     <UiSkeleton v-else-if="loading" width="20rem" height="1.4rem" class="max-w-full" />
   </div>
 </template>

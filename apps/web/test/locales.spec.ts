@@ -19,7 +19,8 @@ const AREAS = [
   'errors',
   'weather',
   'sources',
-  'footer'
+  'footer',
+  'climate'
 ]
 
 /** Every leaf of a messages object as `dotted.key` → value. */

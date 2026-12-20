@@ -6,3 +6,8 @@
 export function placePath(locale: string, slug: string): string {
   return `/${locale}/place/${slug}`
 }
+
+/** The climate page of a place, from its page's address. */
+export function climatePath(placeAddress: string): string {
+  return `${placeAddress}/climate`
+}

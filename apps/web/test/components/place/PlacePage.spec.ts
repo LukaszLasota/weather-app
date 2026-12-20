@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
 import App from '~/app.vue'
 import { LAST_PLACE_KEY, MAX_PLACES, PLACES_KEY, usePlacesStore } from '~/stores/places'
+import { climateFixture } from '../../climate-fixture'
 import { forecastFixture, krakow } from '../../forecast-fixture'
 import { expectNoAxeViolations } from '../../axe'
 
@@ -21,6 +22,7 @@ mockComponent('HourlyChart', {
 let place: () => Response
 let forecast: () => Response
 let nearest: () => Response
+let climate: () => Response
 
 beforeEach(() => {
   place = () => json(krakow)
@@ -29,6 +31,8 @@ beforeEach(() => {
   registerEndpoint('/api/forecast', () => forecast())
   nearest = () => json({ statusCode: 404, error: 'place_not_found', message: 'No place' }, 404)
   registerEndpoint('/api/places/nearest', () => nearest())
+  climate = () => json(climateFixture())
+  registerEndpoint('/api/climate', () => climate())
 })
 
 /** Sets a stored value as another tab would, so the store picks it up. */
@@ -64,6 +68,37 @@ describe('place page', () => {
     expect(wrapper.get('main').text()).toContain('Najbliższe 48 godzin')
     expect(wrapper.get('[data-chart]').attributes('data-offset')).toBe('3600')
     await expectNoAxeViolations(document.body)
+    wrapper.unmount()
+  })
+
+  it('shows today against the normal, with a link to the climate page', async () => {
+    await useNuxtApp().$i18n.setLocale('pl')
+    const wrapper = await open('/pl/place/3094802-krakow')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Dziś maksymalnie'))
+    const text = () => wrapper.text().replaceAll('\u00a0', ' ')
+    expect(text()).toContain('Cieplej niż zwykle.')
+    expect(text()).toContain('Zwykle 2,7 °C; w 9 na 10 lat od -3,4 °C do 8,7 °C.')
+    expect(
+      wrapper.findAll('li > .sr-only').filter((label) => label.text().includes('maksimum'))
+    ).toHaveLength(8)
+    expect(wrapper.get('a[href$="/climate"]').attributes('href')).toBe(
+      '/pl/place/3094802-krakow/climate'
+    )
+    await expectNoAxeViolations(document.body)
+    wrapper.unmount()
+  })
+
+  it('keeps the forecast when the climate fails, and offers a retry for it', async () => {
+    climate = () => json({ error: 'source_unavailable' }, 503)
+    const wrapper = await open('/en/place/3094802')
+    await vi.waitFor(() =>
+      expect(wrapper.get('[role="alert"]').text()).toContain('The climate data could not be loaded')
+    )
+    expect(wrapper.findAll('[data-bar]')).toHaveLength(16)
+    climate = () => json(climateFixture())
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Today's high"))
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     wrapper.unmount()
   })
 

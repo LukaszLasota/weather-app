@@ -9,7 +9,8 @@
       "code": "PL",
       "label": "Wersja polska"
     },
-    "forecast": "Forecast"
+    "forecast": "Forecast",
+    "climate": "Climate"
   },
   "home": {
     "title": "Weather from open public data",
@@ -211,6 +212,141 @@
       "forecast": "Hourly and daily forecast: refreshed every hour.",
       "places": "Search results and place names: kept for 30 days.",
       "cache": "Our server keeps a copy of each answer, so the source gets fewer requests and pages load faster. When Open-Meteo does not respond, we show the last copy of the forecast (at most about two days old), and the place page says what time it is from."
+    }
+  },
+  "climate": {
+    "title": "Climate",
+    "loading": "Loading the climate data…",
+    "loaded": "Climate data loaded.",
+    "pageTitle": "{place} against the normal",
+    "subtitle": "Normal of {from}–{to} · {source}, cell of about {size} ({cell})",
+    "source": {
+      "era5": "ERA5 reanalysis",
+      "power": "NASA POWER"
+    },
+    "cellSize": {
+      "era5": "25 km",
+      "power": "55 × 45 km"
+    },
+    "back": "Forecast: {place}",
+    "card": {
+      "title": "Against the normal",
+      "period": "compared with {from}–{to}",
+      "todayMax": "Today's high",
+      "usually": "Usually {mean}; in 9 years out of 10 between {p10} and {p90}.",
+      "nextDays": "The next days, highs against the normal",
+      "link": "Climate: the week and the last 30 days against the normal",
+      "noToday": "No data for today's high yet."
+    },
+    "verdict": {
+      "muchWarmer": "warmer than in 9 years out of 10",
+      "warmer": "warmer than usual",
+      "normal": "normal",
+      "cooler": "cooler than usual",
+      "muchCooler": "colder than in 9 years out of 10"
+    },
+    "verdictShort": {
+      "muchWarmer": "very warm",
+      "warmer": "warmer",
+      "normal": "normal",
+      "cooler": "cooler",
+      "muchCooler": "very cold"
+    },
+    "band": {
+      "label": "{value}, {verdict}. Usually {mean}, in 9 years out of 10 between {p10} and {p90}, record {record} in {year}.",
+      "range": "9 years in 10",
+      "mean": "usually",
+      "value": "today",
+      "record": "record {value} ({year})"
+    },
+    "day": {
+      "today": "today",
+      "label": "{day}: high {value}, usually {mean}, {verdict}"
+    },
+    "state": {
+      "standIn": "approximate",
+      "standInPending": "A first normal from NASA POWER (cells of about 55 × 45 km). The more precise ERA5 normal is being prepared, usually in 1–3 minutes; the page will switch to it by itself.",
+      "standInFinal": "A normal from NASA POWER (cells of about 55 × 45 km): the more precise ERA5 normal is not available right now.",
+      "preparing": "Preparing the normal for this place: 30 years of archive data. This usually takes 1–3 minutes, and the page will fill in by itself.",
+      "unavailableTitle": "The normal will be available after {time}",
+      "unavailable": "We cannot prepare the normal for a new place right now. The forecast works as usual.",
+      "errorTitle": "The climate data could not be loaded",
+      "retry": "Try again",
+      "slow": "Preparing the normal is taking longer than usual. Check again in a moment.",
+      "standInSlow": "A first normal from NASA POWER (cells of about 55 × 45 km). The more precise ERA5 normal is not ready yet; check again in a moment.",
+      "checkAgain": "Check again",
+      "preparingShort": "Preparing the normal for this place.",
+      "readyNow": "The normal is ready."
+    },
+    "week": {
+      "title": "Today and 7 days against the normal",
+      "variable": "Temperature",
+      "max": "High",
+      "min": "Low",
+      "maxName": "high",
+      "minName": "low",
+      "chart": "Chart: the {name} temperature today and for 7 days against the normal. Days outside the range of 9 years in 10: {count} of 8. Details in the table below the chart.",
+      "legend": "Legend",
+      "forecast": "Forecast",
+      "usual": "Usually (mean of {from}–{to})",
+      "range": "9 years in 10",
+      "caption": "The {name} temperature: forecast and the {from}–{to} normal",
+      "day": "Day",
+      "value": "Forecast",
+      "mean": "Usually",
+      "spread": "9 years in 10",
+      "record": "Record",
+      "verdict": "Compared",
+      "spreadValue": "{p10} … {p90}"
+    },
+    "past": {
+      "title": "The last 30 days: how much warmer or cooler than usual",
+      "text": "The day's mean temperature against the {from}–{to} mean for that day.",
+      "chart": "Bar chart: the day's mean temperature against the normal for the last 30 days. On average {mean}; days warmer than the normal: {warmer}, cooler: {cooler}.",
+      "warmer": "Warmer than usual",
+      "cooler": "Cooler than usual",
+      "caption": "Daily mean temperature against the normal, last 30 days",
+      "mean": "Daily mean",
+      "normal": "Usually",
+      "difference": "Difference"
+    },
+    "rain": {
+      "title": "Precipitation, last 30 days",
+      "normal": "Usually about {normal}, so {share} of the normal.",
+      "wet": "Days with 1 mm or more: {days} (usually {normal})."
+    },
+    "snow": {
+      "title": "Snowfall, last 30 days",
+      "estimate": "estimated",
+      "normal": "Usually about {normal} of fresh snow in this period."
+    },
+    "records": {
+      "title": "Records for {date}",
+      "max": "Warmest (high)",
+      "min": "Coldest (low)",
+      "precipitation": "Most precipitation",
+      "snow": "Most snowfall",
+      "value": "{value} · {year}",
+      "note": "Records of {from}–{to} for this cell, not from a station."
+    },
+    "summary": {
+      "warmer": "The last 30 days were warmer than the normal by {value} on average.",
+      "cooler": "The last 30 days were cooler than the normal by {value} on average.",
+      "normal": "The last 30 days were close to the normal.",
+      "coldest": "The coldest night: {value} ({date}).",
+      "rain": "Precipitation was {value}, usually about {normal}.",
+      "standout": "One day stands out, {day}: {value}, {verdict}.",
+      "noStandout": "The coming week stays within what 9 years out of 10 bring."
+    },
+    "about": {
+      "title": "Where the numbers come from",
+      "text": "“Usually” is the 30-year mean ({from}–{to}) for the day, taken from the days ±7 around it. “9 years in 10” is the range from the 10th to the 90th percentile. The normals come from the ERA5 reanalysis (Copernicus) through Open-Meteo; observations and the forecast from Open-Meteo. These are model data for a grid cell, not station readings.",
+      "sources": "Data sources",
+      "textPower": "“Usually” is the 30-year mean ({from}–{to}) for the day, taken from the days ±7 around it. “9 years in 10” is the range from the 10th to the 90th percentile. For now the normal comes from NASA POWER (cells of about 55 × 45 km); observations and the forecast from Open-Meteo. These are model data for a grid cell, not station readings."
+    },
+    "empty": {
+      "text": "Pick a place to see how today's weather compares with the last 30 years.",
+      "last": "Last viewed: {place}"
     }
   }
 }
