@@ -13,6 +13,19 @@ Work in progress. The first version (Vue 3 SPA with Firebase and OpenWeatherMap,
 - `packages/shared`: types and helpers shared by both
 - Weather data from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), no API keys
 
+## Front end
+
+`apps/web` is Nuxt 4 with Vue 3 (Composition API, `<script setup>`, TypeScript), generated as static pages (`nuxt generate`) and served next to the API.
+
+- **Pages:** start (search, the current weather for your first saved place or the one you viewed last, your saved places), a place (now, the next 48 hours as a chart, 16 days, sun) and the data sources. A place's address is its GeoNames id plus a readable name (`/en/place/3094802-krakow`), or coordinates for your own position.
+- **Design system:** our own components (`components/ui`) on [Reka UI](https://reka-ui.com/) primitives and Tailwind CSS 4, with colour, spacing and type tokens in `assets/css/tokens.css`, a light and a dark theme, and self-hosted fonts (Inter, Space Grotesk). No component library on top.
+- **Languages:** Polish and English through `@nuxtjs/i18n`, every page under `/pl/` or `/en/`; the messages of each language load as their own chunk.
+- **State:** saved places (up to 20) and the last place you looked at live in the browser (`localStorage`, Pinia), with no account; other tabs follow changes. Units (°C/°F, km/h, mph, m/s) and the theme are stored the same way.
+- **Charts:** ECharts through `vue-echarts`, with a button that shows the same data as a table.
+- **Accessibility:** the target is WCAG 2.1 AA: keyboard use everywhere, visible focus, live regions for loading and errors, colour contrast checked in tests.
+- **Tests:** Vitest with `@nuxt/test-utils` and happy-dom (`pnpm --filter @weatherhub/web test`), including axe-core checks of whole pages.
+- **Storybook:** the `ui` components with their states, `pnpm --filter @weatherhub/web storybook` (port 6006).
+
 ## API
 
 The front end only talks to our API, at `/api` on the same address. Every request and response is described by a Zod schema in `packages/shared`, which the API validates against and the front end reuses for its types. The same schemas build the OpenAPI document: Swagger UI at `/api/docs`, the JSON at `/api/docs-json`.
