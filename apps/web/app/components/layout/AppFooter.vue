@@ -1,10 +1,9 @@
 <script setup lang="ts">
 // Credits for the sources in use and the links every page carries. The
-// privacy policy joins the links in stage 3.
+// privacy policy and the GitHub repository (public from then on) join the
+// links in stage 3.
 const { t } = useI18n()
 const localePath = useLocalePath()
-
-const REPOSITORY = 'https://github.com/LukaszLasota/weather-app'
 </script>
 
 <template>
@@ -19,9 +18,6 @@ const REPOSITORY = 'https://github.com/LukaszLasota/weather-app'
             <NuxtLink :to="localePath('/sources')" class="text-text underline underline-offset-2">{{
               t('footer.sources')
             }}</NuxtLink>
-          </li>
-          <li>
-            <a :href="REPOSITORY" class="text-text underline underline-offset-2">GitHub</a>
           </li>
         </ul>
       </nav>

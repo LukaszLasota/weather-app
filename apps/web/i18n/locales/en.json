@@ -4,6 +4,7 @@
     "label": "Main navigation",
     "home": "WeatherHub, home page",
     "start": "Home",
+    "sources": "Data sources",
     "otherLanguage": {
       "code": "PL",
       "label": "Wersja polska"
@@ -99,7 +100,8 @@
     "data": {
       "title": "About the data",
       "grid": "Open-Meteo forecast for a 0.1° grid (about 11 km). Current conditions refresh every 15 minutes, the forecast every hour.",
-      "zone": "Times are the place's local time: {zone}."
+      "zone": "Times are the place's local time: {zone}.",
+      "sources": "More about the data sources"
     },
     "stale": "Showing data from {time}. The source is not responding right now, so we will try to refresh it on your next visit.",
     "error": {
@@ -208,7 +210,7 @@
       "current": "Current conditions: refreshed every 15 min.",
       "forecast": "Hourly and daily forecast: refreshed every hour.",
       "places": "Search results and place names: kept for 30 days.",
-      "cache": "Our server keeps a copy of each answer, so the source gets fewer requests and pages load faster. When Open-Meteo does not respond, we show the last copy (at most 48 hours old) together with the time it is from."
+      "cache": "Our server keeps a copy of each answer, so the source gets fewer requests and pages load faster. When Open-Meteo does not respond, we show the last copy of the forecast (at most about two days old), and the place page says what time it is from."
     }
   }
 }

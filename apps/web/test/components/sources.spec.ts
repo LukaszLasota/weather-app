@@ -34,12 +34,17 @@ describe('data sources page', () => {
     expect(main.text()).toContain('Open-Meteo')
     expect(main.text()).toContain('GeoNames')
     expect(main.find('a[href="https://open-meteo.com/"]').exists()).toBe(true)
+    expect(main.find('a[href="https://www.geonames.org/"]').exists()).toBe(true)
     const licence = main.findAll(`a[href="${LICENCE}"]`)
     expect(licence.length).toBeGreaterThan(0)
     expect(licence[0]!.text()).toContain('CC BY 4.0')
     // How fresh the data is: 15 minutes, an hour, 30 days.
     expect(main.text()).toMatch(/15 min/)
+    expect(main.text()).toMatch(locale === 'pl' ? /co godzinę/ : /every hour/)
     expect(main.text()).toMatch(/30/)
+    // The main navigation links the page too (the router marks it current;
+    // the test router does not, so that part is checked in the browser).
+    expect(wrapper.get(`header nav a[href="/${locale}/sources"]`).text()).toBe(title)
     await vi.waitFor(() => expect(document.title).toBe(`${title} · WeatherHub`))
     await expectNoAxeViolations(document.body)
     wrapper.unmount()
@@ -68,7 +73,6 @@ describe('footer', () => {
     const link = wrapper.get(`a[href="/${locale}/sources"]`)
     expect(link.text()).toBe(label)
     expect(wrapper.text()).toContain('Open-Meteo')
-    expect(wrapper.find('a[href^="https://github.com/"]').exists()).toBe(true)
     await expectNoAxeViolations(wrapper.element, { isolated: true })
     wrapper.unmount()
   })
