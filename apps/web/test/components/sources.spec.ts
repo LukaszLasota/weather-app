@@ -73,6 +73,9 @@ describe('footer', () => {
     const link = wrapper.get(`a[href="/${locale}/sources"]`)
     expect(link.text()).toBe(label)
     expect(wrapper.text()).toContain('Open-Meteo')
+    expect(wrapper.find('a[href="https://github.com/LukaszLasota/weather-app"]').exists()).toBe(
+      true
+    )
     await expectNoAxeViolations(wrapper.element, { isolated: true })
     wrapper.unmount()
   })
