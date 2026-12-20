@@ -15,7 +15,9 @@ import { fileURLToPath } from 'node:url'
 const NOT_REPEATABLE = [
   /\bCREATE\s+TABLE\s+(?!IF\s+NOT\s+EXISTS\b)/i,
   /\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(?!IF\s+NOT\s+EXISTS\b)/i,
-  /\bADD\s+COLUMN\s+(?!IF\s+NOT\s+EXISTS\b)/i
+  // drizzle-kit writes `ADD \`name\`` without COLUMN; other ADD clauses
+  // (an index, a key, a constraint) are not columns.
+  /\bADD\s+(?:COLUMN\s+)?(?!IF\s+NOT\s+EXISTS\b|COLUMN\b|CONSTRAINT\b|(?:UNIQUE|PRIMARY|FOREIGN|FULLTEXT|SPATIAL)\b|INDEX\b|KEY\b|PARTITION\b)/i
 ]
 
 /**

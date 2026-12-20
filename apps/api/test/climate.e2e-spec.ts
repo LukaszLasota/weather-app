@@ -12,9 +12,11 @@ import {
   MemoryNormals,
   MemoryStore,
   createApiApp,
+  dailySeries,
   fakeBudget,
   fakeClient,
-  fakeGeo
+  fakeGeo,
+  fakePower
 } from './api-test-app.js'
 
 let app: INestApplication<App>
@@ -22,17 +24,20 @@ let fetcher: CachedFetcher
 let client: ReturnType<typeof fakeClient>
 let normals: MemoryNormals
 let preparer: ClimatePreparer
+let power: ReturnType<typeof fakePower>
 
 beforeEach(async () => {
   vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {})
   client = fakeClient()
   normals = new MemoryNormals()
+  power = fakePower()
   ;({ app, fetcher } = await createApiApp(
     new MemoryStore(),
     client,
     fakeBudget(),
     fakeGeo(),
-    normals
+    normals,
+    power
   ))
   preparer = app.get(ClimatePreparer)
 })
@@ -74,7 +79,8 @@ describe('GET /api/climate', () => {
       status: 'ready',
       source: 'era5',
       period: { from: 1991, to: 2020 },
-      cell: { latitude: 50, longitude: 20 }
+      cell: { latitude: 50, longitude: 20 },
+      pending: false
     })
     expect(ready.days[0]!.normal).toMatchObject({
       temperatureMax: { mean: 4, p10: 4, p90: 4, record: 4, recordYear: 1991 },
@@ -112,6 +118,48 @@ describe('GET /api/climate', () => {
     const body = climateResponseSchema.parse(again.body)
     expect(body.normals.status).toBe('unavailable')
     expect(body.days[0]!.actual.temperatureMax).toBe(4)
+  })
+
+  it('serves NASA POWER normals while the ERA5 cell is prepared', async () => {
+    power.daily.mockImplementation((_cell, start, end) =>
+      Promise.resolve(dailySeries(start, end).map((day) => ({ ...day, temperatureMax: 6 })))
+    )
+    const first = await get('?lat=50.06&lon=19.94').expect(200)
+    const body = climateResponseSchema.parse(first.body)
+    expect(body.normals).toEqual({
+      status: 'ready',
+      source: 'power',
+      period: { from: 1991, to: 2020 },
+      cell: { latitude: 50, longitude: 20 },
+      pending: true
+    })
+    expect(body.days[0]!.normal!.temperatureMax.mean).toBe(6)
+    expect(first.headers['cache-control']).toBe('no-store')
+    expect(power.daily).toHaveBeenCalledWith(
+      { latitude: 50, longitude: 20 },
+      '1990-12-25',
+      '2021-01-07'
+    )
+
+    await preparer.idle()
+    const ready = climateResponseSchema.parse((await get('?lat=50.06&lon=19.94').expect(200)).body)
+    expect(ready.normals).toMatchObject({ status: 'ready', source: 'era5', pending: false })
+    // Asked once: the stand-in is kept, as the ERA5 normals are.
+    await get('?lat=50.2&lon=20.2').expect(200)
+    expect(power.daily).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a stand-in that will not be replaced today in caches', async () => {
+    power.daily.mockImplementation((_cell, start, end) => Promise.resolve(dailySeries(start, end)))
+    client.archiveDaily.mockRejectedValue(new UpstreamError('unavailable'))
+    await get('?lat=50&lon=20').expect(200)
+    await preparer.idle()
+    const response = await get('?lat=50&lon=20').expect(200)
+    expect(climateResponseSchema.parse(response.body).normals).toMatchObject({
+      source: 'power',
+      pending: false
+    })
+    expect(response.headers['cache-control']).toMatch(/^public, max-age=\d+$/)
   })
 
   it('answers 503 when the normals cannot be read', async () => {

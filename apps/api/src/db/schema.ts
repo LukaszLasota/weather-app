@@ -68,7 +68,9 @@ export const geoPlaces = mysqlTable(
     name: varchar('name', { length: 200 }).notNull(),
     countryCode: char('country_code', { length: 2 }).notNull(),
     latitude: decimal('latitude', { precision: 7, scale: 5, mode: 'number' }).notNull(),
-    longitude: decimal('longitude', { precision: 8, scale: 5, mode: 'number' }).notNull()
+    longitude: decimal('longitude', { precision: 8, scale: 5, mode: 'number' }).notNull(),
+    /** People, from GeoNames (0 when unknown); orders the nightly climate fill. */
+    population: int('population', { unsigned: true }).notNull().default(0)
   },
   (table) => [index('geo_places_lat_lon_idx').on(table.latitude, table.longitude)]
 )
@@ -81,11 +83,11 @@ export const geoPlaces = mysqlTable(
 export const climateNormals = mysqlTable(
   'climate_normals',
   {
-    /** `era5`: ERA5 reanalysis from Open-Meteo, cells of 0.25°. */
+    /** `era5`: ERA5 from Open-Meteo, cells of 0.25°; `power`: NASA POWER, ½° × ⅝°. */
     source: varchar('source', { length: 8 }).notNull(),
-    /** The cell's centre. */
-    cellLat: decimal('cell_lat', { precision: 5, scale: 2, mode: 'number' }).notNull(),
-    cellLon: decimal('cell_lon', { precision: 5, scale: 2, mode: 'number' }).notNull(),
+    /** The cell's centre (⅝° needs three decimals). */
+    cellLat: decimal('cell_lat', { precision: 6, scale: 3, mode: 'number' }).notNull(),
+    cellLon: decimal('cell_lon', { precision: 6, scale: 3, mode: 'number' }).notNull(),
     /** MM-DD, 02-29 included. */
     monthDay: char('month_day', { length: 5 }).notNull(),
     stats: json('stats').notNull()

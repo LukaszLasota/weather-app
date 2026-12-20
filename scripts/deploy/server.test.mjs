@@ -1129,6 +1129,53 @@ test('a failed or hanging place import does not stop the deploy', async () => {
   assert.equal(await healthTag(port), 'B')
 })
 
+/** A fake dist/climate-fill.js: records its run, prints `line`, exits with `code`. */
+const filler = (line, code = 0) => `import { appendFileSync } from 'node:fs'
+  const flags = process.execArgv.filter((arg) => arg.startsWith('--max')).join(',')
+  appendFileSync(new URL('../../../../run/events', import.meta.url),
+    'climate-fill ' + (process.env.DATABASE_URL ? 'env ' : '') + flags + '\\n')
+  console.log(${JSON.stringify(line)})
+  console.error('a stack with /home/someone')
+  process.exit(${code})\n`
+
+test('climate-fill runs the current release and logs its line', async () => {
+  const { home } = await makeHome()
+  deployChecked(home, 'A', 1)
+  takeEvents(home)
+  // A release without the command: nothing to do.
+  assert.equal(run(home, 'ensure-api.sh', ['climate-fill']).code, 0)
+  assert.deepEqual(takeEvents(home), [])
+
+  const ok = filler('climate-fill: prepared 5 cells, 120 left')
+  assert.equal(deploy(home, 'B', 2, { files: { 'api/dist/climate-fill.js': ok } }).code, 0)
+  takeEvents(home)
+  const result = run(home, 'ensure-api.sh', ['climate-fill'])
+  assert.equal(result.code, 0, result.err)
+  assert.equal(result.out, 'climate-fill: prepared 5 cells, 120 left\n')
+  assert.deepEqual(takeEvents(home), [`climate-fill env ${HEAP_FLAGS}`])
+  const log = readFileSync(join(home, 'logs', 'api.log'), 'utf8')
+  assert.match(log, /\[ensure-api\] climate-fill: prepared 5 cells, 120 left$/m)
+  // node's stderr goes to the log, never to the output.
+  assert.match(log, /a stack with/)
+})
+
+test('a failed or hanging climate-fill fails with its line', async () => {
+  const { home } = await makeHome()
+  const bad = filler('climate-fill: failed (ECONNREFUSED)', 1)
+  assert.equal(deploy(home, 'A', 1, { files: { 'api/dist/climate-fill.js': bad } }).code, 0)
+  const failed = run(home, 'ensure-api.sh', ['climate-fill'])
+  assert.equal(failed.code, 1)
+  assert.equal(failed.out, 'climate-fill: failed (ECONNREFUSED)\n')
+
+  const hang = 'setInterval(() => {}, 1000)\n'
+  assert.equal(deploy(home, 'B', 2, { files: { 'api/dist/climate-fill.js': hang } }).code, 0)
+  const hung = run(home, 'ensure-api.sh', ['climate-fill'], {
+    env: { WEATHERHUB_CLIMATE_FILL_TIMEOUT: '1' }
+  })
+  assert.equal(hung.code, 1)
+  assert.equal(hung.out, 'climate-fill: failed (timeout)\n')
+})
+
 test('a crashing migration keeps its stack out of the deploy output', async () => {
   const { home } = await makeHome()
   const result = deploy(home, 'A', 1, {

@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import type { GeoPlaceRow } from './geonames.js'
 
-/** Rows per INSERT: 5 parameters each, far below the 65,535 placeholder limit. */
+/** Rows per INSERT: 7 parameters each, far below the 65,535 placeholder limit. */
 const BATCH = 2000
 /** Fewer rows than this means a broken download, not the world's places. */
 export const MIN_ROWS = 1000
@@ -19,7 +19,8 @@ export type ImportResult = { status: 'skipped' } | { status: 'imported'; rows: n
  * with the most people (held back until every row is read). Then the work
  * table replaces `geo_places` in one RENAME TABLE, so a
  * reader sees the old rows or the new ones, never half. With `ifEmpty`, a
- * table that already has rows is left alone (the deploy's first fill).
+ * table that already has rows with populations is left alone (the deploy's
+ * first fill, and the refill after the population column came).
  * Too few rows (MIN_ROWS) fails the import and keeps the old table.
  */
 export async function importGeoPlaces(
@@ -33,7 +34,7 @@ export async function importGeoPlaces(
   await db.execute(sql`DROP TABLE IF EXISTS ${sql.identifier(OLD)}`)
   await db.execute(sql`DROP TABLE IF EXISTS ${sql.identifier(NEXT)}`)
   if (ifEmpty) {
-    const [rows] = await db.execute(sql`SELECT 1 FROM geo_places LIMIT 1`)
+    const [rows] = await db.execute(sql`SELECT 1 FROM geo_places WHERE population > 0 LIMIT 1`)
     if ((rows as unknown as unknown[]).length > 0) return { status: 'skipped' }
   }
   await db.execute(sql`CREATE TABLE ${sql.identifier(NEXT)} LIKE geo_places`)
@@ -47,11 +48,11 @@ export async function importGeoPlaces(
       if (batch.length === 0) return
       const values = batch.map(
         ({ row: r, shownId }) =>
-          sql`(${r.id}, ${shownId}, ${r.name}, ${r.countryCode}, ${r.latitude}, ${r.longitude})`
+          sql`(${r.id}, ${shownId}, ${r.name}, ${r.countryCode}, ${r.latitude}, ${r.longitude}, ${r.population})`
       )
       await db.execute(
         sql`INSERT INTO ${sql.identifier(NEXT)}
-          (id, shown_id, name, country_code, latitude, longitude)
+          (id, shown_id, name, country_code, latitude, longitude, population)
           VALUES ${sql.join(values, sql`, `)}`
       )
       batch = []

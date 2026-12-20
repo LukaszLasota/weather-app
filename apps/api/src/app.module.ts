@@ -8,6 +8,8 @@ import { ClimateNormalsStore } from './climate/climate-normals.store.js'
 import { ClimatePreparer, ClimateQuota } from './climate/climate-preparer.js'
 import { ClimateController } from './climate/climate.controller.js'
 import { CLIMATE_CLOCK, ClimateService } from './climate/climate.service.js'
+import { PowerNormals } from './climate/power-normals.js'
+import { PowerClient } from './climate/power.client.js'
 import { BudgetService } from './budget/budget.service.js'
 import { APP_CONFIG } from './config/config.js'
 import type { AppConfig } from './config/config.js'
@@ -80,6 +82,11 @@ export class AppModule {
           ) => new ClimatePreparer(client, store, budget, quota)
         },
         { provide: CLIMATE_CLOCK, useValue: () => Date.now() },
+        {
+          provide: PowerNormals,
+          inject: [ClimateNormalsStore],
+          useFactory: (store: ClimateNormalsStore) => new PowerNormals(new PowerClient(), store)
+        },
         ForecastService,
         PlacesService,
         ClimateService,

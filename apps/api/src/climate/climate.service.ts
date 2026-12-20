@@ -4,6 +4,7 @@ import {
   CLIMATE_PAST_DAYS,
   CLIMATE_PERIOD,
   type ClimateActual,
+  type ClimateNormal,
   type ClimateNormalsState,
   type ClimateResponse,
   forecastLocationSchema,
@@ -22,6 +23,7 @@ import {
 } from '../open-meteo/open-meteo.client.js'
 import { ClimateNormalsStore } from './climate-normals.store.js'
 import { ClimatePreparer } from './climate-preparer.js'
+import { PowerNormals } from './power-normals.js'
 
 /** The recent days change with each model run: an hour, as the forecast. */
 export const RECENT_POLICY: CachePolicy = { freshMs: 3_600_000, staleMs: 48 * 3_600_000 }
@@ -70,6 +72,7 @@ export class ClimateService {
     private readonly quota: NewPlacesQuota,
     private readonly store: ClimateNormalsStore,
     private readonly preparer: ClimatePreparer,
+    private readonly power: PowerNormals,
     @Inject(CLIMATE_CLOCK) private readonly clock: () => number
   ) {}
 
@@ -82,12 +85,14 @@ export class ClimateService {
    */
   async climate(lat: number, lon: number): Promise<ClimateResult> {
     const ip = currentRequest()?.clientIp ?? 'unknown'
+    const take = onceForRequest(() => this.quota.take(ip))
     const recent = await this.fetcher.get(
       `climate-recent:v1:${gridKey(lat, lon)}`,
       recentEntrySchema,
       RECENT_POLICY,
       () => this.client.recentDaily(roundToGrid(lat), roundToGrid(lon)),
-      { beforeLoad: onceForRequest(() => this.quota.take(ip)), label: 'climate-recent' }
+      // One new place per request, whether it needs the recent days, a stand-in, or both.
+      { beforeLoad: take, label: 'climate-recent' }
     )
 
     const now = new Date(this.clock())
@@ -98,19 +103,32 @@ export class ClimateService {
       latitude: roundToGrid(lat, NORMALS_STEP),
       longitude: roundToGrid(lon, NORMALS_STEP)
     }
-    const normals = await this.store.read(
+    const monthDays = dates.map((date) => date.slice(5))
+    const period = { ...CLIMATE_PERIOD }
+    let normals: ReadonlyMap<string, ClimateNormal> | null = await this.store.read(
       'era5',
       cell,
-      dates.map((date) => date.slice(5))
+      monthDays
     )
     let state: ClimateNormalsState
-    if (normals) state = { status: 'ready', source: 'era5', period: { ...CLIMATE_PERIOD }, cell }
+    if (normals) state = { status: 'ready', source: 'era5', period, cell, pending: false }
     else {
       const asked = this.preparer.request(cell, ip)
-      state =
-        asked.status === 'preparing'
-          ? asked
-          : { status: 'unavailable', retryAt: asked.retryAt.toISOString() }
+      const standIn = await this.power.normals(lat, lon, monthDays, take)
+      if (standIn) {
+        normals = standIn.normals
+        state = {
+          status: 'ready',
+          source: 'power',
+          period,
+          cell: standIn.cell,
+          pending: asked.status === 'preparing'
+        }
+      } else
+        state =
+          asked.status === 'preparing'
+            ? asked
+            : { status: 'unavailable', retryAt: asked.retryAt.toISOString() }
     }
 
     const actual = new Map(recent.value.days.map(({ date, ...values }) => [date, values]))
@@ -137,8 +155,11 @@ export class ClimateService {
         })),
         meta: { recentFetchedAt: recent.fetchedAt.toISOString(), stale: recent.stale }
       },
-      // Without normals the answer changes within minutes: the page asks again.
-      cacheControl: normals ? cacheControl([recent], now, untilMidnight) : NO_STORE
+      // Without the final normals the answer changes within minutes: the page asks again.
+      cacheControl:
+        state.status === 'ready' && !state.pending
+          ? cacheControl([recent], now, untilMidnight)
+          : NO_STORE
     }
   }
 }

@@ -5,7 +5,7 @@ import { climateNormals } from '../db/schema.js'
 import { STORAGE_TIMEOUT_MS, withStorageTimeout } from '../db/storage-timeout.js'
 import { MONTH_DAYS } from './normals.js'
 
-export type ClimateSource = 'era5'
+export type ClimateSource = 'era5' | 'power'
 
 /** A grid cell, by its centre. */
 export interface ClimateCell {

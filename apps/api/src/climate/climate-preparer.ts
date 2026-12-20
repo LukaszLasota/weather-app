@@ -41,6 +41,16 @@ export const QUEUE_FULL_PAUSE_MS = 5 * 60_000
 export const MAX_BUDGET_WAIT_MS = 65_000
 /** All the waits of one cell together, past which the queue closes for a while. */
 export const MAX_CELL_WAIT_MS = 5 * 60_000
+
+/** How long a preparation may wait for the budget: once, and for one cell in all. */
+export interface PrepareWaits {
+  budgetMs: number
+  cellMs: number
+}
+/** The API's queue: a request is waiting for the answer. */
+export const API_WAITS: PrepareWaits = { budgetMs: MAX_BUDGET_WAIT_MS, cellMs: MAX_CELL_WAIT_MS }
+/** The nightly fill: nobody waits, so it waits out a full hour too. */
+export const FILL_WAITS: PrepareWaits = { budgetMs: 61 * 60_000, cellMs: 2 * 3_600_000 }
 /** Tries of a failed archive call or write before the cell counts as failed. */
 const TRIES = 2
 
@@ -101,7 +111,8 @@ export class ClimatePreparer {
     private readonly clock: () => number = () => Date.now(),
     private readonly sleep: (ms: number) => Promise<void> = (ms) =>
       // Unref: a wait for the budget must not keep the process from exiting.
-      new Promise((resolve) => setTimeout(resolve, ms).unref())
+      new Promise((resolve) => setTimeout(resolve, ms).unref()),
+    private readonly waits: PrepareWaits = API_WAITS
   ) {}
 
   /**
@@ -162,7 +173,7 @@ export class ClimatePreparer {
         try {
           await this.prepare(cell)
         } catch (err) {
-          if (err instanceof Closed) {
+          if (err instanceof ClimateClosedError) {
             this.closedUntil = err.until
             // Every cell waiting would fail the same way: their next request says when to come back.
             this.queue.clear()
@@ -180,16 +191,31 @@ export class ClimatePreparer {
     }
   }
 
-  private async prepare(cell: ClimateCell): Promise<void> {
+  /**
+   * Prepares `cell` now, outside the queue (the nightly fill). False when it
+   * already had normals. Throws ClimateClosedError when the budget share
+   * does not allow it within the waits allowed.
+   */
+  async prepareCell(cell: ClimateCell): Promise<boolean> {
+    return this.prepare(cell)
+  }
+
+  private async prepare(cell: ClimateCell): Promise<boolean> {
     // A request may have queued the cell again just as its rows were written.
     // Every day: a row that does not parse counts as none, and the cell is written again.
-    if (await this.retry(() => this.store.read('era5', cell, MONTH_DAYS))) return
-    const now = new Date(this.clock())
-    const { windows } = await this.budget.usage(now)
+    if (await this.retry(() => this.store.read('era5', cell, MONTH_DAYS))) return false
     // Start only a cell the windows can hold whole: a cell cut off midway is wasted.
-    for (const kind of ['day', 'hour'] as const)
-      if (windows[kind].used + CELL_COST > CLIMATE_CEILINGS[kind])
-        throw new Closed(windowEnd(kind, now).getTime())
+    // A full day closes; a full hour is waited for when the wait is allowed.
+    for (;;) {
+      const now = new Date(this.clock())
+      const { windows } = await this.budget.usage(now)
+      if (windows.day.used + CELL_COST > CLIMATE_CEILINGS.day)
+        throw new ClimateClosedError(windowEnd('day', now).getTime())
+      if (windows.hour.used + CELL_COST <= CLIMATE_CEILINGS.hour) break
+      const until = windowEnd('hour', now).getTime()
+      if (until - now.getTime() > this.waits.budgetMs) throw new ClimateClosedError(until)
+      await this.sleep(until - now.getTime())
+    }
 
     const waited = { ms: 0 }
     const series: DailyValues[] = []
@@ -197,6 +223,7 @@ export class ClimatePreparer {
       series.push(...(await this.fetchChunk(cell, start, end, waited)))
     const normals = computeNormals(series)
     await this.retry(() => this.store.write('era5', cell, normals))
+    return true
   }
 
   /**
@@ -218,9 +245,9 @@ export class ClimatePreparer {
       } catch (err) {
         if (!(err instanceof BudgetExhaustedError)) throw err
         const wait = Math.max(err.retryAt.getTime() - this.clock(), 0)
-        if (wait > MAX_BUDGET_WAIT_MS) throw new Closed(err.retryAt.getTime())
-        if (waited.ms + wait > MAX_CELL_WAIT_MS)
-          throw new Closed(this.clock() + QUEUE_FULL_PAUSE_MS)
+        if (wait > this.waits.budgetMs) throw new ClimateClosedError(err.retryAt.getTime())
+        if (waited.ms + wait > this.waits.cellMs)
+          throw new ClimateClosedError(this.clock() + QUEUE_FULL_PAUSE_MS)
         waited.ms += wait
         await this.sleep(wait)
       }
@@ -241,10 +268,10 @@ export class ClimatePreparer {
 }
 
 /** No climate cell until `until`. */
-class Closed extends Error {
+export class ClimateClosedError extends Error {
   constructor(readonly until: number) {
     super('Climate preparation closed')
-    this.name = 'Closed'
+    this.name = 'ClimateClosedError'
   }
 }
 

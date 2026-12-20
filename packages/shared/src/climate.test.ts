@@ -53,9 +53,17 @@ describe('climateResponseSchema', () => {
       status: 'ready',
       source: 'era5',
       period: { from: 1991, to: 2020 },
-      cell: { latitude: 50, longitude: 20 }
+      cell: { latitude: 50, longitude: 20 },
+      pending: false
     }
     expect(climateResponseSchema.safeParse(response(ready)).success).toBe(true)
+    const standIn = {
+      ...ready,
+      source: 'power',
+      cell: { latitude: 50, longitude: 20 },
+      pending: true
+    }
+    expect(climateResponseSchema.safeParse(response(standIn)).success).toBe(true)
     expect(climateResponseSchema.safeParse(response({ status: 'preparing' })).success).toBe(true)
     expect(
       climateResponseSchema.safeParse(
