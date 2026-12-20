@@ -74,12 +74,16 @@ describe('computeNormals', () => {
     expect(normals.get('05-17')!.precipitation).toMatchObject({ record: 80, recordYear: 2010 })
   })
 
-  it('takes 28 February for 29 February in a common year', () => {
+  it('takes 28 February into the sample of 29 February in a common year, not into its records', () => {
     const normals = computeNormals(
-      series((date) => ({ temperatureMax: date === '1991-02-28' ? 25 : 1 }))
+      series((date) => ({
+        temperatureMax: date === '1991-02-28' ? 25 : date === '1996-02-29' ? 9 : 1
+      }))
     )
-    expect(normals.get('02-29')!.temperatureMax).toMatchObject({ record: 25, recordYear: 1991 })
     expect(normals.get('02-28')!.temperatureMax).toMatchObject({ record: 25, recordYear: 1991 })
+    expect(normals.get('02-29')!.temperatureMax).toMatchObject({ record: 9, recordYear: 1996 })
+    // 1991-02-28 is in the sample of 29 February twice (its own day and the window of 1991).
+    expect(normals.get('02-29')!.temperatureMax.mean).toBeGreaterThan(1)
   })
 
   it('counts wet days from 1 mm', () => {

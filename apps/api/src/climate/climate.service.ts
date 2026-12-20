@@ -114,6 +114,12 @@ export class ClimateService {
     }
 
     const actual = new Map(recent.value.days.map(({ date, ...values }) => [date, values]))
+    // Days from the one the data was fetched on are forecasts, also in data a day old.
+    const fetchedOn = localDate(recent.fetchedAt, location.utcOffsetSeconds)
+    // A new local day shifts every date: no cache may keep the answer past midnight.
+    const untilMidnight = Math.floor(
+      (Date.parse(today) + 86_400_000 - location.utcOffsetSeconds * 1000 - now.getTime()) / 1000
+    )
     return {
       body: {
         location: {
@@ -125,14 +131,14 @@ export class ClimateService {
         normals: state,
         days: dates.map((date) => ({
           date,
-          forecast: date >= today,
+          forecast: date >= fetchedOn,
           actual: actual.get(date) ?? NO_VALUES,
           normal: normals?.get(date.slice(5)) ?? null
         })),
         meta: { recentFetchedAt: recent.fetchedAt.toISOString(), stale: recent.stale }
       },
       // Without normals the answer changes within minutes: the page asks again.
-      cacheControl: normals ? cacheControl([recent], now) : NO_STORE
+      cacheControl: normals ? cacheControl([recent], now, untilMidnight) : NO_STORE
     }
   }
 }

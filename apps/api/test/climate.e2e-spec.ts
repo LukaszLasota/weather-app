@@ -89,16 +89,23 @@ describe('GET /api/climate', () => {
     await get('?lat=50&lon=20').expect(200)
     await get('?lat=50&lon=20').expect(200)
     await get('?lat=51&lon=20').expect(200)
-    const third = await get('?lat=52&lon=20').expect(200)
-    const { normals: state } = climateResponseSchema.parse(third.body)
-    expect(state.status).toBe('unavailable')
+    const states: string[] = []
+    for (const lat of [52, 53]) {
+      const response = await get(`?lat=${lat}&lon=20`).expect(200)
+      states.push(climateResponseSchema.parse(response.body).normals.status)
+    }
+    // The third new cell hits the minute limit (2), or, past the turn of a
+    // minute, the fourth hits the hour limit (3).
+    expect(states).toContain('unavailable')
+    expect(states.at(-1)).toBe('unavailable')
     // Another client may still ask for it.
-    const other = await get('?lat=52&lon=20', '203.0.113.9').expect(200)
+    const other = await get('?lat=53&lon=20', '203.0.113.9').expect(200)
     expect(climateResponseSchema.parse(other.body).normals).toEqual({ status: 'preparing' })
   })
 
   it('serves the days without normals when the cell could not be prepared', async () => {
-    client.archiveDaily.mockRejectedValueOnce(new UpstreamError('unavailable'))
+    // The call fails, and so does its second try.
+    client.archiveDaily.mockRejectedValue(new UpstreamError('unavailable'))
     await get('?lat=50&lon=20').expect(200)
     await preparer.idle()
     const again = await get('?lat=50&lon=20').expect(200)

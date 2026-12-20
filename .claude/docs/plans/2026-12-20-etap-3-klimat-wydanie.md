@@ -68,10 +68,10 @@ Fakty z rozeznania (Fable, 2026-12-20):
 - [x] **Krok 4:** budżet i klient:
   - `BudgetService.reserve` z dziennym sufitem (klimat: najwyżej 4000 w oknie dnia);
   - klient Open-Meteo: paczka archiwum (`models=era5`, 5 zmiennych, 5 lat z zakładką ±7 dni) z dłuższym limitem czasu oraz „ostatnie dni” z prognozy (`past_days=30`, `forecast_days=8`) w punkcie siatki prognozy, cache 1 h.
-- [x] **Krok 5:** przygotowanie normy w tle: kolejka w pamięci (jedno oczko naraz, najwyżej 20 w kolejce), paczka wysyłana, gdy budżet minuty pozwala, odmowa puli dnia kończy zadanie („niedostępne do jutra”); po ostatniej paczce zapis 366 wierszy. Limit na osobę przy dopisaniu nowego oczka (`ClimateQuota`: 2 na minutę, 5 na godzinę, 20 na dobę; po limicie stan `unavailable` z `retryAt`, nie błąd). Pula klimatu w budżecie: 150 na minutę, 1500 na godzinę, 4000 na dobę (2 paczki na minutę, więc oczko w ok. 3 minuty). Restart gubi niedokończone zadanie (następne wejście zaczyna od nowa).
+- [x] **Krok 5:** przygotowanie normy w tle: kolejka w pamięci (jedno oczko naraz, najwyżej 20 w kolejce), paczka wysyłana, gdy budżet minuty pozwala, odmowa puli dnia kończy zadanie („niedostępne do jutra”); po ostatniej paczce zapis 366 wierszy. Limit na osobę przy dopisaniu nowego oczka (`ClimateQuota`: 2 na minutę, 3 na godzinę, 10 na dobę; po limicie stan `unavailable` z `retryAt`, nie błąd). Pula klimatu w budżecie: 150 na minutę, 1500 na godzinę, 4000 na dobę (2 paczki na minutę, więc oczko w ok. 3 minuty). Restart gubi niedokończone zadanie (następne wejście zaczyna od nowa).
 - [x] **Krok 6:** endpoint `GET /api/climate?lat=&lon=`:
   - odpowiedź: punkt i strefa, oczko normy, stan normy (`ready` ze źródłem i okresem, `preparing`, `unavailable` z godziną ponowienia), dni od dziś−30 do dziś+7 z wartością (przeszłe i dzisiejszy z prognozy, z flagą prognozy) i normą, gdy gotowa;
-  - `Cache-Control`: krótki (np. 30 s) w stanie `preparing`, do godziny przy gotowej normie;
+  - `Cache-Control`: `no-store` bez normy (strona pyta co minutę), przy gotowej normie do godziny, ale nie dłużej niż do północy w miejscu;
   - OpenAPI i testy e2e (gotowa, przygotowywana, pula pełna, limit osoby, błąd źródła).
 - [ ] **Krok 7:** README (trasa, tabela, koszty, przygotowanie w tle), gate, Fable (medium), PR, CI i DeepSeek, merge, sprawdzenie na produkcji (koszt pierwszego oczka w `/api/status`).
 

@@ -13,6 +13,7 @@ import {
   ClimateNormalsStore,
   type ClimateSource
 } from '../src/climate/climate-normals.store.js'
+import { ClimatePreparer, ClimateQuota } from '../src/climate/climate-preparer.js'
 import { datesAround, localDate } from '../src/climate/climate.service.js'
 import type { DailyValues } from '../src/climate/normals.js'
 import type { AppConfig } from '../src/config/config.js'
@@ -169,6 +170,20 @@ export async function createApiApp(
     .useValue(geo)
     .overrideProvider(ClimateNormalsStore)
     .useValue(normals)
+    // Its waits (budget windows, retries) take no time here.
+    .overrideProvider(ClimatePreparer)
+    .useFactory({
+      inject: [OpenMeteoClient, ClimateNormalsStore, BudgetService, ClimateQuota],
+      factory: (c: OpenMeteoClient, s: ClimateNormalsStore, b: BudgetService, q: ClimateQuota) =>
+        new ClimatePreparer(
+          c,
+          s,
+          b,
+          q,
+          () => Date.now(),
+          () => Promise.resolve()
+        )
+    })
     .overrideProvider(DbHealth)
     .useValue({ check: () => Promise.resolve(true) })
     .compile()

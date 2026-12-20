@@ -84,9 +84,12 @@ export const climateNormalsStateSchema = z.discriminatedUnion('status', [
     /** The grid cell's centre. */
     cell: z.object({ latitude: z.number(), longitude: z.number() })
   }),
-  /** Being downloaded now; ask again in a minute or two. */
+  /** Queued or being downloaded (a few minutes a cell); ask again in a minute. */
   z.object({ status: z.literal('preparing') }),
-  /** Not today (the daily share of the source's limit is used up): ISO time to ask again. */
+  /**
+   * Cannot be prepared now (the budget share or this client's limit is used
+   * up, the queue is full, or the download failed): ISO time to ask again.
+   */
   z.object({ status: z.literal('unavailable'), retryAt: z.iso.datetime() })
 ])
 export type ClimateNormalsState = z.infer<typeof climateNormalsStateSchema>

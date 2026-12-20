@@ -15,6 +15,8 @@ export interface ClimateCell {
 
 /** Rows written in one INSERT. */
 const BATCH = 122
+/** 366 rows of JSON in one transaction: more than a read's STORAGE_TIMEOUT_MS on a busy shared host. */
+export const WRITE_TIMEOUT_MS = 10_000
 
 /**
  * The `climate_normals` table. A cell is either complete (366 rows, written
@@ -23,7 +25,8 @@ const BATCH = 122
 export class ClimateNormalsStore {
   constructor(
     private readonly db: MySql2Database,
-    private readonly timeoutMs = STORAGE_TIMEOUT_MS
+    private readonly timeoutMs = STORAGE_TIMEOUT_MS,
+    private readonly writeTimeoutMs = WRITE_TIMEOUT_MS
   ) {}
 
   /**
@@ -85,7 +88,7 @@ export class ClimateNormalsStore {
               .onDuplicateKeyUpdate({ set: { stats: sql`VALUES(stats)` } })
           }
         }),
-      this.timeoutMs
+      this.writeTimeoutMs
     )
   }
 }

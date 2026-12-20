@@ -35,13 +35,17 @@ function days(start: string, end: string): DailyValues[] {
 let now: number
 let archiveDaily: ReturnType<typeof vi.fn<OpenMeteoClient['archiveDaily']>>
 let write: ReturnType<typeof vi.fn<ClimateNormalsStore['write']>>
+let read: ReturnType<typeof vi.fn<ClimateNormalsStore['read']>>
 let dayUsed: number
+let hourUsed: number
 let sleep: ReturnType<typeof vi.fn<(ms: number) => Promise<void>>>
 let preparer: ClimatePreparer
 
 beforeEach(() => {
   now = NOW
   dayUsed = 36
+  hourUsed = 10
+  read = vi.fn<ClimateNormalsStore['read']>(() => Promise.resolve(null))
   archiveDaily = vi.fn<OpenMeteoClient['archiveDaily']>((_lat, _lon, start, end) =>
     Promise.resolve(days(start, end))
   )
@@ -53,13 +57,13 @@ beforeEach(() => {
   const budget = {
     usage: () =>
       Promise.resolve({
-        windows: { day: { used: dayUsed, limit: 5000 } },
+        windows: { day: { used: dayUsed, limit: 5000 }, hour: { used: hourUsed, limit: 2500 } },
         blockedUntil: null
       })
   }
   preparer = new ClimatePreparer(
     { archiveDaily } as unknown as OpenMeteoClient,
-    { write } as unknown as ClimateNormalsStore,
+    { write, read } as unknown as ClimateNormalsStore,
     budget as unknown as BudgetService,
     new ClimateQuota(undefined, () => now),
     () => now,
@@ -145,14 +149,70 @@ describe('ClimatePreparer', () => {
     expect(preparer.request(krakow, '1.1.1.1')).toEqual({ status: 'preparing' })
   })
 
-  it('pauses a cell that failed, then lets it be tried again', async () => {
+  it('waits no more than a few minutes for a cell in all', async () => {
+    // The minute keeps being full: every chunk waits 60 s.
+    archiveDaily.mockImplementation(() =>
+      Promise.reject(new BudgetExhaustedError(new Date(now + 60_000)))
+    )
+    preparer.request(krakow, '1.1.1.1')
+    await preparer.idle()
+    expect(sleep).toHaveBeenCalledTimes(5)
+    expect(preparer.request(gdansk, '1.1.1.1')).toMatchObject({ status: 'unavailable' })
+  })
+
+  it('closes the queue for a full hour instead of waiting for it', async () => {
+    hourUsed = 1500 - CELL_COST + 1
+    preparer.request(krakow, '1.1.1.1')
+    await preparer.idle()
+    expect(archiveDaily).not.toHaveBeenCalled()
+    expect(preparer.request(gdansk, '1.1.1.1')).toEqual({
+      status: 'unavailable',
+      retryAt: new Date('2026-12-20T11:00:00.000Z')
+    })
+
+    hourUsed = 10
+    now = Date.parse('2026-12-20T11:00:00.000Z')
+    archiveDaily.mockRejectedValueOnce(
+      new BudgetExhaustedError(new Date('2026-12-20T12:00:00.000Z'))
+    )
+    preparer.request(krakow, '1.1.1.1')
+    await preparer.idle()
+    expect(sleep).not.toHaveBeenCalled()
+    expect(preparer.request(gdansk, '1.1.1.1')).toEqual({
+      status: 'unavailable',
+      retryAt: new Date('2026-12-20T12:00:00.000Z')
+    })
+  })
+
+  it('tries a failed call or write once more before giving up', async () => {
     archiveDaily.mockRejectedValueOnce(new UpstreamError('unavailable'))
+    write.mockRejectedValueOnce(new Error('timeout'))
+    preparer.request(krakow, '1.1.1.1')
+    await preparer.idle()
+    expect(archiveDaily).toHaveBeenCalledTimes(7)
+    expect(write).toHaveBeenCalledTimes(2)
+    expect(preparer.request(krakow, '1.1.1.1')).toEqual({ status: 'preparing' })
+  })
+
+  it('skips a cell whose normals were written meanwhile', async () => {
+    read.mockResolvedValueOnce(new Map())
+    preparer.request(krakow, '1.1.1.1')
+    await preparer.idle()
+    expect(archiveDaily).not.toHaveBeenCalled()
+    expect(write).not.toHaveBeenCalled()
+  })
+
+  it('pauses a cell that failed, then lets it be tried again', async () => {
+    archiveDaily
+      .mockRejectedValueOnce(new UpstreamError('unavailable'))
+      .mockRejectedValueOnce(new UpstreamError('unavailable'))
     preparer.request(krakow, '1.1.1.1')
     await preparer.idle()
     expect(write).not.toHaveBeenCalled()
+    // The retry waited 5 s.
     expect(preparer.request(krakow, '1.1.1.1')).toEqual({
       status: 'unavailable',
-      retryAt: new Date(NOW + FAILURE_PAUSE_MS)
+      retryAt: new Date(NOW + 5_000 + FAILURE_PAUSE_MS)
     })
     // Other cells are not held up.
     expect(preparer.request(gdansk, '1.1.1.1')).toEqual({ status: 'preparing' })
@@ -164,7 +224,7 @@ describe('ClimatePreparer', () => {
   })
 
   it('pauses a cell whose rows could not be written', async () => {
-    write.mockRejectedValueOnce(new Error('db down'))
+    write.mockRejectedValue(new Error('db down'))
     preparer.request(krakow, '1.1.1.1')
     await preparer.idle()
     expect(preparer.request(krakow, '1.1.1.1')).toMatchObject({ status: 'unavailable' })

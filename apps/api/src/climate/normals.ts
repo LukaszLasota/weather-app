@@ -44,7 +44,7 @@ export class IncompleteSeriesError extends Error {
  * seriesRange(). For each year of the period, the sample is the day and the
  * CLIMATE_WINDOW_DAYS on each side (15 days, across the turn of the year);
  * 02-29 falls on 02-28 in common years. Means and percentiles come from that
- * sample, records from the calendar day itself. Values are rounded to 0.1
+ * sample, records from the calendar day itself (for 02-29, of leap years). Values are rounded to 0.1
  * (the share of wet days to 0.01).
  */
 export function computeNormals(series: readonly DailyValues[]): Map<string, ClimateNormal> {
@@ -60,7 +60,8 @@ export function computeNormals(series: readonly DailyValues[]): Map<string, Clim
         const values = byDate.get(date)
         if (!values) throw new IncompleteSeriesError(`No values for ${date}`)
         sample.push(values)
-        if (offset === 0) days.push({ year, values })
+        // The record of 29 February comes from leap years only.
+        if (offset === 0 && (monthDay !== '02-29' || isLeap(year))) days.push({ year, values })
       }
     }
     normals.set(monthDay, normalOf(monthDay, sample, days))
@@ -155,6 +156,10 @@ function calendarDay(year: number, monthDay: string): number {
   const time = Date.UTC(year, month, day)
   // Date.UTC rolls 02-29 of a common year over to 03-01.
   return new Date(time).getUTCMonth() === month ? time : Date.UTC(year, month, day - 1)
+}
+
+function isLeap(year: number): boolean {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
 }
 
 function isoDate(time: number): string {

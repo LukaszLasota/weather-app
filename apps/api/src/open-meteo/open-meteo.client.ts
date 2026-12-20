@@ -243,7 +243,9 @@ export class OpenMeteoClient {
     try {
       await this.budget.reserve(estimate, this.clock(), options.ceilings)
     } catch (err) {
-      if (err instanceof BudgetExhaustedError) this.metrics.recordBudgetRejection()
+      // A call under ceilings (the climate queue) waits for its share by design: not a rejection.
+      if (err instanceof BudgetExhaustedError && !options.ceilings)
+        this.metrics.recordBudgetRejection()
       throw err
     }
     let ok = false
