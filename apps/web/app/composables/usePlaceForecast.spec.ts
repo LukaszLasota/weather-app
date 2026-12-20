@@ -4,7 +4,7 @@ import { effectScope, nextTick, ref } from 'vue'
 import { forecastFixture, krakow } from '../../test/forecast-fixture'
 import { ApiFailure, apiGet } from '../utils/api'
 import { LAST_PLACE_KEY, usePlacesStore } from '../stores/places'
-import { usePlaceForecast } from './usePlaceForecast'
+import { NAME_WAIT_MS, usePlaceForecast } from './usePlaceForecast'
 
 vi.mock('../utils/api', async (original) => ({
   ...(await original<typeof import('../utils/api')>()),
@@ -103,13 +103,86 @@ describe('usePlaceForecast', () => {
     stop()
   })
 
-  it('names a position "my location" and asks for its forecast alone', async () => {
-    const { place, status, stop } = start('@50.06,19.94')
+  it('names a position after the nearest place, keeping its own point', async () => {
+    answers.set('/api/places/nearest', () => krakow)
+    const { place, status, stop } = start('@50.06,19.94', 'pl')
     await settled(status)
     expect(status.value).toBe('ready')
-    expect(place.value).toMatchObject({ id: null, name: 'My location', latitude: 50.06 })
-    expect(vi.mocked(apiGet)).toHaveBeenCalledOnce()
+    expect(place.value).toEqual({
+      id: null,
+      name: 'Kraków',
+      admin1: 'Małopolskie',
+      country: 'Polska',
+      latitude: 50.06,
+      longitude: 19.94
+    })
+    // Both requests go out at once; the forecast is for the position itself.
+    expect(vi.mocked(apiGet).mock.calls.map(([path, query]) => [path, query])).toEqual([
+      ['/api/forecast', { lat: 50.06, lon: 19.94 }],
+      ['/api/places/nearest', { lat: 50.06, lon: 19.94, lang: 'pl' }]
+    ])
     stop()
+  })
+
+  it.each([
+    ['no place nearby (404)', () => Promise.reject(new ApiFailure('not_found'))],
+    ['the API failing', () => Promise.reject(new ApiFailure('unavailable'))],
+    ['an answer that is no place', () => '<html>']
+  ])('names a position "my location" with %s, and still shows its forecast', async (_n, answer) => {
+    answers.set('/api/places/nearest', answer)
+    const { place, forecast, status, stop } = start('@50.06,19.94')
+    await settled(status)
+    expect(status.value).toBe('ready')
+    expect(place.value).toMatchObject({ id: null, name: 'My location', admin1: null })
+    expect(forecast.value?.daily).toHaveLength(16)
+    stop()
+  })
+
+  it("shows a position's forecast without waiting long for its name, then names it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let answerName!: (place: unknown) => void
+    answers.set('/api/places/nearest', () => new Promise((resolve) => (answerName = resolve)))
+    const { place, status, stop } = start('@50.06,19.94')
+    await vi.waitFor(() => expect(answerName).toBeDefined())
+    await vi.advanceTimersByTimeAsync(NAME_WAIT_MS)
+    await settled(status)
+    expect(status.value).toBe('ready')
+    expect(place.value).toMatchObject({ name: 'My location', latitude: 50.06 })
+    answerName(krakow)
+    await vi.waitFor(() => expect(place.value?.name).toBe('Kraków'))
+    expect(place.value).toMatchObject({ id: null, admin1: 'Małopolskie', latitude: 50.06 })
+    stop()
+    vi.useRealTimers()
+  })
+
+  it('keeps a late name off another address', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let answerName!: (place: unknown) => void
+    answers.set('/api/places/nearest', () => new Promise((resolve) => (answerName = resolve)))
+    const { place, status, address, stop } = start('@50.06,19.94')
+    await vi.waitFor(() => expect(answerName).toBeDefined())
+    await vi.advanceTimersByTimeAsync(NAME_WAIT_MS)
+    await settled(status)
+    address.value = '3094802-krakow'
+    await vi.waitFor(() => expect(place.value?.id).toBe(3094802))
+    answerName({ ...krakow, name: 'Elsewhere' })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(place.value?.name).toBe('Kraków')
+    stop()
+    vi.useRealTimers()
+  })
+
+  it('reports a failed forecast for a position while the name is on its way', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    answers.set('/api/places/nearest', () => new Promise(() => {}))
+    answers.set('/api/forecast', () => Promise.reject(new ApiFailure('unavailable')))
+    const { status, failure, stop } = start('@50.06,19.94')
+    await vi.advanceTimersByTimeAsync(NAME_WAIT_MS)
+    await settled(status)
+    expect(status.value).toBe('error')
+    expect(failure.value?.kind).toBe('unavailable')
+    stop()
+    vi.useRealTimers()
   })
 
   it('gives not_found for a bad address without asking the API', async () => {
