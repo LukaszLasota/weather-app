@@ -7,6 +7,14 @@ import { BUDGET_LIMITS } from '../src/budget/budget-windows.js'
 import { BudgetService, type BudgetUsage } from '../src/budget/budget.service.js'
 import { CACHE_STORE, type CacheStore, type StoredEntry } from '../src/cache/cache-store.js'
 import { CachedFetcher } from '../src/cache/cached-fetcher.js'
+import type { ClimateNormal } from '@weatherhub/shared'
+import {
+  type ClimateCell,
+  ClimateNormalsStore,
+  type ClimateSource
+} from '../src/climate/climate-normals.store.js'
+import { datesAround, localDate } from '../src/climate/climate.service.js'
+import type { DailyValues } from '../src/climate/normals.js'
 import type { AppConfig } from '../src/config/config.js'
 import { configureApp } from '../src/configure-app.js'
 import { DbHealth } from '../src/db/db-health.js'
@@ -47,12 +55,60 @@ export function fakeClient() {
     searchPlaces: vi.fn<OpenMeteoClient['searchPlaces']>(() =>
       Promise.resolve(mapPlaces(fixture('search-krakow-pl')))
     ),
+    /** Every day from `start` to `end` with the same values. */
+    archiveDaily: vi.fn<OpenMeteoClient['archiveDaily']>((_lat, _lon, start, end) =>
+      Promise.resolve(dailySeries(start, end))
+    ),
+    /** The 38 days around today in Kraków (UTC+1). */
+    recentDaily: vi.fn<OpenMeteoClient['recentDaily']>((lat, lon) => {
+      const dates = datesAround(localDate(new Date(), 3600)).slice(0, 38)
+      return Promise.resolve({
+        location: {
+          latitude: lat,
+          longitude: lon,
+          elevation: 219,
+          timezone: 'Europe/Warsaw',
+          utcOffsetSeconds: 3600
+        },
+        days: dailySeries(dates[0]!, dates.at(-1)!)
+      })
+    }),
     /** Knows Kraków (3094802) only; any other id is not found. */
     getPlace: vi.fn<OpenMeteoClient['getPlace']>((id) =>
       id === 3094802
         ? Promise.resolve(mapPlace(fixture('get-place-krakow-pl')))
         : Promise.reject(new PlaceNotFoundError())
     )
+  }
+}
+
+/** Daily values from `start` to `end`: 4 °C at most, -2 °C at least, 1.5 mm, no snow. */
+export function dailySeries(start: string, end: string): DailyValues[] {
+  const days: DailyValues[] = []
+  for (let t = Date.parse(start); t <= Date.parse(end); t += 86_400_000)
+    days.push({
+      date: new Date(t).toISOString().slice(0, 10),
+      temperatureMax: 4,
+      temperatureMin: -2,
+      temperatureMean: 1,
+      precipitation: 1.5,
+      snowfall: 0
+    })
+  return days
+}
+
+/** A ClimateNormalsStore in memory; `failRead` makes every read throw. */
+export class MemoryNormals {
+  readonly cells = new Map<string, ReadonlyMap<string, ClimateNormal>>()
+  failRead: Error | undefined
+  read(source: ClimateSource, cell: ClimateCell, monthDays: readonly string[]) {
+    if (this.failRead) return Promise.reject(this.failRead)
+    const normals = this.cells.get(`${source}:${cell.latitude}:${cell.longitude}`)
+    return Promise.resolve(normals && monthDays.every((d) => normals.has(d)) ? normals : null)
+  }
+  write(source: ClimateSource, cell: ClimateCell, normals: ReadonlyMap<string, ClimateNormal>) {
+    this.cells.set(`${source}:${cell.latitude}:${cell.longitude}`, normals)
+    return Promise.resolve()
   }
 }
 
@@ -92,14 +148,15 @@ const config: AppConfig = {
 
 /**
  * The real AppModule and app setup without a database or network: the cache
- * in memory, a fake Open-Meteo client, the budget, the place table and the
- * health check stubbed.
+ * in memory, a fake Open-Meteo client, the budget, the place table, the
+ * climate normals and the health check stubbed.
  */
 export async function createApiApp(
   store: MemoryStore,
   client: ReturnType<typeof fakeClient>,
   budget: ReturnType<typeof fakeBudget> = fakeBudget(),
-  geo: ReturnType<typeof fakeGeo> = fakeGeo()
+  geo: ReturnType<typeof fakeGeo> = fakeGeo(),
+  normals: MemoryNormals = new MemoryNormals()
 ): Promise<{ app: INestApplication<App>; fetcher: CachedFetcher }> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] })
     .overrideProvider(CACHE_STORE)
@@ -110,6 +167,8 @@ export async function createApiApp(
     .useValue(budget)
     .overrideProvider(GeoPlacesStore)
     .useValue(geo)
+    .overrideProvider(ClimateNormalsStore)
+    .useValue(normals)
     .overrideProvider(DbHealth)
     .useValue({ check: () => Promise.resolve(true) })
     .compile()

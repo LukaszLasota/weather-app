@@ -15,6 +15,13 @@
       "when": 1797783211855,
       "tag": "0001_geo_places",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1797789923138,
+      "tag": "0002_climate_normals",
+      "breakpoints": true
     }
   ]
 }

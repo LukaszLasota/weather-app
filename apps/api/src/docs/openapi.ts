@@ -2,6 +2,7 @@ import { applyDecorators, type INestApplication } from '@nestjs/common'
 import { ApiOkResponse, ApiResponse, DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import {
   apiErrorSchema,
+  climateResponseSchema,
   forecastResponseSchema,
   placeSchema,
   placeSearchResponseSchema,
@@ -19,6 +20,7 @@ import { NO_STORE } from '../http/cache-headers.js'
  */
 const components = {
   ForecastResponse: forecastResponseSchema,
+  ClimateResponse: climateResponseSchema,
   PlaceSearchResponse: placeSearchResponseSchema,
   Place: placeSchema,
   StatusResponse: statusResponseSchema,

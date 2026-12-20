@@ -4,11 +4,15 @@ import { fixture } from '../../test/open-meteo-fixtures.js'
 import { BudgetExhaustedError, type BudgetService } from '../budget/budget.service.js'
 import { StorageUnavailableError } from '../db/storage-error.js'
 import { MetricsService } from '../observability/metrics.service.js'
+import { CLIMATE_DAILY_FIELDS } from './mappers.js'
 import {
+  ARCHIVE_TIMEOUT_MS,
+  CLIMATE_CEILINGS,
   OpenMeteoClient,
   PlaceNotFoundError,
   UPSTREAM_TIMEOUT_MS,
-  UpstreamError
+  UpstreamError,
+  dailyCallCost
 } from './open-meteo.client.js'
 
 const NOW = new Date('2026-12-17T12:34:56.000Z')
@@ -73,7 +77,7 @@ describe('OpenMeteoClient', () => {
         'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m',
       forecast_days: '1'
     })
-    expect(budget.reserve).toHaveBeenCalledWith(1, NOW)
+    expect(budget.reserve).toHaveBeenCalledWith(1, NOW, undefined)
     expect(budget.record).toHaveBeenCalledWith(1.7142857, NOW)
     expect(budget.reserve.mock.invocationCallOrder[0]).toBeLessThan(
       fetchFn.mock.invocationCallOrder[0]!
@@ -91,7 +95,7 @@ describe('OpenMeteoClient', () => {
       forecast_days: '16',
       timezone: 'auto'
     })
-    expect(budget.reserve).toHaveBeenCalledWith(2, NOW)
+    expect(budget.reserve).toHaveBeenCalledWith(2, NOW, undefined)
     expect(budget.record).toHaveBeenCalledWith(2, NOW)
   })
 
@@ -130,7 +134,7 @@ describe('OpenMeteoClient', () => {
     const url = urlOf()
     expect(url.origin + url.pathname).toBe('https://geocoding-api.open-meteo.com/v1/get')
     expect(Object.fromEntries(url.searchParams)).toEqual({ id: '3094802', language: 'pl' })
-    expect(budget.reserve).toHaveBeenCalledWith(1, NOW)
+    expect(budget.reserve).toHaveBeenCalledWith(1, NOW, undefined)
     expect(metrics.snapshot().upstream).toEqual({ calls: 1, errors: 0, budgetRejections: 0 })
   })
 
@@ -423,5 +427,111 @@ describe('OpenMeteoClient', () => {
       ])
       expect(fetchFn).toHaveBeenCalledTimes(1)
     })
+  })
+})
+
+/** A daily climate response of `days` days from `start`. */
+function climateBody(start: string, days: number) {
+  const time = Array.from({ length: days }, (_, i) =>
+    new Date(Date.parse(start) + i * 86_400_000).toISOString().slice(0, 10)
+  )
+  const column = (value: number | null) => time.map(() => value)
+  return {
+    timezone: 'Europe/Warsaw',
+    utc_offset_seconds: 3600,
+    elevation: 240,
+    daily: {
+      time,
+      temperature_2m_max: column(3.5),
+      temperature_2m_min: column(-2),
+      temperature_2m_mean: column(0.6),
+      precipitation_sum: column(1.2),
+      snowfall_sum: column(null)
+    }
+  }
+}
+
+describe('OpenMeteoClient climate calls', () => {
+  it('dailyCallCost follows the source weight, at least 1', () => {
+    expect(dailyCallCost(91, 5)).toBe(3.25)
+    expect(dailyCallCost(1833, 5)).toBe(65.47)
+    expect(dailyCallCost(14, 5)).toBe(1)
+    expect(dailyCallCost(1, 5)).toBe(1)
+    expect(dailyCallCost(28, 15)).toBe(3)
+  })
+
+  it('asks the archive for ERA5 days, under the climate ceiling and a longer timeout', async () => {
+    fetchFn.mockResolvedValue(
+      json(climateBody('1990-12-25', 2199), 200, { 'X-RateLimit-Cost': '78.5' })
+    )
+    const series = await client.archiveDaily(50, 20, '1990-12-25', '1996-12-31')
+    expect(series).toHaveLength(2199)
+    expect(series[0]).toEqual({
+      date: '1990-12-25',
+      temperatureMax: 3.5,
+      temperatureMin: -2,
+      temperatureMean: 0.6,
+      precipitation: 1.2,
+      snowfall: null
+    })
+    const url = urlOf()
+    expect(url.origin + url.pathname).toBe('https://archive-api.open-meteo.com/v1/archive')
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      latitude: '50',
+      longitude: '20',
+      start_date: '1990-12-25',
+      end_date: '1996-12-31',
+      daily: CLIMATE_DAILY_FIELDS,
+      models: 'era5'
+    })
+    expect(budget.reserve).toHaveBeenCalledWith(dailyCallCost(2199, 5), NOW, CLIMATE_CEILINGS)
+    expect(budget.record).toHaveBeenCalledWith(78.5, NOW)
+  })
+
+  it('waits ARCHIVE_TIMEOUT_MS for the archive', async () => {
+    vi.useFakeTimers()
+    fetchFn.mockImplementation(
+      (_url, init) =>
+        new Promise((_, reject) => {
+          init!.signal!.addEventListener('abort', () => reject(new Error('aborted')))
+        })
+    )
+    const outcome = client.archiveDaily(50, 20, '2000-01-01', '2000-01-14').catch((e: unknown) => e)
+    await vi.advanceTimersByTimeAsync(ARCHIVE_TIMEOUT_MS - 1)
+    expect(budget.record).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(await outcome).toMatchObject({ name: 'UpstreamError', kind: 'unavailable' })
+  })
+
+  it('refuses an archive answer with other days than asked for', async () => {
+    fetchFn.mockResolvedValue(json(climateBody('2000-01-02', 14)))
+    await expect(client.archiveDaily(50, 20, '2000-01-01', '2000-01-14')).rejects.toMatchObject({
+      name: 'UpstreamError',
+      kind: 'bad_response'
+    })
+    fetchFn.mockResolvedValue(json(climateBody('2000-01-01', 13)))
+    await expect(client.archiveDaily(50, 20, '2000-01-01', '2000-01-14')).rejects.toMatchObject({
+      kind: 'bad_response'
+    })
+  })
+
+  it('asks the forecast for the recent days with their location', async () => {
+    fetchFn.mockResolvedValue(json(climateBody('2026-11-20', 38)))
+    const recent = await client.recentDaily(50.1, 19.9)
+    expect(recent.days).toHaveLength(38)
+    expect(recent.location).toEqual({
+      latitude: 50.1,
+      longitude: 19.9,
+      elevation: 240,
+      timezone: 'Europe/Warsaw',
+      utcOffsetSeconds: 3600
+    })
+    expect(Object.fromEntries(urlOf().searchParams)).toMatchObject({
+      daily: CLIMATE_DAILY_FIELDS,
+      past_days: '30',
+      forecast_days: '8',
+      timezone: 'auto'
+    })
+    expect(budget.reserve).toHaveBeenCalledWith(2, NOW, undefined)
   })
 })

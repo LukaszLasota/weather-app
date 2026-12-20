@@ -72,3 +72,23 @@ export const geoPlaces = mysqlTable(
   },
   (table) => [index('geo_places_lat_lon_idx').on(table.latitude, table.longitude)]
 )
+
+/**
+ * Climate normals 1991–2020 of a grid cell, one row per calendar day (366
+ * rows a cell, all written at once). `stats` is a ClimateNormal from
+ * @weatherhub/shared. The period never changes, so rows never expire.
+ */
+export const climateNormals = mysqlTable(
+  'climate_normals',
+  {
+    /** `era5`: ERA5 reanalysis from Open-Meteo, cells of 0.25°. */
+    source: varchar('source', { length: 8 }).notNull(),
+    /** The cell's centre. */
+    cellLat: decimal('cell_lat', { precision: 5, scale: 2, mode: 'number' }).notNull(),
+    cellLon: decimal('cell_lon', { precision: 5, scale: 2, mode: 'number' }).notNull(),
+    /** MM-DD, 02-29 included. */
+    monthDay: char('month_day', { length: 5 }).notNull(),
+    stats: json('stats').notNull()
+  },
+  (table) => [primaryKey({ columns: [table.source, table.cellLat, table.cellLon, table.monthDay] })]
+)

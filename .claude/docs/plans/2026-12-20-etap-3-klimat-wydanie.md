@@ -60,16 +60,16 @@ Fakty z rozeznania (Fable, 2026-12-20):
 **Cel:** `GET /api/climate?lat=&lon=` zwraca normę 1991–2020 dla oczka punktu i ostatnie 30 dni, w ramach puli i limitów.
 
 - [x] **Krok 1:** sprawdzenie na żywo kosztów i zakresu danych (wyniki w „Fakty z rozeznania” wyżej).
-- [ ] **Krok 2:** schematy w `packages/shared` (`climateQuerySchema`, norma dnia, odpowiedź) i liczenie normy (czyste funkcje, testy jednostkowe):
+- [x] **Krok 2:** schematy w `packages/shared` (`climateQuerySchema`, norma dnia, odpowiedź) i liczenie normy (czyste funkcje, testy jednostkowe):
   - dla każdego `MM-DD` (366, z 29 lutego) próbka z okna ±7 dni w każdym roku 1991–2020 (29 lutego w roku nieprzestępnym to 28 lutego), przejście przez koniec roku;
   - temperatura maks., min. i średnia: średnia, p10, p90 (percentyl liniowy); rekord dnia (najwyższe maks., najniższe min.) z rokiem, z samego dnia kalendarza;
   - opad: średnia, p90, udział dni z opadem ≥ 1 mm, rekord dnia z rokiem; śnieg: średnia i rekord dnia z rokiem.
-- [ ] **Krok 3:** tabela `climate_normals` (migracja `0002`): źródło, oczko (0,25°), `MM-DD`, statystyki jako JSON sprawdzany schematem z `shared`; zapis 366 wierszy naraz, odczyt dni od dziś−30 do dziś+7; testy integracyjne.
-- [ ] **Krok 4:** budżet i klient:
+- [x] **Krok 3:** tabela `climate_normals` (migracja `0002`): źródło, oczko (0,25°), `MM-DD`, statystyki jako JSON sprawdzany schematem z `shared`; zapis 366 wierszy naraz, odczyt dni od dziś−30 do dziś+7; testy integracyjne.
+- [x] **Krok 4:** budżet i klient:
   - `BudgetService.reserve` z dziennym sufitem (klimat: najwyżej 4000 w oknie dnia);
   - klient Open-Meteo: paczka archiwum (`models=era5`, 5 zmiennych, 5 lat z zakładką ±7 dni) z dłuższym limitem czasu oraz „ostatnie dni” z prognozy (`past_days=30`, `forecast_days=8`) w punkcie siatki prognozy, cache 1 h.
-- [ ] **Krok 5:** przygotowanie normy w tle: kolejka w pamięci (jedno oczko naraz, najwyżej 20 w kolejce), paczka wysyłana, gdy budżet minuty pozwala, odmowa puli dnia kończy zadanie („niedostępne do jutra”); po ostatniej paczce zapis 366 wierszy. Limit na osobę przy dopisaniu nowego oczka (`ClimateQuota`, np. 2 na minutę, 5 na godzinę, 20 na dobę). Restart gubi niedokończone zadanie (następne wejście zaczyna od nowa).
-- [ ] **Krok 6:** endpoint `GET /api/climate?lat=&lon=`:
+- [x] **Krok 5:** przygotowanie normy w tle: kolejka w pamięci (jedno oczko naraz, najwyżej 20 w kolejce), paczka wysyłana, gdy budżet minuty pozwala, odmowa puli dnia kończy zadanie („niedostępne do jutra”); po ostatniej paczce zapis 366 wierszy. Limit na osobę przy dopisaniu nowego oczka (`ClimateQuota`: 2 na minutę, 5 na godzinę, 20 na dobę; po limicie stan `unavailable` z `retryAt`, nie błąd). Pula klimatu w budżecie: 150 na minutę, 1500 na godzinę, 4000 na dobę (2 paczki na minutę, więc oczko w ok. 3 minuty). Restart gubi niedokończone zadanie (następne wejście zaczyna od nowa).
+- [x] **Krok 6:** endpoint `GET /api/climate?lat=&lon=`:
   - odpowiedź: punkt i strefa, oczko normy, stan normy (`ready` ze źródłem i okresem, `preparing`, `unavailable` z godziną ponowienia), dni od dziś−30 do dziś+7 z wartością (przeszłe i dzisiejszy z prognozy, z flagą prognozy) i normą, gdy gotowa;
   - `Cache-Control`: krótki (np. 30 s) w stanie `preparing`, do godziny przy gotowej normie;
   - OpenAPI i testy e2e (gotowa, przygotowywana, pula pełna, limit osoby, błąd źródła).

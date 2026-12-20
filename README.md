@@ -36,6 +36,7 @@ The front end only talks to our API, at `/api` on the same address. Every reques
 | `GET /api/places/search?q=&lang=pl\|en` | up to 10 places matching a name, best first (`lang` defaults to `en`) |
 | `GET /api/places/:id?lang=pl\|en` | one place by its GeoNames id, e.g. for a page address that holds the id |
 | `GET /api/places/nearest?lat=&lon=&lang=pl\|en` | the town or village nearest to a point, within 5 km (404 `place_not_found` beyond), answered like `/api/places/:id`; the front end names "my location" after it and keeps "My location" on a 404 |
+| `GET /api/climate?lat=&lon=` | the last 30 days, today and the next 7 at a point, each with the 1991–2020 normal of its calendar day (see Climate normals) |
 | `GET /api/health` | `ok` or `degraded` (database down, 503), for the watchdog and the deploy check |
 | `GET /api/status` | counters of the running process (see Observability) |
 
@@ -76,6 +77,15 @@ Open-Meteo's free tier allows 600 calls a minute, 5,000 an hour, 10,000 a day an
 - **Budget.** Every call is counted in the minute, hour, day and month windows (UTC), using the cost Open-Meteo reports in `X-RateLimit-Cost`. Calls stop at half of each limit: 300, 2,500, 5,000 and 150,000. A 429 from Open-Meteo stops all calls for its `Retry-After`, else until the window its message names ends, else for an hour (at least a minute, at most 31 days).
 - **Database down.** If the database is down, the budget cannot be checked, so the API does not call the source and answers 503 (fail closed). Cached data is unreachable then too.
 - **Per-client limits.** Each address gets 60 requests a minute, counted together across all routes but `/api/health` (docs files are not counted either). It also gets at most 10 places new to the cache a minute, 100 an hour and 300 a day (forecasts and place lookups), and 60 new searches a minute (in practice the request limit), 300 an hour and 600 a day (a search box asks as the user types), so one client cannot spend the budget. Fresh hits do not count against the new-places limit; a stale hit's background refresh does, and when the limit is used up the stale data is served without a refresh. The address is the last `X-Forwarded-For` value when the request comes from the local proxy. It is used for limits only, never for access.
+
+## Climate normals
+
+`/api/climate` compares the recent days with 1991–2020, the current WMO reference period. The days (highest, lowest and mean temperature, precipitation, snowfall) come from the forecast API with `past_days=30`, cached for an hour like the forecast, on the 0.1° grid. The normals come from the ERA5 reanalysis in Open-Meteo's archive, on its own 0.25° grid, and are kept for good in the `climate_normals` table: one row per cell and calendar day (366, with 29 February), its statistics as JSON.
+
+- **The normal of a day.** For each year of the period, the day and a week on each side (15 days, 450 values): mean, 10th and 90th percentile of the three temperatures, mean and 90th percentile of precipitation, the share of days with at least 1 mm, and mean snowfall. Records (highest maximum, lowest minimum, most precipitation, most snow) and their years come from the calendar day itself. In a common year, 29 February is 28 February.
+- **Preparing a cell.** A cell asked for the first time has no normals: the answer says `preparing`, carries the days without normals and is not cached (`no-store`), while a queue in the API downloads 30 years of days in six calls of five years (about 65 each, 392 together, weighted by Open-Meteo as days / 14 × variables / 10) and writes the 366 rows at once. One cell at a time, a few minutes each. A cell whose download failed is not tried again for 10 minutes; the queue holds at most 20 cells. It lives in memory: a restart drops it, and the next request starts the cell again.
+- **Budget.** The archive calls stop at 150 a minute, 1,500 an hour and 4,000 a day, below the limits above, so forecasts always keep at least 150 a minute and 1,000 an hour and a day: about 10 new cells a day. A cell is started only when the day still holds all of it. When the day share is used up, or the source blocks calls for longer than an hour, the queue is dropped and new cells get `unavailable` with `retryAt`; a full minute or hour just pauses it.
+- **Per-client limit.** Each address may start 2 new cells a minute, 5 an hour and 20 a day (asking again for a cell already in the queue does not count). Past the limit the days come with `unavailable` and `retryAt`, not with an error.
 
 ## Observability
 
