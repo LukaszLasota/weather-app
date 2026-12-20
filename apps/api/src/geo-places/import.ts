@@ -27,13 +27,15 @@ export async function importGeoPlaces(
   sources: AsyncIterable<GeoPlaceRow>[],
   { ifEmpty = false, minRows = MIN_ROWS }: { ifEmpty?: boolean; minRows?: number } = {}
 ): Promise<ImportResult> {
-  // Left over by a refresh cut off between the swap and its drop.
+  // Left over by an import killed before its own cleanup (a timeout, say):
+  // dropped even when --if-empty skips, or no deploy would ever drop them.
+  // Imports run one at a time (geonames-import.ts), so neither is in use.
   await db.execute(sql`DROP TABLE IF EXISTS ${sql.identifier(OLD)}`)
+  await db.execute(sql`DROP TABLE IF EXISTS ${sql.identifier(NEXT)}`)
   if (ifEmpty) {
     const [rows] = await db.execute(sql`SELECT 1 FROM geo_places LIMIT 1`)
     if ((rows as unknown as unknown[]).length > 0) return { status: 'skipped' }
   }
-  await db.execute(sql`DROP TABLE IF EXISTS ${sql.identifier(NEXT)}`)
   await db.execute(sql`CREATE TABLE ${sql.identifier(NEXT)} LIKE geo_places`)
   try {
     const seen = new Set<number>()
