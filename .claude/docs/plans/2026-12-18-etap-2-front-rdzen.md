@@ -712,7 +712,7 @@
   - Przegląd w DDEV (Chromium, 390 px, sama klawiatura): wyszukiwanie („Krak”, pierwszy wynik podświetlony, Enter go wybiera, strzałka w dół idzie do drugiego), strona miejsca z wykresem i tabelą (48 wierszy), zapis miejsca, jednostki strzałkami w oknie, motyw, zmiana języka na tej samej stronie, Start z kartą „Teraz” i listą. Fokus widoczny na każdym elemencie, bez błędów w konsoli. Strona źródeł: CLS 0,058 tylko na serwerze deweloperskim (wstrzykiwanie CSS), na buildzie statycznym 0,000 na 1280 i 390 px, w obu motywach.
   - Znaleziska: brak błędów do poprawy w tym etapie.
   - Po review Fable całego etapu (2026-12-20, approve): link „Źródła danych” także w głównej nawigacji (plan, linia o nawigacji etapu 2) i w karcie „O danych” na stronie miejsca; link do GitHuba w stopce zostaje (Fable najpierw proponował go zdjąć, zakładając prywatne repo, ale repo jest publiczne); zdanie o nieświeżych danych doprecyzowane (kopia prognozy najwyżej sprzed około dwóch dni, godzina na stronie miejsca). Odłożone do audytu WCAG w etapie 3: fokus na `#main` po nawigacji w aplikacji (dziś zostaje na klikniętym linku; nie jest to błąd 2.1 AA). Bez zmian: wspólna klasa linków w tekście i wspólne „prędkość z kierunkiem” dla `NowCard` i `CurrentConditions` (kosmetyka).
-- [ ] **Krok 4:** gate, Fable (medium) na całości etapu (`git diff` od początku etapu), commit `feat(web): add the data sources page and close stage 2`, PR, CI i DeepSeek, merge, smoke produkcji. Etap 2 w `master-plan.md` zaznaczam dopiero po zadaniu 11.
+- [x] **Krok 4:** gate, Fable (medium) na całości etapu (`git diff` od początku etapu), commit `feat(web): add the data sources page and close stage 2`, PR, CI i DeepSeek, merge, smoke produkcji. Etap 2 w `master-plan.md` zaznaczam dopiero po zadaniu 11. Zrobione: PR #44 (merge f436c89, deploy i smoke OK, 2026-12-20).
 
 ### Zadanie 11: Nazwa najbliższego miejsca dla „Moja lokalizacja”
 
@@ -747,9 +747,12 @@ Dodane 2026-12-18 na prośbę Łukasza. Ta sama tabela posłuży w etapie 4 do n
   - `GET /api/places/nearest?lat=&lon=&lang=`: prostokąt ±5 km w SQL, najbliższy po odległości po kole wielkim w kodzie, potem `lookup(id, lang)` (ten sam kształt i cache, limit nowych miejsc jak dla `/:id`); brak miejsca w 5 km to 404 `place_not_found`; testy jednostkowe i integracyjny na MariaDB (najbliższe, granica 5 km, przejście przez południk 180°);
   - front: strona współrzędnych pyta o najbliższe miejsce i pokazuje jego nazwę i region; błąd albo 404 zostawia „Moja lokalizacja”; adres i przycisk zapisu bez zmian;
   - deploy: `ensure-api.sh geonames <dir>` po migracjach, z limitem czasu, błąd tylko w logu; README (tabela, import, odświeżanie).
-- [ ] **Krok 2:** testy, implementacja, gate, Fable (medium), PR, CI i DeepSeek, merge, sprawdzenie na produkcji; etap 2 zaznaczony w `master-plan.md`.
+- [x] **Krok 2:** testy, implementacja, gate, Fable (medium), PR, CI i DeepSeek, merge, sprawdzenie na produkcji; etap 2 zaznaczony w `master-plan.md`.
 - Zmiany po pierwszym imporcie (2026-12-20): w środku Krakowa najbliższa była dzielnica („Śródmieście”, `PPLX`), a na Ursynowie „Ursynów” (w GeoNames zwykłe `PPL`). Dlatego:
   - bez `PPLX` (części miejscowości);
   - kolumna `shown_id`: miejsca w mieście na prawach powiatu (kod powiatu TERYT od 61, np. Kraków 1261, Warszawa 1465) dostają id najludniejszego miejsca tego powiatu, czyli samego miasta; endpoint zwraca `shown_id`. Sprawdzone lokalnie: Stare Miasto, Nowa Huta → Kraków; Ursynów, Śródmieście → Warszawa; tuż za granicą miasta „Mysiadło”;
   - 404 dla najbliższego ma własny komunikat „No place within 5 km”.
 - Wynik lokalny: 268 501 miejsc w ok. 16 s; strona `@50.06,19.94` pokazuje „Kraków” z regionem i współrzędnymi punktu, morze „Moja lokalizacja”.
+- Fable: budżet czasu joba deploy (import ucięty po 5 min), nazwa nie blokuje prognozy (czeka najwyżej 1,5 s, potem dochodzi), jeden import naraz (`GET_LOCK`), filtrowany kod błędu; poprawione.
+- PR #45, DeepSeek: approve; uwagi (osierocone `geo_places_old` po przerwanym ręcznym odświeżeniu, sformułowanie w README) poprawione w PR zamykającym etap.
+- Produkcja (2026-12-20): pierwszy deploy wymagał `install-server.sh` (zmienione skrypty serwera), potem `geonames: imported 268501 places`; `/api/places/nearest` daje Kraków, Warszawę, Radomyśl Wielki, a Bałtyk 404 i „Moja lokalizacja”.

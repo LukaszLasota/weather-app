@@ -104,6 +104,16 @@ describe('importGeoPlaces against MariaDB', () => {
     ).toEqual({ status: 'imported', rows: 1 })
   })
 
+  it('drops a table left over by a refresh cut off after its swap, even when skipping', async () => {
+    await importGeoPlaces(testDb.db, [rows(place(1))], { minRows: 1 })
+    await testDb.db.execute(sql`CREATE TABLE geo_places_old LIKE geo_places`)
+    expect(
+      await importGeoPlaces(testDb.db, [rows(place(2))], { ifEmpty: true, minRows: 1 })
+    ).toEqual({ status: 'skipped' })
+    const [left] = await testDb.db.execute(sql`SHOW TABLES LIKE 'geo_places_old'`)
+    expect(left).toEqual([])
+  })
+
   it('keeps the old rows when the sources give too few or fail', async () => {
     await importGeoPlaces(testDb.db, [rows(place(1))], { minRows: 1 })
     await expect(

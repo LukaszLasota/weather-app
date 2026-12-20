@@ -27,6 +27,8 @@ export async function importGeoPlaces(
   sources: AsyncIterable<GeoPlaceRow>[],
   { ifEmpty = false, minRows = MIN_ROWS }: { ifEmpty?: boolean; minRows?: number } = {}
 ): Promise<ImportResult> {
+  // Left over by a refresh cut off between the swap and its drop.
+  await db.execute(sql`DROP TABLE IF EXISTS ${sql.identifier(OLD)}`)
   if (ifEmpty) {
     const [rows] = await db.execute(sql`SELECT 1 FROM geo_places LIMIT 1`)
     if ((rows as unknown as unknown[]).length > 0) return { status: 'skipped' }
