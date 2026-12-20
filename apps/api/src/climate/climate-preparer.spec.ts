@@ -235,6 +235,33 @@ describe('ClimatePreparer', () => {
     expect(preparer.pausedCount).toBe(0)
   })
 
+  it('keeps a pause that has not ended through a sweep', async () => {
+    archiveDaily.mockRejectedValue(new UpstreamError('unavailable'))
+    preparer.request(krakow, '1.1.1.1')
+    await preparer.idle()
+    now += FAILURE_PAUSE_MS / 2
+    preparer.request(gdansk, '1.1.1.1')
+    await preparer.idle()
+    expect(preparer.pausedCount).toBe(2)
+    // Kraków's pause has ended, Gdańsk's has not.
+    now += FAILURE_PAUSE_MS / 2 + 10_000
+    preparer.request({ latitude: 1, longitude: 1 }, '3.3.3.3')
+    expect(preparer.pausedCount).toBe(1)
+    expect(preparer.request(gdansk, '4.4.4.4')).toMatchObject({ status: 'unavailable' })
+  })
+
+  it('tries a failed read of the store once more, then pauses the cell', async () => {
+    read.mockRejectedValueOnce(new Error('timeout'))
+    preparer.request(krakow, '1.1.1.1')
+    await preparer.idle()
+    expect(write).toHaveBeenCalledTimes(1)
+    read.mockRejectedValue(new Error('timeout'))
+    preparer.request(gdansk, '1.1.1.1')
+    await preparer.idle()
+    expect(write).toHaveBeenCalledTimes(1)
+    expect(preparer.request(gdansk, '1.1.1.1')).toMatchObject({ status: 'unavailable' })
+  })
+
   it('pauses a cell whose rows could not be written', async () => {
     write.mockRejectedValue(new Error('db down'))
     preparer.request(krakow, '1.1.1.1')

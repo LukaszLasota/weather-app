@@ -183,7 +183,7 @@ export class ClimatePreparer {
   private async prepare(cell: ClimateCell): Promise<void> {
     // A request may have queued the cell again just as its rows were written.
     // Every day: a row that does not parse counts as none, and the cell is written again.
-    if (await this.store.read('era5', cell, MONTH_DAYS)) return
+    if (await this.retry(() => this.store.read('era5', cell, MONTH_DAYS))) return
     const now = new Date(this.clock())
     const { windows } = await this.budget.usage(now)
     // Start only a cell the windows can hold whole: a cell cut off midway is wasted.
