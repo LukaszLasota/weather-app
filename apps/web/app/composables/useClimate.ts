@@ -20,13 +20,16 @@ export const isPending = (climate: ClimateResponse) =>
  * The climate of a point (recent days, the week ahead and the 1991–2020
  * normals). Asks after the component is mounted and when the point changes.
  * While the normals are prepared it asks again every 15 s, keeping the
- * answer on screen; a failure then stops asking and keeps it too. A limit
+ * answer on screen, also after a failed look. After 6 minutes it stops and
+ * says so (`stalled`), so the page can offer to ask again. A limit
  * (`unavailable` with its time) is not asked about again by itself.
  */
 export function useClimate(point: () => Coordinates | null) {
   const climate = shallowRef<ClimateResponse | null>(null)
   const status = ref<ClimateStatus>('loading')
   const failure = shallowRef<ApiFailure | null>(null)
+  /** The normals were still pending when asking again stopped. */
+  const stalled = ref(false)
   let controller: AbortController | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let startedAt = 0
@@ -35,6 +38,13 @@ export function useClimate(point: () => Coordinates | null) {
   function stop() {
     controller?.abort()
     clearTimeout(timer)
+  }
+
+  /** Asks again in 15 s, or gives up once the time for it has passed. */
+  function later() {
+    if (Date.now() - startedAt < CLIMATE_POLL_LIMIT_MS) {
+      timer = setTimeout(() => void ask(true), CLIMATE_POLL_MS)
+    } else stalled.value = true
   }
 
   async function ask(again: boolean) {
@@ -46,6 +56,7 @@ export function useClimate(point: () => Coordinates | null) {
       climate.value = null
       failure.value = null
       status.value = 'loading'
+      stalled.value = false
       startedAt = Date.now()
     }
     if (!target) return
@@ -59,13 +70,12 @@ export function useClimate(point: () => Coordinates | null) {
       if (!isClimate(body)) throw new ApiFailure('unknown')
       climate.value = body
       status.value = 'ready'
-      if (isPending(body) && Date.now() - startedAt < CLIMATE_POLL_LIMIT_MS) {
-        timer = setTimeout(() => void ask(true), CLIMATE_POLL_MS)
-      }
+      stalled.value = false
+      if (isPending(body)) later()
     } catch (error) {
       if (current.signal.aborted || !active) return
-      // A failed second look leaves the first answer on screen.
-      if (again && climate.value) return
+      // A failed second look leaves the first answer on screen and tries again.
+      if (again && climate.value) return later()
       failure.value =
         error instanceof ApiFailure ? error : new ApiFailure('unknown', null, { cause: error })
       status.value = 'error'
@@ -87,5 +97,5 @@ export function useClimate(point: () => Coordinates | null) {
     stop()
   })
 
-  return { climate, status, failure, retry: () => void ask(false) }
+  return { climate, status, failure, stalled, retry: () => void ask(false) }
 }

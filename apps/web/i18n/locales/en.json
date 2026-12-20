@@ -235,7 +235,8 @@
       "todayMax": "Today's high",
       "usually": "Usually {mean}; in 9 years out of 10 between {p10} and {p90}.",
       "nextDays": "The next days, highs against the normal",
-      "link": "Climate: the week and the last 30 days against the normal"
+      "link": "Climate: the week and the last 30 days against the normal",
+      "noToday": "No data for today's high yet."
     },
     "verdict": {
       "muchWarmer": "warmer than in 9 years out of 10",
@@ -270,7 +271,12 @@
       "unavailableTitle": "The normal will be available after {time}",
       "unavailable": "We cannot prepare the normal for a new place right now. The forecast works as usual.",
       "errorTitle": "The climate data could not be loaded",
-      "retry": "Try again"
+      "retry": "Try again",
+      "slow": "Preparing the normal is taking longer than usual. Check again in a moment.",
+      "standInSlow": "A first normal from NASA POWER (cells of about 55 × 45 km). The more precise ERA5 normal is not ready yet; check again in a moment.",
+      "checkAgain": "Check again",
+      "preparingShort": "Preparing the normal for this place.",
+      "readyNow": "The normal is ready."
     },
     "week": {
       "title": "Today and 7 days against the normal",
@@ -298,7 +304,11 @@
       "text": "The day's mean temperature against the {from}–{to} mean for that day.",
       "chart": "Bar chart: the day's mean temperature against the normal for the last 30 days. On average {mean}; days warmer than the normal: {warmer}, cooler: {cooler}.",
       "warmer": "Warmer than usual",
-      "cooler": "Cooler than usual"
+      "cooler": "Cooler than usual",
+      "caption": "Daily mean temperature against the normal, last 30 days",
+      "mean": "Daily mean",
+      "normal": "Usually",
+      "difference": "Difference"
     },
     "rain": {
       "title": "Precipitation, last 30 days",
@@ -331,7 +341,8 @@
     "about": {
       "title": "Where the numbers come from",
       "text": "“Usually” is the 30-year mean ({from}–{to}) for the day, taken from the days ±7 around it. “9 years in 10” is the range from the 10th to the 90th percentile. The normals come from the ERA5 reanalysis (Copernicus) through Open-Meteo; observations and the forecast from Open-Meteo. These are model data for a grid cell, not station readings.",
-      "sources": "Data sources"
+      "sources": "Data sources",
+      "textPower": "“Usually” is the 30-year mean ({from}–{to}) for the day, taken from the days ±7 around it. “9 years in 10” is the range from the 10th to the 90th percentile. For now the normal comes from NASA POWER (cells of about 55 × 45 km); observations and the forecast from Open-Meteo. These are model data for a grid cell, not station readings."
     },
     "empty": {
       "text": "Pick a place to see how today's weather compares with the last 30 years.",

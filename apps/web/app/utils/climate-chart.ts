@@ -39,6 +39,9 @@ export interface PastBar {
 
 const known = (value: number | null): value is number => value !== null && Number.isFinite(value)
 
+/** A whole number for a label: -0.4 rounds to "0", not "-0". */
+const whole = (format: Intl.NumberFormat, value: number) => format.format(Math.round(value) + 0)
+
 /** A temperature in the chosen unit, one decimal place. */
 export function toUnit(celsius: number | null, unit: TemperatureUnit): number | null {
   if (!known(celsius)) return null
@@ -117,7 +120,7 @@ export function buildWeekOption(
       scale: true,
       minInterval: 1,
       splitLine: { lineStyle: { color: colors.border } },
-      axisLabel: { ...axisLabel(colors), formatter: (v: number) => `${number.format(v)}°` }
+      axisLabel: { ...axisLabel(colors), formatter: (v: number) => `${whole(number, v)}°` }
     },
     series: [
       { type: 'line', data: low, ...quiet },
@@ -147,7 +150,7 @@ export function buildWeekOption(
           color: colors.text,
           fontWeight: 600,
           formatter: ({ value }: { value: number | null }) =>
-            value === null ? '' : `${number.format(value)}°`
+            value === null ? '' : `${whole(number, value)}°`
         }
       }
     ]
@@ -176,7 +179,7 @@ export function buildPastOption(bars: PastBar[], options: ClimateChartOptions): 
       splitLine: { lineStyle: { color: colors.border } },
       axisLabel: {
         ...axisLabel(colors),
-        formatter: (v: number) => `${v > 0 ? '+' : ''}${number.format(v)}°`
+        formatter: (v: number) => `${Math.round(v) > 0 ? '+' : ''}${whole(number, v)}°`
       }
     },
     series: [
@@ -186,7 +189,8 @@ export function buildPastOption(bars: PastBar[], options: ClimateChartOptions): 
         data: bars.map((b) => {
           const value = deltaToUnit(b.difference, unit)
           // Solid colours: both have 3:1 against the card in both themes (WCAG 1.4.11).
-          return { value, itemStyle: { color: (value ?? 0) > 0 ? colors.warm : colors.accent } }
+          const color = !value ? colors.muted : value > 0 ? colors.warm : colors.accent
+          return { value, itemStyle: { color } }
         })
       }
     ]

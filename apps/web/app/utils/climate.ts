@@ -93,6 +93,7 @@ export interface PastTotals {
   days: number
   meanAnomaly: number | null
   warmerDays: number
+  coolerDays: number
   precipitation: number
   precipitationNormal: number
   /** Days with 1 mm or more, and the share of such days the normal gives. */
@@ -110,6 +111,7 @@ export function pastTotals(days: readonly ClimateDay[]): PastTotals {
   let n = 0
   let anomalySum = 0
   let warmerDays = 0
+  let coolerDays = 0
   let precipitation = 0
   let precipitationNormal = 0
   let wetDays = 0
@@ -128,6 +130,7 @@ export function pastTotals(days: readonly ClimateDay[]): PastTotals {
     n++
     anomalySum += a
     if (a > 0) warmerDays++
+    else if (a < 0) coolerDays++
     precipitation += rain
     precipitationNormal += normal.precipitation.mean
     if (rain >= 1) wetDays++
@@ -139,6 +142,7 @@ export function pastTotals(days: readonly ClimateDay[]): PastTotals {
     days: n,
     meanAnomaly: n ? anomalySum / n : null,
     warmerDays,
+    coolerDays,
     precipitation,
     precipitationNormal,
     wetDays,

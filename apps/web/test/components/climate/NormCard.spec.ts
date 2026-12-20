@@ -31,12 +31,15 @@ describe('NormCard', () => {
     expect(wrapper.get('[role="img"]').attributes('aria-label')?.replaceAll('\u00a0', ' ')).toBe(
       '8.4 °C, warmer than usual. Usually 2.7 °C, in 9 years out of 10 between -3.4 °C and 8.7 °C, record 13.3 °C in 2019.'
     )
-    const days = wrapper.findAll('li[aria-label]')
+    const days = wrapper.findAll('li').filter((li) => li.find(':scope > .sr-only').exists())
     expect(days).toHaveLength(8)
-    expect(days[1]!.attributes('aria-label')?.replaceAll('\u00a0', ' ')).toBe(
+    expect(text(days[1]!.get('.sr-only'))).toBe(
       'Monday 21 December: high 9.4 °C, usually 2.6 °C, warmer than in 9 years out of 10'
     )
-    expect(days[1]!.findAll('span span').map((s) => text(s))).toEqual(['+6.8 °C', 'very warm'])
+    expect(days[1]!.findAll('span[aria-hidden] span').map((s) => text(s))).toEqual([
+      '+6.8 °C',
+      'very warm'
+    ])
     await expectNoAxeViolations(wrapper.element, { isolated: true })
   })
 
@@ -71,9 +74,39 @@ describe('NormCard', () => {
         climate: without({ status: 'unavailable', retryAt: '2026-12-20T13:05:00.000Z' })
       })
     })
-    // 13:05 UTC is 14:05 in Kraków.
-    expect(text(limited)).toContain('The normal will be available after')
-    expect(text(limited)).toContain('14:05')
+    // On the user's own clock: 13:05 UTC is 08:05 in the tests' New York.
+    expect(text(limited)).toContain('The normal will be available after 08:05')
+  })
+
+  it('stops waiting when the normals take longer than the page asks, and offers to check again', async () => {
+    const wrapper = await mountSuspended(NormCard, {
+      props: props({ climate: without({ status: 'preparing' }), stalled: true }),
+      attachTo: document.body
+    })
+    expect(wrapper.get('section').attributes('aria-busy')).toBe('false')
+    expect(text(wrapper)).toContain('Preparing the normal is taking longer than usual.')
+    const button = wrapper.findAll('button').find((b) => b.text() === 'Check again')!
+    await button.trigger('click')
+    expect(wrapper.emitted('retry')).toHaveLength(1)
+    await expectNoAxeViolations(wrapper.element, { isolated: true })
+  })
+
+  it("says so when today's high is missing", async () => {
+    const climate = climateFixture()
+    const today = climate.days[30]!
+    climate.days[30] = { ...today, actual: { ...today.actual, temperatureMax: null } }
+    const wrapper = await mountSuspended(NormCard, { props: props({ climate }) })
+    expect(text(wrapper)).toContain("No data for today's high yet.")
+  })
+
+  it('announces the normals being prepared, then ready', async () => {
+    const wrapper = await mountSuspended(NormCard, {
+      props: props({ climate: without({ status: 'preparing' }) })
+    })
+    const region = () => text(wrapper.get('p[role="status"]'))
+    expect(region()).toBe('Preparing the normal for this place.')
+    await wrapper.setProps({ climate: climateFixture() })
+    expect(region()).toBe('The normal is ready.')
   })
 
   it('offers a retry after a failure, and no link', async () => {

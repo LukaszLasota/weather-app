@@ -46,9 +46,9 @@ afterEach(() => {
   mounted = undefined
 })
 
-async function typeInto(text: string) {
+async function typeInto(text: string, props: { target?: 'forecast' | 'climate' } = {}) {
   const host = document.body.appendChild(document.createElement('div'))
-  const wrapper = await mountSuspended(PlaceSearch, { attachTo: host })
+  const wrapper = await mountSuspended(PlaceSearch, { attachTo: host, props })
   mounted = wrapper
   const input = wrapper.get('input')
   await input.setValue(text)
@@ -88,6 +88,15 @@ describe('PlaceSearch', () => {
     await vi.waitFor(() => expect(options()).toHaveLength(2))
     ;(options()[0] as HTMLElement).click()
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/en/place/3094802-krakow'))
+  })
+
+  it("opens the place's climate when that is the target", async () => {
+    await typeInto('kra', { target: 'climate' })
+    await vi.waitFor(() => expect(options()).toHaveLength(2))
+    ;(options()[0] as HTMLElement).click()
+    await vi.waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith('/en/place/3094802-krakow/climate')
+    )
   })
 
   it('closes the list on Escape and keeps the text', async () => {

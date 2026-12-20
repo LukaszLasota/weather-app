@@ -104,7 +104,19 @@ describe('buildPastOption', () => {
     expect(bar!.data).toEqual([
       { value: 3.7, itemStyle: { color: colors.warm } },
       { value: -2.7, itemStyle: { color: colors.accent } },
-      { value: null, itemStyle: { color: colors.accent } }
+      { value: null, itemStyle: { color: colors.muted } }
     ])
+  })
+
+  it('labels values just below zero "0°", not "-0°"', () => {
+    type Labels = { yAxis: { axisLabel: { formatter: (v: number) => string } } }
+    const past = buildPastOption([], options()) as Labels
+    expect(past.yAxis.axisLabel.formatter(-0.4)).toBe('0°')
+    expect(past.yAxis.axisLabel.formatter(0.4)).toBe('0°')
+    expect(past.yAxis.axisLabel.formatter(3)).toBe('+3°')
+    const week = buildWeekOption(points, options()) as unknown as Labels
+    expect(week.yAxis.axisLabel.formatter(-0.4)).toBe('0°')
+    const [, , , value] = series(buildWeekOption(points, options()))
+    expect(value!.label!.formatter({ value: -0.3 })).toBe('0°')
   })
 })

@@ -17,7 +17,7 @@ const slug = computed(() => String(route.params.slug ?? ''))
 const language = computed(() => (locale.value === 'pl' ? 'pl' : 'en'))
 const placeState = usePlaceForecast(slug, language)
 const { place, status: placeStatus } = placeState
-const { climate, status, failure, retry } = useClimate(() => place.value)
+const { climate, status, failure, stalled, retry } = useClimate(() => place.value)
 
 const forecastLink = computed(() => placePath(locale.value, slug.value))
 const normals = computed(() => climate.value?.normals ?? null)
@@ -41,7 +41,8 @@ const subtitle = computed(() => {
 const statusText = computed(() => {
   if (placeStatus.value === 'not_found') return t('place.notFound.title')
   if (status.value === 'loading') return t('climate.loading')
-  if (status.value === 'ready') return t('climate.loaded')
+  // While the normals are prepared ClimateNotice announces them instead.
+  if (status.value === 'ready' && ready.value) return t('climate.loaded')
   return ''
 })
 
@@ -58,12 +59,12 @@ useHead({
     <p role="status" class="sr-only">{{ statusText }}</p>
     <PlaceNotFound v-if="placeStatus === 'not_found'" />
     <div v-else class="flex flex-col gap-6">
-      <nav :aria-label="t('climate.title')" class="text-sm">
+      <p class="text-sm">
         <NuxtLink :to="forecastLink" class="font-semibold text-accent no-underline">
           <span aria-hidden="true">← </span
           >{{ t('climate.back', { place: place?.name ?? t('place.title') }) }}
         </NuxtLink>
-      </nav>
+      </p>
       <div class="flex min-w-0 flex-col gap-1.5">
         <h1 class="font-display text-title font-bold break-words sm:text-title-lg">
           <template v-if="place">{{ t('climate.pageTitle', { place: place.name }) }}</template>
@@ -86,16 +87,21 @@ useHead({
         <ClimateNotice
           :climate="climate"
           :failure="status === 'error' ? failure : null"
+          :stalled="stalled"
           @retry="retry"
         />
         <div v-if="climate && ready" class="rounded-2xl bg-accent-soft px-4 py-4 sm:px-6 sm:py-5">
           <ClimateSummary :climate="climate" />
         </div>
-        <div v-if="climate && ready" :aria-busy="ready.pending" class="flex flex-col gap-6">
+        <div
+          v-if="climate && ready"
+          :aria-busy="ready.pending && !stalled"
+          class="flex flex-col gap-6"
+        >
           <ClimateWeek :climate="climate" />
           <ClimatePast :climate="climate" />
           <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-6">
-            <ClimateTotals v-if="totals" :totals="totals" />
+            <ClimateTotals v-if="totals && totals.days > 0" :totals="totals" />
             <ClimateRecords
               v-if="today?.normal"
               :date="today.date"
@@ -105,7 +111,7 @@ useHead({
           </div>
         </div>
         <div
-          v-else-if="status === 'loading' || normals?.status === 'preparing'"
+          v-else-if="status === 'loading' || (normals?.status === 'preparing' && !stalled)"
           class="flex flex-col gap-6"
           aria-hidden="true"
         >
@@ -113,7 +119,10 @@ useHead({
           <UiSkeleton height="18rem" />
           <UiSkeleton height="16rem" />
         </div>
-        <ClimateAbout :period="ready?.period ?? { from: 1991, to: 2020 }" />
+        <ClimateAbout
+          :period="ready?.period ?? { from: 1991, to: 2020 }"
+          :source="ready?.source ?? 'era5'"
+        />
       </template>
     </div>
   </div>

@@ -12,7 +12,7 @@ const forecast = computed(() =>
 
 const climate = computed(() => (forecast.value ? climatePath(forecast.value) : null))
 const route = useRoute()
-const onClimate = computed(() => /\/climate\/?$/.test(route.path))
+const onClimate = computed(() => /^\/\w+\/(climate|place\/[^/]+\/climate)\/?$/.test(route.path))
 
 const LINK =
   'inline-flex min-h-11 items-center rounded-lg px-3 font-medium text-muted no-underline aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent'

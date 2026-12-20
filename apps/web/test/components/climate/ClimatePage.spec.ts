@@ -55,7 +55,8 @@ describe('climate page', () => {
     expect(text(wrapper)).toContain('Śnieg, ostatnie 30 dni')
     expect(text(wrapper)).toContain('Rekordy dla 20 grudnia')
     expect(text(wrapper)).toContain('13,3 °C · 2019')
-    expect(wrapper.get('nav a[aria-current="page"]').text()).toBe('Klimat')
+    expect(wrapper.findAll('nav a[aria-current="page"]').map((a) => a.text())).toEqual(['Klimat'])
+    expect(text(wrapper)).toContain('Normy pochodzą z reanalizy ERA5')
     await expectNoAxeViolations(document.body)
     wrapper.unmount()
   })
@@ -70,9 +71,10 @@ describe('climate page', () => {
     expect(wrapper.get('[data-week]').attributes('data-description')).toContain(
       'the low temperature'
     )
-    const toggle = wrapper.findAll('button').find((b) => b.text() === 'Show as a table')!
+    const week = wrapper.findAll('section').find((s) => s.find('[data-week]').exists())!
+    const toggle = week.findAll('button').find((b) => b.text() === 'Show as a table')!
     await toggle.trigger('click')
-    const rows = wrapper.findAll('table tbody tr')
+    const rows = week.findAll('table tbody tr')
     expect(rows).toHaveLength(8)
     expect(text(rows[0]!)).toContain('today')
     expect(text(rows[0]!)).toContain('1 °C')
@@ -95,6 +97,7 @@ describe('climate page', () => {
     const wrapper = await open('/en/place/3094802/climate')
     await vi.waitFor(() => expect(text(wrapper)).toContain('A first normal from NASA POWER'))
     expect(text(wrapper)).toContain('NASA POWER, cell of about 55 × 45 km')
+    expect(text(wrapper)).toContain('For now the normal comes from NASA POWER')
     expect(wrapper.find('[data-week]').exists()).toBe(true)
     wrapper.unmount()
   })
@@ -117,6 +120,23 @@ describe('climate page', () => {
     await vi.waitFor(() => expect(text(limited)).toContain('The normal will be available after'))
     await expectNoAxeViolations(document.body)
     limited.unmount()
+  })
+
+  it('shows the last 30 days as a table too', async () => {
+    const wrapper = await open('/en/place/3094802/climate')
+    await vi.waitFor(() => expect(wrapper.find('[data-past]').exists()).toBe(true))
+    const past = wrapper.findAll('section').find((s) => s.find('[data-past]').exists())!
+    await past
+      .findAll('button')
+      .find((b) => b.text() === 'Show as a table')!
+      .trigger('click')
+    const rows = past.findAll('table tbody tr')
+    expect(rows).toHaveLength(30)
+    expect(text(past.get('caption'))).toBe(
+      'Daily mean temperature against the normal, last 30 days'
+    )
+    await expectNoAxeViolations(document.body)
+    wrapper.unmount()
   })
 
   it('offers a retry when the climate fails', async () => {

@@ -90,13 +90,21 @@ describe('useClimate', () => {
     expect(apiGet).toHaveBeenCalledTimes(3)
   })
 
-  it('stops asking after six minutes', async () => {
+  it('stops asking after six minutes and says so, until asked again', async () => {
     vi.mocked(apiGet).mockImplementation(async () => preparing())
-    page(ref(KRAKOW))
+    const state = page(ref(KRAKOW))
     await flush()
+    expect(state.stalled.value).toBe(false)
     await vi.advanceTimersByTimeAsync(CLIMATE_POLL_LIMIT_MS + CLIMATE_POLL_MS * 4)
     const calls = vi.mocked(apiGet).mock.calls.length
     expect(calls).toBe(CLIMATE_POLL_LIMIT_MS / CLIMATE_POLL_MS + 1)
+    expect(state.stalled.value).toBe(true)
+
+    vi.mocked(apiGet).mockImplementation(async () => climateFixture())
+    state.retry()
+    expect(state.stalled.value).toBe(false)
+    await flush()
+    expect(state.climate.value?.normals.status).toBe('ready')
   })
 
   it('does not ask again about a limit by itself', async () => {
@@ -122,12 +130,18 @@ describe('useClimate', () => {
     vi.mocked(apiGet)
       .mockResolvedValueOnce(standIn())
       .mockRejectedValueOnce(new ApiFailure('network'))
+      .mockResolvedValueOnce(climateFixture())
     const kept = page(ref(KRAKOW))
     await flush()
-    await vi.advanceTimersByTimeAsync(CLIMATE_POLL_MS * 3)
+    await vi.advanceTimersByTimeAsync(CLIMATE_POLL_MS)
     expect(kept.status.value).toBe('ready')
-    expect(kept.climate.value?.normals.status).toBe('ready')
-    expect(apiGet).toHaveBeenCalledTimes(2)
+    expect(kept.climate.value?.normals).toMatchObject({ source: 'power' })
+    // The failed look is followed by another one, which brings the ERA5 normals.
+    await vi.advanceTimersByTimeAsync(CLIMATE_POLL_MS)
+    expect(kept.climate.value?.normals).toMatchObject({ source: 'era5' })
+    await vi.advanceTimersByTimeAsync(CLIMATE_POLL_MS * 3)
+    expect(apiGet).toHaveBeenCalledTimes(3)
+    expect(kept.stalled.value).toBe(false)
   })
 
   it('refuses a body of another shape', async () => {

@@ -64,10 +64,19 @@ describe('the days of an answer', () => {
 })
 
 describe('pastTotals', () => {
+  it('counts a day exactly at the normal as neither warmer nor cooler', () => {
+    const [day] = pastOf(climateFixture())
+    const normal = day!.normal!.temperatureMean.mean
+    const level = { ...day!, actual: { ...day!.actual, temperatureMean: normal } }
+    const totals = pastTotals([level])
+    expect([totals.warmerDays, totals.coolerDays]).toEqual([0, 0])
+  })
+
   it('sums the 30 days before today', () => {
     const totals = pastTotals(pastOf(climateFixture()))
     expect(totals.days).toBe(30)
     expect(totals.meanAnomaly).toBeCloseTo(-2.6, 1)
+    expect(totals.warmerDays + totals.coolerDays).toBeLessThanOrEqual(30)
     expect(totals.precipitation).toBeCloseTo(50.7, 1)
     expect(totals.precipitationNormal).toBeCloseTo(38.9, 1)
     expect(totals.wetDays).toBe(12)

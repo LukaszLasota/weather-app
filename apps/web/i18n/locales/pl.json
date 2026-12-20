@@ -235,7 +235,8 @@
       "todayMax": "Dziś maksymalnie",
       "usually": "Zwykle {mean}; w 9 na 10 lat od {p10} do {p90}.",
       "nextDays": "Najbliższe dni, maksimum wobec normy",
-      "link": "Klimat: tydzień i ostatnie 30 dni na tle normy"
+      "link": "Klimat: tydzień i ostatnie 30 dni na tle normy",
+      "noToday": "Brak danych o dzisiejszym maksimum."
     },
     "verdict": {
       "muchWarmer": "cieplej niż w 9 na 10 lat",
@@ -270,7 +271,12 @@
       "unavailableTitle": "Norma będzie dostępna po {time}",
       "unavailable": "Na razie nie możemy przygotować normy dla nowego miejsca. Prognoza działa normalnie.",
       "errorTitle": "Nie udało się pobrać danych o klimacie",
-      "retry": "Spróbuj ponownie"
+      "retry": "Spróbuj ponownie",
+      "slow": "Przygotowanie normy trwa dłużej niż zwykle. Sprawdź ponownie za chwilę.",
+      "standInSlow": "Wstępna norma z NASA POWER (oczko ok. 55 × 45 km). Dokładniejsza z ERA5 jeszcze nie jest gotowa; sprawdź ponownie za chwilę.",
+      "checkAgain": "Sprawdź ponownie",
+      "preparingShort": "Przygotowujemy normę dla tego miejsca.",
+      "readyNow": "Norma jest gotowa."
     },
     "week": {
       "title": "Dziś i 7 dni na tle normy",
@@ -298,7 +304,11 @@
       "text": "Średnia temperatura doby wobec średniej z lat {from}–{to} dla tego dnia.",
       "chart": "Wykres słupkowy: odchylenie średniej dobowej od normy przez ostatnie 30 dni. Średnio {mean}; dni cieplejszych od normy: {warmer}, chłodniejszych: {cooler}.",
       "warmer": "Cieplej niż zwykle",
-      "cooler": "Chłodniej niż zwykle"
+      "cooler": "Chłodniej niż zwykle",
+      "caption": "Średnia temperatura doby wobec normy, ostatnie 30 dni",
+      "mean": "Średnia doby",
+      "normal": "Zwykle",
+      "difference": "Różnica"
     },
     "rain": {
       "title": "Opad, ostatnie 30 dni",
@@ -331,7 +341,8 @@
     "about": {
       "title": "Skąd te liczby",
       "text": "„Zwykle” to średnia z 30 lat ({from}–{to}) dla tego dnia, liczona z dni ±7 wokół niego. „9 na 10 lat” to przedział od 10. do 90. percentyla. Normy pochodzą z reanalizy ERA5 (Copernicus) przez Open-Meteo, a pomiary i prognoza z Open-Meteo. To dane modelowe dla oczka siatki, nie odczyty stacji.",
-      "sources": "Źródła danych"
+      "sources": "Źródła danych",
+      "textPower": "„Zwykle” to średnia z 30 lat ({from}–{to}) dla tego dnia, liczona z dni ±7 wokół niego. „9 na 10 lat” to przedział od 10. do 90. percentyla. Norma pochodzi na razie z NASA POWER (oczko ok. 55 × 45 km), a pomiary i prognoza z Open-Meteo. To dane modelowe dla oczka siatki, nie odczyty stacji."
     },
     "empty": {
       "text": "Wybierz miejsce, żeby zobaczyć, jak dzisiejsza pogoda wypada na tle ostatnich 30 lat.",

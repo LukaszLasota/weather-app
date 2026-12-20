@@ -78,7 +78,9 @@ describe('place page', () => {
     const text = () => wrapper.text().replaceAll('\u00a0', ' ')
     expect(text()).toContain('Cieplej niż zwykle.')
     expect(text()).toContain('Zwykle 2,7 °C; w 9 na 10 lat od -3,4 °C do 8,7 °C.')
-    expect(wrapper.findAll('li[aria-label*="maksimum"]')).toHaveLength(8)
+    expect(
+      wrapper.findAll('li > .sr-only').filter((label) => label.text().includes('maksimum'))
+    ).toHaveLength(8)
     expect(wrapper.get('a[href$="/climate"]').attributes('href')).toBe(
       '/pl/place/3094802-krakow/climate'
     )

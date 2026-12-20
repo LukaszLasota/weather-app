@@ -11,11 +11,14 @@ const {
   climate,
   status,
   failure = null,
+  stalled = false,
   climateLink
 } = defineProps<{
   climate: ClimateResponse | null
   status: ClimateStatus
   failure?: ApiFailure | null
+  /** The normals were still pending when the page stopped asking again. */
+  stalled?: boolean
   climateLink: string
 }>()
 const emit = defineEmits<{ retry: [] }>()
@@ -57,13 +60,17 @@ const days = computed(() =>
       })
     : []
 )
+/** Waiting for the first answer, or for normals the page still asks about. */
+const waiting = computed(
+  () => status === 'loading' || (normals.value?.status === 'preparing' && !stalled)
+)
 const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1)
 </script>
 
 <template>
   <section
     :aria-labelledby="titleId"
-    :aria-busy="status === 'loading' || normals?.status === 'preparing'"
+    :aria-busy="waiting"
     class="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4 sm:p-6"
   >
     <div class="flex flex-wrap items-baseline justify-between gap-2">
@@ -106,9 +113,10 @@ const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase() + text.
           <li
             v-for="day in days"
             :key="day.date"
-            :aria-label="day.label"
             class="flex flex-col gap-0.5 rounded-lg border border-border px-2.5 py-2"
           >
+            <!-- One sentence for screen readers instead of the tile's pieces. -->
+            <span class="sr-only">{{ day.label }}</span>
             <span aria-hidden="true" class="text-caption text-muted">{{ day.name }}</span>
             <span aria-hidden="true" class="font-bold">{{ day.value }}</span>
             <span
@@ -123,10 +131,8 @@ const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase() + text.
         </ul>
       </div>
     </template>
-    <div
-      v-else-if="status === 'loading' || normals?.status === 'preparing'"
-      class="flex flex-col gap-2.5"
-    >
+    <p v-else-if="ready" class="text-muted">{{ t('climate.card.noToday') }}</p>
+    <div v-else-if="waiting" class="flex flex-col gap-2.5">
       <UiSkeleton width="70%" height="1.5rem" />
       <UiSkeleton height="1rem" />
       <UiSkeleton height="3.5rem" />
@@ -135,6 +141,7 @@ const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase() + text.
     <ClimateNotice
       :climate="climate"
       :failure="status === 'error' ? failure : null"
+      :stalled="stalled"
       @retry="emit('retry')"
     />
 

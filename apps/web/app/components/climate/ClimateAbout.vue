@@ -1,6 +1,10 @@
 <script setup lang="ts">
 // Where the climate page's numbers come from, in plain words.
-const { period } = defineProps<{ period: { from: number; to: number } }>()
+const { period, source } = defineProps<{
+  period: { from: number; to: number }
+  /** Where the normals shown come from: ERA5, or a NASA POWER stand-in. */
+  source: 'era5' | 'power'
+}>()
 const { t } = useI18n()
 const titleId = useId()
 </script>
@@ -13,7 +17,9 @@ const titleId = useId()
     <h2 :id="titleId" class="font-display text-lg font-bold sm:text-xl">
       {{ t('climate.about.title') }}
     </h2>
-    <p class="max-w-4xl">{{ t('climate.about.text', period) }}</p>
+    <p class="max-w-4xl">
+      {{ t(source === 'power' ? 'climate.about.textPower' : 'climate.about.text', period) }}
+    </p>
     <NuxtLinkLocale to="/sources" class="font-semibold text-accent no-underline">
       {{ t('climate.about.sources') }}
     </NuxtLinkLocale>
