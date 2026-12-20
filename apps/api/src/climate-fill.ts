@@ -6,6 +6,7 @@ import { ClimatePreparer, ClimateQuota, FILL_WAITS } from './climate/climate-pre
 import { NIGHT_CELLS, cellsToFill, fill, fillLine } from './climate/fill.js'
 import { loadConfig } from './config/config.js'
 import { failureCode } from './db/migrate-command.js'
+import { withStorageTimeout } from './db/storage-timeout.js'
 import { MetricsService } from './observability/metrics.service.js'
 import { OpenMeteoClient } from './open-meteo/open-meteo.client.js'
 
@@ -15,6 +16,8 @@ import { OpenMeteoClient } from './open-meteo/open-meteo.client.js'
 // Cron runs it once a night (ensure-api.sh climate-fill). It shares the call
 // budget with the API through the database, and waits out a full hour.
 // Prints one line (no connection details); exit code 1 on failure.
+
+const CELLS_TIMEOUT_MS = 30_000
 
 const fail = (err: unknown) => {
   const code = failureCode(err)
@@ -49,8 +52,10 @@ const connection = await createConnection({
 })
 connection.on('error', fail)
 // One run at a time: a slow night must not overlap the next one. Held until the connection ends.
-const [rows] = await connection.query(
-  "SELECT GET_LOCK(CONCAT('weatherhub_climate_fill_', DATABASE()), 0) AS ok"
+// Bounded like the API's storage queries: a database that accepts the
+// connection but hangs fails the run in seconds, not at the cron's 3 h limit.
+const [rows] = await withStorageTimeout(() =>
+  connection.query("SELECT GET_LOCK(CONCAT('weatherhub_climate_fill_', DATABASE()), 0) AS ok")
 )
 if ((rows as { ok: number | null }[])[0]?.ok !== 1) {
   console.log('climate-fill: skipped (another run)')
@@ -60,7 +65,7 @@ if ((rows as { ok: number | null }[])[0]?.ok !== 1) {
 
 // Waiting out a full hour leaves the connection idle; a shared host's
 // wait_timeout may be shorter. Longer than the 3 h ensure-api.sh allows.
-await connection.query('SET SESSION wait_timeout = 14400')
+await withStorageTimeout(() => connection.query('SET SESSION wait_timeout = 14400'))
 
 const db = drizzle({ client: connection })
 const budget = new BudgetService(db)
@@ -73,7 +78,8 @@ const preparer = new ClimatePreparer(
   (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   FILL_WAITS
 )
-const cells = await cellsToFill(db)
+// Reads some 45,000 Polish places: more time than a single-row query.
+const cells = await withStorageTimeout(() => cellsToFill(db), CELLS_TIMEOUT_MS)
 if (cells === null) {
   console.log('climate-fill: skipped (no populations; import the places first)')
   await connection.end()
