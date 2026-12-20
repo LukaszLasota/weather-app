@@ -7,11 +7,19 @@ import type {
   Language,
   Place
 } from '@weatherhub/shared'
-import { BUDGET_LIMITS, blockedUntilFrom429 } from '../budget/budget-windows.js'
+import { BUDGET_LIMITS, type WindowKind, blockedUntilFrom429 } from '../budget/budget-windows.js'
 import { BudgetExhaustedError, type BudgetService } from '../budget/budget.service.js'
 import { StorageUnavailableError } from '../db/storage-error.js'
 import type { MetricsService } from '../observability/metrics.service.js'
-import { mapCurrent, mapForecast, mapPlace, mapPlaces } from './mappers.js'
+import type { DailyValues } from '../climate/normals.js'
+import {
+  CLIMATE_DAILY_FIELDS,
+  mapClimateDaily,
+  mapCurrent,
+  mapForecast,
+  mapPlace,
+  mapPlaces
+} from './mappers.js'
 
 /**
  * The source failed. `unavailable`: network error, time limit or 5xx (worth
@@ -45,11 +53,37 @@ export class PlaceNotFoundError extends Error {
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
 const SEARCH_URL = 'https://geocoding-api.open-meteo.com/v1/search'
 const GET_URL = 'https://geocoding-api.open-meteo.com/v1/get'
+const ARCHIVE_URL = 'https://archive-api.open-meteo.com/v1/archive'
 /** The whole call, body included. One try: a retry costs budget too. */
 export const UPSTREAM_TIMEOUT_MS = 5000
 
+/** An archive call of years of days: about 1 s measured for 5 years; bounded all the same. */
+export const ARCHIVE_TIMEOUT_MS = 20_000
+
 /** Cost counted before a call; the real one comes in X-RateLimit-Cost. */
-export const ESTIMATED_COST = { current: 1, forecast: 2, search: 1, place: 1 } as const
+export const ESTIMATED_COST = { current: 1, forecast: 2, search: 1, place: 1, recent: 2 } as const
+
+/**
+ * The climate normals' share of the budget: an archive call is refused when
+ * a window's total would pass it, so the rest stays for forecasts: half of
+ * each minute, 1000 of each hour and of each day (BUDGET_LIMITS).
+ */
+export const CLIMATE_CEILINGS = { minute: 150, hour: 1500, day: 4000 } as const satisfies Partial<
+  Record<WindowKind, number>
+>
+
+/** Days before today in the recent series, and days from today on (today included). */
+export const RECENT_PAST_DAYS = 30
+export const RECENT_FORECAST_DAYS = 8
+
+/**
+ * Open-Meteo's weight of a daily call: days / 14 × variables / 10, at least
+ * 1, rounded up to 0.01 (measured 2026-12-20: 91 days of 5 variables cost
+ * 3.25, 1833 days 65.46).
+ */
+export function dailyCallCost(days: number, variables: number): number {
+  return Math.max(1, Math.ceil((days / 14) * (variables / 10) * 100) / 100)
+}
 
 // Ten variables at most: Open-Meteo charges one more call for each ten.
 const CURRENT_FIELDS =
@@ -143,6 +177,58 @@ export class OpenMeteoClient {
   }
 
   /**
+   * Daily CLIMATE_DAILY_FIELDS of the ERA5 reanalysis (0.25°) for the cell
+   * centred on `lat`, `lon`, from `start` to `end` (YYYY-MM-DD, both
+   * included). Counts against CLIMATE_CEILINGS. Throws an UpstreamError
+   * (`bad_response`) when the days returned are not the days asked for.
+   */
+  async archiveDaily(lat: number, lon: number, start: string, end: string): Promise<DailyValues[]> {
+    const days = Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000) + 1
+    const url = new URL(ARCHIVE_URL)
+    url.search = new URLSearchParams({
+      latitude: String(lat),
+      longitude: String(lon),
+      start_date: start,
+      end_date: end,
+      daily: CLIMATE_DAILY_FIELDS,
+      models: 'era5',
+      timezone: 'auto'
+    }).toString()
+    const fields = CLIMATE_DAILY_FIELDS.split(',').length
+    return this.call(
+      url,
+      dailyCallCost(days, fields),
+      (raw) => {
+        const series = mapClimateDaily(raw, lat, lon, days).days
+        if (series[0]?.date !== start || series.at(-1)?.date !== end)
+          throw new Error(
+            `Asked for ${start}…${end}, got ${series[0]?.date}…${series.at(-1)?.date}`
+          )
+        return series
+      },
+      { timeoutMs: ARCHIVE_TIMEOUT_MS, ceilings: CLIMATE_CEILINGS }
+    )
+  }
+
+  /**
+   * The last RECENT_PAST_DAYS days and RECENT_FORECAST_DAYS from today at a
+   * forecast grid point: CLIMATE_DAILY_FIELDS, local days of the place.
+   */
+  async recentDaily(
+    lat: number,
+    lon: number
+  ): Promise<{ location: ForecastLocation; days: DailyValues[] }> {
+    const url = forecastUrl(lat, lon, {
+      daily: CLIMATE_DAILY_FIELDS,
+      past_days: String(RECENT_PAST_DAYS),
+      forecast_days: String(RECENT_FORECAST_DAYS)
+    })
+    return this.call(url, ESTIMATED_COST.recent, (raw) =>
+      mapClimateDaily(raw, lat, lon, RECENT_PAST_DAYS + RECENT_FORECAST_DAYS)
+    )
+  }
+
+  /**
    * One counted call: the JSON body of a 2xx response, mapped by `map`. Every
    * call sent counts in the metrics, as an error unless it gave mapped data
    * or a clear "not found".
@@ -155,9 +241,11 @@ export class OpenMeteoClient {
   ): Promise<T> {
     await this.settleDebts()
     try {
-      await this.budget.reserve(estimate, this.clock())
+      await this.budget.reserve(estimate, this.clock(), options.ceilings)
     } catch (err) {
-      if (err instanceof BudgetExhaustedError) this.metrics.recordBudgetRejection()
+      // A call under ceilings (the climate queue) waits for its share by design: not a rejection.
+      if (err instanceof BudgetExhaustedError && !options.ceilings)
+        this.metrics.recordBudgetRejection()
       throw err
     }
     let ok = false
@@ -176,7 +264,7 @@ export class OpenMeteoClient {
   /** Sends a call the budget allowed. Returns the parsed JSON body of a 2xx response. */
   private async send(url: URL, estimate: number, options: SendOptions): Promise<unknown> {
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS)
+    const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? UPSTREAM_TIMEOUT_MS)
     let response: Response
     try {
       response = await this.fetchFn(url, {
@@ -294,6 +382,10 @@ export class OpenMeteoClient {
 interface SendOptions {
   /** A 400 whose reason says "not found" is a PlaceNotFoundError (the lookup by id). */
   notFoundOn400?: boolean
+  /** Instead of UPSTREAM_TIMEOUT_MS. */
+  timeoutMs?: number
+  /** Lower thresholds for this call's reservation (BudgetService.reserve). */
+  ceilings?: Partial<Record<WindowKind, number>>
 }
 
 function forecastUrl(lat: number, lon: number, params: Record<string, string>): URL {

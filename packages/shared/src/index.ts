@@ -1,3 +1,4 @@
+export * from './climate.js'
 export * from './errors.js'
 export * from './forecast.js'
 export * from './grid.js'

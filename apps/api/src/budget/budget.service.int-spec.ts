@@ -82,6 +82,21 @@ describe('BudgetService against MariaDB', () => {
     expect(await retryAtOf(budget.reserve(0.1, now))).toBe('2027-01-01T00:00:00.000Z')
   })
 
+  it('holds a call to a lower ceiling, leaving the rest of the window to others', async () => {
+    await budget.record(3900, at('2026-12-17T01:00:00.000Z'))
+    expect(await retryAtOf(budget.reserve(101, now, { day: 4000 }))).toBe(
+      '2026-12-18T00:00:00.000Z'
+    )
+    await expect(budget.reserve(100, now, { day: 4000 })).resolves.toBeUndefined()
+    // Without the ceiling the same call fits the day's threshold.
+    await expect(budget.reserve(101, now)).resolves.toBeUndefined()
+    // A ceiling above the threshold changes nothing.
+    await budget.record(1050, at('2026-12-17T02:00:00.000Z'))
+    expect(await retryAtOf(budget.reserve(100, now, { day: 9000 }))).toBe(
+      '2026-12-18T00:00:00.000Z'
+    )
+  })
+
   it('blocks every call until the block ends, and keeps the longer of two blocks', async () => {
     await budget.block(at('2026-12-17T12:44:56.789Z'))
     expect(await retryAtOf(budget.reserve(1, now))).toBe('2026-12-17T12:44:56.789Z')

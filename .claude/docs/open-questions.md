@@ -366,3 +366,15 @@ bazy i ustawienia WordPressa nietknięte. Host, login, port SSH, ścieżki w kat
 - ModSecurity odrzuca POST bez `Content-Length` (406). LiteSpeed normalizuje ścieżki (`a%2Fb` → `a/b`, `//` → `/`),
   więc API nie może polegać na zakodowanym ukośniku w ścieżce.
 - Proces próby był publiczny i zdradzał wersję Node: usunięty 2026-12-16.
+
+# Plan etapu 3 (grilling, 2026-12-20)
+
+Szczegóły i uzasadnienia w [plans/2026-12-20-etap-3-klimat-wydanie.md](plans/2026-12-20-etap-3-klimat-wydanie.md), sekcja „Decyzje”.
+
+| # | Pytanie | Status |
+|---|---|---|
+| K1 | Zakres klimatu w etapie 3 | ustalone: „dziś na tle 30 lat” i odchylenia ostatnich 30 dni; archiwum od 1940, trend i porównanie miast w etapie 4 |
+| K2 | Okres normy | ustalone: stała norma WMO 1991–2020 |
+| K3 | Źródło i budżet | ustalone: Open-Meteo ERA5 per oczko 0,25° na stałe, pula 4000 wywołań dziennie (1000 zawsze dla prognozy), limit na osobę, nocne wypełnianie polskich miast, zapas NASA POWER z dopiskiem „przybliżenie” |
+| K4 | Testy i audyt | ustalone: Playwright w CI, Lighthouse ręcznie, audyt WCAG 2.1 AA |
+| K5 | Stara wersja v1 | ustalone: adres już nie istnieje w DNS, nic nie robimy |

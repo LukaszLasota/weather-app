@@ -50,11 +50,16 @@ export class BudgetService {
 
   /**
    * Throws BudgetExhaustedError when a block from a 429 lasts past `now`, or
-   * when `estimate` more would take any window over its threshold. `retryAt`
-   * is the end of the block or of the full window that ends last: retrying
-   * earlier would fail again.
+   * when `estimate` more would take any window over its threshold, or over
+   * a lower `ceilings` entry (a share of a window, e.g. for the climate
+   * normals). `retryAt` is the end of the block or of the full window that
+   * ends last: retrying earlier would fail again.
    */
-  async reserve(estimate: number, now: Date): Promise<void> {
+  async reserve(
+    estimate: number,
+    now: Date,
+    ceilings: Partial<Record<WindowKind, number>> = {}
+  ): Promise<void> {
     assertCost(estimate)
     const { used, blockedUntil } = await this.read(now)
 
@@ -62,7 +67,8 @@ export class BudgetService {
     // Every window, also one without a row yet: an estimate alone can be too big.
     for (const kind of WINDOW_KINDS) {
       // In ten-thousandths, the column's precision, so float sums cannot tip the edge.
-      if (units(used[kind]) + units(estimate) > units(BUDGET_LIMITS[kind])) {
+      const limit = Math.min(BUDGET_LIMITS[kind], ceilings[kind] ?? Number.POSITIVE_INFINITY)
+      if (units(used[kind]) + units(estimate) > units(limit)) {
         const end = windowEnd(kind, now)
         if (!retryAt || end > retryAt) retryAt = end
       }

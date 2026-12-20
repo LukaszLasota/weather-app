@@ -8,6 +8,7 @@ import {
   type Place
 } from '@weatherhub/shared'
 import { z } from 'zod'
+import type { DailyValues } from '../climate/normals.js'
 
 // Raw Open-Meteo responses, checked before mapping: a response that does not
 // match is a bad response from the source, never a half-filled forecast.
@@ -209,5 +210,52 @@ function toPlace(p: z.infer<typeof rawPlaceSchema>): Place {
     timezone: p.timezone ?? null,
     // GeoNames counts people in whole numbers; anything else is noise.
     population: p.population != null && Number.isInteger(p.population) ? p.population : null
+  }
+}
+
+/** The daily values a climate normal and the recent days are built from (archive and forecast). */
+export const CLIMATE_DAILY_FIELDS =
+  'temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum,snowfall_sum'
+
+const rawClimateDailySchema = rawLocationSchema.extend({
+  daily: z
+    .object({
+      time: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).min(1),
+      temperature_2m_max: values,
+      temperature_2m_min: values,
+      temperature_2m_mean: values,
+      precipitation_sum: values,
+      snowfall_sum: values
+    })
+    .refine((data) => Object.values(data).every((column) => column.length === data.time.length), {
+      message: 'every column must have as many values as `time`'
+    })
+})
+
+/**
+ * Daily CLIMATE_DAILY_FIELDS as DailyValues, with the location asked for
+ * (`lat`, `lon`, see location()). Throws a ZodError for another shape, or
+ * when the days are not `expectedDays` (when given).
+ */
+export function mapClimateDaily(
+  raw: unknown,
+  lat: number,
+  lon: number,
+  expectedDays?: number
+): { location: ForecastLocation; days: DailyValues[] } {
+  const data = rawClimateDailySchema.parse(raw)
+  const d = data.daily
+  if (expectedDays !== undefined && d.time.length !== expectedDays)
+    throw new Error(`Expected ${expectedDays} days, got ${d.time.length}`)
+  return {
+    location: location(data, lat, lon),
+    days: d.time.map((date, i) => ({
+      date,
+      temperatureMax: d.temperature_2m_max[i] ?? null,
+      temperatureMin: d.temperature_2m_min[i] ?? null,
+      temperatureMean: d.temperature_2m_mean[i] ?? null,
+      precipitation: d.precipitation_sum[i] ?? null,
+      snowfall: d.snowfall_sum[i] ?? null
+    }))
   }
 }

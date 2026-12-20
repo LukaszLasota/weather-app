@@ -4,6 +4,11 @@ import { ThrottlerModule } from '@nestjs/throttler'
 import { BudgetModule } from './budget/budget.module.js'
 import { CacheCleanupService } from './cache/cache-cleanup.service.js'
 import { CacheModule } from './cache/cache.module.js'
+import { ClimateNormalsStore } from './climate/climate-normals.store.js'
+import { ClimatePreparer, ClimateQuota } from './climate/climate-preparer.js'
+import { ClimateController } from './climate/climate.controller.js'
+import { CLIMATE_CLOCK, ClimateService } from './climate/climate.service.js'
+import { BudgetService } from './budget/budget.service.js'
 import { APP_CONFIG } from './config/config.js'
 import type { AppConfig } from './config/config.js'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
@@ -16,6 +21,7 @@ import { IpThrottlerGuard } from './http/ip-throttler.guard.js'
 import { NewPlacesQuota, SearchQuota } from './http/new-places-quota.js'
 import { ObservabilityModule } from './observability/observability.module.js'
 import { StatusController } from './observability/status.controller.js'
+import { OpenMeteoClient } from './open-meteo/open-meteo.client.js'
 import { OpenMeteoModule } from './open-meteo/open-meteo.module.js'
 import { PlacesController } from './places/places.controller.js'
 import { PlacesService } from './places/places.service.js'
@@ -37,7 +43,13 @@ export class AppModule {
         // In memory: it keeps limiting when the database is down.
         ThrottlerModule.forRoot([{ ttl: 60_000, limit: REQUESTS_PER_MINUTE }])
       ],
-      controllers: [HealthController, StatusController, ForecastController, PlacesController],
+      controllers: [
+        HealthController,
+        StatusController,
+        ForecastController,
+        PlacesController,
+        ClimateController
+      ],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         { provide: APP_GUARD, useClass: IpThrottlerGuard },
@@ -50,8 +62,27 @@ export class AppModule {
           inject: [DRIZZLE],
           useFactory: (db: MySql2Database) => new GeoPlacesStore(db)
         },
+        {
+          provide: ClimateNormalsStore,
+          inject: [DRIZZLE],
+          useFactory: (db: MySql2Database) => new ClimateNormalsStore(db)
+        },
+        // New climate cells cost about 400 calls each: a quota of their own.
+        { provide: ClimateQuota, useFactory: () => new ClimateQuota() },
+        {
+          provide: ClimatePreparer,
+          inject: [OpenMeteoClient, ClimateNormalsStore, BudgetService, ClimateQuota],
+          useFactory: (
+            client: OpenMeteoClient,
+            store: ClimateNormalsStore,
+            budget: BudgetService,
+            quota: ClimateQuota
+          ) => new ClimatePreparer(client, store, budget, quota)
+        },
+        { provide: CLIMATE_CLOCK, useValue: () => Date.now() },
         ForecastService,
         PlacesService,
+        ClimateService,
         CacheCleanupService
       ]
     }
