@@ -104,6 +104,17 @@ describe('importGeoPlaces against MariaDB', () => {
     ).toEqual({ status: 'imported', rows: 1 })
   })
 
+  it('drops the tables of a killed import, even when skipping', async () => {
+    await importGeoPlaces(testDb.db, [rows(place(1))], { minRows: 1 })
+    await testDb.db.execute(sql`CREATE TABLE geo_places_old LIKE geo_places`)
+    await testDb.db.execute(sql`CREATE TABLE geo_places_next LIKE geo_places`)
+    expect(
+      await importGeoPlaces(testDb.db, [rows(place(2))], { ifEmpty: true, minRows: 1 })
+    ).toEqual({ status: 'skipped' })
+    const [left] = await testDb.db.execute(sql`SHOW TABLES LIKE 'geo\\_places\\_%'`)
+    expect(left).toEqual([])
+  })
+
   it('keeps the old rows when the sources give too few or fail', async () => {
     await importGeoPlaces(testDb.db, [rows(place(1))], { minRows: 1 })
     await expect(
