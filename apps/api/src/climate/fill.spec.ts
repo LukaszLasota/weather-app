@@ -18,9 +18,10 @@ describe('fill', () => {
   it('prepares cells in order up to the night limit, not counting cells already done', async () => {
     const p = preparer([false, true])
     const result = await fill(p, cells, 3)
-    expect(result).toEqual({ status: 'done', prepared: 3, failed: 0, left: 5 })
+    // The first cell was done already: 8 − 3 prepared − 1 done.
+    expect(result).toEqual({ status: 'done', prepared: 3, failed: 0, left: 4 })
     expect(p.prepareCell.mock.calls.map(([cell]) => cell)).toEqual(cells.slice(0, 4))
-    expect(fillLine(result)).toBe('climate-fill: prepared 3 cells, 5 left')
+    expect(fillLine(result)).toBe('climate-fill: prepared 3 cells, 4 left')
   })
 
   it('stops when the budget share closes', async () => {
@@ -35,12 +36,20 @@ describe('fill', () => {
     expect(once).toEqual({ status: 'done', prepared: 2, failed: 1, left: 6 })
     expect(fillLine(once)).toBe('climate-fill: prepared 2 cells, 1 failed, 6 left')
 
-    const twice = preparer([
-      new UpstreamError('unavailable'),
-      true,
-      new UpstreamError('bad_response')
-    ])
-    await expect(fill(twice, cells)).rejects.toMatchObject({ kind: 'bad_response' })
+    const twice = await fill(
+      preparer([new UpstreamError('unavailable'), true, new UpstreamError('bad_response')]),
+      cells
+    )
+    expect(twice).toEqual({
+      status: 'failed',
+      prepared: 1,
+      failed: 2,
+      left: 7,
+      error: 'UpstreamError'
+    })
+    expect(fillLine(twice)).toBe(
+      'climate-fill: failed (UpstreamError) after 1 cells, 2 failed, 7 left'
+    )
   })
 
   it('has nothing to do once every cell is done', async () => {

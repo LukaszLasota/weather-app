@@ -64,4 +64,9 @@ describe('cellsToFill against MariaDB', () => {
       { latitude: 53.25, longitude: 23.25 }
     ])
   })
+
+  it('has no list while no place has a population (the import failed)', async () => {
+    await testDb.db.insert(geoPlaces).values([place(1, 50.06, 19.94, 0), place(2, 52.23, 21.01, 0)])
+    expect(await cellsToFill(testDb.db)).toBeNull()
+  })
 })

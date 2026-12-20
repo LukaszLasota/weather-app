@@ -1,13 +1,18 @@
 import { Logger } from '@nestjs/common'
 import type { ClimateNormal } from '@weatherhub/shared'
 import type { ClimateCell, ClimateNormalsStore } from './climate-normals.store.js'
-import { computeNormals, seriesRange } from './normals.js'
+import { TooManyNewPlacesError } from '../http/new-places-quota.js'
+import { IncompleteSeriesError, computeNormals, seriesRange } from './normals.js'
 import { type PowerClient, powerCell } from './power.client.js'
 
 /** New NASA POWER cells fetched at most per UTC hour, by all clients together. */
 export const POWER_CELLS_PER_HOUR = 60
 /** A cell whose fetch failed is not tried again for this long. */
 export const POWER_FAILURE_PAUSE_MS = 10 * 60_000
+/** A cell whose data lacks too much (it will not change soon) waits a day. */
+export const POWER_INCOMPLETE_PAUSE_MS = 24 * 3_600_000
+/** Fetches at once: each holds about 1 MB of JSON and its 11,000 days in a 128 MB heap. */
+export const POWER_CONCURRENCY = 2
 
 const HOUR_MS = 3_600_000
 
@@ -48,6 +53,8 @@ export class PowerNormals {
       const fetched = await this.fetch(cell, take)
       return fetched ? { cell, normals: fetched } : null
     } catch (err) {
+      // The client's limit is not a failure of the source.
+      if (err instanceof TooManyNewPlacesError) return null
       this.logger.warn(
         `NASA POWER normals unavailable: ${err instanceof Error ? err.name : 'error'}`
       )
@@ -60,6 +67,7 @@ export class PowerNormals {
     const key = `${cell.latitude}:${cell.longitude}`
     const running = this.inFlight.get(key)
     if (running) return running
+    if (this.inFlight.size >= POWER_CONCURRENCY) return Promise.resolve(null)
     const now = this.clock()
     for (const [k, until] of this.paused) if (until <= now) this.paused.delete(k)
     if (this.paused.has(key)) return Promise.resolve(null)
@@ -76,7 +84,9 @@ export class PowerNormals {
         await this.store.write('power', cell, normals)
         return normals
       } catch (err) {
-        this.paused.set(key, this.clock() + POWER_FAILURE_PAUSE_MS)
+        const pause =
+          err instanceof IncompleteSeriesError ? POWER_INCOMPLETE_PAUSE_MS : POWER_FAILURE_PAUSE_MS
+        this.paused.set(key, this.clock() + pause)
         throw err
       } finally {
         this.inFlight.delete(key)

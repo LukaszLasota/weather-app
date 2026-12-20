@@ -79,6 +79,18 @@ describe('PowerClient', () => {
     ])
   })
 
+  it('estimates snow from precipitation below freezing where POWER has no land snow', async () => {
+    const body = powerBody(['20000101', '20000102'])
+    const p = body.properties.parameter
+    p.PRECSNOLAND = { '20000101': -999, '20000102': -999 }
+    p.T2M = { '20000101': -1.5, '20000102': 2 }
+    const days = await new PowerClient(
+      vi.fn<typeof fetch>(() => Promise.resolve(json(body)))
+    ).daily({ latitude: 55.5, longitude: 18.125 }, '2000-01-01', '2000-01-02')
+    // 1.25 mm of water at -1.5 °C: 0.88 cm of snow; none at 2 °C.
+    expect(days.map((day) => day.snowfall)).toEqual([0.88, 0])
+  })
+
   it('throws a PowerError on an error status, a failed fetch or another shape', async () => {
     const cell = { latitude: 50, longitude: 20 }
     const client = (response: () => Promise<Response>) =>
@@ -167,6 +179,31 @@ describe('PowerNormals', () => {
     }
     expect(await power.normals(50, 20, DAYS, take)).toBeNull()
     expect(daily).not.toHaveBeenCalled()
+  })
+
+  it('fetches two cells at a time; a third gets no stand-in meanwhile', async () => {
+    const pending: (() => void)[] = []
+    daily.mockImplementation(
+      (_cell, start, end) =>
+        new Promise((resolve) => pending.push(() => resolve(series(start, end))))
+    )
+    const first = power.normals(50, 20, DAYS, () => {})
+    const second = power.normals(52, 21, DAYS, () => {})
+    await vi.waitFor(() => expect(daily).toHaveBeenCalledTimes(2))
+    expect(await power.normals(54, 18, DAYS, () => {})).toBeNull()
+    for (const resolve of pending) resolve()
+    expect(await first).not.toBeNull()
+    expect(await second).not.toBeNull()
+  })
+
+  it('waits a day before asking again for a cell whose data lacks too much', async () => {
+    daily.mockImplementation((_cell, start, end) =>
+      Promise.resolve(series(start, end).map((day) => ({ ...day, snowfall: null })))
+    )
+    expect(await power.normals(50, 20, DAYS, () => {})).toBeNull()
+    now += 23 * 3_600_000
+    expect(await power.normals(50, 20, DAYS, () => {})).toBeNull()
+    expect(daily).toHaveBeenCalledTimes(1)
   })
 
   it('pauses a cell that failed and caps new cells an hour', async () => {

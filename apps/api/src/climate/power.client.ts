@@ -90,7 +90,13 @@ export class PowerClient {
     return Object.keys(p.T2M_MAX)
       .sort()
       .map((key) => {
-        const snow = value(p.PRECSNOLAND, key)
+        // PRECSNOLAND is land-only: -999 at a cell centre over the sea. Then the
+        // day's precipitation counts as snow at a mean below freezing (an estimate).
+        const mean = value(p.T2M, key)
+        const rain = value(p.PRECTOTCORR, key)
+        const snow =
+          value(p.PRECSNOLAND, key) ??
+          (mean === null || rain === null ? null : mean <= 0 ? rain : 0)
         return {
           date: `${key.slice(0, 4)}-${key.slice(4, 6)}-${key.slice(6)}`,
           temperatureMax: value(p.T2M_MAX, key),

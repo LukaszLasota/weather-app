@@ -17,7 +17,10 @@ import { OpenMeteoClient } from './open-meteo/open-meteo.client.js'
 // Prints one line (no connection details); exit code 1 on failure.
 
 const fail = (err: unknown) => {
-  console.log(`climate-fill: failed (${failureCode(err)})`)
+  const code = failureCode(err)
+  console.log(
+    `climate-fill: failed (${code === 'unknown' && err instanceof Error ? err.name : code})`
+  )
   process.exit(1)
 }
 process.on('uncaughtException', fail)
@@ -55,6 +58,10 @@ if ((rows as { ok: number | null }[])[0]?.ok !== 1) {
   process.exit(0)
 }
 
+// Waiting out a full hour leaves the connection idle; a shared host's
+// wait_timeout may be shorter. Longer than the 3 h ensure-api.sh allows.
+await connection.query('SET SESSION wait_timeout = 14400')
+
 const db = drizzle({ client: connection })
 const budget = new BudgetService(db)
 const preparer = new ClimatePreparer(
@@ -66,7 +73,13 @@ const preparer = new ClimatePreparer(
   (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   FILL_WAITS
 )
-const result = await fill(preparer, await cellsToFill(db), maxCells)
+const cells = await cellsToFill(db)
+if (cells === null) {
+  console.log('climate-fill: skipped (no populations; import the places first)')
+  await connection.end()
+  process.exit(0)
+}
+const result = await fill(preparer, cells, maxCells)
 console.log(fillLine(result))
 await connection.end()
-process.exit(0)
+process.exit(result.status === 'failed' ? 1 : 0)

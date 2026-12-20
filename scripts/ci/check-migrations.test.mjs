@@ -33,7 +33,9 @@ test('reports each statement without IF NOT EXISTS', () => {
       'ALTER TABLE `a` ADD `d` int DEFAULT 0 NOT NULL;',
       'ALTER TABLE `a` ADD CONSTRAINT `a_fk` FOREIGN KEY (`d`) REFERENCES `c`(`id`);',
       'ALTER TABLE `a` ADD INDEX `a_d_idx` (`d`);',
-      'ALTER TABLE `a` ADD COLUMN IF NOT EXISTS `e` int;'
+      'ALTER TABLE `a` ADD COLUMN IF NOT EXISTS `e` int;',
+      '-- add the column later\nALTER TABLE `a` ADD COLUMN\n  IF NOT EXISTS `f` int;',
+      'ALTER TABLE `a` ADD CHECK (`d` > 0);'
     ].join('\n--> statement-breakpoint\n')
   }
   assert.deepEqual(migrationProblems(journal(['0000_a', 1]), sql(files)), [

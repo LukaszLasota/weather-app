@@ -17,7 +17,7 @@ const NOT_REPEATABLE = [
   /\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(?!IF\s+NOT\s+EXISTS\b)/i,
   // drizzle-kit writes `ADD \`name\`` without COLUMN; other ADD clauses
   // (an index, a key, a constraint) are not columns.
-  /\bADD\s+(?:COLUMN\s+)?(?!IF\s+NOT\s+EXISTS\b|COLUMN\b|CONSTRAINT\b|(?:UNIQUE|PRIMARY|FOREIGN|FULLTEXT|SPATIAL)\b|INDEX\b|KEY\b|PARTITION\b)/i
+  /\bADD\s+(?:COLUMN\s+)?(?!\s|IF\s+NOT\s+EXISTS\b|COLUMN\b|CONSTRAINT\b|CHECK\b|(?:UNIQUE|PRIMARY|FOREIGN|FULLTEXT|SPATIAL)\b|INDEX\b|KEY\b|PARTITION\b)/i
 ]
 
 /**
@@ -33,7 +33,9 @@ export function migrationProblems(journal, readSql) {
     readSql(tag)
       .split('--> statement-breakpoint')
       .forEach((statement, index) => {
-        if (NOT_REPEATABLE.some((pattern) => pattern.test(statement)))
+        // Comments may say "add"; they are not DDL.
+        const ddl = statement.replace(/--[^\n]*/g, '')
+        if (NOT_REPEATABLE.some((pattern) => pattern.test(ddl)))
           problems.push(`${tag}: statement ${index + 1} needs IF NOT EXISTS`)
       })
   }

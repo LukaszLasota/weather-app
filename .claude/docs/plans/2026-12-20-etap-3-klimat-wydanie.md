@@ -86,7 +86,7 @@ Decyzje (2026-12-20): kolejność miast z nowej kolumny `population` w `geo_plac
 - [x] **Krok 1:** warunki i format NASA POWER (wyżej). Zapas tylko dla normy; ostatnie dni zawsze z prognozy Open-Meteo.
 - [x] **Krok 2:** norma z NASA POWER per oczko ½° × ⅝° (kolumny oczka `decimal(6,3)`), te same statystyki ze źródłem `power`, zapisywana na stałe. Gdy oczko ERA5 nie jest gotowe, odpowiedź ma normę `power` (stan `ready`, `pending: true`, dopóki ERA5 się przygotowuje). Oczko z ERA5 ma zawsze pierwszeństwo. Jedno pobranie naraz na oczko, limit globalny (np. 60 nowych oczek POWER na godzinę) i limit osoby (wspólny z nowymi miejscami).
 - [x] **Krok 3:** `population` w `geo_places` (migracja, import zapisuje liczbę mieszkańców; `--if-empty` importuje też, gdy kolumna jest pusta); polecenie `dist/climate-fill.js`: oczka ERA5 miejsc w Polsce w kolejności największego miejsca w oczku, bez gotowych; do 5 oczek na noc, czeka na okna godziny; jedna linia wyniku.
-- [x] **Krok 4:** `ensure-api.sh climate-fill` i wpis crona na serwerze (ok. 01:30), opis w README; testy skryptów.
+- [x] **Krok 4:** `ensure-api.sh climate-fill` i wpis crona na serwerze (02:30, zawsze po północy UTC), opis w README; testy skryptów.
 - [ ] **Krok 5:** gate, Fable, PR, CI i DeepSeek, merge, produkcja (ponowny import z liczbą mieszkańców, pierwsza noc).
 
 ## Zadanie 3: Front klimatu
