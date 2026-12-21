@@ -10,7 +10,7 @@ const { t } = useI18n()
 <template>
   <button
     type="button"
-    class="inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] border px-3.5 font-semibold"
+    class="inline-flex min-h-11 items-center justify-center gap-2 rounded-control border px-3.5 font-semibold"
     :class="
       saved
         ? 'border-accent bg-accent-soft text-accent'

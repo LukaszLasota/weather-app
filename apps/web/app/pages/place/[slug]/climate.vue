@@ -100,7 +100,7 @@ useHead({
         >
           <ClimateWeek :climate="climate" />
           <ClimatePast :climate="climate" />
-          <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-6">
+          <div class="grid grid-cards gap-6">
             <ClimateTotals v-if="totals && totals.days > 0" :totals="totals" />
             <ClimateRecords
               v-if="today?.normal"

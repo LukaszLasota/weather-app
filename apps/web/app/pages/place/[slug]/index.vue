@@ -135,7 +135,7 @@ useHead({
         :aria-busy="status === 'loading'"
         class="flex flex-wrap items-start gap-6"
       >
-        <div class="flex min-w-0 flex-[999_1_35rem] flex-col gap-6">
+        <div class="flex min-w-0 grow-999 basis-140 flex-col gap-6">
           <CurrentConditions :current="forecast?.current ?? null" :data-time="dataTime" />
           <NormCard
             :climate="climateState.climate.value"
@@ -152,7 +152,7 @@ useHead({
           />
           <DailyForecast :days="forecast?.daily ?? null" :today="today" />
         </div>
-        <div class="flex min-w-0 flex-[1_1_20rem] flex-col gap-4">
+        <div class="flex min-w-0 grow basis-80 flex-col gap-4">
           <SunCard :day="todayForecast" />
           <DataNote :timezone="forecast?.location.timezone ?? null" />
         </div>

@@ -93,7 +93,7 @@ const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase() + text.
             {{ f.temperature(today.value) }}
           </p>
         </div>
-        <p class="min-w-0 flex-[1_1_20rem] text-[1.0625rem]">
+        <p class="min-w-0 grow basis-80 text-lead">
           <strong :class="today.tone"
             >{{ capitalised(t(`climate.verdict.${today.verdict}`)) }}.</strong
           >
@@ -109,7 +109,7 @@ const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase() + text.
       <ClimateBand :value="today.value" :normal="today.normal" />
       <div>
         <h3 class="mb-2 text-sm font-semibold text-muted">{{ t('climate.card.nextDays') }}</h3>
-        <ul class="grid grid-cols-[repeat(auto-fill,minmax(5.25rem,1fr))] gap-2">
+        <ul class="grid grid-day-tiles gap-2">
           <li
             v-for="day in days"
             :key="day.date"

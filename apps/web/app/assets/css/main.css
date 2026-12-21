@@ -39,6 +39,28 @@
   --text-title--line-height: 1.15;
   --text-title-lg: 2.5rem;
   --text-title-lg--line-height: 1.1;
+  /* The rest of the mockups' type: text-lead (17 px, a card's key sentence),
+     text-section (22 px, the start page's section headings), and the big
+     numbers: text-display-sm (28 px, place tiles, the not-found heading),
+     text-display with sm:text-display-lg (44 and 56 px, the temperature now). */
+  --text-lead: 1.0625rem;
+  --text-section: 1.375rem;
+  --text-display-sm: 1.75rem;
+  --text-display: 2.75rem;
+  --text-display-lg: 3.5rem;
+  /* Corners beyond Tailwind's scale: form controls and buttons, and tiles. */
+  --radius-control: 10px;
+  --radius-tile: 14px;
+  /* max-w-page: the page column; max-w-reading: text pages and the footer. */
+  --container-page: 75rem;
+  --container-reading: 48.75rem;
+  /* @daily-wide: the 16-day forecast's wide columns (grid-daily-wide) need
+     35rem of list: 30.5rem of columns and six 0.75rem gaps. In rem, so
+     enlarged text falls back to the narrow columns. */
+  --container-daily-wide: 35rem;
+  /* mt-label-row: the search label's line (15 px × 1.5) and its 0.375rem gap,
+     so "My location" lines up with the search box beside it. */
+  --spacing-label-row: 1.78125rem;
   --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
   --font-display: 'Space Grotesk Variable', 'Inter Variable', Inter, system-ui, sans-serif;
 }
@@ -93,4 +115,29 @@ html[data-now] .now-slot.reserve:empty {
   @media (width >= 40rem) {
     min-height: 14.5rem;
   }
+}
+
+/* Grid templates, named after what they lay out. */
+@utility grid-daily {
+  grid-template-columns: 3.75rem 1.5rem 2.25rem minmax(0, 1fr) 2.25rem 3.75rem;
+}
+@utility grid-daily-wide {
+  grid-template-columns: 5rem 2rem 3.25rem minmax(7.5rem, 1fr) 3.25rem 4.5rem 5rem;
+}
+@utility grid-day-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+}
+@utility grid-place-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(13.75rem, 1fr));
+}
+@utility grid-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+@utility grid-label-value {
+  grid-template-columns: 1fr auto;
+}
+
+/* The search suggestions: at most 24rem, less when the screen has less room. */
+@utility max-h-popover {
+  max-height: min(24rem, var(--reka-combobox-content-available-height));
 }

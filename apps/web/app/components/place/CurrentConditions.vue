@@ -53,7 +53,7 @@ const details = computed<Detail[]>(() => [
     :aria-labelledby="titleId"
     class="flex flex-wrap items-center gap-6 rounded-2xl border border-border bg-surface p-5 sm:p-6"
   >
-    <div class="flex flex-[1_1_16rem] items-center gap-4">
+    <div class="flex grow basis-64 items-center gap-4">
       <WeatherIcon v-if="current" :kind="kind" :size="72" />
       <UiSkeleton v-else width="4.5rem" height="4.5rem" class="rounded-full" />
       <div class="flex min-w-0 flex-col">
@@ -66,7 +66,7 @@ const details = computed<Detail[]>(() => [
         </div>
         <p
           v-if="current"
-          class="font-display text-[2.75rem] leading-none font-bold sm:text-[3.5rem]"
+          class="font-display text-display leading-none font-bold sm:text-display-lg"
         >
           {{ f.temperature(current.temperature) }}
         </p>
@@ -75,7 +75,7 @@ const details = computed<Detail[]>(() => [
         <UiSkeleton v-else width="12rem" height="1.5rem" class="mt-1.5 max-w-full" />
       </div>
     </div>
-    <dl class="grid flex-[1_1_20rem] grid-cols-2 gap-x-6 gap-y-3">
+    <dl class="grid grow basis-80 grid-cols-2 gap-x-6 gap-y-3">
       <div v-for="item in details" :key="item.key" :class="{ 'max-sm:col-span-2': item.wide }">
         <dt class="text-caption text-muted">{{ t(`place.now.${item.key}`) }}</dt>
         <dd v-if="item.value !== undefined" class="font-semibold">

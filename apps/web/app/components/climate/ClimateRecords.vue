@@ -54,7 +54,7 @@ const rows = computed(() => [
     <h2 :id="titleId" class="font-display text-lg font-bold sm:text-xl">
       {{ t('climate.records.title', { date: dayMonth }) }}
     </h2>
-    <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2">
+    <dl class="grid grid-label-value gap-x-4 gap-y-2">
       <template v-for="row in rows" :key="row.key">
         <dt>{{ t(`climate.records.${row.key}`) }}</dt>
         <dd class="text-right font-semibold" :class="row.tone">

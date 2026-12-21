@@ -75,8 +75,7 @@ const rows = computed(() =>
 // The wide columns (wind included) need 35rem: they follow the list's own
 // width in rem, not the screen's, so enlarged text gets the narrow layout
 // instead of a row wider than the screen (WCAG 1.4.4).
-const COLUMNS =
-  'grid grid-cols-[3.75rem_1.5rem_2.25rem_minmax(0,1fr)_2.25rem_3.75rem] gap-2 @min-[35rem]:grid-cols-[5rem_2rem_3.25rem_minmax(7.5rem,1fr)_3.25rem_4.5rem_5rem] @min-[35rem]:gap-3'
+const COLUMNS = 'grid grid-daily gap-2 @daily-wide:grid-daily-wide @daily-wide:gap-3'
 </script>
 
 <template>
@@ -98,8 +97,8 @@ const COLUMNS =
         <span class="text-right">{{ t('place.daily.min') }}</span>
         <span />
         <span>{{ t('place.daily.max') }}</span>
-        <span class="text-right @min-[35rem]:text-left">{{ t('place.daily.precipitation') }}</span>
-        <span class="hidden @min-[35rem]:block">{{ t('place.daily.wind') }}</span>
+        <span class="text-right @daily-wide:text-left">{{ t('place.daily.precipitation') }}</span>
+        <span class="hidden @daily-wide:block">{{ t('place.daily.wind') }}</span>
       </li>
       <template v-if="days">
         <li
@@ -122,12 +121,10 @@ const COLUMNS =
             />
           </span>
           <span aria-hidden="true" class="font-semibold">{{ row.max }}</span>
-          <span aria-hidden="true" class="text-right text-muted @min-[35rem]:text-left">
+          <span aria-hidden="true" class="text-right text-muted @daily-wide:text-left">
             {{ row.precipitation }}
           </span>
-          <span aria-hidden="true" class="hidden text-muted @min-[35rem]:block">{{
-            row.wind
-          }}</span>
+          <span aria-hidden="true" class="hidden text-muted @daily-wide:block">{{ row.wind }}</span>
         </li>
       </template>
       <template v-else>

@@ -19,7 +19,7 @@ useHead({ title: () => `${t('sources.title')} · WeatherHub` })
 </script>
 
 <template>
-  <div class="flex max-w-195 flex-col gap-6">
+  <div class="flex max-w-reading flex-col gap-6">
     <div class="flex flex-col gap-1">
       <h1 class="font-display text-3xl leading-tight font-bold">{{ t('sources.title') }}</h1>
       <p class="text-muted">{{ t('sources.intro') }}</p>

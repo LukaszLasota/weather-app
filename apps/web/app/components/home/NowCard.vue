@@ -66,7 +66,7 @@ const details = computed(() => {
     :aria-labelledby="titleId"
     class="flex flex-wrap items-center gap-6 rounded-2xl border border-border bg-surface p-5 sm:p-6"
   >
-    <div class="flex flex-[1_1_18rem] flex-col gap-2.5">
+    <div class="flex grow basis-72 flex-col gap-2.5">
       <h2 :id="titleId" class="font-display text-xl font-bold break-words">
         {{ t('home.now.title', { place: name }) }}
       </h2>
@@ -87,14 +87,14 @@ const details = computed(() => {
         </div>
       </div>
     </div>
-    <dl v-if="status !== 'error'" class="grid flex-[1_1_22rem] grid-cols-2 gap-x-6 gap-y-3">
+    <dl v-if="status !== 'error'" class="grid grow basis-88 grid-cols-2 gap-x-6 gap-y-3">
       <div v-for="item in details" :key="item.key">
         <dt class="text-caption text-muted">{{ t(`place.now.${item.key}`) }}</dt>
         <dd v-if="item.value !== null" class="font-semibold">{{ item.value }}</dd>
         <dd v-else><UiSkeleton width="5rem" height="1.5rem" /></dd>
       </div>
     </dl>
-    <div class="flex flex-[1_1_100%] flex-wrap items-baseline justify-between gap-2">
+    <div class="flex grow basis-full flex-wrap items-baseline justify-between gap-2">
       <p class="text-sm text-muted">
         {{ source.saved ? t('home.now.fromSaved') : t('home.now.fromLast') }}
         <template v-if="dataTime"> · {{ t('home.now.dataFrom', { time: dataTime }) }}</template>

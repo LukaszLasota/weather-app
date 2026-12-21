@@ -6,7 +6,7 @@ const { t } = useI18n()
 
 <template>
   <div
-    class="flex flex-col items-start gap-3 rounded-[14px] border-2 border-dashed border-input-border p-5"
+    class="flex flex-col items-start gap-3 rounded-tile border-2 border-dashed border-input-border p-5"
   >
     <p class="max-w-150">{{ t('home.places.empty') }}</p>
     <UiButton @click="emit('add')">

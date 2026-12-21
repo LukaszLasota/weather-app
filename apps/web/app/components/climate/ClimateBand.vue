@@ -41,7 +41,7 @@ const label = computed(() =>
       <span class="absolute top-2 h-6 w-0.5 bg-text" :style="{ left: at(normal.mean) }" />
       <span class="absolute top-3 h-4 w-0.5 bg-muted" :style="{ left: at(normal.record) }" />
       <span
-        class="absolute top-2.5 -ml-2.5 size-5 rounded-full border-[3px] border-surface"
+        class="absolute top-2.5 -ml-2.5 size-5 rounded-full border-3 border-surface"
         :class="dotClass"
         :style="{ left: at(value) }"
       />

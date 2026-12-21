@@ -9,9 +9,9 @@ const REPOSITORY = 'https://github.com/LukaszLasota/weather-app'
 <template>
   <footer class="border-t border-border bg-surface">
     <div
-      class="mx-auto flex max-w-300 flex-col gap-3 px-6 py-5 text-sm text-muted sm:flex-row sm:items-start sm:justify-between"
+      class="mx-auto flex max-w-page flex-col gap-3 px-6 py-5 text-sm text-muted sm:flex-row sm:items-start sm:justify-between"
     >
-      <p class="max-w-195">{{ t('footer.attribution') }}</p>
+      <p class="max-w-reading">{{ t('footer.attribution') }}</p>
       <nav :aria-label="t('footer.links')">
         <ul class="flex flex-wrap gap-x-5 gap-y-2">
           <li>

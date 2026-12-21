@@ -4,7 +4,7 @@ const { t } = useI18n()
 
 <template>
   <header class="border-b border-border bg-surface">
-    <div class="mx-auto flex max-w-300 flex-wrap items-center gap-x-6 gap-y-3 px-6 py-2.5">
+    <div class="mx-auto flex max-w-page flex-wrap items-center gap-x-6 gap-y-3 px-6 py-2.5">
       <NuxtLinkLocale
         to="/"
         :aria-label="t('nav.home')"
