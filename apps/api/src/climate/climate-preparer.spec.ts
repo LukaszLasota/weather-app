@@ -85,7 +85,9 @@ describe('archiveChunks', () => {
   })
 })
 
-describe('ClimatePreparer', () => {
+// Cases work out the normals of 366 calendar days from 30 years; under
+// coverage, beside the web tests, one passed the default 5 s.
+describe('ClimatePreparer', { timeout: 20_000 }, () => {
   it('fetches every chunk and writes the normals of all calendar days', async () => {
     expect(preparer.request(krakow, '1.1.1.1')).toEqual({ status: 'preparing' })
     // Asked again while it runs: still preparing, no second job.
