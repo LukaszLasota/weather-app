@@ -24,6 +24,10 @@ coverage
 # Storybook build (CI checks that it builds; not part of the release)
 storybook-static
 
+# Playwright results and report (apps/web/e2e)
+apps/web/e2e/test-results
+apps/web/e2e/report
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

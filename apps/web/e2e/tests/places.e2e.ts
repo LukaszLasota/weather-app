@@ -1,0 +1,64 @@
+import { expect, test } from '@playwright/test'
+
+const KRAKOW = /\/pl\/place\/3094802-krakow\/?$/
+
+test('search finds a place, opens its forecast and saves it to my places', async ({ page }) => {
+  await page.goto('/pl/')
+  await page.getByLabel('Szukaj miejsca').fill('Krak')
+  await page
+    .getByRole('option', { name: /Kraków/ })
+    .first()
+    .click()
+
+  await expect(page).toHaveURL(KRAKOW)
+  await expect(page.getByRole('heading', { level: 1, name: /Kraków/ })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Dodaj do moich miejsc' }).click()
+  await expect(page.getByRole('button', { name: 'W moich miejscach' })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Start', exact: true }).click()
+  const places = page.getByRole('region', { name: 'Twoje miejsca' })
+  await expect(places.getByRole('link', { name: /Kraków/ })).toBeVisible()
+
+  // The list stays in this browser.
+  await page.reload()
+  await expect(places.getByRole('link', { name: /Kraków/ })).toBeVisible()
+})
+
+test('a search with no match says so', async ({ page }) => {
+  await page.goto('/pl/')
+  await page.getByLabel('Szukaj miejsca').fill('Xyzzy')
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Brak wyników dla „Xyzzy”' })
+  ).toBeVisible()
+})
+
+test.describe('my location', () => {
+  test.use({ geolocation: { latitude: 50.0614, longitude: 19.9366 }, permissions: ['geolocation'] })
+
+  test('opens the forecast for the position, named after the nearest town', async ({ page }) => {
+    await page.goto('/pl/')
+    await page.getByRole('button', { name: 'Moja lokalizacja' }).click()
+
+    await expect(page).toHaveURL(/\/pl\/place\/(@|%40)50\.06(,|%2C)19\.94\/?$/)
+    await expect(page.getByRole('heading', { level: 1, name: /Kraków/ })).toBeVisible()
+  })
+})
+
+test.describe('my location, refused by the browser', () => {
+  test.use({ permissions: [] })
+
+  test('shows why instead of a page', async ({ page }) => {
+    await page.goto('/pl/')
+    await page.getByRole('button', { name: 'Moja lokalizacja' }).click()
+    await expect(page.getByRole('alert')).toHaveText(/Przeglądarka nie udostępniła lokalizacji/)
+    await expect(page).toHaveURL(/\/pl\/$/)
+  })
+})
+
+test('an unknown place id says the place was not found', async ({ page }) => {
+  await page.goto('/pl/place/999999999-nowhere')
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Nie znaleziono miejsca' })
+  ).toBeVisible()
+})

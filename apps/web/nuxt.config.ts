@@ -27,10 +27,11 @@ export default defineNuxtConfig({
       ]
     }
   },
-  // Type-check the Storybook config too: preview runs in the app, main in Node.
+  // Type-check the Storybook config too: preview runs in the app, main in Node;
+  // the end-to-end tests run in Node as well.
   typescript: {
     tsConfig: { include: ['../.storybook/preview.ts'] },
-    nodeTsConfig: { include: ['../.storybook/main.ts'] }
+    nodeTsConfig: { include: ['../.storybook/main.ts', '../e2e/**/*.ts'] }
   },
   // Every page lives under /pl/ or /en/ with the same path names. The bare root
   // is public/index.html (plus a 302 in .htaccess), since the prefix strategy

@@ -33,6 +33,18 @@ Dependencies are installed on the host (Linux or WSL, x64) and shared with the c
 
 The site is at https://weatherhub.ddev.site. If ports 80 and 443 are taken on your machine, DDEV uses other ports; `ddev describe` shows the URL. `ddev mysql` opens the database shell, and `ddev exec pnpm test:int` runs the tests that need the database.
 
+## End-to-end tests
+
+`apps/web/e2e` runs Playwright (Chromium, a desktop and a phone viewport) against what production serves: the static build behind a small server with the rewrite rules of `scripts/deploy/htaccess`, and the API from its build on its own database. `fetch` in the API answers for Open-Meteo (the recorded Kraków responses, moved to today) and NASA POWER (a made-up seasonal series), so the tests need no network. Every run empties the database first.
+
+```sh
+pnpm build
+pnpm --filter @weatherhub/web exec playwright install chromium   # once
+E2E_DATABASE_URL="mysql://db:db@127.0.0.1:$(ddev describe -j | jq -r .raw.dbinfo.published_port)/weatherhub_e2e" pnpm test:e2e
+```
+
+DDEV creates the `weatherhub_e2e` database on start. The tests take ports 3100 (the site) and 3101 (the API), so stop anything else on them first. A failed test keeps a trace in `apps/web/e2e/test-results/` (`pnpm --filter @weatherhub/web exec playwright show-trace <file>`).
+
 ## Front end
 
 `apps/web` is Nuxt 4 with Vue 3 (Composition API, `<script setup>`, TypeScript), generated as static pages (`nuxt generate`) and served next to the API.

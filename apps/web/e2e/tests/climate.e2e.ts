@@ -1,0 +1,40 @@
+import { expect, test } from '@playwright/test'
+
+// A place of its own per project: Kraków's ERA5 cell, which other tests ask
+// for, can be ready (about three minutes) before this test runs.
+const PLACE = {
+  desktop: { path: '3099434-gdansk', name: 'Gdańsk' },
+  phone: { path: '3080866-zakopane', name: 'Zakopane' }
+}
+
+test('a new place gets a first normal from NASA POWER, then its climate in a table', async ({
+  page
+}, testInfo) => {
+  const place = PLACE[testInfo.project.name as keyof typeof PLACE]
+  await page.goto(`/pl/place/${place.path}`)
+  await page.getByRole('link', { name: 'Klimat: tydzień i ostatnie 30' }).click()
+
+  await expect(page).toHaveURL(new RegExp(`/pl/place/${place.path}/climate/?$`))
+  await expect(
+    page.getByRole('heading', { level: 1, name: `${place.name} na tle normy` })
+  ).toBeVisible()
+  // The ERA5 cell takes minutes to prepare; until then NASA POWER stands in.
+  // The API fetches two POWER cells at a time, so with other tests' cells in
+  // flight the first answer can be "preparing"; the page asks again after
+  // CLIMATE_POLL_MS (15 s).
+  await expect(page.getByText('Wstępna norma z NASA POWER', { exact: false })).toBeVisible({
+    timeout: 20_000
+  })
+
+  // Every chart can be read as a table.
+  const past = page.getByRole('region', { name: /^Ostatnie 30 dni/ })
+  await past.getByRole('button', { name: /tabel/i }).click()
+  await expect(past.getByRole('table')).toBeVisible()
+  await expect(past.getByRole('row')).toHaveCount(31)
+})
+
+test('the climate page without a place asks for one', async ({ page }) => {
+  await page.goto('/pl/climate')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.getByLabel('Szukaj miejsca')).toBeVisible()
+})
