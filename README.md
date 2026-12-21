@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/LukaszLasota/weather-app/actions/workflows/ci.yml/badge.svg)](https://github.com/LukaszLasota/weather-app/actions/workflows/ci.yml)
 
-A weather app in Polish and English: forecasts for anywhere in the world, and how the last days compare with 30 years of climate. A full-stack portfolio project with the emphasis on the front end.
+Weather and climate from open public data, in Polish and English: forecasts for anywhere in the world, and how the last days compare with the 1991–2020 normal. A full-stack portfolio project with the emphasis on the front end.
 
 **Live:** [weatherhub.darqha.vot.pl](https://weatherhub.darqha.vot.pl/pl/) · [Storybook](https://weatherhub.darqha.vot.pl/storybook/)
 

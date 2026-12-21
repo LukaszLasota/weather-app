@@ -141,3 +141,5 @@ Decyzja (2026-12-21): README krótkie, pod portfolio: nazwa, jedno zdanie, link 
 ## Zadanie 9: Wydanie
 
 Tag `v2.0.0`, GitHub Release z opisem, etap 3 zaznaczony w `master-plan.md`, opis projektu „pogoda i klimat z otwartych danych publicznych” na stronie startowej i w README.
+
+Zrobione (2026-12-21): hasło strony startowej (PL/EN) i pierwsze zdanie README mówią o pogodzie i klimacie, etap 3 zaznaczony w `master-plan.md`. Po wdrożeniu: nowy zrzut strony startowej, potem tag `v2.0.0` i GitHub Release (za zgodą).
