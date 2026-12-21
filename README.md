@@ -66,6 +66,7 @@ Requires Node 24.15+, pnpm and [DDEV](https://ddev.com/).
 ```sh
 pnpm install
 ddev start   # front end, API and MariaDB 10.6 at https://weatherhub.ddev.site
+ddev exec 'until curl -s localhost:3001/api/health >/dev/null; do sleep 2; done'   # wait for the API's first build
 ddev exec pnpm --filter @weatherhub/api db:migrate        # create the tables
 ddev exec pnpm --filter @weatherhub/api geonames:import   # optional: names for "My location"
 ```

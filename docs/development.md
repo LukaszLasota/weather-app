@@ -27,7 +27,7 @@ pnpm install
 ddev start
 ```
 
-The database starts empty: create the tables with `ddev exec pnpm --filter @weatherhub/api db:migrate`, and optionally load the place names for "My location" with `ddev exec pnpm --filter @weatherhub/api geonames:import`.
+The database starts empty. The migration scripts run from the API's build, which the API's dev server writes on its first start, so wait until it answers (`ddev exec 'until curl -s localhost:3001/api/health >/dev/null; do sleep 2; done'`; if it is still waiting after a minute, `ddev logs` shows why the API did not start), then create the tables with `ddev exec pnpm --filter @weatherhub/api db:migrate`, and optionally load the place names for "My location" with `ddev exec pnpm --filter @weatherhub/api geonames:import`.
 
 Dependencies are installed on the host (Linux or WSL, x64) and shared with the container; if DDEV was started before `pnpm install`, run `ddev restart`. Do not run the dev servers on the host while DDEV is running (`pnpm --filter @weatherhub/web dev` or `pnpm --filter @weatherhub/api start:dev`): they would share `apps/web/.nuxt` and `apps/api/dist` with the container.
 
