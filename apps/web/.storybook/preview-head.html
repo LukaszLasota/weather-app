@@ -2,21 +2,26 @@
   // The public Storybook is served from the app's own site (/storybook/), so
   // the stories would share its storage: the theme switch would overwrite a
   // visitor's saved settings and the i18n module would set the language
-  // cookie. Before any module runs, the stories get storage that lives only
-  // for the visit and a cookie jar that keeps nothing.
+  // cookie, and Nuxt keeps reload state in sessionStorage. Before any module
+  // runs, the stories get storage that lives only for the visit and a cookie
+  // jar that keeps nothing.
   ;(() => {
-    const memory = new Map()
-    const storage = {
-      get length() {
-        return memory.size
-      },
-      key: (index) => [...memory.keys()][index] ?? null,
-      getItem: (key) => (memory.has(String(key)) ? memory.get(String(key)) : null),
-      setItem: (key, value) => void memory.set(String(key), String(value)),
-      removeItem: (key) => void memory.delete(String(key)),
-      clear: () => memory.clear()
+    const memoryStorage = () => {
+      const memory = new Map()
+      return {
+        get length() {
+          return memory.size
+        },
+        key: (index) => [...memory.keys()][index] ?? null,
+        getItem: (key) => (memory.has(String(key)) ? memory.get(String(key)) : null),
+        setItem: (key, value) => void memory.set(String(key), String(value)),
+        removeItem: (key) => void memory.delete(String(key)),
+        clear: () => memory.clear()
+      }
     }
-    Object.defineProperty(window, 'localStorage', { value: storage, configurable: true })
+    for (const name of ['localStorage', 'sessionStorage']) {
+      Object.defineProperty(window, name, { value: memoryStorage(), configurable: true })
+    }
     Object.defineProperty(document, 'cookie', { get: () => '', set: () => {}, configurable: true })
   })()
 </script>

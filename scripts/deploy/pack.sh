@@ -21,6 +21,9 @@ cp scripts/deploy/htaccess "$stage/web/.htaccess"
 cp scripts/deploy/htaccess-assets "$stage/web/_nuxt/.htaccess"
 cp -R apps/web/storybook-static "$stage/web/storybook"
 cp scripts/deploy/htaccess-storybook "$stage/web/storybook/.htaccess"
+# The build also copies apps/web/public (robots.txt means nothing below the
+# root) and Storybook's telemetry metadata: neither belongs on the site.
+rm -f "$stage/web/storybook/robots.txt" "$stage/web/storybook/project.json"
 # Fail here, not on the server.
 for f in api/dist/main.js api/dist/migrate.js api/dist/geonames-import.js api/dist/climate-fill.js \
   api/drizzle/meta/_journal.json api/package.json \
@@ -31,5 +34,9 @@ for f in api/dist/main.js api/dist/migrate.js api/dist/geonames-import.js api/di
     exit 1
   }
 done
+grep -q 'sb-manager' "$stage/web/storybook/index.html" || {
+  echo "pack: web/storybook/index.html is not the Storybook page" >&2
+  exit 1
+}
 tar -czf "$out" -C "$stage" api web
 echo "pack: $(du -h "$out" | cut -f1) in $out"

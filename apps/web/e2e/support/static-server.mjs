@@ -97,8 +97,9 @@ createServer((req, res) => {
   }
   if (isFile(path)) return send(res, path)
   if (isFile(join(path, 'index.html'))) return send(res, join(path, 'index.html'))
-  // Missing build assets and message files stay 404; any other path gets the app shell.
-  if (pathname.startsWith('/_nuxt/') || pathname.startsWith('/_i18n/')) {
+  // Missing build assets, message files and Storybook files stay 404; any
+  // other path gets the app shell.
+  if (['/_nuxt/', '/_i18n/', '/storybook/'].some((prefix) => pathname.startsWith(prefix))) {
     res.writeHead(404)
     return res.end()
   }

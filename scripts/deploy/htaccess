@@ -27,9 +27,11 @@ RewriteRule ^$ /en/ [R=302,L,E=ROOT_REDIRECT:1]
 # pages). Missing build assets stay 404, so Nuxt notices a stale page and
 # reloads. Missing message files (/_i18n/) stay 404 too: a tab left open
 # across a deploy then shows message keys after a language switch until it
-# reloads, which beats parsing the app shell as JSON.
+# reloads, which beats parsing the app shell as JSON. Storybook (/storybook/)
+# is a static site of its own: its missing files are a plain 404 as well.
 RewriteCond %{REQUEST_URI} !^/_nuxt/
 RewriteCond %{REQUEST_URI} !^/_i18n/
+RewriteCond %{REQUEST_URI} !^/storybook/
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME}/index.html !-f
 RewriteRule ^ /200.html [L]

@@ -20,6 +20,7 @@ const docs =
   '{"openapi":"3.0.0","paths":{"/api/forecast":{},"/api/places/search":{},"/api/places/{id}":{}}}'
 const secure = 'strict-transport-security: max-age=86400\r\nx-content-type-options: nosniff\r\n'
 const deny = 'x-frame-options: DENY\r\n'
+const sameOrigin = 'x-frame-options: SAMEORIGIN\r\n'
 const storybook = '<title>@storybook/core</title><script src="./sb-manager/runtime.js"></script>'
 
 const polish = 'Accept-Language: pl-PL,pl;q=0.9'
@@ -33,8 +34,9 @@ function site(changes = {}) {
     [`/#${polish}`]: rootTo('pl'),
     [`/#${polish}#Cookie: i18n_redirected=en`]: rootTo('en'),
     '/pl/': `HTTP/2 200\r\n${secure}${deny}cache-control: no-cache\r\n\r\n${page}`,
-    '/storybook/': `HTTP/2 200\r\n${secure}${deny}cache-control: no-cache\r\n\r\n${storybook}`,
-    '/storybook/iframe.html': `HTTP/2 200\r\n${secure}x-frame-options: SAMEORIGIN\r\n\r\n<div id="storybook-root">`,
+    '/storybook/': `HTTP/2 200\r\n${secure}${sameOrigin}cache-control: no-cache\r\n\r\n${storybook}`,
+    '/storybook/iframe.html': `HTTP/2 200\r\n${secure}${sameOrigin}\r\n<div id="storybook-root">`,
+    '/storybook/smoke-missing.js': `HTTP/2 404\r\n${secure}${sameOrigin}\r\nNot Found`,
     '/_nuxt/App.js': `HTTP/2 200\r\ncache-control: public, max-age=31536000, immutable\r\n\r\n`,
     '/_nuxt/smoke-missing.js': `HTTP/2 404\r\n${secure}\r\nNot Found`,
     '/pl/place/nie-istnieje': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\n${page}`,
@@ -159,13 +161,25 @@ for (const [name, changes, reason] of [
   ],
   [
     'a Storybook missing from the release',
-    { '/storybook/': `HTTP/2 200\r\n${secure}${deny}cache-control: no-cache\r\n\r\n${page}` },
+    { '/storybook/': `HTTP/2 200\r\n${secure}${sameOrigin}cache-control: no-cache\r\n\r\n${page}` },
     /check_storybook.*sb-manager/
   ],
   [
     'Storybook stories that cannot be framed',
     { '/storybook/iframe.html': `HTTP/2 200\r\n${secure}${deny}\r\n<div id="storybook-root">` },
     /check_storybook.*sameorigin/
+  ],
+  [
+    'Storybook stories sent with DENY as well',
+    {
+      '/storybook/iframe.html': `HTTP/2 200\r\n${secure}${deny}${sameOrigin}\r\n<div id="storybook-root">`
+    },
+    /check_storybook failed: iframe.html is sent with DENY as well/
+  ],
+  [
+    'a missing Storybook file served as the app',
+    { '/storybook/smoke-missing.js': `HTTP/2 200\r\n${secure}\r\n${page}` },
+    /check_storybook.*HTTP 404/
   ],
   ['an asset without a long cache', { '/_nuxt/App.js': 'HTTP/2 200\r\n\r\n' }, /check_assets/],
   [

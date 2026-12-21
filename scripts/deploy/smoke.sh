@@ -107,14 +107,22 @@ check_deep_link() {
 }
 
 # The public Storybook: its own page, not the app shell, and its stories in a
-# frame of the same site, which the rest of the site does not allow.
+# frame of the same site, which the rest of the site does not allow. DENY
+# next to SAMEORIGIN would win in browsers and leave the frames empty. Its
+# missing files are a 404, not the app shell.
 check_storybook() {
   local r
   r=$(fetch "$base/storybook/") || { reason="request failed"; return 1; }
   status_is "$r" 200 && has "$r" 'sb-manager' || return 1
   r=$(fetch "$base/storybook/iframe.html") || { reason="request failed"; return 1; }
   status_is "$r" 200 && has "$r" '^x-frame-options: sameorigin' &&
-    has "$r" '^x-content-type-options: nosniff'
+    has "$r" '^x-content-type-options: nosniff' || return 1
+  if grep -qi '^x-frame-options: deny' <<< "$r"; then
+    reason="iframe.html is sent with DENY as well"
+    return 1
+  fi
+  r=$(fetch "$base/storybook/smoke-missing.js") || { reason="request failed"; return 1; }
+  status_is "$r" 404
 }
 
 check_health() {
