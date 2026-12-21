@@ -372,7 +372,7 @@
     },
     "server": {
       "title": "Na naszym serwerze",
-      "ip": "Twój adres IP trafia do API tylko po to, żeby liczyć limity zapytań. Trzymamy go wyłącznie w pamięci: znika przy pierwszym nowym zapytaniu po końcu doby (UTC) albo przy restarcie aplikacji. Nie zapisujemy go w bazie ani w logach aplikacji.",
+      "ip": "Twój adres IP trafia do API tylko po to, żeby liczyć limity zapytań: wszystkie zapytania na minutę (adres znika z pamięci w ciągu około dwóch minut od ostatniego zapytania) oraz nowe dane pobierane ze źródeł (nowe miejsca, wyszukiwania i normy klimatyczne) na minutę, godzinę i dobę, liczone w czasie UTC. Adres i liczniki są tylko w pamięci serwera. Adres zostaje do końca doby UTC, w której ostatnio pobrano dla ciebie nowe dane; po jej końcu znika przy najbliższym porządkowaniu pamięci, czyli gdy ktokolwiek następny pobierze nowe dane tego samego rodzaju, albo przy restarcie aplikacji. Nie zapisujemy go w bazie ani w logach aplikacji.",
       "logs": "Log aplikacji zapisuje dla każdego zapytania metodę, rodzaj adresu (np. /api/forecast), kod odpowiedzi i czas, bez adresu IP i bez współrzędnych.",
       "cache": "Odpowiedzi źródeł (prognozy, normy, wyniki wyszukiwania) zachowujemy w bazie, żeby nie pytać o to samo wiele razy. Są przypisane do współrzędnych, identyfikatora miejsca albo wpisanego tekstu, nie do osoby, która pytała.",
       "hosting": "Strona działa na serwerze firmy cyber_Folks, który jak każdy serwer WWW prowadzi logi dostępu według zasad tej firmy: adres IP, przeglądarkę i adres zapytania, a w nim współrzędne albo wpisany tekst."

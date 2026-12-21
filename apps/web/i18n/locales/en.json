@@ -372,7 +372,7 @@
     },
     "server": {
       "title": "On our server",
-      "ip": "Your IP address reaches the API only to count request limits. It is kept in memory only, and dropped with the first new request after the day (UTC) ends, or when the app restarts. It is never written to the database or the application logs.",
+      "ip": "Your IP address reaches the API only to count request limits: all requests per minute (the address is forgotten within about two minutes of your last request), and new data fetched from the sources (new places, searches and climate normals) per minute, hour and day, counted in UTC. The address and its counters live in the server’s memory only. The address stays through the UTC day in which you last loaded new data; after that day ends it is removed at the next clean-up, which runs when anyone next loads new data of the same kind, or when the app restarts. It is never written to the database or the application logs.",
       "logs": "The application log records, for each request, the method, the kind of address (such as /api/forecast), the status and the time taken, without the IP address or coordinates.",
       "cache": "Answers from the sources (forecasts, normals, search results) are kept in the database so the same question is not asked many times. They are stored by coordinates, place id or the text searched for, not by who asked.",
       "hosting": "The site runs on a server of cyber_Folks, which, like any web server, keeps access logs under its own rules: the IP address, the browser and the address requested, with the coordinates or search text in it."
