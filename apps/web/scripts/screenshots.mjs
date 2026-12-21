@@ -51,29 +51,34 @@ const DEVICES = {
 }
 
 const browser = await chromium.launch()
-for (const shot of SHOTS) {
-  const context = await browser.newContext({
-    ...DEVICES[shot.device],
-    locale: 'en-GB',
-    timezoneId: 'Europe/Warsaw'
-  })
-  await context.addInitScript(
-    ([theme, places]) => {
-      localStorage.setItem(
-        'weatherhub:settings:v1',
-        JSON.stringify({ temperatureUnit: 'c', windUnit: 'kmh', theme })
-      )
-      localStorage.setItem('weatherhub:places:v1', JSON.stringify(places))
-    },
-    [shot.theme, PLACES]
-  )
-  const page = await context.newPage()
-  const response = await page.goto(base + shot.path, { waitUntil: 'networkidle' })
-  if (!response?.ok()) throw new Error(`${shot.path}: HTTP ${response?.status() ?? 'no response'}`)
-  // Charts animate in; fonts and data settle.
-  await page.waitForTimeout(2000)
-  await page.screenshot({ path: `${out}${shot.name}.png` })
-  await context.close()
-  console.log(`screenshots: ${shot.name}.png`)
+// Closing the browser closes its contexts, also when a page fails.
+try {
+  for (const shot of SHOTS) {
+    const context = await browser.newContext({
+      ...DEVICES[shot.device],
+      locale: 'en-GB',
+      timezoneId: 'Europe/Warsaw'
+    })
+    await context.addInitScript(
+      ([theme, places]) => {
+        localStorage.setItem(
+          'weatherhub:settings:v1',
+          JSON.stringify({ temperatureUnit: 'c', windUnit: 'kmh', theme })
+        )
+        localStorage.setItem('weatherhub:places:v1', JSON.stringify(places))
+      },
+      [shot.theme, PLACES]
+    )
+    const page = await context.newPage()
+    const response = await page.goto(base + shot.path, { waitUntil: 'networkidle' })
+    if (!response?.ok())
+      throw new Error(`${shot.path}: HTTP ${response?.status() ?? 'no response'}`)
+    // Charts animate in; fonts and data settle.
+    await page.waitForTimeout(2000)
+    await page.screenshot({ path: `${out}${shot.name}.png` })
+    await context.close()
+    console.log(`screenshots: ${shot.name}.png`)
+  }
+} finally {
+  await browser.close()
 }
-await browser.close()
