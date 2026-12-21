@@ -388,5 +388,8 @@
       "title": "Your rights",
       "text": "You have the rights the GDPR gives, including access to your data, correction and erasure. As we keep no data that can be linked to you, there is usually nothing to hand over or delete, but we are glad to answer questions. You can also complain to your data protection authority (in Poland, the President of the Personal Data Protection Office)."
     }
+  },
+  "meta": {
+    "description": "A 16-day weather forecast for anywhere in the world, and the last days against the 1991–2020 climate normal. Open data, no ads or tracking."
   }
 }

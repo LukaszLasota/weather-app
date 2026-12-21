@@ -25,7 +25,7 @@ function remove(id: number, name: string) {
 <template>
   <section :aria-labelledby="titleId" class="flex flex-col gap-3">
     <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-      <h2 :id="titleId" ref="title" tabindex="-1" class="font-display text-[1.375rem] font-bold">
+      <h2 :id="titleId" ref="title" tabindex="-1" class="font-display text-section font-bold">
         {{ t('home.places.title') }}
       </h2>
       <p v-if="hydrated && places.places.length" class="text-sm text-muted">
@@ -35,7 +35,7 @@ function remove(id: number, name: string) {
     <p role="status" class="sr-only">{{ announcement }}</p>
     <template v-if="hydrated">
       <EmptyPlaces v-if="places.places.length === 0" @add="emit('add')" />
-      <ul v-else class="grid grid-cols-[repeat(auto-fill,minmax(13.75rem,1fr))] gap-4">
+      <ul v-else class="grid grid-place-tiles gap-4">
         <SavedPlaceCard
           v-for="place in places.places"
           :key="place.id"
@@ -45,7 +45,7 @@ function remove(id: number, name: string) {
         <li v-if="places.places.length < MAX_PLACES" class="flex">
           <button
             type="button"
-            class="min-h-30 flex-auto rounded-[14px] border-2 border-dashed border-input-border font-semibold text-muted hover:bg-accent-soft hover:text-text"
+            class="min-h-30 flex-auto rounded-tile border-2 border-dashed border-input-border font-semibold text-muted hover:bg-accent-soft hover:text-text"
             @click="emit('add')"
           >
             <span aria-hidden="true">+ </span>{{ t('home.places.add') }}

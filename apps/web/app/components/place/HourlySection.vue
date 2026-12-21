@@ -51,7 +51,7 @@ const CELL = 'border-b border-border px-3 py-2'
       {{ t('place.hourly.title') }}
     </h2>
     <p v-if="hours">{{ summary }}</p>
-    <UiSkeleton v-else height="1.5rem" />
+    <UiSkeleton v-else class="h-lh w-full" />
     <!-- A fixed height, so nothing moves when the chart's code arrives. -->
     <div class="h-56 sm:h-60">
       <LazyHourlyChart
@@ -60,7 +60,7 @@ const CELL = 'border-b border-border px-3 py-2'
         :utc-offset-seconds="utcOffsetSeconds"
         :description="`${t('place.hourly.title')}. ${summary}`"
       />
-      <UiSkeleton v-else height="100%" />
+      <UiSkeleton v-else class="size-full" />
     </div>
     <div class="flex flex-wrap items-center justify-between gap-3">
       <ul

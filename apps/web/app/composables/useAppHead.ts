@@ -6,13 +6,16 @@ const fontPreload = (href: string) =>
 
 /**
  * Head tags every page needs, also the error page (which replaces app.vue):
- * <html lang> from the page's locale (pl-PL or en-GB) and preloads of the
- * body font (Latin and the Polish letters of Latin Extended).
+ * <html lang> from the page's locale (pl-PL or en-GB), the site's
+ * description in that language, and preloads of the body font (Latin and
+ * the Polish letters of Latin Extended).
  */
 export function useAppHead(): void {
   const localeHead = useLocaleHead()
+  const { t } = useI18n()
   useHead({
     htmlAttrs: { lang: () => localeHead.value.htmlAttrs.lang },
     link: [fontPreload(interLatin), fontPreload(interLatinExt)]
   })
+  useSeoMeta({ description: () => t('meta.description') })
 }

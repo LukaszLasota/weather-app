@@ -129,7 +129,7 @@ async function go(place: Place | undefined) {
           autocomplete="off"
           :placeholder="t('search.placeholder')"
           :aria-describedby="message ? statusId : undefined"
-          class="min-h-12 w-full rounded-[10px] border border-input-border bg-surface px-3.5 text-text placeholder:text-muted"
+          class="min-h-12 w-full rounded-control border border-input-border bg-surface px-3.5 text-text placeholder:text-muted"
         />
       </ComboboxAnchor>
       <ComboboxPortal>
@@ -137,7 +137,7 @@ async function go(place: Place | undefined) {
           :aria-label="t('search.listLabel')"
           position="popper"
           :side-offset="4"
-          class="z-20 max-h-[min(24rem,var(--reka-combobox-content-available-height))] w-(--reka-combobox-trigger-width) rounded-xl border border-border bg-surface p-1.5 shadow-popover"
+          class="z-20 max-h-popover w-(--reka-combobox-trigger-width) rounded-xl border border-border bg-surface p-1.5 shadow-popover"
         >
           <ComboboxViewport>
             <ComboboxItem

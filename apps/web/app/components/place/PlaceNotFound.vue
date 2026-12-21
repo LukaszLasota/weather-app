@@ -6,7 +6,7 @@ const { t } = useI18n()
 
 <template>
   <div class="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5 sm:p-6">
-    <h1 class="font-display text-[1.75rem] leading-tight font-bold">
+    <h1 class="font-display text-display-sm leading-tight font-bold">
       {{ t('place.notFound.title') }}
     </h1>
     <p class="text-muted">{{ t('place.notFound.text') }}</p>

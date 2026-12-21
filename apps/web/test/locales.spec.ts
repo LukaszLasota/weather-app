@@ -21,7 +21,8 @@ const AREAS = [
   'sources',
   'footer',
   'climate',
-  'privacy'
+  'privacy',
+  'meta'
 ]
 
 /** Every leaf of a messages object as `dotted.key` → value. */

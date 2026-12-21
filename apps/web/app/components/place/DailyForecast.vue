@@ -72,8 +72,9 @@ const rows = computed(() =>
   })
 )
 
-const COLUMNS =
-  'grid grid-cols-[3.75rem_1.5rem_2.25rem_minmax(0,1fr)_2.25rem_3.75rem] gap-2 sm:grid-cols-[5rem_2rem_3.25rem_minmax(7.5rem,1fr)_3.25rem_4.5rem_5rem] sm:gap-3'
+// The wide columns (wind included) follow the list's own width, not the
+// screen's: see --container-daily-wide in main.css.
+const COLUMNS = 'grid grid-daily gap-2 @daily-wide:grid-daily-wide @daily-wide:gap-3'
 </script>
 
 <template>
@@ -84,7 +85,7 @@ const COLUMNS =
     <h2 :id="titleId" class="font-display mb-2 text-lg font-bold sm:text-xl">
       {{ t('place.daily.title') }}
     </h2>
-    <ul class="flex flex-col text-sm sm:text-body">
+    <ul class="@container flex flex-col text-sm sm:text-body">
       <li
         aria-hidden="true"
         :class="COLUMNS"
@@ -95,8 +96,8 @@ const COLUMNS =
         <span class="text-right">{{ t('place.daily.min') }}</span>
         <span />
         <span>{{ t('place.daily.max') }}</span>
-        <span class="text-right sm:text-left">{{ t('place.daily.precipitation') }}</span>
-        <span class="hidden sm:block">{{ t('place.daily.wind') }}</span>
+        <span class="text-right @daily-wide:text-left">{{ t('place.daily.precipitation') }}</span>
+        <span class="hidden @daily-wide:block">{{ t('place.daily.wind') }}</span>
       </li>
       <template v-if="days">
         <li
@@ -119,10 +120,10 @@ const COLUMNS =
             />
           </span>
           <span aria-hidden="true" class="font-semibold">{{ row.max }}</span>
-          <span aria-hidden="true" class="text-right text-muted sm:text-left">
+          <span aria-hidden="true" class="text-right text-muted @daily-wide:text-left">
             {{ row.precipitation }}
           </span>
-          <span aria-hidden="true" class="hidden text-muted sm:block">{{ row.wind }}</span>
+          <span aria-hidden="true" class="hidden text-muted @daily-wide:block">{{ row.wind }}</span>
         </li>
       </template>
       <template v-else>
@@ -132,7 +133,7 @@ const COLUMNS =
           aria-hidden="true"
           class="flex min-h-11.5 items-center border-b border-border last:border-b-0"
         >
-          <UiSkeleton height="1.25rem" />
+          <UiSkeleton class="h-5 w-full" />
         </li>
       </template>
     </ul>

@@ -1,0 +1,23 @@
+# Accessibility
+
+The target is WCAG 2.1 AA. Back to the [README](../README.md).
+
+## How it is checked
+
+- **Automated, on every pull request:**
+  - axe-core in the component tests (Vitest);
+  - axe-core in the end-to-end tests (Playwright, WCAG 2.1 A and AA rules) on every page, in the light and the dark theme, on a desktop and a phone viewport (`apps/web/e2e/tests/accessibility.e2e.ts`).
+- **Audit before the release (2026-12-21):**
+  - **Keyboard:** every page at 390 px, in both themes. Every stop shows a visible focus ring, the order follows the page, and nothing is reachable only by mouse.
+  - **Reflow (1.4.10):** no horizontal scrolling at 320 px on any page.
+  - **Text resize (1.4.4):** text at 200% at 768 px and 1280 px. The 16-day forecast used to scroll sideways at 768 px; its wide columns now follow the list's own width in rem.
+  - **Focus after navigation:** moving to another page inside the app puts focus on the new page's content. Before, it stayed on the link that was used. The same page in the other language keeps focus on the language switch. End-to-end tests cover both.
+  - **Structure, as a screen reader gets it (the browser's accessibility tree):** landmarks (banner, navigation, main, footer), one `h1` per page, a labelled region with a heading per section, a text summary for every chart plus a table behind a button, and status messages for loading and errors.
+  - **Lighthouse (mobile):** on production before these fixes, accessibility 100 and best practices 100 on the start, place and climate pages, SEO 82 (no `robots.txt`, no description). With both added, a local build scores SEO 100; the production numbers go into the README once released.
+
+## Not covered
+
+- No test with a real screen reader (NVDA, VoiceOver, TalkBack) has been done yet; the accessibility tree above is what they read.
+- Leaving the error page for the start page leaves focus on the document, not on the content: the error page has its own layout, which the app's replaces.
+- At 320 px the bar between the lowest and highest temperature in the 16-day forecast narrows to nothing; the numbers on both sides stay.
+- WCAG 2.2 is not a target. Buttons and navigation are at least 44 px high; links inside text are not.

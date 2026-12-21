@@ -35,7 +35,7 @@ const to = computed(() => placePath(locale.value, placeSlug({ id: place.id, name
 </script>
 
 <template>
-  <li class="relative flex flex-col rounded-[14px] border border-border bg-surface">
+  <li class="relative flex flex-col rounded-tile border border-border bg-surface">
     <NuxtLink
       :to="to"
       class="flex min-h-30 flex-col gap-1 py-4 pr-14 pl-4 text-text no-underline hover:bg-accent-soft/40"
@@ -44,7 +44,7 @@ const to = computed(() => placePath(locale.value, placeSlug({ id: place.id, name
       <template v-if="status === 'ready' && current">
         <span class="flex items-center gap-2.5">
           <WeatherIcon :kind="kind" :size="28" />
-          <span class="font-display text-[1.75rem] leading-tight font-bold">
+          <span class="font-display text-display-sm leading-tight font-bold">
             {{ f.temperature(current.temperature) }}
           </span>
         </span>
@@ -52,8 +52,8 @@ const to = computed(() => placePath(locale.value, placeSlug({ id: place.id, name
       </template>
       <template v-else-if="status === 'loading'">
         <span class="sr-only">{{ t('home.places.loading') }}</span>
-        <UiSkeleton width="7rem" height="2.25rem" />
-        <UiSkeleton width="10rem" height="1.25rem" />
+        <UiSkeleton class="h-lh w-28 font-display text-display-sm leading-tight" />
+        <UiSkeleton class="h-lh w-40 text-sm" />
       </template>
     </NuxtLink>
     <!-- Outside the link: a button may not sit inside one. -->

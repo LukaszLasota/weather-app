@@ -25,18 +25,18 @@ const length = computed(() => {
         <dt class="text-caption text-muted">{{ t('place.sun.sunrise') }}</dt>
         <dd class="font-semibold">
           <template v-if="day">{{ f.time(day.sunrise) }}</template>
-          <UiSkeleton v-else width="3.5rem" height="1.5rem" />
+          <UiSkeleton v-else class="h-lh w-14" />
         </dd>
       </div>
       <div>
         <dt class="text-caption text-muted">{{ t('place.sun.sunset') }}</dt>
         <dd class="font-semibold">
           <template v-if="day">{{ f.time(day.sunset) }}</template>
-          <UiSkeleton v-else width="3.5rem" height="1.5rem" />
+          <UiSkeleton v-else class="h-lh w-14" />
         </dd>
       </div>
     </dl>
     <p v-if="day" class="text-sm text-muted">{{ t('place.sun.dayLength', { value: length }) }}</p>
-    <UiSkeleton v-else width="10rem" height="1.25rem" />
+    <UiSkeleton v-else class="h-lh w-40 text-sm" />
   </section>
 </template>

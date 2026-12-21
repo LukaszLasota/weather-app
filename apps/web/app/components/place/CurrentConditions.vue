@@ -53,29 +53,32 @@ const details = computed<Detail[]>(() => [
     :aria-labelledby="titleId"
     class="flex flex-wrap items-center gap-6 rounded-2xl border border-border bg-surface p-5 sm:p-6"
   >
-    <div class="flex flex-[1_1_16rem] items-center gap-4">
+    <div class="flex grow basis-64 items-center gap-4">
       <WeatherIcon v-if="current" :kind="kind" :size="72" />
-      <UiSkeleton v-else width="4.5rem" height="4.5rem" class="rounded-full" />
+      <UiSkeleton v-else round class="size-18" />
       <div class="flex min-w-0 flex-col">
         <div class="flex flex-wrap items-baseline gap-x-2 text-sm">
           <h2 :id="titleId" class="font-semibold text-muted">{{ t('place.now.title') }}</h2>
           <span v-if="current && dataTime" class="text-muted">
             · {{ t('place.dataFrom', { time: dataTime }) }}
           </span>
-          <UiSkeleton v-else-if="!current" width="6rem" height="1.25rem" />
+          <UiSkeleton v-else-if="!current" class="h-lh w-24" />
         </div>
         <p
           v-if="current"
-          class="font-display text-[2.75rem] leading-none font-bold sm:text-[3.5rem]"
+          class="font-display text-display leading-none font-bold sm:text-display-lg"
         >
           {{ f.temperature(current.temperature) }}
         </p>
-        <UiSkeleton v-else width="8rem" height="3.5rem" class="max-sm:h-11!" />
+        <UiSkeleton
+          v-else
+          class="h-lh w-32 font-display text-display leading-none sm:text-display-lg"
+        />
         <p v-if="current" class="mt-1.5">{{ t(`weather.${kind}`) }}</p>
-        <UiSkeleton v-else width="12rem" height="1.5rem" class="mt-1.5 max-w-full" />
+        <UiSkeleton v-else class="mt-1.5 h-lh w-48 max-w-full" />
       </div>
     </div>
-    <dl class="grid flex-[1_1_20rem] grid-cols-2 gap-x-6 gap-y-3">
+    <dl class="grid grow basis-80 grid-cols-2 gap-x-6 gap-y-3">
       <div v-for="item in details" :key="item.key" :class="{ 'max-sm:col-span-2': item.wide }">
         <dt class="text-caption text-muted">{{ t(`place.now.${item.key}`) }}</dt>
         <dd v-if="item.value !== undefined" class="font-semibold">
@@ -85,8 +88,9 @@ const details = computed<Detail[]>(() => [
           </span>
         </dd>
         <dd v-else>
-          <!-- The wind takes two lines (speed, then gusts). -->
-          <UiSkeleton width="5rem" :height="item.wide ? '2.75rem' : '1.5rem'" />
+          <UiSkeleton class="h-lh w-20" />
+          <!-- The wind's second line: the gusts, in text-sm. -->
+          <UiSkeleton v-if="item.wide" class="h-lh w-16 text-sm" />
         </dd>
       </div>
     </dl>

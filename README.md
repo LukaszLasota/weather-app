@@ -84,6 +84,7 @@ Every pull request runs lint, type-check, about 800 Vitest tests with coverage (
 - [Operations](docs/operations.md): logs, live counters, scaling
 - [Deployment](docs/deployment.md): CI deploy, migrations, GeoNames, server layout
 - [Development](docs/development.md): setup, DDEV, front-end structure, languages
+- [Accessibility](docs/accessibility.md): how WCAG 2.1 AA is checked, and the audit
 
 ## History
 

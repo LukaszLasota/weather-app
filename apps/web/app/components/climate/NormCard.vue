@@ -93,7 +93,7 @@ const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase() + text.
             {{ f.temperature(today.value) }}
           </p>
         </div>
-        <p class="min-w-0 flex-[1_1_20rem] text-[1.0625rem]">
+        <p class="min-w-0 grow basis-80 text-lead">
           <strong :class="today.tone"
             >{{ capitalised(t(`climate.verdict.${today.verdict}`)) }}.</strong
           >
@@ -109,7 +109,7 @@ const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase() + text.
       <ClimateBand :value="today.value" :normal="today.normal" />
       <div>
         <h3 class="mb-2 text-sm font-semibold text-muted">{{ t('climate.card.nextDays') }}</h3>
-        <ul class="grid grid-cols-[repeat(auto-fill,minmax(5.25rem,1fr))] gap-2">
+        <ul class="grid grid-day-tiles gap-2">
           <li
             v-for="day in days"
             :key="day.date"
@@ -133,9 +133,9 @@ const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase() + text.
     </template>
     <p v-else-if="ready" class="text-muted">{{ t('climate.card.noToday') }}</p>
     <div v-else-if="waiting" class="flex flex-col gap-2.5">
-      <UiSkeleton width="70%" height="1.5rem" />
-      <UiSkeleton height="1rem" />
-      <UiSkeleton height="3.5rem" />
+      <UiSkeleton class="h-6 w-7/10" />
+      <UiSkeleton class="h-4 w-full" />
+      <UiSkeleton class="h-14 w-full" />
     </div>
 
     <ClimateNotice

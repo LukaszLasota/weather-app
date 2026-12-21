@@ -37,7 +37,7 @@ async function onClick() {
     <button
       type="button"
       :aria-disabled="busy || undefined"
-      class="inline-flex min-h-12 items-center gap-2 self-start sm:mt-[1.78125rem] rounded-[10px] border border-input-border bg-surface px-4 font-semibold text-text hover:bg-accent-soft aria-disabled:cursor-progress"
+      class="inline-flex min-h-12 items-center gap-2 self-start sm:mt-label-row rounded-control border border-input-border bg-surface px-4 font-semibold text-text hover:bg-accent-soft aria-disabled:cursor-progress"
       @click="onClick"
     >
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none">
