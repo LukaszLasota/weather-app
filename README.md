@@ -61,7 +61,7 @@ The front end only talks to our own API, at `/api` on the same address: no CORS,
 
 ## Decisions
 
-- **A modular monolith, not microservices.** One NestJS application with a module per area (forecast, places, climate, the call budget) runs as one process with one database and one deploy. Microservices would add network calls between them, separate deploys and partial failures, without a team or a load that needs parts scaled apart; a module can still move out on its own if that changes.
+- **A modular monolith, not microservices.** The API is one NestJS process with one database and one deploy: code split by area (forecast, places, climate), with the shared parts (cache, call budget, Open-Meteo client, database) as Nest modules; microservices would add network calls, separate deploys and partial failures without a team or a load that needs parts scaled apart.
 - **Static Nuxt, no SSR.** The site runs on shared hosting next to other sites: static files plus one small Node process are cheap and fast.
 - **Own design system** on Reka UI and Tailwind tokens, no component library: every component is built and tested here, and the base components have Storybook stories, public at `/storybook/` on the live site.
 - **Free sources, used carefully.** A database cache with stale-while-revalidate, a call budget, and per-client limits keep the app within the free tiers.

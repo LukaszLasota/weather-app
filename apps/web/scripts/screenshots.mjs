@@ -14,7 +14,7 @@ if (!base?.startsWith('http')) {
 const out = fileURLToPath(new URL('../../../docs/screenshots/', import.meta.url))
 mkdirSync(out, { recursive: true })
 
-// Three saved places, so the start page shows its list.
+// Three saved places: the start page opens on the first, a place page shows it as saved.
 const PLACES = [
   [3094802, 'Krakow', 'Kraków', 'Lesser Poland', 50.06143, 19.93658],
   [2643743, 'London', 'Londyn', 'England', 51.50853, -0.12574],
@@ -68,7 +68,8 @@ for (const shot of SHOTS) {
     [shot.theme, PLACES]
   )
   const page = await context.newPage()
-  await page.goto(base + shot.path, { waitUntil: 'networkidle' })
+  const response = await page.goto(base + shot.path, { waitUntil: 'networkidle' })
+  if (!response?.ok()) throw new Error(`${shot.path}: HTTP ${response?.status() ?? 'no response'}`)
   // Charts animate in; fonts and data settle.
   await page.waitForTimeout(2000)
   await page.screenshot({ path: `${out}${shot.name}.png` })
