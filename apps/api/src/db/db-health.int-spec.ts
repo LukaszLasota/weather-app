@@ -50,7 +50,7 @@ describe('DbHealth against MariaDB', () => {
         sql`SELECT @@character_set_connection AS connection, @@character_set_database AS db,
           @@collation_database AS collation`
       )
-      // The production database must be altered to match (README "Deployment").
+      // The production database must be altered to match (docs/deployment.md).
       expect(rows).toEqual([
         { connection: 'utf8mb4', db: 'utf8mb4', collation: 'utf8mb4_general_ci' }
       ])

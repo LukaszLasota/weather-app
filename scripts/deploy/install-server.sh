@@ -2,7 +2,7 @@
 # Installs or updates the server scripts (remote.sh, ensure-api.sh) with your
 # own SSH key. The CI deploy key can run remote.sh only, so it cannot do this.
 # One-time setup (shared/.env, shared/deploy.conf, cron, the deploy key) is in
-# README "Deployment".
+# docs/deployment.md.
 #
 # Usage: scripts/deploy/install-server.sh   Env: SSH_HOST, SSH_PORT, SSH_USER
 set -euo pipefail

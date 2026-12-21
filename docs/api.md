@@ -1,0 +1,67 @@
+# API
+
+How the NestJS API answers, caches and protects the free sources it relies on. Back to the [README](../README.md).
+
+## Routes and errors
+
+The front end only talks to our API, at `/api` on the same address. Every request and response is described by a Zod schema in `packages/shared`, which the API validates against and the front end reuses for its types. The same schemas build the OpenAPI document: Swagger UI at `/api/docs`, the JSON at `/api/docs-json`.
+
+| Route | What it returns |
+| --- | --- |
+| `GET /api/forecast?lat=&lon=` | current conditions, the next 48 hours and 16 days for a point (metric units) |
+| `GET /api/places/search?q=&lang=pl\|en` | up to 10 places matching a name, best first (`lang` defaults to `en`) |
+| `GET /api/places/:id?lang=pl\|en` | one place by its GeoNames id, e.g. for a page address that holds the id |
+| `GET /api/places/nearest?lat=&lon=&lang=pl\|en` | the town or village nearest to a point, within 5 km (404 `place_not_found` beyond), answered like `/api/places/:id`; the front end names "my location" after it and keeps "My location" on a 404 |
+| `GET /api/climate?lat=&lon=` | the last 30 days, today and the next 7 at a point, each with the 1991–2020 normal of its calendar day (see [Climate normals](#climate-normals)) |
+| `GET /api/health` | `ok` or `degraded` (database down, 503), for the watchdog and the deploy check |
+| `GET /api/status` | counters of the running process (see [Operations](operations.md#observability)) |
+
+```sh
+curl 'https://weatherhub.ddev.site/api/forecast?lat=50.06&lon=19.94'
+# {"location":{"latitude":50.1,"longitude":19.9,"timezone":"Europe/Warsaw",...},
+#  "current":{"time":"2026-12-18T14:00","temperature":1.4,"weatherCode":3,"windGusts":18.4,...},
+#  "hourly":[...48 hours...],"daily":[...16 days...],
+#  "meta":{"currentFetchedAt":"2026-12-18T13:04:12.000Z","forecastFetchedAt":"...","stale":false}}
+
+curl 'https://weatherhub.ddev.site/api/places/search?q=Krak%C3%B3w&lang=pl'
+# {"results":[{"id":3094802,"name":"Kraków","latitude":50.06143,"longitude":19.93658,"country":"Polska",...}]}
+
+curl 'https://weatherhub.ddev.site/api/places/3094802?lang=pl'
+# {"id":3094802,"name":"Kraków","admin1":"Województwo małopolskie","timezone":"Europe/Warsaw",...}
+```
+
+Every error has the shape `{ statusCode, error, message }` (except the health check's 503, which keeps its usual body). Our own conditions carry a code in `error`:
+- `source_unavailable` (503): Open-Meteo or the database does not answer;
+- `budget_exhausted` (503, with `Retry-After`);
+- `source_error` (502): Open-Meteo sent something unusable;
+- `too_many_new_places` (429, with `Retry-After`): the new-places or the search quota is used up;
+- `place_not_found` (404): no place has this id.
+
+The per-address request limit answers 429 with `error: "Too Many Requests"` and `Retry-After`.
+
+Invalid queries get 400, never a guess: `lat=`, `lat=abc`, a repeated `lat` and `lat=91` are all rejected, and so is a place id that is not a whole number from 1 to 2³¹ − 1.
+
+## Caching and call budget
+
+Open-Meteo's free tier allows 600 calls a minute, 5,000 an hour, 10,000 a day and 300,000 a month per IP address, and the hosting IP is shared with other accounts. The API therefore answers from a cache in the database and calls the source only when the cache cannot help.
+
+- **Keys.** A forecast is two entries, `current:v2:<lat>:<lon>` and `forecast:v1:<lat>:<lon>`, with the coordinates rounded to a 0.1° grid (the model's resolution), so nearby points share them. A search is `search:v1:<lang>:<query>`, with invisible characters stripped, whitespace trimmed and collapsed, and the query lowercased and NFC-normalised. A place lookup is `place:v1:<lang>:<id>`. The version changes when the stored shape changes, so old entries simply stop matching (`current` went to `v2` when wind gusts replaced cloud cover). In the table the key is its SHA-256, because the column's collation ignores accents (`żary` would match `zary`).
+- **Lifetimes.** Current conditions stay fresh for 15 minutes, the forecast for an hour, and a search or a place for 30 days. An unknown place id is not cached; the new-places limit below bounds what such lookups cost.
+- **Stale-while-revalidate.** After that, an entry is still served for 48 hours (30 days for a search or a place) while one background request refreshes it. The response then has `Cache-Control: no-cache`, and a forecast also has `meta.stale: true`. A key whose refresh (or cache write) failed is not refreshed in the background for 60 s. Concurrent requests for the same missing key wait for one load.
+- **Reading back.** Each entry is checked against its schema when read. One that does not match, for example after a rollback, counts as missing.
+- **HTTP caching.** Fresh responses get `Cache-Control: public, max-age=<seconds left>` (at most a day for a search or a place) and a weak `ETag`.
+- **Budget.** Every call is counted in the minute, hour, day and month windows (UTC), using the cost Open-Meteo reports in `X-RateLimit-Cost`. Calls stop at half of each limit: 300, 2,500, 5,000 and 150,000. A 429 from Open-Meteo stops all calls for its `Retry-After`, else until the window its message names ends, else for an hour (at least a minute, at most 31 days).
+- **Database down.** If the database is down, the budget cannot be checked, so the API does not call the source and answers 503 (fail closed). Cached data is unreachable then too.
+- **Per-client limits.** Each address gets 60 requests a minute, counted together across all routes but `/api/health` (docs files are not counted either). It also gets at most 10 places new to the cache a minute, 100 an hour and 300 a day (forecasts and place lookups), and 60 new searches a minute (in practice the request limit), 300 an hour and 600 a day (a search box asks as the user types), so one client cannot spend the budget. Fresh hits do not count against the new-places limit; a stale hit's background refresh does, and when the limit is used up the stale data is served without a refresh. The address is the last `X-Forwarded-For` value when the request comes from the local proxy. It is used for limits only, never for access.
+
+## Climate normals
+
+`/api/climate` compares the recent days with 1991–2020, the current WMO reference period. The days (highest, lowest and mean temperature, precipitation, snowfall) come from the forecast API with `past_days=30`, cached for an hour like the forecast, on the 0.1° grid. The normals come from the ERA5 reanalysis in Open-Meteo's archive, on its own 0.25° grid, and are kept for good in the `climate_normals` table: one row per cell and calendar day (366, with 29 February), its statistics as JSON.
+
+- **The normal of a day.** For each year of the period, the day and a week on each side (15 days, 450 values): mean, 10th and 90th percentile of the three temperatures, mean and 90th percentile of precipitation, the share of days with at least 1 mm, and mean snowfall. Records (highest maximum, lowest minimum, most precipitation, most snow) and their years come from the calendar day itself. In a common year, 29 February is 28 February in the sample; its records come from leap years only.
+- **Days.** `forecast` marks the days from the one the data was fetched on. A response with normals may be cached until the recent days expire, but never past midnight at the place, when every date moves.
+- **Preparing a cell.** A cell asked for the first time has no normals: the answer says `preparing`, carries the days without normals and is not cached (`no-store`), while a queue in the API downloads 30 years of days in six calls of five years (about 65 each, 392 together, weighted by Open-Meteo as days / 14 × variables / 10) and writes the 366 rows at once. One cell at a time, about three minutes each. A failed call or write is tried once more; a cell that still fails is not tried again for 10 minutes. The queue holds at most 20 cells. It lives in memory: a restart drops it, and the next request starts the cell again.
+- **Budget.** An archive call is refused once the window's total, forecasts included, would pass 150 a minute, 1,500 an hour or 4,000 a day, so forecasts always keep at least 150 a minute and 1,000 an hour and a day. That is 3 new cells an hour and about 10 a day, fewer when forecasts are busy. A cell is started only when the hour and the day still hold all of it, and it waits for a full minute (5 minutes at most in all). A longer wait (a full hour or day, a block after a 429) drops the queue: new cells get `unavailable` with `retryAt`. These waits are not counted as budget rejections on `/api/status`.
+- **Per-client limit.** Each address may start 2 new cells a minute, 3 an hour and 10 a day (asking again for a cell already in the queue does not count). Past the limit the days come with `unavailable` and `retryAt`, not with an error.
+- **Stand-in from NASA POWER.** While a cell's ERA5 normals are missing, the answer carries normals from [NASA POWER](https://power.larc.nasa.gov/) (keyless, MERRA-2 reanalysis): `source: "power"`, a coarser ½° × ⅝° cell, and `pending: true` while the ERA5 cell is being prepared (the answer is then not cached). All 30 years of a cell come in one request of about 2 seconds, fetched once and stored for good in the same table. NASA asks for one request per cell, so at most 60 new cells an hour are fetched, two at a time, and each takes one from the client's new-places limit; a cell whose data lacks too much is not asked for again for a day. POWER gives snowfall as water, converted at 7 cm of snow per 10 mm (an estimate); its snowfall is land-only, so over the sea a day's precipitation counts as snow when the mean temperature is below freezing. If POWER fails, the answer says `preparing` or `unavailable` as above. Data: NASA Langley Research Center (LaRC) POWER Project, funded through the NASA Earth Science Division.
+- **Nightly fill.** `dist/climate-fill.js` prepares the ERA5 cells of places in Poland, the cell of the most populous place first (populations from GeoNames, in `geo_places`), skipping cells already done. A run takes 5 cells, half of a day's 4,000, and waits out a full hour instead of stopping. Cron runs it once a night with `ensure-api.sh climate-fill`, which writes its one line (`climate-fill: prepared 5 cells, 723 left`) to the API log. Without populations (a failed import) it skips the night; a second failed cell ends the run. Poland has about 730 cells: the largest cities are done within a month, the whole country in about five. By hand, locally: `ddev exec "cd apps/api && node dist/climate-fill.js --cells 1"`.
