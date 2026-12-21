@@ -55,7 +55,7 @@ const details = computed<Detail[]>(() => [
   >
     <div class="flex grow basis-64 items-center gap-4">
       <WeatherIcon v-if="current" :kind="kind" :size="72" />
-      <UiSkeleton v-else class="size-18 rounded-full" />
+      <UiSkeleton v-else round class="size-18" />
       <div class="flex min-w-0 flex-col">
         <div class="flex flex-wrap items-baseline gap-x-2 text-sm">
           <h2 :id="titleId" class="font-semibold text-muted">{{ t('place.now.title') }}</h2>
@@ -88,8 +88,9 @@ const details = computed<Detail[]>(() => [
           </span>
         </dd>
         <dd v-else>
-          <!-- The wind takes two lines (speed, then gusts in text-sm). -->
-          <UiSkeleton class="w-20" :class="item.wide ? 'h-11' : 'h-lh'" />
+          <UiSkeleton class="h-lh w-20" />
+          <!-- The wind's second line: the gusts, in text-sm. -->
+          <UiSkeleton v-if="item.wide" class="h-lh w-16 text-sm" />
         </dd>
       </div>
     </dl>

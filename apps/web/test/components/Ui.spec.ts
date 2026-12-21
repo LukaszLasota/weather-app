@@ -54,6 +54,11 @@ describe('Ui components', () => {
   it('UiSkeleton is hidden from screen readers', async () => {
     const skeleton = await mountSuspended(UiSkeleton, { attrs: { class: 'h-lh w-16' } })
     expect(skeleton.attributes('aria-hidden')).toBe('true')
-    expect(skeleton.classes()).toEqual(expect.arrayContaining(['bg-skeleton', 'h-lh', 'w-16']))
+    expect(skeleton.classes()).toEqual(
+      expect.arrayContaining(['bg-skeleton', 'rounded-md', 'h-lh', 'w-16'])
+    )
+    const round = await mountSuspended(UiSkeleton, { props: { round: true } })
+    expect(round.classes()).toContain('rounded-full')
+    expect(round.classes()).not.toContain('rounded-md')
   })
 })

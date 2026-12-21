@@ -76,7 +76,7 @@ const details = computed(() => {
       </div>
       <div v-else class="flex items-center gap-4">
         <WeatherIcon v-if="current" :kind="kind" :size="64" />
-        <UiSkeleton v-else class="size-16 rounded-full" />
+        <UiSkeleton v-else round class="size-16" />
         <div class="flex flex-col">
           <p v-if="current" class="font-display text-5xl leading-none font-bold">
             {{ f.temperature(current.temperature) }}
