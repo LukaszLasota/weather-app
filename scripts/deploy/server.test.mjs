@@ -47,7 +47,7 @@ async function freePort() {
   return port
 }
 
-/** A server layout as after the one-time setup in README "Deployment". */
+/** A server layout as after the one-time setup in docs/deployment.md. */
 async function makeHome() {
   const home = mkdtempSync(join(tmpdir(), 'weatherhub-deploy-'))
   homes.push(home)

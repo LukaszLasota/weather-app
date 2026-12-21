@@ -12,7 +12,7 @@ export interface StoredEntry {
  * Where cached values live. `key` is the logical key (`forecast:v1:50.1:19.9`);
  * an implementation may hash it. Errors from the storage itself are thrown as
  * StorageUnavailableError. The database implementation is DbCacheStore; a
- * Redis one could replace it (README "Scaling").
+ * Redis one could replace it (docs/operations.md "Scaling").
  */
 export interface CacheStore {
   get(key: string): Promise<StoredEntry | undefined>

@@ -1,0 +1,51 @@
+# Development
+
+Working on the repository locally. Back to the [README](../README.md).
+
+## Setup
+
+Requires Node 24.15+ and pnpm (enable it with `corepack enable`).
+
+```sh
+pnpm install
+pnpm lint
+pnpm type-check
+pnpm test
+pnpm build
+```
+
+Run the front end at http://localhost:3000 with `pnpm --filter @weatherhub/web dev`. It proxies `/api` to the API on port 3001 (`pnpm --filter @weatherhub/api start:dev`, which needs `DATABASE_URL`); without the API the start page reports it as unavailable.
+
+The apps use the built `packages/shared` (`dist/`). `pnpm install` builds it; after changing `packages/shared`, rebuild it with `pnpm --filter @weatherhub/shared build`.
+
+## Local environment (DDEV)
+
+[DDEV](https://ddev.com/) runs the front end and the API together with MariaDB 10.6, the database version used in production. Install the dependencies first, then start it:
+
+```sh
+pnpm install
+ddev start
+```
+
+The database starts empty. The migration scripts run from the API's build, which the API's dev server writes on its first start, so wait until it answers (`ddev exec 'until curl -s localhost:3001/api/health >/dev/null; do sleep 2; done'`; if it is still waiting after a minute, `ddev logs` shows why the API did not start), then create the tables with `ddev exec pnpm --filter @weatherhub/api db:migrate`, and optionally load the place names for "My location" with `ddev exec pnpm --filter @weatherhub/api geonames:import`.
+
+Dependencies are installed on the host (Linux or WSL, x64) and shared with the container; if DDEV was started before `pnpm install`, run `ddev restart`. Do not run the dev servers on the host while DDEV is running (`pnpm --filter @weatherhub/web dev` or `pnpm --filter @weatherhub/api start:dev`): they would share `apps/web/.nuxt` and `apps/api/dist` with the container.
+
+The site is at https://weatherhub.ddev.site. If ports 80 and 443 are taken on your machine, DDEV uses other ports; `ddev describe` shows the URL. `ddev mysql` opens the database shell, and `ddev exec pnpm test:int` runs the tests that need the database.
+
+## Front end
+
+`apps/web` is Nuxt 4 with Vue 3 (Composition API, `<script setup>`, TypeScript), generated as static pages (`nuxt generate`) and served next to the API.
+
+- **Pages:** start (search, the current weather for your first saved place or the one you viewed last, your saved places), a place (now, the next 48 hours as a chart, 16 days, sun), climate (the last 30 days and the week ahead against the 1991–2020 normal), the data sources and privacy. A place's address is its GeoNames id plus a readable name (`/en/place/3094802-krakow`), or coordinates for your own position.
+- **Design system:** our own components (`components/ui`) on [Reka UI](https://reka-ui.com/) primitives and Tailwind CSS 4, with colour, spacing and type tokens in `assets/css/tokens.css`, a light and a dark theme, and self-hosted fonts (Inter, Space Grotesk). No component library on top.
+- **Languages:** Polish and English through `@nuxtjs/i18n`, every page under `/pl/` or `/en/`; the messages of each language load as their own chunk.
+- **State:** saved places (up to 20) and the last place you looked at live in the browser (`localStorage`, Pinia), with no account; other tabs follow changes. Units (°C/°F, km/h, mph, m/s) and the theme are stored the same way.
+- **Charts:** ECharts through `vue-echarts`, with a button that shows the same data as a table.
+- **Accessibility:** the target is WCAG 2.1 AA: keyboard use everywhere, visible focus, live regions for loading and errors, colour contrast checked in tests.
+- **Tests:** Vitest with `@nuxt/test-utils` and happy-dom (`pnpm --filter @weatherhub/web test`), including axe-core checks of whole pages.
+- **Storybook:** the `ui` components with their states, `pnpm --filter @weatherhub/web storybook` (port 6006).
+
+## Languages and addresses
+
+Every page lives under `/pl/` or `/en/`, with the same path names in both languages (e.g. `/pl/place/3094802-krakow`). The bare `/` sends visitors to a language: the one they chose before (cookie `i18n_redirected`), else Polish when their browser lists Polish first, else English. The server does it with a 302 in `.htaccess`; `public/index.html` does the same in the browser where those rules do not run.

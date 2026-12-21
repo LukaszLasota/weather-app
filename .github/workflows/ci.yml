@@ -7,7 +7,7 @@ on:
   pull_request:
   push:
     branches: [main]
-  # "Run workflow" on main: every check, then a deploy (README "Deployment").
+  # "Run workflow" on main: every check, then a deploy (docs/deployment.md).
   workflow_dispatch:
 
 permissions:
