@@ -51,7 +51,10 @@ afterEach(async () => {
 const get = (query: string, forwardedFor = '198.51.100.7') =>
   request(app.getHttpServer()).get(`/api/climate${query}`).set('X-Forwarded-For', forwardedFor)
 
-describe('GET /api/climate', () => {
+// Some cases work out the normals of a cell (366 days from 30 years): under
+// a second alone each, but two passed the default 5 s in the full gate
+// on a loaded machine.
+describe('GET /api/climate', { timeout: 20_000 }, () => {
   it('prepares the normals of a new cell, then serves the days with them', async () => {
     const first = await get('?lat=50.06&lon=19.94').expect(200)
     const body = climateResponseSchema.parse(first.body)
