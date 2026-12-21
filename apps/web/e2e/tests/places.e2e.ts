@@ -45,9 +45,20 @@ test.describe('my location', () => {
   })
 })
 
-test('my location, refused by the browser, shows a message instead', async ({ page }) => {
-  await page.goto('/pl/')
-  await page.getByRole('button', { name: 'Moja lokalizacja' }).click()
-  await expect(page.getByRole('alert')).toBeVisible()
-  await expect(page).toHaveURL(/\/pl\/$/)
+test.describe('my location, refused by the browser', () => {
+  test.use({ permissions: [] })
+
+  test('shows why instead of a page', async ({ page }) => {
+    await page.goto('/pl/')
+    await page.getByRole('button', { name: 'Moja lokalizacja' }).click()
+    await expect(page.getByRole('alert')).toHaveText(/Przeglądarka nie udostępniła lokalizacji/)
+    await expect(page).toHaveURL(/\/pl\/$/)
+  })
+})
+
+test('an unknown place id says the place was not found', async ({ page }) => {
+  await page.goto('/pl/place/999999999-nowhere')
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Nie znaleziono miejsca' })
+  ).toBeVisible()
 })

@@ -37,44 +37,114 @@ const json = (body, status = 200) =>
     headers: { 'content-type': 'application/json' }
   })
 
-/** Today in Kraków (UTC+1 in winter, +2 in summer), as YYYY-MM-DD. */
+/** Today in Kraków, as YYYY-MM-DD. */
 function today() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw' }).format(new Date())
 }
 
+/** Kraków's offset from UTC now, in seconds: 3600 in winter, 7200 in summer. */
+function offsetSeconds() {
+  const zone = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Europe/Warsaw',
+    timeZoneName: 'shortOffset'
+  })
+    .formatToParts(new Date())
+    .find((part) => part.type === 'timeZoneName').value
+  return Number(zone.replace('GMT', '') || 0) * 3600
+}
+
+/** The current hour in Kraków, as YYYY-MM-DDTHH:00, as Open-Meteo starts a forecast. */
+function thisHour() {
+  return `${new Date(Date.now() + offsetSeconds() * 1000).toISOString().slice(0, 13)}:00`
+}
+
 const addDays = (date, days) => new Date(Date.parse(date) + days * DAY).toISOString().slice(0, 10)
 
-/** The recorded response with every date moved so that `first` becomes today. */
-function movedToToday(text, first) {
-  const shift = Math.round((Date.parse(today()) - Date.parse(first)) / DAY)
-  return text.replace(/\d{4}-\d{2}-\d{2}/g, (date) => addDays(date, shift))
+/**
+ * A recorded response as if fetched now: every date moved by whole days so
+ * that `firstDay` becomes today, Kraków's offset now, then `setHours` for
+ * the times that follow the clock.
+ */
+function recorded(name, firstDay, setHours) {
+  const text = fixture(name)
+  const shift = Math.round((Date.parse(today()) - Date.parse(firstDay(JSON.parse(text)))) / DAY)
+  const data = JSON.parse(text.replace(/\d{4}-\d{2}-\d{2}/g, (date) => addDays(date, shift)))
+  data.utc_offset_seconds = offsetSeconds()
+  setHours(data)
+  return data
 }
 
 function forecast(url) {
   const p = url.searchParams
-  if (p.has('current')) {
-    const text = fixture('current-krakow')
-    return json(movedToToday(text, JSON.parse(text).current.time.slice(0, 10)))
-  }
-  if (p.has('hourly')) {
-    const text = fixture('forecast-krakow')
-    return json(movedToToday(text, JSON.parse(text).daily.time[0]))
-  }
+  if (p.has('current'))
+    return json(
+      recorded(
+        'current-krakow',
+        (d) => d.current.time.slice(0, 10),
+        (d) => {
+          d.current.time = thisHour()
+        }
+      )
+    )
+  if (p.has('hourly'))
+    return json(
+      recorded(
+        'forecast-krakow',
+        (d) => d.daily.time[0],
+        (d) => {
+          const first = Date.parse(`${thisHour()}Z`)
+          d.hourly.time = d.hourly.time.map((_, i) =>
+            new Date(first + i * 3_600_000).toISOString().slice(0, 16)
+          )
+        }
+      )
+    )
   // The recent days for the climate page: past_days before today, forecast_days from it.
   const start = addDays(today(), -Number(p.get('past_days')))
   const days = Number(p.get('past_days')) + Number(p.get('forecast_days'))
   return json(openMeteoDaily(p, dates(start, addDays(start, days - 1)), 2))
 }
 
+/**
+ * The places /v1/get knows: Kraków, and one place per test project for the
+ * climate test, so that its ERA5 cell is never prepared by other tests'
+ * requests while the run lasts (a cell takes about three minutes).
+ */
+const PLACES = new Map([
+  [KRAKOW, {}],
+  [
+    3099434,
+    {
+      name: 'Gdańsk',
+      latitude: 54.35205,
+      longitude: 18.64637,
+      admin1: 'Województwo pomorskie',
+      admin2: 'Gdańsk',
+      admin3: 'Gdańsk'
+    }
+  ],
+  [
+    3080866,
+    {
+      name: 'Zakopane',
+      latitude: 49.29899,
+      longitude: 19.94885,
+      admin2: 'Powiat tatrzański',
+      admin3: 'Zakopane'
+    }
+  ]
+])
+
 function geocoding(url) {
   if (url.pathname.endsWith('/search')) {
     const name = (url.searchParams.get('name') ?? '').toLowerCase()
     return json(fixture(name.startsWith('kra') ? 'search-krakow-pl' : 'search-empty'))
   }
-  // /v1/get: Open-Meteo answers 400 for an id it does not know.
-  return Number(url.searchParams.get('id')) === KRAKOW
-    ? json(fixture('get-place-krakow-pl'))
-    : json({ error: true, reason: 'Location not found' }, 400)
+  // /v1/get: Open-Meteo answers 400 with this reason for an id it does not know.
+  const id = Number(url.searchParams.get('id'))
+  return PLACES.has(id)
+    ? json({ ...JSON.parse(fixture('get-place-krakow-pl')), id, ...PLACES.get(id) })
+    : json({ error: true, reason: 'Location ID not found.' }, 400)
 }
 
 function archive(url) {
@@ -131,7 +201,7 @@ function openMeteoDaily(params, days, warmer) {
     longitude: Number(params.get('longitude')),
     elevation: 219,
     timezone: 'Europe/Warsaw',
-    utc_offset_seconds: 3600,
+    utc_offset_seconds: offsetSeconds(),
     daily: {
       time: days,
       temperature_2m_max: all.map((w) => w.max),

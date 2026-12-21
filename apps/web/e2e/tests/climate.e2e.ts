@@ -1,13 +1,23 @@
 import { expect, test } from '@playwright/test'
 
+// A place of its own per project: Kraków's ERA5 cell, which other tests ask
+// for, can be ready (about three minutes) before this test runs.
+const PLACE = {
+  desktop: { path: '3099434-gdansk', name: 'Gdańsk' },
+  phone: { path: '3080866-zakopane', name: 'Zakopane' }
+}
+
 test('a new place gets a first normal from NASA POWER, then its climate in a table', async ({
   page
-}) => {
-  await page.goto('/pl/place/3094802-krakow')
+}, testInfo) => {
+  const place = PLACE[testInfo.project.name as keyof typeof PLACE]
+  await page.goto(`/pl/place/${place.path}`)
   await page.getByRole('link', { name: 'Klimat: tydzień i ostatnie 30' }).click()
 
-  await expect(page).toHaveURL(/\/pl\/place\/3094802-krakow\/climate\/?$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Kraków na tle normy' })).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`/pl/place/${place.path}/climate/?$`))
+  await expect(
+    page.getByRole('heading', { level: 1, name: `${place.name} na tle normy` })
+  ).toBeVisible()
   // The ERA5 cell takes minutes to prepare; until then NASA POWER stands in.
   await expect(page.getByText('Wstępna norma z NASA POWER', { exact: false })).toBeVisible()
 

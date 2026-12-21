@@ -25,6 +25,8 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.goto(path)
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
         // Charts and data load after the page: check what the visitor ends up with.
+        // (Kraków's climate shows the NASA POWER stand-in or, once its ERA5 cell
+        // is ready during the run, the ERA5 normal; both must pass.)
         await page.waitForLoadState('networkidle')
         await expectNoAxeViolations(page)
       })

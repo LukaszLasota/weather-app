@@ -1,6 +1,6 @@
 // The production web server for the end-to-end tests: serves the static
-// build (.output/public) by the rules of scripts/deploy/htaccess and proxies
-// /api to the API on API_PORT.
+// build (.output/public) by the rewrite rules of scripts/deploy/htaccess (not
+// its headers) and proxies /api to the API on API_PORT.
 import { createReadStream, statSync } from 'node:fs'
 import { createServer, request } from 'node:http'
 import { extname, join, normalize } from 'node:path'
@@ -80,7 +80,12 @@ createServer((req, res) => {
     res.writeHead(302, { location: `/${rootLanguage(req)}/`, vary: 'Accept-Language, Cookie' })
     return res.end()
   }
-  const path = normalize(join(ROOT, decodeURIComponent(pathname)))
+  let path
+  try {
+    path = normalize(join(ROOT, decodeURIComponent(pathname)))
+  } catch {
+    path = ''
+  }
   if (!path.startsWith(ROOT)) {
     res.writeHead(400)
     return res.end()
