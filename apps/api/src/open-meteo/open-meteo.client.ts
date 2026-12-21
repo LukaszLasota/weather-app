@@ -284,7 +284,16 @@ export class OpenMeteoClient {
 
       if (response.status === 429) {
         const reason = await readReason(response)
-        const until = blockedUntilFrom429(response.headers.get('retry-after'), reason, this.clock())
+        const retryAfter = response.headers.get('retry-after')
+        const until = blockedUntilFrom429(retryAfter, reason, this.clock())
+        // What the source said, so a block can be told apart later: our own
+        // budget running out, a limit shared with other sites on the host's
+        // address, or something else. The query (coordinates) stays out.
+        this.logger.warn(
+          `Open-Meteo answered 429 for ${url.host}${url.pathname}: ` +
+            `reason ${quote(reason)}, Retry-After ${quote(retryAfter)}; ` +
+            `no calls until ${until.toISOString()}`
+        )
         await this.storeBlock(until)
         throw new BudgetExhaustedError(until)
       }
@@ -414,6 +423,12 @@ function costFrom(header: string | null, estimate: number): number {
   if (!text || !COST_PATTERN.test(text)) return estimate
   const cost = Number(text)
   return cost <= BUDGET_LIMITS.month ? cost : estimate
+}
+
+/** A value from the source for a log line: one line, at most 200 characters. */
+function quote(value: string | null): string {
+  if (value === null) return 'none'
+  return JSON.stringify(value.replace(/\s+/g, ' ').slice(0, 200))
 }
 
 /** The `reason` of an error body (`{"error":true,"reason":"Hourly API request limit exceeded…"}`). */

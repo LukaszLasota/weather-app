@@ -196,6 +196,29 @@ describe('OpenMeteoClient', () => {
     expect(metrics.snapshot().upstream).toEqual({ calls: 1, errors: 1, budgetRejections: 0 })
   })
 
+  it('logs what the source said on a 429, without the query', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {})
+    fetchFn.mockResolvedValue(
+      json({ error: true, reason: 'Hourly API request limit exceeded.\nTry later.' }, 429, {
+        'retry-after': '120'
+      })
+    )
+    await expect(client.current(50.1, 19.9)).rejects.toBeInstanceOf(BudgetExhaustedError)
+    const line = String(warn.mock.calls.at(-1)?.[0])
+    expect(line).toContain('Open-Meteo answered 429 for api.open-meteo.com/v1/forecast')
+    expect(line).toContain('reason "Hourly API request limit exceeded. Try later."')
+    expect(line).toContain('Retry-After "120"')
+    expect(line).toMatch(/no calls until \d{4}-\d{2}-\d{2}T/)
+    expect(line).not.toContain('latitude')
+  })
+
+  it('logs a 429 without a reason or Retry-After', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {})
+    fetchFn.mockResolvedValue(new Response('busy', { status: 429 }))
+    await expect(client.current(50.1, 19.9)).rejects.toBeInstanceOf(BudgetExhaustedError)
+    expect(String(warn.mock.calls.at(-1)?.[0])).toContain('reason none, Retry-After none')
+  })
+
   it('stores the block of a 429 even when recording the cost fails', async () => {
     budget.record.mockRejectedValue(new StorageUnavailableError({ code: 'timeout' }))
     fetchFn.mockResolvedValue(
