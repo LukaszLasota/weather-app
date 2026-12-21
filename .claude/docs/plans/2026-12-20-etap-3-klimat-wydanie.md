@@ -118,6 +118,8 @@ Zrobione (2026-12-21): `apps/web/e2e`, 66 testów (desktop i telefon), job `e2e`
 
 Przegląd ręczny (klawiatura, czytnik, 390 px, oba motywy) i Lighthouse przez `npx` na produkcji; poprawki, w tym fokus na `#main` po nawigacji w aplikacji (zaległość z etapu 2). Wyniki w README.
 
+Zrobione (2026-12-21): `docs/accessibility.md`; fokus na `#main` po nawigacji (test e2e), prognoza 16 dni bez przewijania w bok przy tekście 200%, `robots.txt` i opis strony (SEO 82 → 100). Czytnik sprawdzony przez drzewo dostępności, nie prawdziwym czytnikiem. Liczby Lighthouse do README w zadaniu 8, zmierzone na produkcji po wdrożeniu.
+
 ## Zadanie 7: Publiczny Storybook
 
 Build Storybooka w paczce deployu pod `/storybook/`, link w README i stopce strony „Źródła danych”, sprawdzenie, że nie łączy się z niczym poza naszą domeną.
@@ -125,6 +127,8 @@ Build Storybooka w paczce deployu pod `/storybook/`, link w README i stopce stro
 ## Zadanie 8: README do portfolio
 
 Zrzuty robione przez Playwright (oba motywy, telefon i komputer), schemat architektury, najważniejsze decyzje, jak uruchomić lokalnie, wyniki Lighthouse i audytu.
+
+Do dopisania w „Decisions” (zgoda 2026-12-21): jedno zdanie, dlaczego modularny monolit, a nie mikroserwisy.
 
 Zrobione wcześniej (2026-12-21, na prośbę): nowe README i `docs/`; w tym zadaniu dochodzą zrzuty, link do wersji live, odznaka Playwrighta i wyniki Lighthouse oraz audytu.
 

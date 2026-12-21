@@ -62,3 +62,10 @@ test('an unknown place id says the place was not found', async ({ page }) => {
     page.getByRole('heading', { level: 1, name: 'Nie znaleziono miejsca' })
   ).toBeVisible()
 })
+
+test('after a navigation in the app, focus moves to the new page', async ({ page }) => {
+  await page.goto('/pl/')
+  await page.getByRole('link', { name: 'Źródła danych' }).first().click()
+  await expect(page).toHaveURL(/\/pl\/sources\/?$/)
+  await expect(page.locator('#main')).toBeFocused()
+})
