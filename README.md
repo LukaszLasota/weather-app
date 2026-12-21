@@ -4,7 +4,9 @@
 
 A weather app in Polish and English: forecasts for anywhere in the world, and how the last days compare with 30 years of climate. A full-stack portfolio project with the emphasis on the front end.
 
-<!-- Live link and screenshots (light and dark, phone and desktop) come with the release. -->
+**Live:** [weatherhub.darqha.vot.pl](https://weatherhub.darqha.vot.pl/pl/)
+
+<!-- Screenshots (light and dark, phone and desktop) come with the release. -->
 
 ## Built with
 
