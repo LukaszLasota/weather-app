@@ -52,8 +52,8 @@ describe('Ui components', () => {
   })
 
   it('UiSkeleton is hidden from screen readers', async () => {
-    const skeleton = await mountSuspended(UiSkeleton, { props: { width: '4rem' } })
+    const skeleton = await mountSuspended(UiSkeleton, { attrs: { class: 'h-lh w-16' } })
     expect(skeleton.attributes('aria-hidden')).toBe('true')
-    expect(skeleton.attributes('style')).toContain('width: 4rem')
+    expect(skeleton.classes()).toEqual(expect.arrayContaining(['bg-skeleton', 'h-lh', 'w-16']))
   })
 })

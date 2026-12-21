@@ -1,13 +1,12 @@
 <script setup lang="ts">
 // A placeholder shape while data loads. Hidden from screen readers: the
 // loading state is announced by the region that waits for the data.
-const { width = '100%', height = '1rem' } = defineProps<{ width?: string; height?: string }>()
+// Sized with utilities where it is used: for a line of text, h-lh (one line
+// of the text it stands in for, with that text's size class when the
+// placeholder sits beside the text rather than inside it), so it follows the
+// type tokens; for other shapes, Tailwind's scale (h-72, size-16).
 </script>
 
 <template>
-  <span
-    aria-hidden="true"
-    class="block animate-pulse rounded-md bg-skeleton"
-    :style="{ width, height }"
-  />
+  <span aria-hidden="true" class="block animate-pulse rounded-md bg-skeleton" />
 </template>

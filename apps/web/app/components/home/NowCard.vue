@@ -76,14 +76,14 @@ const details = computed(() => {
       </div>
       <div v-else class="flex items-center gap-4">
         <WeatherIcon v-if="current" :kind="kind" :size="64" />
-        <UiSkeleton v-else width="4rem" height="4rem" class="rounded-full" />
+        <UiSkeleton v-else class="size-16 rounded-full" />
         <div class="flex flex-col">
           <p v-if="current" class="font-display text-5xl leading-none font-bold">
             {{ f.temperature(current.temperature) }}
           </p>
-          <UiSkeleton v-else width="8rem" height="3rem" />
+          <UiSkeleton v-else class="h-lh w-32 font-display text-5xl leading-none" />
           <p v-if="current" class="mt-1.5">{{ t(`weather.${kind}`) }}</p>
-          <UiSkeleton v-else width="10rem" height="1.5rem" class="mt-1.5" />
+          <UiSkeleton v-else class="mt-1.5 h-lh w-40" />
         </div>
       </div>
     </div>
@@ -91,7 +91,7 @@ const details = computed(() => {
       <div v-for="item in details" :key="item.key">
         <dt class="text-caption text-muted">{{ t(`place.now.${item.key}`) }}</dt>
         <dd v-if="item.value !== null" class="font-semibold">{{ item.value }}</dd>
-        <dd v-else><UiSkeleton width="5rem" height="1.5rem" /></dd>
+        <dd v-else><UiSkeleton class="h-lh w-20" /></dd>
       </div>
     </dl>
     <div class="flex grow basis-full flex-wrap items-baseline justify-between gap-2">

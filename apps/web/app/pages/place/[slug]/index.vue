@@ -108,7 +108,7 @@ useHead({
     <div v-else class="flex flex-col gap-6">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <PlaceHeader :place="place" :loading="status === 'loading'" />
-        <UiSkeleton v-if="savePending" width="13rem" height="2.75rem" />
+        <UiSkeleton v-if="savePending" class="h-11 w-52" />
         <div v-else-if="savable" class="flex flex-col items-start sm:items-end">
           <SavePlaceButton :saved="saved" @toggle="toggleSave" />
           <p

@@ -133,7 +133,7 @@ const COLUMNS = 'grid grid-daily gap-2 @daily-wide:grid-daily-wide @daily-wide:g
           aria-hidden="true"
           class="flex min-h-11.5 items-center border-b border-border last:border-b-0"
         >
-          <UiSkeleton height="1.25rem" />
+          <UiSkeleton class="h-5 w-full" />
         </li>
       </template>
     </ul>

@@ -70,7 +70,7 @@ useHead({
           <template v-if="place">{{ t('climate.pageTitle', { place: place.name }) }}</template>
           <template v-else>
             <span class="sr-only">{{ t('climate.title') }}</span>
-            <UiSkeleton width="18rem" height="2.75rem" />
+            <UiSkeleton class="h-lh w-72 max-w-full" />
           </template>
         </h1>
         <p v-if="subtitle" class="text-sm text-muted sm:text-body">{{ subtitle }}</p>
@@ -115,9 +115,9 @@ useHead({
           class="flex flex-col gap-6"
           aria-hidden="true"
         >
-          <UiSkeleton height="5rem" />
-          <UiSkeleton height="18rem" />
-          <UiSkeleton height="16rem" />
+          <UiSkeleton class="h-20 w-full" />
+          <UiSkeleton class="h-72 w-full" />
+          <UiSkeleton class="h-64 w-full" />
         </div>
         <ClimateAbout
           :period="ready?.period ?? { from: 1991, to: 2020 }"

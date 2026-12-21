@@ -52,8 +52,8 @@ const to = computed(() => placePath(locale.value, placeSlug({ id: place.id, name
       </template>
       <template v-else-if="status === 'loading'">
         <span class="sr-only">{{ t('home.places.loading') }}</span>
-        <UiSkeleton width="7rem" height="2.25rem" />
-        <UiSkeleton width="10rem" height="1.25rem" />
+        <UiSkeleton class="h-lh w-28 font-display text-display-sm leading-tight" />
+        <UiSkeleton class="h-lh w-40 text-sm" />
       </template>
     </NuxtLink>
     <!-- Outside the link: a button may not sit inside one. -->

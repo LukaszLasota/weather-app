@@ -133,9 +133,9 @@ const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase() + text.
     </template>
     <p v-else-if="ready" class="text-muted">{{ t('climate.card.noToday') }}</p>
     <div v-else-if="waiting" class="flex flex-col gap-2.5">
-      <UiSkeleton width="70%" height="1.5rem" />
-      <UiSkeleton height="1rem" />
-      <UiSkeleton height="3.5rem" />
+      <UiSkeleton class="h-6 w-7/10" />
+      <UiSkeleton class="h-4 w-full" />
+      <UiSkeleton class="h-14 w-full" />
     </div>
 
     <ClimateNotice
