@@ -112,6 +112,8 @@ Branch `feat/climate-front`. Makiety: canvas „WeatherHub – makiety”, rząd
 
 `@playwright/test` (dev), testy na buildzie statycznym z API na atrapie Open-Meteo, w CI. Ścieżki: szukaj → miejsce → zapisz, moja lokalizacja, klimat, zmiana języka, axe na każdej stronie.
 
+Zrobione (2026-12-21): `apps/web/e2e`, 66 testów (desktop i telefon), job `e2e` w CI, wymagany przed deployem.
+
 ## Zadanie 6: Audyt WCAG 2.1 AA i Lighthouse
 
 Przegląd ręczny (klawiatura, czytnik, 390 px, oba motywy) i Lighthouse przez `npx` na produkcji; poprawki, w tym fokus na `#main` po nawigacji w aplikacji (zaległość z etapu 2). Wyniki w README.

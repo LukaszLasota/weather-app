@@ -17,6 +17,7 @@ A weather app in Polish and English: forecasts for anywhere in the world, and ho
 ![ECharts](https://img.shields.io/badge/ECharts-6-AA344D?logo=apacheecharts&logoColor=white)
 ![Zod](https://img.shields.io/badge/Zod-4-3E67B1?logo=zod&logoColor=white)
 ![Reka UI](https://img.shields.io/badge/Reka_UI-2-10B981)
+![Playwright](https://img.shields.io/badge/Playwright-1.66-2EAD33)
 
 - **Front end:** Nuxt 4 (Vue 3, Composition API, TypeScript) generated as static pages, Pinia, `@nuxtjs/i18n`, Tailwind CSS 4 with its own tokens, Reka UI primitives, ECharts.
 - **API:** NestJS on Express, Drizzle with MariaDB, Zod schemas shared with the front end and turned into OpenAPI.
@@ -75,7 +76,7 @@ Checks: `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build`. Storybook: `p
 
 ## Quality
 
-Every pull request runs lint, type-check, about 800 Vitest tests with coverage (shared code, API and front end, axe included, API integration tests against MariaDB 10.6), the build, the Storybook build and a dependency audit. A separate workflow adds an advisory AI review when a pull request opens. A merge to `main` that changes the app deploys, runs a smoke test against the live site and rolls back if it fails.
+Every pull request runs lint, type-check, about 800 Vitest tests with coverage (shared code, API and front end, axe included, API integration tests against MariaDB 10.6), the build, the Storybook build, a dependency audit, and Playwright end-to-end tests on the static build: search and save a place, My location, the climate page, the language switch, and axe on every page in both themes, on a desktop and a phone viewport. A separate workflow adds an advisory AI review when a pull request opens. A merge to `main` that changes the app deploys, runs a smoke test against the live site and rolls back if it fails.
 
 ## Documentation
 

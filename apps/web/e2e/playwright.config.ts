@@ -1,0 +1,53 @@
+import { defineConfig, devices } from '@playwright/test'
+
+// The static build (`nuxt generate`) behind a server with the production
+// rules, and the API from its build, on its own database, with Open-Meteo and
+// NASA POWER answered by e2e/support/fake-sources.mjs. Build first
+// (`pnpm build` in the repository root); docs/development.md has the rest.
+const DATABASE_URL = process.env.E2E_DATABASE_URL
+if (!DATABASE_URL) throw new Error('E2E_DATABASE_URL is not set: see docs/development.md')
+
+const WEB_PORT = 3100
+const API_PORT = 3101
+
+export default defineConfig({
+  testDir: './tests',
+  testMatch: '*.e2e.ts',
+  outputDir: './test-results',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI
+    ? [['list'], ['html', { outputFolder: './report', open: 'never' }]]
+    : 'list',
+  use: {
+    baseURL: `http://127.0.0.1:${WEB_PORT}`,
+    locale: 'pl-PL',
+    timezoneId: 'Europe/Warsaw',
+    trace: 'retain-on-failure'
+  },
+  projects: [
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+    { name: 'phone', use: { ...devices['Pixel 7'] } }
+  ],
+  webServer: [
+    {
+      // From apps/web: the migrations, a clean database, then the API.
+      command:
+        'node ../api/dist/migrate.js && node e2e/support/prepare-db.mjs && node --import ./e2e/support/fake-sources.mjs ../api/dist/main.js',
+      cwd: '..',
+      env: { DATABASE_URL, PORT: String(API_PORT) },
+      url: `http://127.0.0.1:${API_PORT}/api/health`,
+      reuseExistingServer: false,
+      stdout: 'ignore',
+      stderr: 'pipe'
+    },
+    {
+      command: 'node e2e/support/static-server.mjs',
+      cwd: '..',
+      env: { PORT: String(WEB_PORT), API_PORT: String(API_PORT) },
+      url: `http://127.0.0.1:${WEB_PORT}/pl/`,
+      reuseExistingServer: false
+    }
+  ]
+})

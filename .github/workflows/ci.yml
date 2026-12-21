@@ -1,7 +1,7 @@
 name: CI
 
 # Checks to require for merging into main once branch protection is on
-# (lint, unit, build, audit). The DeepSeek review in ai-review.yml is advisory only.
+# (lint, unit, build, e2e, audit). The DeepSeek review in ai-review.yml is advisory only.
 
 on:
   pull_request:
@@ -127,6 +127,45 @@ jobs:
           kill "$full"
           [ "$code" = 503 ]
 
+  # The static build and the API from its build, in Chromium on a desktop and a
+  # phone viewport, with Open-Meteo and NASA POWER faked (apps/web/e2e).
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: mariadb:10.6@sha256:75079c0fb96894284d00d035bc4bef94234814f6f6c28b79877bc69d3285d760
+        env:
+          # Throwaway CI database, not a secret.
+          MARIADB_DATABASE: weatherhub_e2e
+          MARIADB_USER: weatherhub
+          MARIADB_PASSWORD: weatherhub
+          MARIADB_RANDOM_ROOT_PASSWORD: '1'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm build
+      - run: pnpm --filter @weatherhub/web exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+        env:
+          E2E_DATABASE_URL: mysql://weatherhub:weatherhub@127.0.0.1:3306/weatherhub_e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: e2e-report
+          path: |
+            apps/web/e2e/report/
+            apps/web/e2e/test-results/
+          if-no-files-found: warn
+          retention-days: 14
+
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -170,7 +209,7 @@ jobs:
   deploy:
     # Also guarded here, not only through package and the environment's branch rule.
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [lint, unit, build, audit, package]
+    needs: [lint, unit, build, e2e, audit, package]
     runs-on: ubuntu-latest
     # A deploy takes under a minute; the first one also fills the place table,
     # which ensure-api.sh cuts off after 5 minutes (GEONAMES_TIMEOUT).

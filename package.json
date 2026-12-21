@@ -12,6 +12,7 @@
     "type-check": "pnpm --filter @weatherhub/shared build && pnpm -r type-check",
     "test": "pnpm -r test",
     "test:coverage": "pnpm -r test --coverage",
+    "test:e2e": "pnpm --filter @weatherhub/web --fail-if-no-match test:e2e",
     "test:int": "pnpm -r --if-present test:int",
     "test:scripts": "bash -O failglob -O globstar -c \"node --test scripts/**/*.test.mjs\"",
     "check:workspace": "node scripts/ci/check-workspace-scripts.mjs",

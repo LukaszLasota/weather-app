@@ -34,10 +34,14 @@ web_environment:
   - NUXT_LOCK=0
 hooks:
   post-start:
-    # The integration tests' database (TEST_DATABASE_URL), with the same
-    # collation as the app's database and production.
+    # The integration tests' (TEST_DATABASE_URL) and the end-to-end tests'
+    # (E2E_DATABASE_URL) databases, with the same collation as the app's
+    # database and production.
     - exec: >-
         mysql -uroot -proot -e "CREATE DATABASE IF NOT EXISTS weatherhub_test
         CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
-        GRANT ALL ON weatherhub_test.* TO 'db'@'%';"
+        CREATE DATABASE IF NOT EXISTS weatherhub_e2e
+        CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+        GRANT ALL ON weatherhub_test.* TO 'db'@'%';
+        GRANT ALL ON weatherhub_e2e.* TO 'db'@'%';"
       service: db

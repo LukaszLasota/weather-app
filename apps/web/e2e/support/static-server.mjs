@@ -1,0 +1,96 @@
+// The production web server for the end-to-end tests: serves the static
+// build (.output/public) by the rules of scripts/deploy/htaccess and proxies
+// /api to the API on API_PORT.
+import { createReadStream, statSync } from 'node:fs'
+import { createServer, request } from 'node:http'
+import { extname, join, normalize } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = fileURLToPath(new URL('../../.output/public/', import.meta.url))
+const PORT = Number(process.env.PORT ?? 3100)
+const API_PORT = Number(process.env.API_PORT ?? 3101)
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.webmanifest': 'application/manifest+json',
+  '.txt': 'text/plain; charset=utf-8'
+}
+
+// Every request through the proxy gets its own client address, so the
+// per-client limits (tested on their own in the API) never slow the tests.
+let client = 0
+
+const isFile = (path) => {
+  try {
+    return statSync(path).isFile()
+  } catch {
+    return false
+  }
+}
+
+function send(res, path, status = 200) {
+  res.writeHead(status, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' })
+  createReadStream(path).pipe(res)
+}
+
+function proxy(req, res) {
+  client += 1
+  const upstream = request(
+    {
+      host: '127.0.0.1',
+      port: API_PORT,
+      method: req.method,
+      path: req.url,
+      headers: {
+        ...req.headers,
+        'x-forwarded-for': `10.${(client >> 16) & 255}.${(client >> 8) & 255}.${client & 255}`
+      }
+    },
+    (answer) => {
+      res.writeHead(answer.statusCode ?? 502, answer.headers)
+      answer.pipe(res)
+    }
+  )
+  upstream.on('error', () => {
+    res.writeHead(502)
+    res.end()
+  })
+  req.pipe(upstream)
+}
+
+/** The bare root: the saved language, else Polish when the browser lists it first, else English. */
+function rootLanguage(req) {
+  const saved = /(?:^|;\s*)i18n_redirected=(pl|en)(?:;|$)/.exec(req.headers.cookie ?? '')
+  if (saved) return saved[1]
+  return /^pl(?:-|,|;|$)/i.test(req.headers['accept-language'] ?? '') ? 'pl' : 'en'
+}
+
+createServer((req, res) => {
+  const { pathname } = new URL(req.url ?? '/', 'http://localhost')
+  if (pathname === '/api' || pathname.startsWith('/api/')) return proxy(req, res)
+  if (pathname === '/') {
+    res.writeHead(302, { location: `/${rootLanguage(req)}/`, vary: 'Accept-Language, Cookie' })
+    return res.end()
+  }
+  const path = normalize(join(ROOT, decodeURIComponent(pathname)))
+  if (!path.startsWith(ROOT)) {
+    res.writeHead(400)
+    return res.end()
+  }
+  if (isFile(path)) return send(res, path)
+  if (isFile(join(path, 'index.html'))) return send(res, join(path, 'index.html'))
+  // Missing build assets and message files stay 404; any other path gets the app shell.
+  if (pathname.startsWith('/_nuxt/') || pathname.startsWith('/_i18n/')) {
+    res.writeHead(404)
+    return res.end()
+  }
+  return send(res, join(ROOT, '200.html'))
+}).listen(PORT, '127.0.0.1')
