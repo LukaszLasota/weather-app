@@ -50,7 +50,10 @@ function offsetSeconds() {
   })
     .formatToParts(new Date())
     .find((part) => part.type === 'timeZoneName').value
-  return Number(zone.replace('GMT', '') || 0) * 3600
+  // "GMT+1", or "GMT+01:00" in some ICU versions.
+  const [, sign = '+', hours = '0', minutes = '0'] =
+    /^GMT(?:([+-])(\d{1,2})(?::(\d{2}))?)?$/.exec(zone) ?? []
+  return (sign === '-' ? -1 : 1) * (Number(hours) * 3600 + Number(minutes) * 60)
 }
 
 /** The current hour in Kraków, as YYYY-MM-DDTHH:00, as Open-Meteo starts a forecast. */
