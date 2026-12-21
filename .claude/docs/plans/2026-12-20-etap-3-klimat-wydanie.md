@@ -132,6 +132,8 @@ Zrzuty robione przez Playwright (oba motywy, telefon i komputer), schemat archit
 
 Do dopisania w „Decisions” (zgoda 2026-12-21): jedno zdanie, dlaczego modularny monolit, a nie mikroserwisy.
 
+Zrobione (2026-12-21): zrzuty `apps/web/scripts/screenshots.mjs` (Playwright, produkcja, 2 komputer + 2 telefon, oba motywy) w `docs/screenshots/`; w README zrzuty, Lighthouse z produkcji (dostępność, dobre praktyki, SEO 100; wydajność 88–96 telefon, 100 komputer) i decyzja o modularnym monolicie.
+
 Zrobione wcześniej (2026-12-21, na prośbę): nowe README i `docs/`; w tym zadaniu dochodzą zrzuty, link do wersji live, odznaka Playwrighta i wyniki Lighthouse oraz audytu.
 
 Decyzja (2026-12-21): README krótkie, pod portfolio: nazwa, jedno zdanie, link do wersji live, zrzuty; rząd ikonek technologii (skillicons.dev: Vue, Nuxt, NestJS, TS, Tailwind, Vitest, pnpm, GitHub Actions; odznaki shields.io: MariaDB, Drizzle, ECharts, Playwright bez logo); „co potrafi” w kilku punktach; schemat architektury w Mermaid; 3–4 decyzje po jednym zdaniu; „uruchom lokalnie” w kilku liniach; linki do dokumentacji. Szczegóły z obecnego README (223 linie) przechodzą do `docs/` po angielsku: `api.md` (endpointy, cache i budżet, normy klimatu), `operations.md` (logi, metryki, skalowanie), `deployment.md` (deploy, migracje, GeoNames, serwer), `development.md` (DDEV, testy).

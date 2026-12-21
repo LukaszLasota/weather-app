@@ -13,7 +13,7 @@ The target is WCAG 2.1 AA. Back to the [README](../README.md).
   - **Text resize (1.4.4):** text at 200% at 768 px and 1280 px. The 16-day forecast used to scroll sideways at 768 px; its wide columns now follow the list's own width in rem.
   - **Focus after navigation:** moving to another page inside the app puts focus on the new page's content. Before, it stayed on the link that was used. The same page in the other language keeps focus on the language switch. End-to-end tests cover both.
   - **Structure, as a screen reader gets it (the browser's accessibility tree):** landmarks (banner, navigation, main, footer), one `h1` per page, a labelled region with a heading per section, a text summary for every chart plus a table behind a button, and status messages for loading and errors.
-  - **Lighthouse (mobile):** on production before these fixes, accessibility 100 and best practices 100 on the start, place and climate pages, SEO 82 (no `robots.txt`, no description). With both added, a local build scores SEO 100; the production numbers go into the README once released.
+  - **Lighthouse:** on production before these fixes, accessibility 100 and best practices 100 on the start, place and climate pages, SEO 82 (no `robots.txt`, no description). With both added, production scores (2026-12-21, start, place and climate pages): accessibility, best practices and SEO 100 on a phone and a desktop; performance 96, 88 and 92 on a phone, 100 on a desktop.
 
 ## Not covered
 
