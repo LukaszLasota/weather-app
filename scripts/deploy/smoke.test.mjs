@@ -36,6 +36,7 @@ function site(changes = {}) {
     '/pl/': `HTTP/2 200\r\n${secure}${deny}cache-control: no-cache\r\n\r\n${page}`,
     '/storybook/': `HTTP/2 200\r\n${secure}${sameOrigin}cache-control: no-cache\r\n\r\n${storybook}`,
     '/storybook/iframe.html': `HTTP/2 200\r\n${secure}${sameOrigin}\r\n<div id="storybook-root">`,
+    '/storybook/index.json': `HTTP/2 200\r\n${secure}${sameOrigin}cache-control: no-cache\r\n\r\n{"v":5}`,
     '/storybook/smoke-missing.js': `HTTP/2 404\r\n${secure}${sameOrigin}\r\nNot Found`,
     '/_nuxt/App.js': `HTTP/2 200\r\ncache-control: public, max-age=31536000, immutable\r\n\r\n`,
     '/_nuxt/smoke-missing.js': `HTTP/2 404\r\n${secure}\r\nNot Found`,
@@ -175,6 +176,11 @@ for (const [name, changes, reason] of [
       '/storybook/iframe.html': `HTTP/2 200\r\n${secure}${deny}${sameOrigin}\r\n<div id="storybook-root">`
     },
     /check_storybook failed: iframe.html is sent with DENY as well/
+  ],
+  [
+    'a Storybook index that browsers may keep',
+    { '/storybook/index.json': `HTTP/2 200\r\n${secure}${sameOrigin}\r\n{"v":5}` },
+    /check_storybook.*cache-control/
   ],
   [
     'a missing Storybook file served as the app',

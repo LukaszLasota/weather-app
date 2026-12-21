@@ -109,6 +109,7 @@ check_deep_link() {
 # The public Storybook: its own page, not the app shell, and its stories in a
 # frame of the same site, which the rest of the site does not allow. DENY
 # next to SAMEORIGIN would win in browsers and leave the frames empty. Its
+# files are revalidated (index.json keeps its name across builds), and its
 # missing files are a 404, not the app shell.
 check_storybook() {
   local r
@@ -121,6 +122,8 @@ check_storybook() {
     reason="iframe.html is sent with DENY as well"
     return 1
   fi
+  r=$(fetch "$base/storybook/index.json") || { reason="request failed"; return 1; }
+  status_is "$r" 200 && has "$r" '^cache-control: no-cache' || return 1
   r=$(fetch "$base/storybook/smoke-missing.js") || { reason="request failed"; return 1; }
   status_is "$r" 404
 }
