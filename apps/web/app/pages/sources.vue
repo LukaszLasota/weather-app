@@ -1,12 +1,15 @@
 <script setup lang="ts">
 // Where the data comes from, under which licence and how fresh it is. Only the
 // sources the app uses today; the later ones (IMGW, GIOŚ, maps) join in their
-// stages.
+// stages. NASA POWER asks for its project to be credited; ERA5 comes through
+// Open-Meteo under CC BY 4.0.
 const { t } = useI18n()
 
 const OPEN_METEO = 'https://open-meteo.com/'
 const LICENCE = 'https://creativecommons.org/licenses/by/4.0/'
 const GEONAMES = 'https://www.geonames.org/'
+const COPERNICUS = 'https://cds.climate.copernicus.eu/'
+const POWER = 'https://power.larc.nasa.gov/'
 
 useHead({ title: () => `${t('sources.title')} · WeatherHub` })
 </script>
@@ -44,6 +47,31 @@ useHead({ title: () => `${t('sources.title')} · WeatherHub` })
           <li>{{ t('sources.fresh.places') }}</li>
         </ul>
         <p>{{ t('sources.fresh.cache') }}</p>
+      </div>
+    </UiCard>
+
+    <UiCard>
+      <template #title>{{ t('sources.climate.title') }}</template>
+      <div class="flex flex-col gap-3">
+        <i18n-t keypath="sources.climate.era5" tag="p" scope="global">
+          <template #copernicus
+            ><a :href="COPERNICUS" class="underline underline-offset-2"
+              >Copernicus Climate Change Service</a
+            ></template
+          >
+          <template #source
+            ><a :href="OPEN_METEO" class="underline underline-offset-2">Open-Meteo</a></template
+          >
+          <template #licence
+            ><a :href="LICENCE" class="underline underline-offset-2">CC BY 4.0</a></template
+          >
+        </i18n-t>
+        <i18n-t keypath="sources.climate.power" tag="p" scope="global">
+          <template #power
+            ><a :href="POWER" class="underline underline-offset-2">NASA POWER</a></template
+          >
+        </i18n-t>
+        <p>{{ t('sources.climate.stored') }}</p>
       </div>
     </UiCard>
   </div>

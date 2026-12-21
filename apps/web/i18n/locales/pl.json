@@ -196,7 +196,8 @@
   "footer": {
     "links": "Linki w stopce",
     "sources": "Źródła danych",
-    "attribution": "Dane pogodowe: Open-Meteo (CC BY 4.0). Nazwy miejsc: GeoNames (CC BY 4.0)."
+    "attribution": "Dane pogodowe: Open-Meteo (CC BY 4.0). Nazwy miejsc: GeoNames (CC BY 4.0).",
+    "privacy": "Prywatność"
   },
   "sources": {
     "title": "Źródła danych",
@@ -212,6 +213,12 @@
       "forecast": "Prognoza godzinowa i dzienna: odświeżamy co godzinę.",
       "places": "Wyniki wyszukiwania i nazwy miejsc: trzymamy przez 30 dni.",
       "cache": "Nasz serwer zachowuje kopię każdej odpowiedzi, więc źródło dostaje mniej zapytań, a strona ładuje się szybciej. Gdy Open-Meteo nie odpowiada, pokazujemy ostatnią kopię prognozy (najwyżej sprzed około dwóch dni), a na stronie miejsca piszemy, z której jest godziny."
+    },
+    "climate": {
+      "title": "Klimat",
+      "era5": "Normy z lat 1991–2020 liczymy z reanalizy ERA5 ({copernicus}), którą udostępnia archiwum {source}, na licencji {licence}.",
+      "power": "Zanim norma z ERA5 będzie gotowa, pokazujemy wstępną, z danych {power} (dopisek „przybliżenie”). Dane NASA POWER: NASA Langley Research Center (LaRC) POWER Project.",
+      "stored": "Normy liczymy raz dla każdego oczka siatki i zachowujemy na stałe; ostatnie 30 dni i najbliższy tydzień pochodzą z prognozy Open-Meteo."
     }
   },
   "climate": {
@@ -347,6 +354,39 @@
     "empty": {
       "text": "Wybierz miejsce, żeby zobaczyć, jak dzisiejsza pogoda wypada na tle ostatnich 30 lat.",
       "last": "Ostatnio oglądane: {place}"
+    }
+  },
+  "privacy": {
+    "title": "Prywatność",
+    "intro": "WeatherHub to projekt portfolio, bez kont, reklam i analityki. Tu piszemy dokładnie, co dzieje się z danymi, gdy z niego korzystasz.",
+    "updated": "Ostatnia zmiana: {date}",
+    "admin": {
+      "title": "Kto odpowiada za stronę",
+      "text": "Administratorem jest Łukasz Lasota. W sprawie prywatności napisz na {email}."
+    },
+    "device": {
+      "title": "Na twoim urządzeniu",
+      "storage": "W pamięci przeglądarki (localStorage) zapisujemy ustawienia (jednostki, motyw), listę „Moje miejsca” i miejsce oglądane ostatnio. Zostają tylko na tym urządzeniu, nie wysyłamy ich na serwer. Usuniesz je, czyszcząc dane strony w przeglądarce albo usuwając miejsca z listy.",
+      "cookie": "Jedno ciasteczko, {cookie}, zapamiętuje wybrany język, żeby strona główna otwierała się w nim. Nie służy do śledzenia ani statystyk.",
+      "none": "Nie używamy analityki, reklam ani skryptów z innych serwisów; czcionki też przychodzą z naszego serwera."
+    },
+    "server": {
+      "title": "Na naszym serwerze",
+      "ip": "Twój adres IP trafia do API tylko po to, żeby liczyć limity zapytań. Trzymamy go w pamięci najwyżej przez dobę; nie zapisujemy go w bazie ani w logach aplikacji.",
+      "logs": "Log aplikacji zapisuje dla każdego zapytania metodę, rodzaj adresu (np. /api/forecast), kod odpowiedzi i czas, bez adresu IP i bez współrzędnych.",
+      "cache": "Odpowiedzi źródeł (prognozy, normy, wyniki wyszukiwania) zachowujemy w bazie, żeby nie pytać o to samo wiele razy. Są przypisane do współrzędnych miejsca albo wpisanego tekstu, nie do osoby, która pytała.",
+      "hosting": "Strona działa na serwerze firmy cyber_Folks, który jak każdy serwer WWW prowadzi logi dostępu (m.in. adres IP, adres strony, przeglądarka) według zasad tej firmy."
+    },
+    "third": {
+      "title": "Co trafia do innych serwisów",
+      "openMeteo": "Open-Meteo dostaje współrzędne miejsca (prognoza, dane z ostatnich dni i archiwum do normy) oraz tekst wpisany w wyszukiwarkę. Pyta nasz serwer, nie twoja przeglądarka, więc Open-Meteo nie widzi twojego adresu IP.",
+      "power": "NASA POWER dostaje współrzędne oczka siatki (ok. 55 × 45 km), gdy dla miejsca liczymy wstępną normę. Również tylko z naszego serwera.",
+      "location": "„Moja lokalizacja” działa tylko po twojej zgodzie w przeglądarce. Pozycję zaokrąglamy do ok. 1 km; trafia do adresu strony i do zapytania o prognozę, nigdzie indziej jej nie zapisujemy.",
+      "github": "Link do GitHuba w stopce prowadzi do zewnętrznego serwisu z jego własnymi zasadami."
+    },
+    "rights": {
+      "title": "Twoje prawa",
+      "text": "Masz prawa z RODO, m.in. do informacji o danych, ich sprostowania i usunięcia. Ponieważ nie przechowujemy danych, które da się powiązać z tobą, zwykle nie mamy czego wydać ani usunąć, ale chętnie odpowiemy na pytania. Możesz też złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych."
     }
   }
 }

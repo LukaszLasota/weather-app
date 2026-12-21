@@ -102,7 +102,7 @@ Branch `feat/climate-front`. Makiety: canvas „WeatherHub – makiety”, rząd
 - [x] **Krok 1:** logika i dane: `utils/climate.ts` (ocena dnia w 5 stopniach: poza 10./90. percentylem „w 9 na 10 lat”, ±1,5 °C „w normie”; skala pasma; tydzień; 30 dni odchyleń; sumy opadu i śniegu, czy pokazać śnieg; dane do podsumowania), różnica temperatur i śnieg w `utils/units.ts`, `useClimate` (pobranie, sprawdzenie kształtu, dopytywanie co 15 s do 5 min przy `preparing` i `pending`, bez dopytywania przy `unavailable`); testy.
 - [x] **Krok 2:** komponenty `components/climate/`: pasek normy, karta „Na tle normy” (strona miejsca), wykres tygodnia z przełącznikiem maks./min. i tabelą, 30 dni odchyleń, opad i śnieg, rekordy dnia, stany (przybliżenie NASA POWER, przygotowywanie, limit z godziną, błąd); testy z axe, Storybook.
 - [x] **Krok 3:** strony: `place/[slug].vue` → `place/[slug]/index.vue`, nowa `place/[slug]/climate.vue`, `/climate` bez miejsca (ostatnie miejsce albo wyszukiwarka), „Klimat” w nawigacji, wyszukiwarka z celem „klimat”; PL/EN; testy stron.
-- [ ] **Krok 4:** gate, sprawdzenie w przeglądarce (DDEV, PL i EN, jasny i ciemny, telefon), Fable (medium), PR, CI i DeepSeek, merge, sprawdzenie na produkcji. W tym PR także poprawka z przeglądu #48 (limit czasu pierwszych zapytań `climate-fill`).
+- [x] **Krok 4:** gate, sprawdzenie w przeglądarce (DDEV, PL i EN, jasny i ciemny, telefon), Fable (medium), PR, CI i DeepSeek, merge, sprawdzenie na produkcji. W tym PR także poprawka z przeglądu #48 (limit czasu pierwszych zapytań `climate-fill`).
 
 ## Zadanie 4: Polityka prywatności
 
@@ -123,6 +123,8 @@ Build Storybooka w paczce deployu pod `/storybook/`, link w README i stopce stro
 ## Zadanie 8: README do portfolio
 
 Zrzuty robione przez Playwright (oba motywy, telefon i komputer), schemat architektury, najważniejsze decyzje, jak uruchomić lokalnie, wyniki Lighthouse i audytu.
+
+Decyzja (2026-12-21): README krótkie, pod portfolio: nazwa, jedno zdanie, link do wersji live, zrzuty; rząd ikonek technologii (skillicons.dev: Vue, Nuxt, NestJS, TS, Tailwind, Vitest, pnpm, GitHub Actions; odznaki shields.io: MariaDB, Drizzle, ECharts, Playwright bez logo); „co potrafi” w kilku punktach; schemat architektury w Mermaid; 3–4 decyzje po jednym zdaniu; „uruchom lokalnie” w kilku liniach; linki do dokumentacji. Szczegóły z obecnego README (223 linie) przechodzą do `docs/` po angielsku: `api.md` (endpointy, cache i budżet, normy klimatu), `operations.md` (logi, metryki, skalowanie), `deployment.md` (deploy, migracje, GeoNames, serwer), `development.md` (DDEV, testy).
 
 ## Zadanie 9: Wydanie
 

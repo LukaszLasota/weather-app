@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// Credits for the sources in use and the links every page carries. The
-// privacy policy joins the links in stage 3.
+// Credits for the sources in use and the links every page carries.
 const { t } = useI18n()
 const localePath = useLocalePath()
 
@@ -18,6 +17,11 @@ const REPOSITORY = 'https://github.com/LukaszLasota/weather-app'
           <li>
             <NuxtLink :to="localePath('/sources')" class="text-text underline underline-offset-2">{{
               t('footer.sources')
+            }}</NuxtLink>
+          </li>
+          <li>
+            <NuxtLink :to="localePath('/privacy')" class="text-text underline underline-offset-2">{{
+              t('footer.privacy')
             }}</NuxtLink>
           </li>
           <li>

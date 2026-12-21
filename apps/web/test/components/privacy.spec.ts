@@ -1,0 +1,54 @@
+import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useNuxtApp } from '#imports'
+import App from '~/app.vue'
+import { SETTINGS_KEY } from '~/stores/settings'
+import { LAST_PLACE_KEY, PLACES_KEY } from '~/stores/places'
+import { expectNoAxeViolations } from '../axe'
+
+afterEach(async () => {
+  document.body.innerHTML = ''
+  await useNuxtApp().$i18n.setLocale('en')
+})
+
+async function open(locale: 'pl' | 'en') {
+  await useNuxtApp().$i18n.setLocale(locale)
+  return mountSuspended(App, { route: `/${locale}/privacy`, attachTo: document.body })
+}
+
+describe('privacy page', () => {
+  it.each([
+    ['pl', 'Prywatność', /localStorage/],
+    ['en', 'Privacy', /localStorage/]
+  ] as const)(
+    'says what happens to data, and who to write to (%s)',
+    async (locale, title, storage) => {
+      const wrapper = await open(locale)
+      const main = wrapper.get('main')
+      expect(main.get('h1').text()).toBe(title)
+      expect(main.get('a[href="mailto:lukaszlasota89r@gmail.com"]').text()).toBe(
+        'lukaszlasota89r@gmail.com'
+      )
+      expect(main.text()).toMatch(storage)
+      // The one cookie, by its name, and the services the server asks.
+      expect(main.get('code').text()).toBe('i18n_redirected')
+      expect(main.text()).toContain('Open-Meteo')
+      expect(main.text()).toContain('NASA POWER')
+      expect(main.text()).toContain('cyber_Folks')
+      expect(main.findAll('h2').length).toBe(5)
+      await vi.waitFor(() => expect(document.title).toBe(`${title} · WeatherHub`))
+      await expectNoAxeViolations(document.body)
+      wrapper.unmount()
+    }
+  )
+
+  it('names only the keys the app really stores', () => {
+    // The page speaks of settings, "My places" and the place viewed last:
+    // a new key in localStorage means a new sentence there.
+    expect([SETTINGS_KEY, PLACES_KEY, LAST_PLACE_KEY]).toEqual([
+      'weatherhub:settings:v1',
+      'weatherhub:places:v1',
+      'weatherhub:last-place:v2'
+    ])
+  })
+})
