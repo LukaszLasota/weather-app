@@ -72,9 +72,8 @@ const rows = computed(() =>
   })
 )
 
-// The wide columns (wind included) need 35rem: they follow the list's own
-// width in rem, not the screen's, so enlarged text gets the narrow layout
-// instead of a row wider than the screen (WCAG 1.4.4).
+// The wide columns (wind included) follow the list's own width, not the
+// screen's: see --container-daily-wide in main.css.
 const COLUMNS = 'grid grid-daily gap-2 @daily-wide:grid-daily-wide @daily-wide:gap-3'
 </script>
 

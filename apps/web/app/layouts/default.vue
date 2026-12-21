@@ -9,8 +9,12 @@ import type { RouteLocationNormalized } from 'vue-router'
 const router = useRouter()
 const routeBaseName = useRouteBaseName()
 const main = useTemplateRef<HTMLElement>('main')
+// A page is its route without the locale, plus its params; an address no
+// route matches (the not-found page) is its path.
+const pageKey = (r: RouteLocationNormalized) =>
+  r.name ? `${String(routeBaseName(r))} ${JSON.stringify(r.params)}` : r.path
 const samePage = (a: RouteLocationNormalized, b: RouteLocationNormalized) =>
-  routeBaseName(a) === routeBaseName(b) && JSON.stringify(a.params) === JSON.stringify(b.params)
+  pageKey(a) === pageKey(b)
 const stop = router.afterEach((to, from, failure) => {
   if (failure || samePage(to, from)) return
   void nextTick(() => main.value?.focus({ preventScroll: true }))
