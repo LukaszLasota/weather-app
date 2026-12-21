@@ -8,6 +8,8 @@ test('the language switch keeps the page, and the start page remembers the choic
 
   await page.getByRole('link', { name: /^EN/ }).click()
   await expect(page).toHaveURL(/\/en\/place\/3094802-krakow\/?$/)
+  // The same page in the other language: focus stays on the switch.
+  await expect(page.getByRole('link', { name: /^PL/ })).toBeFocused()
   await expect(page.locator('html')).toHaveAttribute('lang', /^en/)
   await expect(page.getByRole('link', { name: 'Forecast' })).toBeVisible()
 

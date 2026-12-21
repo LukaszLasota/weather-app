@@ -9,6 +9,7 @@ const PAGES = [
   '/pl/place/3094802-krakow/climate',
   '/en/place/3094802-krakow/climate',
   '/pl/climate',
+  '/en/climate',
   '/pl/sources',
   '/en/sources',
   '/pl/privacy',

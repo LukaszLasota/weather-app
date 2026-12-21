@@ -1,12 +1,18 @@
 <script setup lang="ts">
+import type { RouteLocationNormalized } from 'vue-router'
+
 // After a navigation inside the app, focus moves to the start of the new
 // page's content instead of staying on the link or button that was used
-// (NuxtRouteAnnouncer reads the new title). A change of the query
-// or hash only is not a new page.
+// (NuxtRouteAnnouncer reads the new title). The same page in the other
+// language, or with another query, hash or trailing slash, is not a new
+// page: focus stays (on the language switch, for example).
 const router = useRouter()
+const routeBaseName = useRouteBaseName()
 const main = useTemplateRef<HTMLElement>('main')
+const samePage = (a: RouteLocationNormalized, b: RouteLocationNormalized) =>
+  routeBaseName(a) === routeBaseName(b) && JSON.stringify(a.params) === JSON.stringify(b.params)
 const stop = router.afterEach((to, from, failure) => {
-  if (failure || to.path === from.path) return
+  if (failure || samePage(to, from)) return
   void nextTick(() => main.value?.focus({ preventScroll: true }))
 })
 onBeforeUnmount(stop)
@@ -20,7 +26,7 @@ onBeforeUnmount(stop)
       id="main"
       ref="main"
       tabindex="-1"
-      class="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 px-6 pt-7 pb-12 focus:outline-none"
+      class="mx-auto flex w-full max-w-page flex-1 flex-col gap-6 px-6 pt-7 pb-12 focus:outline-none"
     >
       <slot />
     </main>
