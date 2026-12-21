@@ -37,8 +37,13 @@ const isFile = (path) => {
 }
 
 function send(res, path, status = 200) {
+  const stream = createReadStream(path)
+  stream.on('error', () => {
+    if (!res.headersSent) res.writeHead(500)
+    res.end()
+  })
   res.writeHead(status, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' })
-  createReadStream(path).pipe(res)
+  stream.pipe(res)
 }
 
 function proxy(req, res) {

@@ -19,7 +19,12 @@ test('a new place gets a first normal from NASA POWER, then its climate in a tab
     page.getByRole('heading', { level: 1, name: `${place.name} na tle normy` })
   ).toBeVisible()
   // The ERA5 cell takes minutes to prepare; until then NASA POWER stands in.
-  await expect(page.getByText('Wstępna norma z NASA POWER', { exact: false })).toBeVisible()
+  // The API fetches two POWER cells at a time, so with other tests' cells in
+  // flight the first answer can be "preparing"; the page asks again after
+  // CLIMATE_POLL_MS (15 s).
+  await expect(page.getByText('Wstępna norma z NASA POWER', { exact: false })).toBeVisible({
+    timeout: 20_000
+  })
 
   // Every chart can be read as a table.
   const past = page.getByRole('region', { name: /^Ostatnie 30 dni/ })
