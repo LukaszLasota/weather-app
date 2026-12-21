@@ -216,8 +216,8 @@
     },
     "climate": {
       "title": "Climate",
-      "era5": "The 1991–2020 normals are worked out from the ERA5 reanalysis ({copernicus}), served by the {source} archive under {licence}.",
-      "power": "Until the ERA5 normal is ready, a first one comes from {power} (marked \"approximate\"). NASA POWER data: NASA Langley Research Center (LaRC) POWER Project.",
+      "era5": "The 1991–2020 normals are worked out from the ERA5 reanalysis ({copernicus}), served by the {source} archive under {licence}: {credit}",
+      "power": "Until the ERA5 normal is ready, a first one comes from {power} (marked \"approximate\"): {credit}",
       "stored": "Normals are worked out once for each grid cell and kept; the last 30 days and the week ahead come from the Open-Meteo forecast."
     }
   },
@@ -366,22 +366,22 @@
     },
     "device": {
       "title": "On your device",
-      "storage": "Browser storage (localStorage) keeps your settings (units, theme), the \"My places\" list and the place viewed last. They stay on this device only and are never sent to the server. Clear the site data in your browser, or remove places from the list, to delete them.",
-      "cookie": "One cookie, {cookie}, remembers the language you chose, so the start page opens in it. It is not used for tracking or statistics.",
+      "storage": "Browser storage (localStorage) keeps your settings (units, theme), the \"My places\" list and the place viewed last. They stay on this device only; the server has no copy of the list or the settings. To show the weather, the browser asks our API for the forecast by a place’s coordinates or id. Clear the site data in your browser, or remove places from the list, to delete them.",
+      "cookie": "One cookie, {cookie}, remembers the language you last used the site in, so the start page opens in it; it lasts a year. It is not used for tracking or statistics.",
       "none": "There are no analytics, ads or scripts from other services; the fonts come from our own server too."
     },
     "server": {
       "title": "On our server",
-      "ip": "Your IP address reaches the API only to count request limits. It is kept in memory for a day at most, and never written to the database or the application logs.",
+      "ip": "Your IP address reaches the API only to count request limits. It is kept in memory only, and dropped with the first new request after the day (UTC) ends, or when the app restarts. It is never written to the database or the application logs.",
       "logs": "The application log records, for each request, the method, the kind of address (such as /api/forecast), the status and the time taken, without the IP address or coordinates.",
-      "cache": "Answers from the sources (forecasts, normals, search results) are kept in the database so the same question is not asked many times. They are stored by the place’s coordinates or the text searched for, not by who asked.",
-      "hosting": "The site runs on a server of cyber_Folks, which, like any web server, keeps access logs (including the IP address, the page and the browser) under its own rules."
+      "cache": "Answers from the sources (forecasts, normals, search results) are kept in the database so the same question is not asked many times. They are stored by coordinates, place id or the text searched for, not by who asked.",
+      "hosting": "The site runs on a server of cyber_Folks, which, like any web server, keeps access logs under its own rules: the IP address, the browser and the address requested, with the coordinates or search text in it."
     },
     "third": {
       "title": "What other services receive",
-      "openMeteo": "Open-Meteo receives the coordinates of a place (forecast, recent days and the archive for the normals) and the text typed into the search. Our server asks, not your browser, so Open-Meteo does not see your IP address.",
+      "openMeteo": "Open-Meteo receives a place’s coordinates rounded to its grid (forecast, recent days and the archive for the normals), the place’s id, the language and the text typed into the search. Our server asks, not your browser, so Open-Meteo does not see your IP address.",
       "power": "NASA POWER receives the coordinates of a grid cell (about 55 × 45 km) when a first normal is worked out for a place. Also from our server only.",
-      "location": "\"My location\" works only after you allow it in the browser. The position is rounded to about 1 km; it goes into the page address and the forecast request, and is not stored anywhere else.",
+      "location": "\"My location\" works only after you allow it in the browser. The position is rounded to about 1 km. It goes into the page address and into our API’s requests (forecast, nearest place name, climate), and this browser keeps it as the place viewed last. The server does not store it with anything that identifies you.",
       "github": "The GitHub link in the footer leads to an outside service with its own rules."
     },
     "rights": {

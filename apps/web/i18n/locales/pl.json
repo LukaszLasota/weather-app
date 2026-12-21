@@ -216,8 +216,8 @@
     },
     "climate": {
       "title": "Klimat",
-      "era5": "Normy z lat 1991–2020 liczymy z reanalizy ERA5 ({copernicus}), którą udostępnia archiwum {source}, na licencji {licence}.",
-      "power": "Zanim norma z ERA5 będzie gotowa, pokazujemy wstępną, z danych {power} (dopisek „przybliżenie”). Dane NASA POWER: NASA Langley Research Center (LaRC) POWER Project.",
+      "era5": "Normy z lat 1991–2020 liczymy z reanalizy ERA5 ({copernicus}), którą udostępnia archiwum {source}, na licencji {licence}: {credit}",
+      "power": "Zanim norma z ERA5 będzie gotowa, pokazujemy wstępną, z danych {power} (dopisek „przybliżenie”): {credit}",
       "stored": "Normy liczymy raz dla każdego oczka siatki i zachowujemy na stałe; ostatnie 30 dni i najbliższy tydzień pochodzą z prognozy Open-Meteo."
     }
   },
@@ -366,22 +366,22 @@
     },
     "device": {
       "title": "Na twoim urządzeniu",
-      "storage": "W pamięci przeglądarki (localStorage) zapisujemy ustawienia (jednostki, motyw), listę „Moje miejsca” i miejsce oglądane ostatnio. Zostają tylko na tym urządzeniu, nie wysyłamy ich na serwer. Usuniesz je, czyszcząc dane strony w przeglądarce albo usuwając miejsca z listy.",
-      "cookie": "Jedno ciasteczko, {cookie}, zapamiętuje wybrany język, żeby strona główna otwierała się w nim. Nie służy do śledzenia ani statystyk.",
+      "storage": "W pamięci przeglądarki (localStorage) zapisujemy ustawienia (jednostki, motyw), listę „Moje miejsca” i miejsce oglądane ostatnio. Zostają tylko na tym urządzeniu; serwer nie ma kopii listy ani ustawień. Żeby pokazać pogodę, przeglądarka pyta nasze API o prognozę po współrzędnych albo identyfikatorze miejsca. Usuniesz te dane, czyszcząc dane strony w przeglądarce albo usuwając miejsca z listy.",
+      "cookie": "Jedno ciasteczko, {cookie}, zapamiętuje ostatnio używany język strony, żeby strona główna otwierała się w nim; ważne przez rok. Nie służy do śledzenia ani statystyk.",
       "none": "Nie używamy analityki, reklam ani skryptów z innych serwisów; czcionki też przychodzą z naszego serwera."
     },
     "server": {
       "title": "Na naszym serwerze",
-      "ip": "Twój adres IP trafia do API tylko po to, żeby liczyć limity zapytań. Trzymamy go w pamięci najwyżej przez dobę; nie zapisujemy go w bazie ani w logach aplikacji.",
+      "ip": "Twój adres IP trafia do API tylko po to, żeby liczyć limity zapytań. Trzymamy go wyłącznie w pamięci: znika przy pierwszym nowym zapytaniu po końcu doby (UTC) albo przy restarcie aplikacji. Nie zapisujemy go w bazie ani w logach aplikacji.",
       "logs": "Log aplikacji zapisuje dla każdego zapytania metodę, rodzaj adresu (np. /api/forecast), kod odpowiedzi i czas, bez adresu IP i bez współrzędnych.",
-      "cache": "Odpowiedzi źródeł (prognozy, normy, wyniki wyszukiwania) zachowujemy w bazie, żeby nie pytać o to samo wiele razy. Są przypisane do współrzędnych miejsca albo wpisanego tekstu, nie do osoby, która pytała.",
-      "hosting": "Strona działa na serwerze firmy cyber_Folks, który jak każdy serwer WWW prowadzi logi dostępu (m.in. adres IP, adres strony, przeglądarka) według zasad tej firmy."
+      "cache": "Odpowiedzi źródeł (prognozy, normy, wyniki wyszukiwania) zachowujemy w bazie, żeby nie pytać o to samo wiele razy. Są przypisane do współrzędnych, identyfikatora miejsca albo wpisanego tekstu, nie do osoby, która pytała.",
+      "hosting": "Strona działa na serwerze firmy cyber_Folks, który jak każdy serwer WWW prowadzi logi dostępu według zasad tej firmy: adres IP, przeglądarkę i adres zapytania, a w nim współrzędne albo wpisany tekst."
     },
     "third": {
       "title": "Co trafia do innych serwisów",
-      "openMeteo": "Open-Meteo dostaje współrzędne miejsca (prognoza, dane z ostatnich dni i archiwum do normy) oraz tekst wpisany w wyszukiwarkę. Pyta nasz serwer, nie twoja przeglądarka, więc Open-Meteo nie widzi twojego adresu IP.",
+      "openMeteo": "Open-Meteo dostaje współrzędne miejsca zaokrąglone do siatki (prognoza, dane z ostatnich dni i archiwum do normy), identyfikator miejsca, język oraz tekst wpisany w wyszukiwarkę. Pyta nasz serwer, nie twoja przeglądarka, więc Open-Meteo nie widzi twojego adresu IP.",
       "power": "NASA POWER dostaje współrzędne oczka siatki (ok. 55 × 45 km), gdy dla miejsca liczymy wstępną normę. Również tylko z naszego serwera.",
-      "location": "„Moja lokalizacja” działa tylko po twojej zgodzie w przeglądarce. Pozycję zaokrąglamy do ok. 1 km; trafia do adresu strony i do zapytania o prognozę, nigdzie indziej jej nie zapisujemy.",
+      "location": "„Moja lokalizacja” działa tylko po twojej zgodzie w przeglądarce. Pozycję zaokrąglamy do ok. 1 km. Trafia do adresu strony i do zapytań do naszego API (prognoza, nazwa najbliższej miejscowości, klimat), a przeglądarka zapamiętuje ją jako miejsce oglądane ostatnio. Serwer nie zapisuje jej razem z niczym, co cię identyfikuje.",
       "github": "Link do GitHuba w stopce prowadzi do zewnętrznego serwisu z jego własnymi zasadami."
     },
     "rights": {

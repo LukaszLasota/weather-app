@@ -10,6 +10,10 @@ const LICENCE = 'https://creativecommons.org/licenses/by/4.0/'
 const GEONAMES = 'https://www.geonames.org/'
 const COPERNICUS = 'https://cds.climate.copernicus.eu/'
 const POWER = 'https://power.larc.nasa.gov/'
+// The acknowledgements both ask for, in their own words.
+const COPERNICUS_CREDIT = 'Generated using Copernicus Climate Change Service information.'
+const POWER_CREDIT =
+  'These data were obtained from the NASA Langley Research Center (LaRC) POWER Project funded through the NASA Earth Science/Applied Science Program.'
 
 useHead({ title: () => `${t('sources.title')} · WeatherHub` })
 </script>
@@ -55,7 +59,7 @@ useHead({ title: () => `${t('sources.title')} · WeatherHub` })
       <div class="flex flex-col gap-3">
         <i18n-t keypath="sources.climate.era5" tag="p" scope="global">
           <template #copernicus
-            ><a :href="COPERNICUS" class="underline underline-offset-2"
+            ><a :href="COPERNICUS" lang="en" class="underline underline-offset-2"
               >Copernicus Climate Change Service</a
             ></template
           >
@@ -65,10 +69,16 @@ useHead({ title: () => `${t('sources.title')} · WeatherHub` })
           <template #licence
             ><a :href="LICENCE" class="underline underline-offset-2">CC BY 4.0</a></template
           >
+          <template #credit
+            ><span lang="en">{{ COPERNICUS_CREDIT }}</span></template
+          >
         </i18n-t>
         <i18n-t keypath="sources.climate.power" tag="p" scope="global">
           <template #power
             ><a :href="POWER" class="underline underline-offset-2">NASA POWER</a></template
+          >
+          <template #credit
+            ><span lang="en">{{ POWER_CREDIT }}</span></template
           >
         </i18n-t>
         <p>{{ t('sources.climate.stored') }}</p>
