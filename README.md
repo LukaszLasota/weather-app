@@ -6,7 +6,14 @@ A weather app in Polish and English: forecasts for anywhere in the world, and ho
 
 **Live:** [weatherhub.darqha.vot.pl](https://weatherhub.darqha.vot.pl/pl/) · [Storybook](https://weatherhub.darqha.vot.pl/storybook/)
 
-<!-- Screenshots (light and dark, phone and desktop) come with the release. -->
+<p align="center">
+  <img src="docs/screenshots/desktop-light-place.png" alt="The forecast for Krakow in the light theme on a desktop: current conditions, sun times and today's high against the climate normal" width="49%">
+  <img src="docs/screenshots/desktop-dark-climate.png" alt="Krakow against the 1991–2020 normal in the dark theme on a desktop: a summary of the last 30 days and a chart of the coming week" width="49%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/phone-light-home.png" alt="The start page in the light theme on a phone: place search, My location and the weather now" width="24%">
+  <img src="docs/screenshots/phone-dark-place.png" alt="The forecast for Krakow in the dark theme on a phone" width="24%">
+</p>
 
 ## Built with
 
@@ -54,6 +61,7 @@ The front end only talks to our own API, at `/api` on the same address: no CORS,
 
 ## Decisions
 
+- **A modular monolith, not microservices.** One NestJS application with a module per area (forecast, places, climate, the call budget) runs as one process with one database and one deploy. Microservices would add network calls between them, separate deploys and partial failures, without a team or a load that needs parts scaled apart; a module can still move out on its own if that changes.
 - **Static Nuxt, no SSR.** The site runs on shared hosting next to other sites: static files plus one small Node process are cheap and fast.
 - **Own design system** on Reka UI and Tailwind tokens, no component library: every component is built and tested here, and the base components have Storybook stories, public at `/storybook/` on the live site.
 - **Free sources, used carefully.** A database cache with stale-while-revalidate, a call budget, and per-client limits keep the app within the free tiers.
@@ -77,6 +85,8 @@ Checks: `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build`. Storybook: `p
 ## Quality
 
 Every pull request runs lint, type-check, about 800 Vitest tests with coverage (shared code, API and front end, axe included, API integration tests against MariaDB 10.6), the build, the Storybook build, a dependency audit, and Playwright end-to-end tests on the static build: search and save a place, My location, the climate page, the language switch, and axe on every page in both themes, on a desktop and a phone viewport. A separate workflow adds an advisory AI review when a pull request opens. A merge to `main` that changes the app deploys, runs a smoke test against the live site and rolls back if it fails.
+
+Lighthouse on the live site (2026-12-21; start, place and climate pages): accessibility, best practices and SEO 100 everywhere; performance 88–96 on a phone and 100 on a desktop. The pre-release audit (keyboard, reflow at 320 px, text at 200%, the accessibility tree) is in [docs/accessibility.md](docs/accessibility.md).
 
 ## Documentation
 
