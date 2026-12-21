@@ -14,7 +14,7 @@
   },
   "home": {
     "title": "Weather and climate from open public data",
-    "tagline": "A 16-day forecast for any place in the world, and how its days compare with the 1991–2020 normal, from open data.",
+    "tagline": "A 16-day forecast for any place in the world, and the last days against the 1991–2020 climate normal.",
     "now": {
       "title": "Now in {place}",
       "fromSaved": "The first of your places",

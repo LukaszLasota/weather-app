@@ -14,7 +14,7 @@
   },
   "home": {
     "title": "Pogoda i klimat z otwartych danych publicznych",
-    "tagline": "Prognoza na 16 dni dla każdego miejsca na świecie i porównanie dni z normą z lat 1991–2020, z otwartych danych.",
+    "tagline": "Prognoza na 16 dni dla każdego miejsca na świecie i ostatnie dni na tle normy klimatycznej z lat 1991–2020.",
     "now": {
       "title": "Teraz: {place}",
       "fromSaved": "Pierwsze z Twoich miejsc",
