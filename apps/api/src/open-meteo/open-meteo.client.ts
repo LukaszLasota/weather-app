@@ -284,7 +284,16 @@ export class OpenMeteoClient {
 
       if (response.status === 429) {
         const reason = await readReason(response)
-        const until = blockedUntilFrom429(response.headers.get('retry-after'), reason, this.clock())
+        const retryAfter = response.headers.get('retry-after')
+        const until = blockedUntilFrom429(retryAfter, reason, this.clock())
+        // What the source said, so a block can be told apart later: our own
+        // budget running out, a limit shared with other sites on the host's
+        // address, or something else. The query (coordinates) stays out.
+        this.logger.warn(
+          `Open-Meteo answered 429 for ${url.host}${url.pathname}: ` +
+            `reason ${quote(reason)}, Retry-After ${quote(retryAfter)}; ` +
+            `no calls until ${until.toISOString()}`
+        )
         await this.storeBlock(until)
         throw new BudgetExhaustedError(until)
       }
@@ -414,6 +423,17 @@ function costFrom(header: string | null, estimate: number): number {
   if (!text || !COST_PATTERN.test(text)) return estimate
   const cost = Number(text)
   return cost <= BUDGET_LIMITS.month ? cost : estimate
+}
+
+/**
+ * A value from the source for a log line: one line of printable ASCII, at most
+ * 200 characters before escaping. Anything else (control, bidi) is written as
+ * \uXXXX, so a log viewer shows it instead of acting on it.
+ */
+function quote(value: string | null): string {
+  if (value === null) return 'none'
+  const text = JSON.stringify(value.replace(/\s+/g, ' ').slice(0, 200))
+  return text.replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
 }
 
 /** The `reason` of an error body (`{"error":true,"reason":"Hourly API request limit exceeded…"}`). */
