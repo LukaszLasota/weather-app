@@ -124,6 +124,8 @@ Zrobione (2026-12-21): `docs/accessibility.md`; fokus na `#main` po nawigacji (t
 
 Build Storybooka w paczce deployu pod `/storybook/`, link w README i stopce strony „Źródła danych”, sprawdzenie, że nie łączy się z niczym poza naszą domeną.
 
+Zrobione (2026-12-21): `pack.sh` dokłada build do `web/storybook/` z własnym `.htaccess` (`X-Frame-Options: SAMEORIGIN`, bo historie są w ramce; reszta strony zostaje przy DENY; `no-cache`), smoke sprawdza stronę Storybooka i nagłówek ramki. Link w stopce (prerender go pomija) i w README w linii „Live” (zgoda 2026-12-21: wyjątek od listy zakazanej obejmuje tę jedną linię z obydwoma linkami). Sprawdzone na paczce: 28 historii w obu motywach, zero zapytań poza domenę, zero 404. Storybook dzieli z aplikacją domenę, więc `.storybook/preview-head.html` daje historiom pamięć tylko na wizytę i blokuje ciasteczka (inaczej przełącznik motywu nadpisywał ustawienia, a i18n ustawiał ciasteczko języka na `en`); strona prywatności mówi, że Storybook trzyma w przeglądarce tylko swój układ panelu.
+
 ## Zadanie 8: README do portfolio
 
 Zrzuty robione przez Playwright (oba motywy, telefon i komputer), schemat architektury, najważniejsze decyzje, jak uruchomić lokalnie, wyniki Lighthouse i audytu.

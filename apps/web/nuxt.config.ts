@@ -60,6 +60,9 @@ export default defineNuxtConfig({
     // Local only: the NestJS API listens on port 3001 (stage 0, task 8).
     devProxy: {
       '/api': { target: 'http://localhost:3001/api', changeOrigin: true }
-    }
+    },
+    // The footer links to Storybook, a separate static site that pack.sh adds
+    // to the release under /storybook/: not a page of this app to prerender.
+    prerender: { ignore: ['/storybook'] }
   }
 })

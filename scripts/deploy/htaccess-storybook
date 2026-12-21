@@ -1,0 +1,11 @@
+# Copied to storybook/.htaccess by pack.sh. Storybook shows each story in a
+# frame (iframe.html) of its own page, so this directory may be framed by the
+# same site; the rest of the site keeps DENY from the main .htaccess.
+<IfModule mod_headers.c>
+  # Unset first: a server that adds the child's header to the parent's would
+  # send DENY too, and browsers obey DENY.
+  Header always unset X-Frame-Options
+  Header always set X-Frame-Options "SAMEORIGIN"
+  # Rebuilt on every deploy and most names carry no hash: revalidate each time.
+  Header set Cache-Control "no-cache"
+</IfModule>

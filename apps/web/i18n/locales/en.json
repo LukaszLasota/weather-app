@@ -366,7 +366,7 @@
     },
     "device": {
       "title": "On your device",
-      "storage": "Browser storage (localStorage) keeps your settings (units, theme), the \"My places\" list and the place viewed last. They stay on this device only; the server has no copy of the list or the settings. To show the weather, the browser asks our API for the forecast by a place’s coordinates or id. Clear the site data in your browser, or remove places from the list, to delete them.",
+      "storage": "Browser storage (localStorage) keeps your settings (units, theme), the \"My places\" list and the place viewed last. They stay on this device only; the server has no copy of the list or the settings. To show the weather, the browser asks our API for the forecast by a place’s coordinates or id. Clear the site data in your browser, or remove places from the list, to delete them. Storybook at /storybook/ keeps only its own panel layout and the stories viewed last there; it does not change the app's settings or list.",
       "cookie": "One cookie, {cookie}, remembers the language you last used the site in, so the start page opens in it; it lasts a year. It is not used for tracking or statistics.",
       "none": "There are no analytics, ads or scripts from other services; the fonts come from our own server too."
     },

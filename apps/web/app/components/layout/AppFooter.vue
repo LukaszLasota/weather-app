@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// Credits for the sources in use and the links every page carries.
+// Credits for the sources in use and the links every page carries. Storybook
+// is a separate static site under /storybook/, outside the app's router.
 const { t } = useI18n()
 const localePath = useLocalePath()
 
@@ -26,6 +27,9 @@ const REPOSITORY = 'https://github.com/LukaszLasota/weather-app'
           </li>
           <li>
             <a :href="REPOSITORY" class="text-text underline underline-offset-2">GitHub</a>
+          </li>
+          <li>
+            <a href="/storybook/" class="text-text underline underline-offset-2">Storybook</a>
           </li>
         </ul>
       </nav>
