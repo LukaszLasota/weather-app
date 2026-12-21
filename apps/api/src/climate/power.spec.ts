@@ -107,7 +107,9 @@ describe('PowerClient', () => {
   })
 })
 
-describe('PowerNormals', () => {
+// Each case works out 30 years of normals, some several times: a second or
+// three with coverage, more while the web tests run beside it in the gate.
+describe('PowerNormals', { timeout: 20_000 }, () => {
   const DAYS = ['01-01', '06-15']
   let now: number
   let stored: Map<string, ReadonlyMap<string, ClimateNormal>>
