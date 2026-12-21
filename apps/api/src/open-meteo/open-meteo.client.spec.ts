@@ -196,27 +196,48 @@ describe('OpenMeteoClient', () => {
     expect(metrics.snapshot().upstream).toEqual({ calls: 1, errors: 1, budgetRejections: 0 })
   })
 
-  it('logs what the source said on a 429, without the query', async () => {
-    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {})
+  /** The warning line a 429 left, whichever other warnings came around it. */
+  const line429 = (): string => {
+    const lines = vi.mocked(Logger.prototype).warn.mock.calls.map(([message]) => String(message))
+    return lines.find((message) => message.startsWith('Open-Meteo answered 429')) ?? ''
+  }
+
+  it.each([
+    ['forecast', () => client.current(50.1, 19.9), 'api.open-meteo.com/v1/forecast'],
+    [
+      'search',
+      () => client.searchPlaces('Zielona Góra', 'pl'),
+      'geocoding-api.open-meteo.com/v1/search'
+    ]
+  ])('logs what the source said on a %s 429, without the query', async (_, call, target) => {
     fetchFn.mockResolvedValue(
       json({ error: true, reason: 'Hourly API request limit exceeded.\nTry later.' }, 429, {
         'retry-after': '120'
       })
     )
-    await expect(client.current(50.1, 19.9)).rejects.toBeInstanceOf(BudgetExhaustedError)
-    const line = String(warn.mock.calls.at(-1)?.[0])
-    expect(line).toContain('Open-Meteo answered 429 for api.open-meteo.com/v1/forecast')
+    await expect(call()).rejects.toBeInstanceOf(BudgetExhaustedError)
+    const line = line429()
+    expect(line).toContain(`Open-Meteo answered 429 for ${target}: `)
     expect(line).toContain('reason "Hourly API request limit exceeded. Try later."')
     expect(line).toContain('Retry-After "120"')
     expect(line).toMatch(/no calls until \d{4}-\d{2}-\d{2}T/)
-    expect(line).not.toContain('latitude')
+    for (const part of ['?', '50.1', 'Zielona', 'latitude']) expect(line).not.toContain(part)
   })
 
   it('logs a 429 without a reason or Retry-After', async () => {
-    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {})
     fetchFn.mockResolvedValue(new Response('busy', { status: 429 }))
     await expect(client.current(50.1, 19.9)).rejects.toBeInstanceOf(BudgetExhaustedError)
-    expect(String(warn.mock.calls.at(-1)?.[0])).toContain('reason none, Retry-After none')
+    expect(line429()).toContain('reason none, Retry-After none')
+  })
+
+  it('logs a 429 reason as one printable line of at most 200 characters', async () => {
+    const reason = `a\u0085b\u202ec\u007f${'x'.repeat(300)}`
+    fetchFn.mockResolvedValue(json({ error: true, reason }, 429))
+    await expect(client.current(50.1, 19.9)).rejects.toBeInstanceOf(BudgetExhaustedError)
+    const quoted = /reason ("[^"]*")/.exec(line429())?.[1] ?? ''
+    expect(quoted).toMatch(/^"[\x20-\x7e]+"$/)
+    expect(quoted.startsWith('"a\\u0085b\\u202ec\\u007fxxx')).toBe(true)
+    expect(JSON.parse(quoted)).toHaveLength(200)
   })
 
   it('stores the block of a 429 even when recording the cost fails', async () => {

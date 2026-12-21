@@ -425,10 +425,15 @@ function costFrom(header: string | null, estimate: number): number {
   return cost <= BUDGET_LIMITS.month ? cost : estimate
 }
 
-/** A value from the source for a log line: one line, at most 200 characters. */
+/**
+ * A value from the source for a log line: one line of printable ASCII, at most
+ * 200 characters before escaping. Anything else (control, bidi) is written as
+ * \uXXXX, so a log viewer shows it instead of acting on it.
+ */
 function quote(value: string | null): string {
   if (value === null) return 'none'
-  return JSON.stringify(value.replace(/\s+/g, ' ').slice(0, 200))
+  const text = JSON.stringify(value.replace(/\s+/g, ' ').slice(0, 200))
+  return text.replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
 }
 
 /** The `reason` of an error body (`{"error":true,"reason":"Hourly API request limit exceeded…"}`). */
