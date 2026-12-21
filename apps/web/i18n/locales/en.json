@@ -196,7 +196,8 @@
   "footer": {
     "links": "Footer links",
     "sources": "Data sources",
-    "attribution": "Weather data: Open-Meteo (CC BY 4.0). Place names: GeoNames (CC BY 4.0)."
+    "attribution": "Weather data: Open-Meteo (CC BY 4.0). Place names: GeoNames (CC BY 4.0).",
+    "privacy": "Privacy"
   },
   "sources": {
     "title": "Data sources",
@@ -212,6 +213,12 @@
       "forecast": "Hourly and daily forecast: refreshed every hour.",
       "places": "Search results and place names: kept for 30 days.",
       "cache": "Our server keeps a copy of each answer, so the source gets fewer requests and pages load faster. When Open-Meteo does not respond, we show the last copy of the forecast (at most about two days old), and the place page says what time it is from."
+    },
+    "climate": {
+      "title": "Climate",
+      "era5": "The 1991–2020 normals are worked out from the ERA5 reanalysis ({copernicus}), served by the {source} archive under {licence}: {credit}",
+      "power": "Until the ERA5 normal is ready, a first one comes from {power} (marked \"approximate\"): {credit}",
+      "stored": "Normals are worked out once for each grid cell and kept; the last 30 days and the week ahead come from the Open-Meteo forecast."
     }
   },
   "climate": {
@@ -347,6 +354,39 @@
     "empty": {
       "text": "Pick a place to see how today's weather compares with the last 30 years.",
       "last": "Last viewed: {place}"
+    }
+  },
+  "privacy": {
+    "title": "Privacy",
+    "intro": "WeatherHub is a portfolio project with no accounts, ads or analytics. This page says exactly what happens to data when you use it.",
+    "updated": "Last changed: {date}",
+    "admin": {
+      "title": "Who runs the site",
+      "text": "The site is run by Łukasz Lasota. For anything about privacy, write to {email}."
+    },
+    "device": {
+      "title": "On your device",
+      "storage": "Browser storage (localStorage) keeps your settings (units, theme), the \"My places\" list and the place viewed last. They stay on this device only; the server has no copy of the list or the settings. To show the weather, the browser asks our API for the forecast by a place’s coordinates or id. Clear the site data in your browser, or remove places from the list, to delete them.",
+      "cookie": "One cookie, {cookie}, remembers the language you last used the site in, so the start page opens in it; it lasts a year. It is not used for tracking or statistics.",
+      "none": "There are no analytics, ads or scripts from other services; the fonts come from our own server too."
+    },
+    "server": {
+      "title": "On our server",
+      "ip": "Your IP address reaches the API only to count request limits: all requests per minute (the address is forgotten within about two minutes of your last request), and new data fetched from the sources (new places, searches and climate normals) per minute, hour and day, counted in UTC. The address and its counters live in the server’s memory only. The address stays through the UTC day in which you last loaded new data; after that day ends it is removed at the next clean-up, which runs when anyone next loads new data of the same kind, or when the app restarts. It is never written to the database or the application logs.",
+      "logs": "The application log records, for each request, the method, the kind of address (such as /api/forecast), the status and the time taken, without the IP address or coordinates.",
+      "cache": "Answers from the sources (forecasts, normals, search results) are kept in the database so the same question is not asked many times. They are stored by coordinates, place id or the text searched for, not by who asked.",
+      "hosting": "The site runs on a server of cyber_Folks, which, like any web server, keeps access logs under its own rules: the IP address, the browser and the address requested, with the coordinates or search text in it."
+    },
+    "third": {
+      "title": "What other services receive",
+      "openMeteo": "Open-Meteo receives a place’s coordinates rounded to its grid (forecast, recent days and the archive for the normals), the place’s id, the language and the text typed into the search. Our server asks, not your browser, so Open-Meteo does not see your IP address.",
+      "power": "NASA POWER receives the coordinates of a grid cell (about 55 × 45 km) when a first normal is worked out for a place. Also from our server only.",
+      "location": "\"My location\" works only after you allow it in the browser. The position is rounded to about 1 km. It goes into the page address and into our API’s requests (forecast, nearest place name, climate), and this browser keeps it as the place viewed last. The server does not store it with anything that identifies you.",
+      "github": "The GitHub link in the footer leads to an outside service with its own rules."
+    },
+    "rights": {
+      "title": "Your rights",
+      "text": "You have the rights the GDPR gives, including access to your data, correction and erasure. As we keep no data that can be linked to you, there is usually nothing to hand over or delete, but we are glad to answer questions. You can also complain to your data protection authority (in Poland, the President of the Personal Data Protection Office)."
     }
   }
 }

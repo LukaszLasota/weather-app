@@ -42,6 +42,10 @@ describe('data sources page', () => {
     expect(main.text()).toMatch(/15 min/)
     expect(main.text()).toMatch(locale === 'pl' ? /co godzinę/ : /every hour/)
     expect(main.text()).toMatch(/30/)
+    // The climate sources: ERA5 through Open-Meteo, and NASA POWER credited as it asks.
+    expect(main.find('a[href="https://cds.climate.copernicus.eu/"]').exists()).toBe(true)
+    expect(main.find('a[href="https://power.larc.nasa.gov/"]').exists()).toBe(true)
+    expect(main.text()).toContain('NASA Langley Research Center (LaRC) POWER Project')
     // The main navigation links the page too (the router marks it current;
     // the test router does not, so that part is checked in the browser).
     expect(wrapper.get(`header nav a[href="/${locale}/sources"]`).text()).toBe(title)
@@ -64,7 +68,7 @@ describe('footer', () => {
   it.each([
     ['pl', 'Źródła danych'],
     ['en', 'Data sources']
-  ] as const)('links the sources page in its language (%s)', async (locale, label) => {
+  ] as const)('links the sources and privacy pages in its language (%s)', async (locale, label) => {
     await useNuxtApp().$i18n.setLocale(locale)
     const wrapper = await mountSuspended(AppFooter, {
       route: `/${locale}`,
@@ -72,6 +76,9 @@ describe('footer', () => {
     })
     const link = wrapper.get(`a[href="/${locale}/sources"]`)
     expect(link.text()).toBe(label)
+    expect(wrapper.get(`a[href="/${locale}/privacy"]`).text()).toBe(
+      locale === 'pl' ? 'Prywatność' : 'Privacy'
+    )
     expect(wrapper.text()).toContain('Open-Meteo')
     expect(wrapper.find('a[href="https://github.com/LukaszLasota/weather-app"]').exists()).toBe(
       true
