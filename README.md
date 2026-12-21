@@ -55,7 +55,7 @@ The front end only talks to our own API, at `/api` on the same address: no CORS,
 ## Decisions
 
 - **Static Nuxt, no SSR.** The site runs on shared hosting next to other sites: static files plus one small Node process are cheap and fast.
-- **Own design system** on Reka UI and Tailwind tokens, no component library: every component is built and tested here, and the base components have Storybook stories.
+- **Own design system** on Reka UI and Tailwind tokens, no component library: every component is built and tested here, and the base components have Storybook stories, public at `/storybook/` on the live site.
 - **Free sources, used carefully.** A database cache with stale-while-revalidate, a call budget, and per-client limits keep the app within the free tiers.
 - **No Redis or queue service.** The climate preparation queue lives in memory and the nightly fill runs from cron, which fits one process on shared hosting.
 - **One schema per contract.** Zod schemas in `packages/shared` validate requests and responses, type the front end and build the OpenAPI document.

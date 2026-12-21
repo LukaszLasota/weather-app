@@ -366,7 +366,7 @@
     },
     "device": {
       "title": "Na twoim urządzeniu",
-      "storage": "W pamięci przeglądarki (localStorage) zapisujemy ustawienia (jednostki, motyw), listę „Moje miejsca” i miejsce oglądane ostatnio. Zostają tylko na tym urządzeniu; serwer nie ma kopii listy ani ustawień. Żeby pokazać pogodę, przeglądarka pyta nasze API o prognozę po współrzędnych albo identyfikatorze miejsca. Usuniesz te dane, czyszcząc dane strony w przeglądarce albo usuwając miejsca z listy.",
+      "storage": "W pamięci przeglądarki (localStorage) zapisujemy ustawienia (jednostki, motyw), listę „Moje miejsca” i miejsce oglądane ostatnio. Zostają tylko na tym urządzeniu; serwer nie ma kopii listy ani ustawień. Żeby pokazać pogodę, przeglądarka pyta nasze API o prognozę po współrzędnych albo identyfikatorze miejsca. Usuniesz te dane, czyszcząc dane strony w przeglądarce albo usuwając miejsca z listy. Storybook pod /storybook/ zapisuje tam tylko własny układ panelu i ostatnio oglądane historie; nie zmienia ustawień ani listy aplikacji.",
       "cookie": "Jedno ciasteczko, {cookie}, zapamiętuje ostatnio używany język strony, żeby strona główna otwierała się w nim; ważne przez rok. Nie służy do śledzenia ani statystyk.",
       "none": "Nie używamy analityki, reklam ani skryptów z innych serwisów; czcionki też przychodzą z naszego serwera."
     },

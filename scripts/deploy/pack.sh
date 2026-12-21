@@ -2,7 +2,8 @@
 # Builds the release tarball that push.sh sends to the server:
 #   api/  the API with production dependencies only (`pnpm deploy --prod`)
 #   web/  the static front (`nuxt generate`) with the .htaccess template and
-#         _nuxt/.htaccess (long cache for hashed assets)
+#         _nuxt/.htaccess (long cache for hashed assets), and the public
+#         Storybook in web/storybook/ with its own .htaccess (framing)
 # It builds in the working tree (apps/*/dist, apps/web/.output), like `pnpm build`.
 # Usage: scripts/deploy/pack.sh <out.tgz>
 set -euo pipefail
@@ -13,14 +14,18 @@ stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 
 pnpm build
+pnpm --filter @weatherhub/web storybook:build
 pnpm --filter @weatherhub/api deploy --prod "$stage/api"
 cp -R apps/web/.output/public "$stage/web"
 cp scripts/deploy/htaccess "$stage/web/.htaccess"
 cp scripts/deploy/htaccess-assets "$stage/web/_nuxt/.htaccess"
+cp -R apps/web/storybook-static "$stage/web/storybook"
+cp scripts/deploy/htaccess-storybook "$stage/web/storybook/.htaccess"
 # Fail here, not on the server.
 for f in api/dist/main.js api/dist/migrate.js api/dist/geonames-import.js api/dist/climate-fill.js \
   api/drizzle/meta/_journal.json api/package.json \
-  web/index.html web/200.html web/_nuxt/.htaccess; do
+  web/index.html web/200.html web/_nuxt/.htaccess \
+  web/storybook/index.html web/storybook/iframe.html web/storybook/.htaccess; do
   [ -f "$stage/$f" ] || {
     echo "pack: the release has no $f" >&2
     exit 1

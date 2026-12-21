@@ -56,7 +56,7 @@ DDEV creates the `weatherhub_e2e` database on start. The tests take ports 3100 (
 - **Charts:** ECharts through `vue-echarts`, with a button that shows the same data as a table.
 - **Accessibility:** the target is WCAG 2.1 AA: keyboard use everywhere, visible focus, live regions for loading and errors, colour contrast checked in tests.
 - **Tests:** Vitest with `@nuxt/test-utils` and happy-dom (`pnpm --filter @weatherhub/web test`), including axe-core checks of whole pages.
-- **Storybook:** the `ui` components with their states, `pnpm --filter @weatherhub/web storybook` (port 6006).
+- **Storybook:** the `ui` components with their states and the climate views, `pnpm --filter @weatherhub/web storybook` (port 6006). It is also public at `/storybook/` on the live site (built by `scripts/deploy/pack.sh`). Served from the app's own origin, its preview gets storage that lasts only for the visit and no cookies (`.storybook/preview-head.html`), so the theme switch and the i18n module there cannot change a visitor's settings or language.
 
 ## Languages and addresses
 

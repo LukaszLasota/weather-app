@@ -77,6 +77,7 @@ check_home() {
   status_is "$r" 200 && has "$r" 'WeatherHub' &&
     has "$r" '^strict-transport-security: max-age=' &&
     has "$r" '^x-content-type-options: nosniff' &&
+    has "$r" '^x-frame-options: deny' &&
     has "$r" '^cache-control: no-cache' || return 1
   asset=$(grep -o '/_nuxt/[A-Za-z0-9._-]*\.js' <<< "$r" | head -n 1 || true)
   [ -n "$asset" ] || {
@@ -103,6 +104,17 @@ check_deep_link() {
   local r
   r=$(fetch "$base/pl/place/nie-istnieje") || { reason="request failed"; return 1; }
   status_is "$r" 200 && has "$r" 'WeatherHub' && has "$r" '^cache-control: no-cache'
+}
+
+# The public Storybook: its own page, not the app shell, and its stories in a
+# frame of the same site, which the rest of the site does not allow.
+check_storybook() {
+  local r
+  r=$(fetch "$base/storybook/") || { reason="request failed"; return 1; }
+  status_is "$r" 200 && has "$r" 'sb-manager' || return 1
+  r=$(fetch "$base/storybook/iframe.html") || { reason="request failed"; return 1; }
+  status_is "$r" 200 && has "$r" '^x-frame-options: sameorigin' &&
+    has "$r" '^x-content-type-options: nosniff'
 }
 
 check_health() {
@@ -150,8 +162,8 @@ check_https_redirect() {
   }
 }
 
-for check in check_root check_home check_assets check_deep_link check_health check_bare_api check_api_docs \
-  check_validation check_https_redirect; do
+for check in check_root check_home check_assets check_deep_link check_storybook check_health \
+  check_bare_api check_api_docs check_validation check_https_redirect; do
   for ((attempt = 1; ; attempt++)); do
     reason=''
     if "$check"; then
