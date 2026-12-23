@@ -66,7 +66,7 @@ const details = computed(() => {
         <p>{{ failureText(failure, t) }}</p>
         <UiButton @click="retry()">{{ t('place.error.retry') }}</UiButton>
       </div>
-      <div v-else class="flex items-center gap-4 @max-details:flex-wrap">
+      <div v-else class="flex items-center gap-4 @max-icon-beside:flex-wrap">
         <WeatherIcon v-if="current" :kind="kind" :size="64" />
         <UiSkeleton v-else round class="size-16" />
         <div class="flex flex-col">

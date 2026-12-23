@@ -75,6 +75,9 @@
   /* @max-details: too narrow for two columns of the weather now, but only with
      enlarged text. */
   --container-details: 14rem;
+  /* @max-icon-beside: narrower than on a 360 px phone, so a long temperature
+     ("-14.2 °C") does not fit beside the weather's icon. */
+  --container-icon-beside: 16rem;
   /* @max-label-value: too narrow for a label and its value side by side. */
   --container-label-value: 12rem;
   /* @map-ticks: the room the map slider's four labels need side by side. */
