@@ -12,7 +12,12 @@ import {
   roundToGrid
 } from '@weatherhub/shared'
 import { z } from 'zod'
-import { type CachePolicy, CachedFetcher, type CachedResult } from '../cache/cached-fetcher.js'
+import {
+  type CachePolicy,
+  CachedFetcher,
+  type CachedGetOptions,
+  type CachedResult
+} from '../cache/cached-fetcher.js'
 import { cacheControl, type Freshness } from '../http/cache-headers.js'
 import { NewPlacesQuota, onceForRequest } from '../http/new-places-quota.js'
 import { currentRequest } from '../http/request-context.js'
@@ -22,6 +27,11 @@ import { OpenMeteoClient } from '../open-meteo/open-meteo.client.js'
 const STALE_MS = 48 * 3_600_000
 export const CURRENT_POLICY: CachePolicy = { freshMs: 15 * 60_000, staleMs: STALE_MS }
 export const FORECAST_POLICY: CachePolicy = { freshMs: 3_600_000, staleMs: STALE_MS }
+/**
+ * How long the first visitor in a while waits for a newer forecast. The source
+ * mostly answers within a second; when it is silent, the old one is served.
+ */
+export const REFRESH_WAIT_MS = 2000
 
 // The two cache entries a forecast is built from. A new shape needs a new
 // key version (v2): entries of the old shape then simply count as missing.
@@ -78,10 +88,10 @@ export class ForecastService {
           currentEntrySchema,
           CURRENT_POLICY,
           () => this.client.current(gridLat, gridLon),
-          { beforeLoad, label: 'current' }
+          { beforeLoad, label: 'current', waitMs: REFRESH_WAIT_MS }
         )
       ),
-      this.forecastEntry(lat, lon, beforeLoad)
+      this.forecastEntry(lat, lon, { beforeLoad, waitMs: REFRESH_WAIT_MS })
     ])
 
     return {
@@ -106,7 +116,9 @@ export class ForecastService {
    * caller bounds the loads with `beforeLoad`, which throws to refuse one.
    */
   async hourly(lat: number, lon: number, beforeLoad: () => void): Promise<HourlyResult> {
-    const { value, fetchedAt, freshUntil, stale } = await this.forecastEntry(lat, lon, beforeLoad)
+    const { value, fetchedAt, freshUntil, stale } = await this.forecastEntry(lat, lon, {
+      beforeLoad
+    })
     return {
       hourly: value.hourly,
       utcOffsetSeconds: value.location.utcOffsetSeconds,
@@ -116,11 +128,11 @@ export class ForecastService {
     }
   }
 
-  /** The 48-hour/16-day entry of a grid cell; `beforeLoad` may refuse a load. */
+  /** The 48-hour/16-day entry of a grid cell; `beforeLoad` in the options may refuse a load. */
   private forecastEntry(
     lat: number,
     lon: number,
-    beforeLoad: () => void
+    options: Pick<CachedGetOptions, 'beforeLoad' | 'waitMs'>
   ): Promise<CachedResult<z.infer<typeof forecastEntrySchema>>> {
     return this.metrics.track(
       'forecast',
@@ -129,7 +141,7 @@ export class ForecastService {
         forecastEntrySchema,
         FORECAST_POLICY,
         () => this.client.forecast(roundToGrid(lat), roundToGrid(lon)),
-        { beforeLoad, label: 'forecast' }
+        { ...options, label: 'forecast' }
       )
     )
   }
