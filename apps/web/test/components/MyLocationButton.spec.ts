@@ -1,6 +1,7 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import MyLocationButton from '~/components/search/MyLocationButton.vue'
+import { usePlacesStore } from '~/stores/places'
 import { expectNoAxeViolations } from '../axe'
 
 const { navigate } = vi.hoisted(() => ({ navigate: vi.fn() }))
@@ -17,13 +18,14 @@ beforeEach(() => navigate.mockReset())
 afterEach(() => vi.unstubAllGlobals())
 
 describe('MyLocationButton', () => {
-  it('opens the forecast for the rounded position', async () => {
+  it('opens the forecast for the rounded position, as the visitor’s own', async () => {
     geolocation((ok) =>
       ok({ coords: { latitude: 50.06143, longitude: 19.93658 } } as GeolocationPosition)
     )
     const wrapper = await mountSuspended(MyLocationButton)
     await wrapper.get('button').trigger('click')
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/en/place/@50.06,19.94'))
+    expect(usePlacesStore().isOwnPosition('@50.06,19.94')).toBe(true)
   })
 
   it('explains a refusal instead of leaving the page empty', async () => {

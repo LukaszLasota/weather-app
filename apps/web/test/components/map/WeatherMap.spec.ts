@@ -177,6 +177,32 @@ describe('WeatherMap', () => {
     expect(picks).toHaveLength(1)
   })
 
+  it('forgets a click on the map when a city is chosen or the panel closed right after', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const wrapper = await mountSuspended(WeatherMap, {
+      props: { cities, time, chosen: { kind: 'id', id: 756135 } },
+      attachTo: document.body
+    })
+    await vi.waitFor(() => expect(gl.setWorkerUrl).toHaveBeenCalled())
+    await nextTick()
+    const map = gl.Map.last
+    const click = () =>
+      map.fire('click', {
+        lngLat: { wrap: () => ({ lat: 54.9, lng: 18.9 }) },
+        originalEvent: { target: map.canvas }
+      })
+    click()
+    document.querySelector<HTMLElement>('.weather-map button')!.click()
+    vi.advanceTimersByTime(1000)
+    expect(wrapper.emitted('select')).toHaveLength(1)
+    expect(wrapper.emitted('pick')).toBeUndefined()
+    click()
+    await wrapper.setProps({ chosen: null })
+    vi.advanceTimersByTime(1000)
+    expect(wrapper.emitted('pick')).toBeUndefined()
+    wrapper.unmount()
+  })
+
   it('marks the chosen city, or the picked point with a pin', async () => {
     const wrapper = await mounted()
     const current = () =>

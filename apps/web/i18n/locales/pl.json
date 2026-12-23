@@ -406,6 +406,7 @@
       "pin": "Wybrane miejsce",
       "dataFrom": "Teraz, dane z {time}",
       "spoken": "{place}, teraz: {temperature}, {conditions}.",
+      "spokenStale": "{place}, dane z {time}: {temperature}, {conditions}.",
       "forecast": "Prognoza dla miejsca",
       "forecastFor": "Prognoza dla miejsca: {place}",
       "conditions": "{weather}, wiatr {wind}"

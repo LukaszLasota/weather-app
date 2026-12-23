@@ -135,6 +135,18 @@ describe('MapPointPanel', () => {
     wrapper.unmount()
   })
 
+  it('reads out the time of older data instead of "now"', async () => {
+    const forecast = forecastFixture()
+    const wrapper = await mountSuspended(MapPointPanel, {
+      props: { ...empty, place: krakow, forecast, status: 'ready' }
+    })
+    const spoken = () => wrapper.get('[role="status"]').text().replaceAll('\u00a0', ' ')
+    expect(spoken()).toMatch(/^Kraków, now: /)
+    await wrapper.setProps({ forecast: forecastFixture((f) => (f.meta.stale = true)) })
+    expect(spoken()).toMatch(/^Kraków, data from .*\d{2}:\d{2}: /)
+    wrapper.unmount()
+  })
+
   it('says the weather in words beside its icon', async () => {
     const wrapper = await mountSuspended(MapPointPanel, {
       props: { ...empty, place: krakow, forecast: forecastFixture(), status: 'ready' }

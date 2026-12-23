@@ -180,6 +180,11 @@ function onMapClick({ lngLat, originalEvent }: MapMouseEvent) {
   clearTimeout(picking)
   picking = setTimeout(() => emit('pick', lat, lng), PICK_DELAY_MS)
 }
+function onSelect(id: number) {
+  // A click on the map just before would take the city's place.
+  clearTimeout(picking)
+  emit('select', id)
+}
 
 const { locate, status: locating, error: locationError } = useGeolocation()
 /** The visitor's marker on the map, once they asked for it. */
@@ -256,6 +261,8 @@ watch(() => cities, makeRoom, { flush: 'post' })
 watch(
   () => chosen,
   () => {
+    // Also a panel closed meanwhile must not open again.
+    clearTimeout(picking)
     placePin()
     makeRoom()
   }
@@ -278,7 +285,7 @@ onBeforeUnmount(() => {
         :time="time"
         :selected="isChosen(holder.id)"
         :class="{ invisible: crowded.has(holder.id) }"
-        @select="emit('select', $event)"
+        @select="onSelect"
         @focus="reveal(holder)"
       />
     </Teleport>

@@ -50,11 +50,12 @@ const conditions = computed(() =>
       })
     : ''
 )
-/** Read out when the weather comes: focus is on the heading by then. */
+/** Read out when the weather comes: focus is on the heading by then. Older data is not "now". */
 const spoken = computed(() =>
   current.value && place
-    ? t('map.point.spoken', {
+    ? t(forecast?.meta.stale ? 'map.point.spokenStale' : 'map.point.spoken', {
         place: place.name,
+        time: dataTime.value,
         temperature: f.temperature(current.value.temperature),
         conditions: conditions.value
       })
