@@ -123,9 +123,17 @@ describe('GET /api/rivers', () => {
   it('may be cached only until its oldest measurement is too old', async () => {
     imgw.gauges.mockResolvedValue([
       mielec(),
-      mielec({ id: '1', measured: { level: 300, at: new Date(NOW - 3 * HOUR + 90_000) } })
+      mielec({
+        id: '1',
+        latitude: 54,
+        measured: { level: 300, at: new Date(NOW - 3 * HOUR + 90_000) }
+      })
     ])
     await get().expect(200).expect('Cache-Control', 'public, max-age=90')
+    // The nearest has one of its own, which holds longer.
+    await get('/api/rivers/nearest?lat=50.287&lon=21.424')
+      .expect(200)
+      .expect('Cache-Control', 'public, max-age=600')
   })
 
   it('serves older measurements as stale while the source is down, for three hours at most', async () => {
@@ -227,6 +235,7 @@ describe('RiversService.collect', () => {
     imgw.gauges.mockResolvedValue([
       mielec(),
       mielec({ id: 'silent', measured: null }),
+      mielec({ id: 'future', measured: { level: 1, at: ago(-1) } }),
       mielec({ id: 'old', measured: { level: 1, at: new Date(NOW - READINGS_KEPT_MS) } })
     ])
     await readings.save([

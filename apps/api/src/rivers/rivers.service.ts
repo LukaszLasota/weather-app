@@ -56,13 +56,13 @@ export class RiversService {
 
   /** Every gauge with both levels. */
   async all(): Promise<RiversResult<RiversResponse>> {
-    const { gauges, ...rest } = await this.current()
-    return { ...rest, body: { ...rest.body, gauges } }
+    const { gauges, body, cacheControlFor } = await this.current()
+    return { body: { ...body, gauges }, cacheControl: cacheControlFor(gauges) }
   }
 
   /** The gauge nearest to the point that has a measurement, or else the nearest one. */
   async nearest(lat: number, lon: number): Promise<RiversResult<NearestGaugeResponse>> {
-    const { gauges, ...rest } = await this.current()
+    const { gauges, body, cacheControlFor } = await this.current()
     const nearest =
       nearestWithin(
         gauges.filter(({ reading }) => reading),
@@ -74,7 +74,10 @@ export class RiversService {
       ...nearest,
       distanceKm: Number(distanceKm(lat, lon, nearest.latitude, nearest.longitude).toFixed(1))
     }
-    return { ...rest, body: { ...rest.body, gauge: gauge ?? null } }
+    return {
+      body: { ...body, gauge: gauge ?? null },
+      cacheControl: cacheControlFor(gauge ? [gauge] : [])
+    }
   }
 
   /** Stores what the gauges show now, to compare with a day later; drops old readings. */
@@ -106,19 +109,21 @@ export class RiversService {
     ])
     const now = new Date()
     const gauges = measured.value.map((gauge) => toGauge(gauge, history, now))
-    // A copy of the answer must not outlive the measurements in it.
-    const oldest = Math.min(
-      ...gauges.flatMap(({ reading }) => (reading ? [Date.parse(reading.measuredAt)] : []))
-    )
-    const untilTooOld = Math.floor((oldest + MEASUREMENT_MAX_AGE_MS - now.getTime()) / 1000)
     return {
       gauges,
       body: { fetchedAt: measured.fetchedAt.toISOString(), stale: measured.stale },
-      cacheControl: cacheControl(
-        [measured],
-        now,
-        Math.min(untilTooOld, history ? Infinity : PARTIAL_MAX_AGE_SECONDS)
-      )
+      /** For an answer with the `shown` gauges: a copy must not outlive a measurement in it. */
+      cacheControlFor: (shown: Gauge[]) => {
+        const oldest = Math.min(
+          ...shown.flatMap(({ reading }) => (reading ? [Date.parse(reading.measuredAt)] : []))
+        )
+        const untilTooOld = Math.floor((oldest + MEASUREMENT_MAX_AGE_MS - now.getTime()) / 1000)
+        return cacheControl(
+          [measured],
+          now,
+          Math.min(untilTooOld, history ? Infinity : PARTIAL_MAX_AGE_SECONDS)
+        )
+      }
     }
   }
 

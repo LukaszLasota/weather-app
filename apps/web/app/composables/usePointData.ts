@@ -75,7 +75,8 @@ export function usePointData<T>(
       data.value = body
       status.value = 'ready'
       failed.value = false
-      misses = isStale(body) ? misses + 1 : 0
+      // By a clock ahead of the server's, an answer can be past its time already.
+      misses = isStale(body) || !holds() ? misses + 1 : 0
     } catch {
       if (current.signal.aborted) return
       failed.value = true

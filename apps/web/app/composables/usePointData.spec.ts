@@ -117,13 +117,16 @@ describe('usePointData', () => {
     wrapper.unmount()
   })
 
-  it('does not hurry for an answer too old by its own clock', async () => {
+  it('asks a few times soon when its clock takes a new answer for too old', async () => {
     vi.mocked(apiGet).mockImplementation(async () => answer(1, NOW - HOUR))
     const { shown, wrapper } = page()
     await flush()
     expect(shown()).toEqual(['ready', 1])
-    await vi.advanceTimersByTimeAsync(POINT_REFRESH_MS - POINT_TICK_MS)
-    expect(apiGet).toHaveBeenCalledTimes(1)
+    for (let i = 1; i <= POINT_RETRIES; i++) await pass(POINT_RETRY_MS)
+    expect(apiGet).toHaveBeenCalledTimes(1 + POINT_RETRIES)
+    await vi.advanceTimersByTimeAsync(POINT_REFRESH_MS - 2 * POINT_TICK_MS)
+    expect(apiGet).toHaveBeenCalledTimes(1 + POINT_RETRIES)
+    expect(shown()).toEqual(['ready', 1])
     wrapper.unmount()
   })
 
