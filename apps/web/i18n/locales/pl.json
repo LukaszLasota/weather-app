@@ -405,6 +405,7 @@
       "close": "Zamknij",
       "pin": "Wybrane miejsce",
       "dataFrom": "Teraz, dane z {time}",
+      "dataFromStale": "Dane z {time}",
       "spoken": "{place}, teraz: {temperature}, {conditions}.",
       "spokenStale": "{place}, dane z {time}: {temperature}, {conditions}.",
       "forecast": "Prognoza dla miejsca",

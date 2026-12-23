@@ -130,7 +130,11 @@ function onRetry() {
         </div>
       </div>
       <p v-if="dataTime" class="text-caption text-muted">
-        {{ t('map.point.dataFrom', { time: dataTime }) }}
+        {{
+          t(forecast?.meta.stale ? 'map.point.dataFromStale' : 'map.point.dataFrom', {
+            time: dataTime
+          })
+        }}
       </p>
       <UiSkeleton v-else class="h-lh w-32 text-caption" />
       <NuxtLink

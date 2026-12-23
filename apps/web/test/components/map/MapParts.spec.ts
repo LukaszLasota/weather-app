@@ -135,15 +135,18 @@ describe('MapPointPanel', () => {
     wrapper.unmount()
   })
 
-  it('reads out the time of older data instead of "now"', async () => {
+  it('gives the time of older data instead of "now"', async () => {
     const forecast = forecastFixture()
     const wrapper = await mountSuspended(MapPointPanel, {
       props: { ...empty, place: krakow, forecast, status: 'ready' }
     })
     const spoken = () => wrapper.get('[role="status"]').text().replaceAll('\u00a0', ' ')
     expect(spoken()).toMatch(/^Kraków, now: /)
+    expect(wrapper.text()).toContain('Now, data from')
     await wrapper.setProps({ forecast: forecastFixture((f) => (f.meta.stale = true)) })
     expect(spoken()).toMatch(/^Kraków, data from .*\d{2}:\d{2}: /)
+    expect(wrapper.text()).not.toContain('Now, data from')
+    expect(wrapper.text()).toContain('Data from')
     wrapper.unmount()
   })
 
