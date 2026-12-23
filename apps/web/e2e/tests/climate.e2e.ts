@@ -65,7 +65,7 @@ test('two cities are compared: chosen on the page, kept in the address', async (
   await expect(page).toHaveURL(/\/pl\/climate\/compare\?a=3099434&b=3094802$/)
   await expect(first).toBeFocused()
   await expect(
-    page.getByText(/^Cieplejsze z dwóch miast w latach .*: Gdańsk, średnio o 0,9 °C\./)
+    page.getByText(/^Cieplejsze z dwóch miast w latach .*: Gdańsk, średnio o 0,9\s°C\./)
   ).toBeVisible()
   await expect(page.getByRole('img', { name: /^Wykres liniowy: .* Gdańsk i Kraków/ })).toBeVisible()
   const numbers = page.getByRole('table', { name: 'Liczby obok siebie' })

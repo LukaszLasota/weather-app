@@ -66,15 +66,15 @@
 
 - [x] **Krok 1:** API z testami (gotowe, w toku, 404, awaria bazy 503, `Cache-Control`: doba dla gotowych, 10 min dla pozostałych), `docs/api.md`.
 - [x] **Krok 2:** `ClimateYears` (wykres ECharts: średnie lat i linia trendu, zdanie z trendem, tabela pod wykresem) i `ClimateArchiveRecords`; tylko dla miejsc z `MAP_CITIES`; odróżnić od „Rekordy dla {data}”.
-- [ ] **Krok 3:** stany: pobieranie, błąd, brak; Storybook, axe, CLS; gate, Fable, PR, merge, produkcja.
+- [x] **Krok 3:** stany: pobieranie, błąd, brak; Storybook, axe, CLS; gate, Fable, PR, merge, produkcja (PR #70, 2026-12-23).
 
 ## Zadanie 3: Porównanie dwóch miast
 
 **Gałąź:** `feat/climate-compare`.
 
-- [ ] **Krok 1:** `pages/climate.vue` → `pages/climate/index.vue` (adres bez zmian), nowa `pages/climate/compare.vue` z `?a=<id>&b=<id>`; wybór z 21 miast (`<select>`), miasta bez archiwum oznaczone.
-- [ ] **Krok 2:** jeden wykres z dwiema liniami (różne kolory i kreski, legenda), tabela rekordów obok siebie, zdanie „W … jest średnio o … cieplej niż w …”.
-- [ ] **Krok 3:** odnośniki ze strony „Klimat” i ze strony klimatu miasta; e2e (wybór, link, stan bez archiwum), axe, klawiatura, 320 px.
+- [x] **Krok 1:** `pages/climate.vue` → `pages/climate/index.vue` (adres bez zmian), nowa `pages/climate/compare.vue` z `?a=<id>&b=<id>`; wybór z 21 miast (`<select>`), miasta bez archiwum oznaczone.
+- [x] **Krok 2:** jeden wykres z dwiema liniami (różne kolory i kreski, legenda), tabela rekordów obok siebie, zdanie „W … jest średnio o … cieplej niż w …”.
+- [x] **Krok 3:** odnośniki ze strony „Klimat” i ze strony klimatu miasta; e2e (wybór, link, stan bez archiwum), axe, klawiatura, 320 px.
 - [ ] **Krok 4:** gate, Fable, PR, merge, produkcja.
 
 ## Zadanie 4: Wydanie `v2.3.0`
