@@ -6,6 +6,8 @@ export const MAX_BODY_BYTES = 4_000_000
 /**
  * The JSON body of a 2xx answer from `source`, in `timeoutMs` at most, body
  * included. Anything else, also a body over MAX_BODY_BYTES, is a SourceError.
+ * JSON-LD is JSON too, and all that GIOŚ gives: asked for JSON alone it
+ * answers 406.
  */
 export async function fetchJson(
   source: string,
@@ -16,7 +18,10 @@ export async function fetchJson(
   const signal = AbortSignal.timeout(timeoutMs)
   let response: Response
   try {
-    response = await fetchFn(url, { signal, headers: { accept: 'application/json' } })
+    response = await fetchFn(url, {
+      signal,
+      headers: { accept: 'application/json, application/ld+json' }
+    })
   } catch (err) {
     throw new SourceError(source, 'unavailable', undefined, { cause: err })
   }

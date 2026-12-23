@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common'
 import type {
+  AirHour,
   ForecastCurrent,
   ForecastDay,
   ForecastHour,
@@ -16,6 +17,7 @@ import type { DailyValues } from '../climate/normals.js'
 import { CallSlots, NoSlotError } from './call-slots.js'
 import {
   CLIMATE_DAILY_FIELDS,
+  mapAir,
   mapClimateDaily,
   mapCurrent,
   mapForecast,
@@ -50,6 +52,7 @@ export class PlaceNotFoundError extends Error {
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
 const SEARCH_URL = 'https://geocoding-api.open-meteo.com/v1/search'
 const GET_URL = 'https://geocoding-api.open-meteo.com/v1/get'
+const AIR_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality'
 const ARCHIVE_URL = 'https://archive-api.open-meteo.com/v1/archive'
 /** The whole call, body included. One try: a retry costs budget too. */
 export const UPSTREAM_TIMEOUT_MS = 5000
@@ -75,7 +78,14 @@ export const MAX_WAIT_MS = 3000
 export const ARCHIVE_TIMEOUT_MS = 20_000
 
 /** Cost counted before a call; the real one comes in X-RateLimit-Cost. */
-export const ESTIMATED_COST = { current: 1, forecast: 2, search: 1, place: 1, recent: 2 } as const
+export const ESTIMATED_COST = {
+  current: 1,
+  forecast: 2,
+  search: 1,
+  place: 1,
+  recent: 2,
+  air: 1
+} as const
 
 /**
  * The climate normals' share of the budget: an archive call is refused when
@@ -106,6 +116,10 @@ const HOURLY_FIELDS =
   'temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m'
 const DAILY_FIELDS =
   'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,wind_speed_10m_max,uv_index_max'
+
+const AIR_FIELDS = 'european_aqi,pm10,pm2_5,nitrogen_dioxide,ozone'
+/** Hours of air quality in one call, from the current one on. */
+export const AIR_HOURS = 48
 
 /** A plain decimal, as Open-Meteo writes it ("1.0", "1.7142857"). */
 const COST_PATTERN = /^\d{1,9}(\.\d{1,12})?$/
@@ -167,6 +181,19 @@ export class OpenMeteoClient {
       forecast_days: '16'
     })
     return this.call(url, ESTIMATED_COST.forecast, (raw) => mapForecast(raw, lat, lon))
+  }
+
+  /** The CAMS air quality model at a grid point: AIR_HOURS hours from this one on. */
+  async airQuality(lat: number, lon: number): Promise<AirHour[]> {
+    const url = new URL(AIR_URL)
+    url.search = new URLSearchParams({
+      latitude: String(lat),
+      longitude: String(lon),
+      hourly: AIR_FIELDS,
+      forecast_hours: String(AIR_HOURS),
+      timezone: 'GMT'
+    }).toString()
+    return this.call(url, ESTIMATED_COST.air, (raw) => mapAir(raw, AIR_HOURS))
   }
 
   /** Up to 10 places whose name matches `q`, named in `lang`. */

@@ -46,6 +46,11 @@ describe('data sources page', () => {
       ])
     )
     expect(main.text()).toMatch(locale === 'pl' ? /w promieniu 20 km/ : /within 20 km/)
+    expect(main.find('a[href="https://powietrze.gios.gov.pl/pjp/home"]').text()).toContain('GIOŚ')
+    // Copernicus asks for this sentence.
+    expect(main.text()).toContain(
+      'Generated using Copernicus Atmosphere Monitoring Service information.'
+    )
     // How fresh the data is: 15 minutes, an hour, 30 days.
     expect(main.text()).toMatch(/15 min/)
     expect(main.text()).toMatch(locale === 'pl' ? /co godzinę/ : /every hour/)

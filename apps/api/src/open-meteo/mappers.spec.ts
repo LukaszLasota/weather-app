@@ -8,7 +8,7 @@ import {
 import { describe, expect, it } from 'vitest'
 import { ZodError } from 'zod'
 import { fixture } from '../../test/open-meteo-fixtures.js'
-import { mapCurrent, mapForecast, mapPlace, mapPlaces } from './mappers.js'
+import { mapAir, mapCurrent, mapForecast, mapPlace, mapPlaces } from './mappers.js'
 
 // Just enough of the raw shapes to break a recorded response in one place.
 type RawCurrent = { elevation?: number; current?: Record<string, unknown> }
@@ -109,6 +109,40 @@ describe('mapForecast', () => {
     const raw = copy<RawForecast>('forecast-krakow')
     breakIt(raw)
     expect(() => mapForecast(raw, 50.1, 19.9)).toThrow(ZodError)
+  })
+})
+
+describe('mapAir', () => {
+  const raw = () => fixture('air-krakow') as { hourly: Record<string, unknown[]> }
+
+  it('gives the 48 hours in UTC, with the values under our names', () => {
+    const hours = mapAir(raw(), 48)
+    expect(hours).toHaveLength(48)
+    const { hourly } = raw()
+    expect(hours[0]).toEqual({
+      time: `${hourly.time![0] as string}:00.000Z`,
+      europeanAqi: hourly.european_aqi![0],
+      pm25: hourly.pm2_5![0],
+      pm10: hourly.pm10![0],
+      no2: hourly.nitrogen_dioxide![0],
+      o3: hourly.ozone![0]
+    })
+  })
+
+  it('takes a value slightly under zero for zero, and keeps a missing one', () => {
+    const body = raw()
+    body.hourly.pm10![0] = -0.1
+    body.hourly.ozone![0] = null
+    body.hourly.pm2_5![0] = -999
+    expect(mapAir(body, 48)[0]).toMatchObject({ pm10: 0, o3: null, pm25: null })
+  })
+
+  it('refuses fewer hours, a short column and local time', () => {
+    expect(() => mapAir(raw(), 47)).toThrow()
+    const short = raw()
+    short.hourly.ozone!.pop()
+    expect(() => mapAir(short, 48)).toThrow()
+    expect(() => mapAir({ ...raw(), utc_offset_seconds: 3600 }, 48)).toThrow()
   })
 })
 

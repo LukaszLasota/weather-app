@@ -89,6 +89,16 @@ export function formatLevelChange(cm: number | null, locale: string): string {
   return `${cm !== null && cm > 0 ? '+' : ''}${formatLevel(cm, locale)}`
 }
 
+/** An amount in the air: "7,8 µg/m³", from 10 up without the fraction. */
+export function formatConcentration(value: number | null, locale: string): string {
+  return missing(value) ? MISSING : `${number(value, locale, value < 10 ? 1 : 0)}${NBSP}µg/m³`
+}
+
+/** A number without a unit, rounded to a whole one. */
+export function formatWhole(value: number | null, locale: string): string {
+  return missing(value) ? MISSING : number(value, locale, 0)
+}
+
 /** "1,2 km", from 10 km up without the fraction. */
 export function formatDistance(km: number | null, locale: string): string {
   return missing(km) ? MISSING : `${number(km, locale, km < 10 ? 1 : 0)}${NBSP}km`

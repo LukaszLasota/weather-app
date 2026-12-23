@@ -18,6 +18,8 @@ The front end only talks to our API, at `/api` on the same address. Every reques
 | `GET /api/counties?lat=&lon=` | the Polish county (powiat) a point is in, or `null` more than 500 m from Poland; up to 20 points in one request, as two lists separated by commas |
 | `GET /api/rivers` | the IMGW river gauges with their warning and alarm levels, the latest level and its change in a day (see [River levels](#river-levels)) |
 | `GET /api/rivers/nearest?lat=&lon=` | the gauge nearest to a point, or `null` when there is none within 20 km |
+| `GET /api/air?lat=&lon=` | the air quality model for this hour, anywhere in the world, and the nearest GIOŚ station in Poland (see [Air quality](#air-quality)) |
+| `GET /api/air/stations` | every GIOŚ station with its index |
 | `GET /api/health` | `ok` or `degraded` (database down, 503), for the watchdog and the deploy check |
 | `GET /api/status` | counters of the running process (see [Operations](operations.md#observability)) |
 
@@ -88,6 +90,15 @@ Open-Meteo's free tier allows 600 calls a minute, 5,000 an hour, 10,000 a day an
 - **A bad list does not replace a good one.** An answer with fewer than 300 such gauges (there are some 600), or with many entries that cannot be read, counts as a failure: the last list stays, marked `stale`.
 - **The change in a day.** IMGW gives only the latest measurement, so the API stores what the gauges show about once an hour (`HourlyCollector`, inside the API process; the `gauge_readings` table, 3 days). `change24h` compares a measurement with the stored one closest to 24 hours before it, 20 to 28 hours; without one, as on the first day after a release, it is `null`. When the database does not answer, only the changes are missing.
 - **Lifetimes** are those of the warnings: 10 minutes in memory, then a visitor waits for new data, and old data only while IMGW does not answer, for 3 hours.
+
+## Air quality
+
+`/api/air` puts two different things side by side: `model`, the CAMS forecast for the 0.1° cell of the point, with the European index, and `station`, a measurement of the nearest GIOŚ station with the Polish index. The two indexes have different scales, so neither is turned into the other.
+
+- **The model** comes from Open-Meteo's air quality API and counts in the same call budget (one call for a new cell, with a per-client quota of its own). An entry holds 48 hours and the answer is the current one, so an entry can be old and still right: it is fresh for 6 hours and served for 36 more while it refreshes. A response may be cached until the next full hour.
+- **The stations** need a call each, 289 in all, about 25 seconds. No visitor waits for that: `HourlyCollector` collects them once an hour, 6 at a time, and the routes read the last collection, from memory or, after a restart, from `cache_entries`. A station that does not answer keeps its last index while that holds. When more than 20 calls and a third of all fail, the collection is dropped and tried again in 5 minutes. With an index of the last 4 hours in fewer than a quarter of the answers it is tried again just as soon: the few are shown at once, marked `stale`, and the other stations keep their last index while it holds; with none at all the last collection stays as it is. The last collection is served for 70 minutes, then marked `stale` for 6 hours more; after that `/api/air/stations` answers 503.
+- **Current or nothing.** About a quarter of the stations have no index at a given time, and an index older than 4 hours counts as none: `reading: null`. `/api/air` looks for the nearest station **with** an index, 10 km away at most.
+- **A part that failed** is `null` and the answer is then cached for a minute, or not at all when the client's own limit is the reason. No station within 10 km is `null` too, but that is an answer, cached like any other. Without the model and without a station it is an error. A copy of an answer never outlives an index in it.
 
 ## Climate normals
 

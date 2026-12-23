@@ -38,7 +38,11 @@ export const statusResponseSchema = z.object({
     /** The two IMGW lists of GET /api/warnings, each counted. */
     warnings: cacheCountsSchema,
     /** The IMGW gauges of GET /api/rivers and /api/rivers/nearest. */
-    rivers: cacheCountsSchema
+    rivers: cacheCountsSchema,
+    /** The air quality model of GET /api/air. */
+    air: cacheCountsSchema,
+    /** The GIOŚ stations of GET /api/air and /api/air/stations. */
+    airStations: cacheCountsSchema
   }),
   upstream: z.object({
     /** Calls sent to Open-Meteo. */

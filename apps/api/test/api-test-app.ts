@@ -7,7 +7,7 @@ import { BUDGET_LIMITS } from '../src/budget/budget-windows.js'
 import { BudgetService, type BudgetUsage } from '../src/budget/budget.service.js'
 import { CACHE_STORE, type CacheStore, type StoredEntry } from '../src/cache/cache-store.js'
 import { CachedFetcher } from '../src/cache/cached-fetcher.js'
-import type { ClimateNormal } from '@weatherhub/shared'
+import type { AirHour, ClimateNormal } from '@weatherhub/shared'
 import {
   type ClimateCell,
   ClimateNormalsStore,
@@ -22,6 +22,7 @@ import type { AppConfig } from '../src/config/config.js'
 import { configureApp } from '../src/configure-app.js'
 import { DbHealth } from '../src/db/db-health.js'
 import { GeoPlacesStore } from '../src/geo-places/geo-places.store.js'
+import { GiosClient } from '../src/gios/gios.client.js'
 import { ImgwClient, type WarningList } from '../src/imgw/imgw.client.js'
 import { GaugeReadingsStore, type StoredReading } from '../src/rivers/gauge-readings.store.js'
 import { mapCurrent, mapForecast, mapPlace, mapPlaces } from '../src/open-meteo/mappers.js'
@@ -60,6 +61,9 @@ export function fakeClient() {
     searchPlaces: vi.fn<OpenMeteoClient['searchPlaces']>(() =>
       Promise.resolve(mapPlaces(fixture('search-krakow-pl')))
     ),
+    airQuality: vi.fn<OpenMeteoClient['airQuality']>(() =>
+      Promise.resolve(airHours(Math.floor(Date.now() / 3_600_000) * 3_600_000))
+    ),
     /** Every day from `start` to `end` with the same values. */
     archiveDaily: vi.fn<OpenMeteoClient['archiveDaily']>((_lat, _lon, start, end) =>
       Promise.resolve(dailySeries(start, end))
@@ -85,6 +89,18 @@ export function fakeClient() {
         : Promise.reject(new PlaceNotFoundError())
     )
   }
+}
+
+/** 48 hours of the air model from `start` (ms) on: an index of 20, one more each hour. */
+export function airHours(start: number): AirHour[] {
+  return Array.from({ length: 48 }, (_, i) => ({
+    time: new Date(start + i * 3_600_000).toISOString(),
+    europeanAqi: 20 + i,
+    pm25: 8.1,
+    pm10: 12.4,
+    no2: 10,
+    o3: 41
+  }))
 }
 
 /** Daily values from `start` to `end`: 4 °C at most, -2 °C at least, 1.5 mm, no snow. */
@@ -121,6 +137,14 @@ export function fakeImgw() {
     meteoWarnings: vi.fn<ImgwClient['meteoWarnings']>(() => Promise.resolve(warningList([]))),
     hydroWarnings: vi.fn<ImgwClient['hydroWarnings']>(() => Promise.resolve(warningList([]))),
     gauges: vi.fn<ImgwClient['gauges']>(() => Promise.resolve([]))
+  }
+}
+
+/** A GIOŚ client without any stations; tests give it theirs. */
+export function fakeGios() {
+  return {
+    stations: vi.fn<GiosClient['stations']>(() => Promise.resolve([])),
+    index: vi.fn<GiosClient['index']>(() => Promise.resolve(null))
   }
 }
 
@@ -198,7 +222,7 @@ const config: AppConfig = {
 /**
  * The real AppModule and app setup without a database or network: the cache
  * in memory, a fake Open-Meteo client, the budget, the place table, the
- * climate normals, IMGW, the gauge readings and the health check stubbed.
+ * climate normals, IMGW, GIOŚ, the gauge readings and the health check stubbed.
  */
 export async function createApiApp(
   store: MemoryStore,
@@ -209,7 +233,8 @@ export async function createApiApp(
     normals = new MemoryNormals(),
     power = fakePower(),
     imgw = fakeImgw(),
-    readings = new MemoryReadings()
+    readings = new MemoryReadings(),
+    gios = fakeGios()
   }: {
     budget?: ReturnType<typeof fakeBudget>
     geo?: ReturnType<typeof fakeGeo>
@@ -217,6 +242,7 @@ export async function createApiApp(
     power?: ReturnType<typeof fakePower>
     imgw?: ReturnType<typeof fakeImgw>
     readings?: MemoryReadings
+    gios?: ReturnType<typeof fakeGios>
   } = {}
 ): Promise<{ app: INestApplication<App>; fetcher: CachedFetcher }> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] })
@@ -251,6 +277,8 @@ export async function createApiApp(
     })
     .overrideProvider(ImgwClient)
     .useValue(imgw)
+    .overrideProvider(GiosClient)
+    .useValue(gios)
     .overrideProvider(GaugeReadingsStore)
     .useValue(readings)
     .overrideProvider(DbHealth)

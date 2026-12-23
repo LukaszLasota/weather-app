@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { type ParsedList, parseList } from './parse-list.js'
-import { utcTime } from './warsaw-time.js'
+import { type ParsedList, parseList } from '../source-data/parse-list.js'
+import { utcTime } from '../source-data/warsaw-time.js'
 
 // The river gauges of https://danepubliczne.imgw.pl/api/data/hydro, every
 // value a string or null. Unlike in the warnings, the times are in UTC.

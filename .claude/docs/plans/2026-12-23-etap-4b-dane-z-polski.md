@@ -18,7 +18,7 @@
 - Zgoda Łukasza z 2026-12-23: commity, pushe, PR-y, merge i wydania w 4b i 4c bez pytania, z informacją; każde zadanie z pełnym gate'em, review Fable (`xhigh`) i CodeRabbita oraz sprawdzeniem produkcji.
 - Tylko źródła bez klucza i konta, wyłącznie z backendu. Bez nieudokumentowanych API (`hydro-back.imgw.pl`, `meteo.imgw.pl`).
 - IMGW: żadnych reklam i dwa obowiązkowe zdania, słowo w słowo: „Źródłem pochodzenia danych jest Instytut Meteorologii i Gospodarki Wodnej – Państwowy Instytut Badawczy” oraz „Dane Instytutu Meteorologii i Gospodarki Wodnej – Państwowego Instytutu Badawczego zostały przetworzone”. Są na stronie „Źródła danych” i krótko przy danych.
-- Cache: ostrzeżenia i stany wody 10 min, pomiary GIOŚ 1 h, lista stacji GIOŚ 24 h, model powietrza 1 h, granice powiatów na stałe.
+- Cache: ostrzeżenia i stany wody 10 min, pomiary GIOŚ 1 h, lista stacji GIOŚ 24 h, model powietrza 6 h (wpis ma 48 godzin prognozy), granice powiatów na stałe.
 - Bez dodatkowej linii crona na serwerze: zbieranie co godzinę działa w procesie API.
 - Powierzchnia dla ludzi: PL i EN, oba motywy, WCAG 2.1 AA, od 320 px; mapa nie może być jedyną drogą do danych; kolor nigdy sam (zawsze słowo albo liczba).
 - `maplibre-gl` i granice powiatów tylko na `/map`; Lighthouse pozostałych stron bez zmian.
@@ -46,7 +46,7 @@ Rozstrzygnięcia Claude'a (do korekty):
 - `https://danepubliczne.imgw.pl/api/data/warningsmeteo`: lista `{id, nazwa_zdarzenia, stopien "1"–"3", prawdopodobienstwo, obowiazuje_od, obowiazuje_do, opublikowano, tresc, komentarz, biuro, teryt[]}` (kody powiatów, 4 cyfry); **bez ostrzeżeń to obiekt** `{"message":"Brak ostrzeżeń meteorologicznych"}`. Czas **polski** (`Sk20261121110027236` = 11:00 UTC, opublikowano 12:00). Prawdziwe przykłady z listopada i grudnia 2026 z archiwum Wayback są w testach.
 - `…/warningshydro`: `{opublikowano, stopień, data_od, data_do, prawdopodobienstwo, numer, biuro, zdarzenie, przebieg, komentarz, obszary[{wojewodztwo, opis, kod_zlewni[]}]}`; stopień `-1` = susza, `data_do` `9999-12-31 23:59:59` = do odwołania; czas polski. Zjawiska z archiwum 2026: gwałtowne wzrosty stanów wody (1), wezbranie z przekroczeniem stanów ostrzegawczych (2) i alarmowych (3), susza hydrologiczna.
 - `…/hydro`: 913 wodowskazów w jednej odpowiedzi (554 KB), wartości jako napisy albo `null`; 881 ma współrzędne, 587 oba stany; `wojewodztwo` puste u 314 (województwo liczymy z położenia). Czas pomiaru w **UTC** (o 14:38 UTC najnowszy pomiar 14:30), pomiary co 10 min, stan w cm.
-- GIOŚ `https://api.gios.gov.pl/pjp-api/v1/rest/station/findAll?page=0&size=500` (289 stacji) i `…/aqindex/getIndex/<id>` (jedno zapytanie na stację, limit 1500/min; całość przy 6 naraz 23 s). Indeks 0–5 (bardzo dobry, dobry, umiarkowany, dostateczny, zły, bardzo zły); 79 z 289 stacji było bez indeksu (`null` albo „Brak indeksu”). Czas polski.
+- GIOŚ `https://api.gios.gov.pl/pjp-api/v1/rest/station/findAll?page=0&size=500` (289 stacji) i `…/aqindex/getIndex/<id>` (jedno zapytanie na stację, limit 1500/min; całość przy 6 naraz 23 s). Indeks 0–5 (bardzo dobry, dobry, umiarkowany, dostateczny, zły, bardzo zły); 79 z 289 stacji było bez indeksu (`null` albo „Brak indeksu”). Czas polski: GIOŚ podaje na stronie API, że bieżące dane są w czasie lokalnym, a tylko archiwalne w UTC+1 przez cały rok.
 - Open-Meteo Air Quality `https://air-quality-api.open-meteo.com/v1/air-quality?current=european_aqi,pm10,pm2_5,nitrogen_dioxide,ozone`: siatka 0,1° w Europie, bez klucza, liczone do tego samego budżetu wywołań.
 - Granice powiatów: PRG, WFS GUGiK (`ms:A02_Granice_powiatow`, 380 powiatów, 44 MB GML, „Brak opłat”); po uproszczeniu do 2% TopoJSON 272 KB (75 KB po gzip).
 
@@ -90,15 +90,15 @@ Rozstrzygnięcia Claude'a (do korekty):
 - [x] **Krok 2:** `ImgwClient.gauges()`, `HourlyCollector` (tyka co 5 min, zbiera, gdy ostatnie udane zbieranie było ponad 58 min temu; błąd: kolejna próba przy następnym tyknięciu), `RiversService`: stan `normal | warning | alarm`, `change24h`; pomiar starszy niż 3 h to brak pomiaru (`reading: null`); lista krótsza niż 300 wodowskazów albo w dużej części nieczytelna to błąd źródła, nie nowa lista. Listy ostrzeżeń mają `complete`: gdy czegoś nie dało się odczytać, strona nie pisze „brak ostrzeżeń”.
 - [x] **Krok 3:** `GET /api/rivers` (600 z oboma stanami) i `GET /api/rivers/nearest?lat&lon` (do 20 km, `gauge: null`, gdy nic bliżej).
 - [x] **Krok 4:** `RiverCard` na stronie miejsca: rzeka, wodowskaz, odległość, stan w cm, progi, strzałka z tekstem, dopisek, że to podziałka wodowskazu, a nie głębokość; ostrzeżenia hydrologiczne województwa; otwarta strona pyta ponownie co 10 min (`usePointData`, wspólne z powietrzem); Storybook, axe.
-- [ ] **Krok 5:** dokumentacja, gate, Fable, PR, merge, produkcja (po dobie sprawdzić strzałki).
+- [x] **Krok 5:** dokumentacja, gate, Fable, PR, merge, produkcja 2026-12-23 (strzałki po dobie: sprawdzić 2026-12-24).
 
 ## Zadanie 4: Powietrze
 
 **Gałąź:** `feat/air`.
 
-- [ ] **Krok 1:** `OpenMeteoClient.airQuality` (wspólny budżet), cache na oczko 0,1° przez 1 h; `GiosClient` (lista 24 h, indeksy co godzinę w `HourlyCollector`, 6 naraz).
-- [ ] **Krok 2:** `GET /api/air?lat&lon` → `{ model | null, station | null }` (stacja z indeksem do 10 km) i `GET /api/air/stations`.
-- [ ] **Krok 3:** `AirCard`: wartość i słowo europejskiego indeksu, PM2,5, PM10, NO₂, O₃; obok pomiar stacji z odległością i godziną; podpis, co jest modelem, a co pomiarem; Storybook, axe.
+- [x] **Krok 1:** `OpenMeteoClient.airQuality` (wspólny budżet), cache na oczko 0,1°: 6 h świeży i jeszcze 36 h przy awarii, bo wpis trzyma 48 godzin prognozy (mniej wywołań niż przy 1 h, a godzina i tak się zgadza); `GiosClient` (lista 24 h, indeksy co godzinę w `HourlyCollector`, 6 naraz; lista krótsza niż 150 stacji albo w dużej części nieczytelna jest odrzucana, zostaje poprzednia).
+- [x] **Krok 2:** `GET /api/air?lat&lon` → `{ model | null, station | null }` (stacja z indeksem do 10 km) i `GET /api/air/stations`.
+- [x] **Krok 3:** `AirCard`: wartość i słowo europejskiego indeksu, PM2,5, PM10, NO₂, O₃; obok pomiar stacji z odległością i godziną; podpis, co jest modelem, a co pomiarem; Storybook, axe.
 - [ ] **Krok 4:** „Źródła danych” (GIOŚ, CAMS), dokumentacja, gate, Fable, PR, merge, produkcja.
 
 ## Zadanie 5: Warstwy mapy

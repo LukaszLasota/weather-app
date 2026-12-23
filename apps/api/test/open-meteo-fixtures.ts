@@ -6,7 +6,12 @@ import { readFileSync } from 'node:fs'
  * `get-place-krakow-pl`.
  */
 export type FixtureName =
-  'current-krakow' | 'forecast-krakow' | 'search-krakow-pl' | 'search-empty' | 'get-place-krakow-pl'
+  | 'air-krakow'
+  | 'current-krakow'
+  | 'forecast-krakow'
+  | 'search-krakow-pl'
+  | 'search-empty'
+  | 'get-place-krakow-pl'
 
 /** A recorded response body, parsed. Test-only. */
 export function fixture(name: FixtureName): unknown {

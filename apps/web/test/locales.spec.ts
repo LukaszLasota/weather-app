@@ -20,6 +20,7 @@ const AREAS = [
   'weather',
   'warnings',
   'river',
+  'air',
   'sources',
   'footer',
   'climate',

@@ -12,7 +12,8 @@ import { PlaceNotFoundError } from '../open-meteo/open-meteo.client.js'
  * quota), `error` when the source or the database failed.
  */
 export type CacheOutcome = 'hit' | 'miss' | 'stale' | 'refused' | 'error'
-export type CacheKind = 'current' | 'forecast' | 'search' | 'place' | 'warnings' | 'rivers'
+export type CacheKind =
+  'current' | 'forecast' | 'search' | 'place' | 'warnings' | 'rivers' | 'air' | 'airStations'
 
 export interface MetricsSnapshot {
   cache: Record<CacheKind, CacheCounts>
@@ -33,7 +34,9 @@ export class MetricsService {
     search: emptyCounts(),
     place: emptyCounts(),
     warnings: emptyCounts(),
-    rivers: emptyCounts()
+    rivers: emptyCounts(),
+    air: emptyCounts(),
+    airStations: emptyCounts()
   }
   private readonly upstream = { calls: 0, errors: 0, budgetRejections: 0 }
 
@@ -87,7 +90,9 @@ export class MetricsService {
         search: { ...this.cache.search },
         place: { ...this.cache.place },
         warnings: { ...this.cache.warnings },
-        rivers: { ...this.cache.rivers }
+        rivers: { ...this.cache.rivers },
+        air: { ...this.cache.air },
+        airStations: { ...this.cache.airStations }
       },
       upstream: { ...this.upstream }
     }

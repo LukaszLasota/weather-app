@@ -16,7 +16,7 @@ export interface ParsedList<T> {
  * Of two entries with the same id the last one stays. `missingIn` names the
  * field an entry was kept without, if there is one.
  */
-export function parseList<T extends { id: string }>(
+export function parseList<T extends { id: string | number }>(
   raw: readonly unknown[],
   schema: z.ZodType<T>,
   missingIn: (entry: T, raw: unknown) => string | null = () => null

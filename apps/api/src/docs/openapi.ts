@@ -1,6 +1,8 @@
 import { applyDecorators, type INestApplication } from '@nestjs/common'
 import { ApiOkResponse, ApiResponse, DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import {
+  airResponseSchema,
+  airStationsResponseSchema,
   apiErrorSchema,
   climateResponseSchema,
   countiesResponseSchema,
@@ -24,6 +26,8 @@ import { NO_STORE } from '../http/cache-headers.js'
  * docs cannot drift from what the API checks and returns.
  */
 const components = {
+  AirResponse: airResponseSchema,
+  AirStationsResponse: airStationsResponseSchema,
   ForecastResponse: forecastResponseSchema,
   ClimateResponse: climateResponseSchema,
   CountiesResponse: countiesResponseSchema,
