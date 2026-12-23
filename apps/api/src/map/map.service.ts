@@ -64,7 +64,12 @@ export class MapService {
    */
   async cities(lang: Language): Promise<MapCitiesResult> {
     const outcomes = await Promise.all(MAP_CITIES.map((city) => this.read(city)))
-    const results = outcomes.flatMap((o) => (o.ok ? [o.result] : []))
+    // One time for the whole answer: a city read as fresh can expire while
+    // another one is still loading.
+    const now = new Date()
+    const results = outcomes.flatMap((o) =>
+      o.ok ? [{ ...o.result, stale: o.result.stale || o.result.freshUntil <= now }] : []
+    )
     const errors = outcomes.flatMap((o) => (o.ok ? [] : [o.error]))
     if (errors.length > 0) {
       // Names only, as in ApiExceptionFilter: messages can hold the source URL.
@@ -97,7 +102,7 @@ export class MapService {
       },
       cacheControl: cacheControl(
         results,
-        new Date(),
+        now,
         errors.length > 0 ? PARTIAL_MAX_AGE_SECONDS : undefined
       )
     }
