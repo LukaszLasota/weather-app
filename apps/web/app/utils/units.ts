@@ -64,11 +64,11 @@ export function formatTemperatureDelta(
   celsius: number | null,
   unit: TemperatureUnit,
   locale: string,
-  signed = true
+  { signed = true, digits = 1 } = {}
 ): string {
   if (missing(celsius)) return MISSING
   const value = unit === 'f' ? (celsius * 9) / 5 : celsius
-  const text = number(signed ? value : Math.abs(value), locale, 1)
+  const text = number(signed ? value : Math.abs(value), locale, digits)
   const plain = !signed || /^[0.,]+$/.test(text) || text.startsWith('-')
   const sign = plain ? '' : '+'
   return `${sign}${text}${NBSP}°${unit.toUpperCase()}`

@@ -52,6 +52,11 @@ describe('archiveTrend', () => {
     const falling = span(1940, 2025).map((y) => year(y, { mean: 1 - (y - 1940) * 0.04 }))
     expect(archiveTrend(falling)).toMatchObject({ perDecade: -0.4, recent: { mean: -2.22 } })
   })
+
+  it('does not round to what a page shows', () => {
+    const years = span(1940, 2025).map((y) => year(y, { mean: 7 + (y - 1940) * 0.02451 }))
+    expect(archiveTrend(years)).toMatchObject({ perDecade: 0.2451, recent: { mean: 8.9731 } })
+  })
 })
 
 describe('archiveRecords', () => {

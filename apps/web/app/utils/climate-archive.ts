@@ -8,7 +8,10 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const has = (value: unknown, ...keys: string[]) =>
   isObject(value) && keys.every((key) => Number.isFinite(value[key]))
 const isExtreme = (value: unknown) =>
-  isObject(value) && Number.isFinite(value.value) && typeof value.date === 'string'
+  isObject(value) &&
+  Number.isFinite(value.value) &&
+  // A date that is none would throw while it is formatted.
+  /^\d{4}-\d{2}-\d{2}$/.test(String(value.date))
 
 /**
  * Whether an answer has the shape the archive's components read (the API's
@@ -52,7 +55,8 @@ const SAME = 0.05
 
 /** How the last years compare with the reference period. */
 export function changeOf({ trend }: ReadyArchive) {
-  const value = trend.recent.mean - trend.reference.mean
+  // As exact as the API's means: 9.42 − 8.07 is 1.3499… otherwise, one decimal place lower.
+  const value = Number((trend.recent.mean - trend.reference.mean).toFixed(4))
   const kind = Math.abs(value) < SAME ? 'same' : value > 0 ? 'warmer' : 'cooler'
   return { value, kind } as const
 }

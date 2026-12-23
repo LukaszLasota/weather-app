@@ -69,7 +69,7 @@ export class ClimateController {
     operationId: 'getClimateArchive',
     summary: 'The climate of a city year by year since 1940',
     description:
-      'From the ERA5 reanalysis of the 0.25° cell the city is in: each full year (mean temperature, the warmest, coldest and wettest day, precipitation), the trend of the yearly mean and the records of the whole archive. While years are missing the answer is `pending` with how many there are. `Cache-Control` as for the list.'
+      'From the ERA5 reanalysis of the 0.25° cell the city is in: each full year (mean temperature, the warmest, coldest and wettest day, precipitation), the trend of the yearly mean and the records of the whole archive. While years are missing the answer is `pending` with how many there are. `Cache-Control` is `public, max-age=86400` when it is ready, else ten minutes.'
   })
   @ApiOkBody('ClimateArchive', 'The archive, or how far its download is')
   @ApiInvalidQuery()

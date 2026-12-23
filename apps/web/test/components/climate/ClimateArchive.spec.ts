@@ -39,8 +39,9 @@ describe('ClimateArchive', () => {
     expect(text(wrapper)).toContain('Średnia temperatura rok po roku, 1940–2025')
     // 9.42 against 8.07.
     expect(text(wrapper)).toMatch(
-      /Lata 2016–2025 były średnio o 1,[34] °C cieplejsze niż lata 1961–1990\. Trend od 1940 roku: \+0,3 °C na dekadę\./
+      /Lata 2016–2025 były średnio o 1,4 °C cieplejsze niż lata 1961–1990\. Trend od 1940 roku: \+0,27 °C na dekadę\./
     )
+    expect(text(wrapper)).toContain('Lata 40. i 50. opierają się na mniejszej liczbie pomiarów')
     expect(wrapper.get('[data-years]').attributes('data-count')).toBe('86')
     expect(
       wrapper.get('[data-years]').attributes('data-description')!.replaceAll('\u00a0', ' ')
@@ -60,6 +61,27 @@ describe('ClimateArchive', () => {
       '612,3 mm'
     ])
     await expectNoAxeViolations(document.body)
+    wrapper.unmount()
+  })
+
+  it.each([
+    [
+      'pl',
+      'c',
+      7.07,
+      -0.31,
+      'o 1 °C chłodniejsze niż lata 1961–1990. Trend od 1940 roku: -0,31 °C'
+    ],
+    ['pl', 'c', 8.11, 0, 'średnio tak samo ciepłe jak lata 1961–1990. Trend od 1940 roku: 0 °C'],
+    ['en', 'f', 7.02, -0.3, 'on average 1.9 °F cooler than 1961–1990. Trend since 1940: -0.54 °F'],
+    ['en', 'f', 9.42, 0.274, 'on average 2.4 °F warmer than 1961–1990. Trend since 1940: +0.49 °F']
+  ] as const)('says any change in words: %s in %s', async (locale, unit, mean, perDecade, says) => {
+    await useNuxtApp().$i18n.setLocale(locale)
+    useSettingsStore().temperatureUnit = unit
+    const { trend } = archiveFixture()
+    gives(archiveFixture({ trend: { ...trend, perDecade, recent: { ...trend.recent, mean } } }))
+    const wrapper = await open()
+    await vi.waitFor(() => expect(text(wrapper)).toContain(says))
     wrapper.unmount()
   })
 

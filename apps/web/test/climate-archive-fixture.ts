@@ -17,7 +17,7 @@ export function archiveFixture(change: Partial<ReadyArchive> = {}): ReadyArchive
     period: { from: 1940, to: 2025 },
     years,
     trend: {
-      perDecade: 0.3,
+      perDecade: 0.274,
       reference: { from: 1961, to: 1990, mean: 8.07 },
       recent: { from: 2016, to: 2025, mean: 9.42 }
     },

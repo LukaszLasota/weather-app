@@ -9,7 +9,7 @@ const { t } = useI18n()
 const f = useFormat()
 const titleId = useId()
 
-const perDecade = computed(() => f.temperatureDelta(archive.trend.perDecade))
+const perDecade = computed(() => f.temperatureTrend(archive.trend.perDecade))
 const change = computed(() => {
   const { kind, value } = changeOf(archive)
   const { recent, reference } = archive.trend
@@ -102,5 +102,6 @@ const rows = computed(() =>
         </li>
       </ul>
     </UiChartTable>
+    <p class="text-caption text-muted">{{ t('climate.archive.note') }}</p>
   </section>
 </template>

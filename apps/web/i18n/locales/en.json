@@ -491,9 +491,10 @@
       "year": "Year",
       "mean": "Mean of the year",
       "trend": "Trend",
-      "max": "Highest",
-      "min": "Lowest",
+      "max": "Highest temp.",
+      "min": "Lowest temp.",
       "precipitation": "Precipitation",
+      "note": "From the ERA5 reanalysis (a model, for a cell of about 25 km), not from a station in the city. The 1940s and 1950s rest on fewer measurements, so the start of the chart is less certain.",
       "records": {
         "title": "Records of {from}–{to}",
         "warmest": "Highest temperature",
@@ -501,7 +502,7 @@
         "wettest": "Most precipitation in a day",
         "warmestYear": "Warmest year (mean)",
         "coldestYear": "Coolest year (mean)",
-        "note": "From the ERA5 reanalysis for a cell of about 25 km, not from a station. A cell averages the weather around, so the records of stations can be sharper."
+        "note": "A cell averages the weather around, so the records of stations can be sharper."
       },
       "errorTitle": "The climate archive could not be loaded",
       "pendingTitle": "The climate since {from}",

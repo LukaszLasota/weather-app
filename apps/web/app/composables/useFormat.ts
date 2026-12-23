@@ -67,7 +67,10 @@ export function useFormat() {
       formatTemperatureDelta(celsius, settings.temperatureUnit, tag.value),
     /** The size of a difference, for "warmer by 2.6 °C". */
     temperatureDifference: (celsius: number | null) =>
-      formatTemperatureDelta(celsius, settings.temperatureUnit, tag.value, false),
+      formatTemperatureDelta(celsius, settings.temperatureUnit, tag.value, { signed: false }),
+    /** A change in ten years: small, and alike in most cities to one decimal place. */
+    temperatureTrend: (celsius: number | null) =>
+      formatTemperatureDelta(celsius, settings.temperatureUnit, tag.value, { digits: 2 }),
     snow: (cm: number | null) => formatSnow(cm, tag.value),
     level: (cm: number | null) => formatLevel(cm, tag.value),
     levelChange: (cm: number | null) => formatLevelChange(cm, tag.value),

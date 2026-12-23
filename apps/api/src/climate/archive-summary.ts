@@ -23,6 +23,9 @@ export function wholeSpan(
   return years.length === to - ARCHIVE_FROM + 1 ? { from: ARCHIVE_FROM, to } : null
 }
 
+/** More than is shown: rounding a rounded value again would move it by one in the last place. */
+const TREND_DIGITS = 4
+
 /** The change over a whole archive (wholeSpan). */
 export function archiveTrend(years: readonly ClimateYear[]): ClimateTrend {
   const to = years.at(-1)!.year
@@ -31,11 +34,11 @@ export function archiveTrend(years: readonly ClimateYear[]): ClimateTrend {
     to,
     mean: round(
       average(years.filter(({ year }) => year >= from && year <= to).map(({ mean }) => mean)),
-      2
+      TREND_DIGITS
     )
   })
   return {
-    perDecade: round(slope(years) * 10, 2),
+    perDecade: round(slope(years) * 10, TREND_DIGITS),
     reference: meanOf(CHANGE_REFERENCE.from, CHANGE_REFERENCE.to),
     recent: meanOf(to - CHANGE_RECENT_YEARS + 1, to)
   }

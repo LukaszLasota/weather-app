@@ -491,9 +491,10 @@
       "year": "Rok",
       "mean": "Średnia roku",
       "trend": "Trend",
-      "max": "Najwyższa",
-      "min": "Najniższa",
+      "max": "Najwyższa temp.",
+      "min": "Najniższa temp.",
       "precipitation": "Opad",
+      "note": "Dane z reanalizy ERA5 (model dla oczka ok. 25 km), nie ze stacji w mieście. Lata 40. i 50. opierają się na mniejszej liczbie pomiarów, więc początek wykresu jest mniej pewny.",
       "records": {
         "title": "Rekordy z lat {from}–{to}",
         "warmest": "Najwyższa temperatura",
@@ -501,7 +502,7 @@
         "wettest": "Największy opad w ciągu doby",
         "warmestYear": "Najcieplejszy rok (średnia)",
         "coldestYear": "Najchłodniejszy rok (średnia)",
-        "note": "Z reanalizy ERA5 dla oczka ok. 25 km, nie ze stacji. Oczko uśrednia pogodę okolicy, więc rekordy stacji bywają ostrzejsze."
+        "note": "Oczko uśrednia pogodę okolicy, więc rekordy stacji bywają ostrzejsze."
       },
       "errorTitle": "Nie udało się pobrać archiwum klimatu",
       "pendingTitle": "Klimat od {from} roku",

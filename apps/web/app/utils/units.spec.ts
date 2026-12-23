@@ -124,8 +124,13 @@ describe('formatTemperatureDelta', () => {
   })
 
   it('gives the size of a difference without its sign', () => {
-    expect(formatTemperatureDelta(-2.6, 'c', 'pl', false)).toBe(nb('2,6 °C'))
-    expect(formatTemperatureDelta(1.5, 'f', 'en', false)).toBe(nb('2.7 °F'))
+    expect(formatTemperatureDelta(-2.6, 'c', 'pl', { signed: false })).toBe(nb('2,6 °C'))
+    expect(formatTemperatureDelta(1.5, 'f', 'en', { signed: false })).toBe(nb('2.7 °F'))
+  })
+
+  it('has two decimal places when asked', () => {
+    expect(formatTemperatureDelta(0.274, 'c', 'pl', { digits: 2 })).toBe(nb('+0,27 °C'))
+    expect(formatTemperatureDelta(-0.004, 'c', 'en', { digits: 2 })).toBe(nb('0 °C'))
   })
 
   it('shows a dash for a missing value', () => {

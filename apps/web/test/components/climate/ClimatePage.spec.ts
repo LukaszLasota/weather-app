@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
 import App from '~/app.vue'
 import { LAST_PLACE_KEY } from '~/stores/places'
+import { archiveFixture } from '../../climate-archive-fixture'
 import { climateFixture } from '../../climate-fixture'
 import { forecastFixture, krakow } from '../../forecast-fixture'
 import { expectNoAxeViolations } from '../../axe'
@@ -20,14 +21,26 @@ mockComponent('ClimatePastChart', {
   props: ['bars', 'description'],
   template: '<div data-past :data-count="bars.length" :data-description="description" />'
 })
+mockComponent('ClimateYearsChart', {
+  props: ['points', 'description'],
+  template: '<div data-years :data-count="points.length" />'
+})
 
 let climate: () => Response
+/** Ids of the cities whose archive was asked for. */
+let archives: string[]
 
 beforeEach(() => {
   registerEndpoint('/api/places/3094802', () => json(krakow))
   registerEndpoint('/api/forecast', () => json(forecastFixture()))
   climate = () => json(climateFixture())
   registerEndpoint('/api/climate', () => climate())
+  archives = []
+  for (const id of ['3094802', '1'])
+    registerEndpoint(`/api/climate/archive/${id}`, () => {
+      archives.push(id)
+      return json(archiveFixture())
+    })
 })
 
 afterEach(async () => {
@@ -59,6 +72,21 @@ describe('climate page', () => {
     expect(text(wrapper)).toContain('Normy pochodzą z reanalizy ERA5')
     await expectNoAxeViolations(document.body)
     wrapper.unmount()
+  })
+
+  it('has the archive since 1940 of a city of the map, and asks for none elsewhere', async () => {
+    const city = await open('/en/place/3094802/climate')
+    await vi.waitFor(() => expect(city.find('[data-years]').exists()).toBe(true))
+    expect(text(city)).toContain('Mean temperature year by year, 1940–2025')
+    expect(city.find('[role="alert"]').exists()).toBe(false)
+    city.unmount()
+    archives = []
+    registerEndpoint('/api/places/1', () => json({ ...krakow, id: 1, name: 'Rabka' }))
+    const other = await open('/en/place/1/climate')
+    await vi.waitFor(() => expect(other.find('[data-week]').exists()).toBe(true))
+    expect(other.find('[data-years]').exists()).toBe(false)
+    expect(archives).toEqual([])
+    other.unmount()
   })
 
   it('switches the week between highs and lows, and shows it as a table', async () => {
