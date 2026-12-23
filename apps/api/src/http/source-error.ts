@@ -1,6 +1,6 @@
 /**
- * A source of data failed. `unavailable`: network error, time limit or 5xx
- * (worth trying later). `bad_response`: another status, or a body that is not
+ * A source of data failed. `unavailable`: network error, time limit, 429 or
+ * 5xx (worth trying later). `bad_response`: another status, or a body that is not
  * what we expect.
  */
 export class SourceError extends Error {

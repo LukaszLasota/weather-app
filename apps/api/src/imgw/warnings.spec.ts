@@ -39,8 +39,8 @@ describe('parseMeteoWarnings', () => {
   })
 
   it('reads the message IMGW sends without warnings as an empty list', () => {
-    expect(parseMeteoWarnings(fixture('meteo-none'))).toEqual({ warnings: [], skipped: 0 })
-    expect(parseMeteoWarnings([])).toEqual({ warnings: [], skipped: 0 })
+    expect(parseMeteoWarnings(fixture('meteo-none'))).toMatchObject({ warnings: [], skipped: 0 })
+    expect(parseMeteoWarnings([])).toMatchObject({ warnings: [], skipped: 0 })
   })
 
   it('takes any other answer for a failure, never for "no warnings"', () => {
@@ -52,11 +52,16 @@ describe('parseMeteoWarnings', () => {
     ['an unknown level', { stopien: '4' }],
     ['no counties', { teryt: [] }],
     ['a broken time', { obowiazuje_do: '2026-13-01 00:00:00' }],
+    ['a time before the year 0', { obowiazuje_od: '0000-01-01 00:00:00' }],
     ['no text', { tresc: ' ' }]
   ])('leaves out one with %s and keeps the others', (_, change) => {
     const [first, ...others] = fixture('meteo')
-    const { warnings, skipped } = parseMeteoWarnings([{ ...first, ...change }, ...others])!
+    const { warnings, skipped, wrongFields } = parseMeteoWarnings([
+      { ...first, ...change },
+      ...others
+    ])!
     expect(skipped).toBe(1)
+    expect(wrongFields).toEqual(Object.keys(change))
     expect(warnings).toHaveLength(3)
   })
 

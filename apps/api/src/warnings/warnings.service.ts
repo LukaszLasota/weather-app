@@ -1,13 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common'
-import {
-  type HydroWarning,
-  type MeteoWarning,
-  type WarningsResponse,
-  hydroWarningSchema,
-  meteoWarningSchema
-} from '@weatherhub/shared'
-import { z } from 'zod'
-import { type CachePolicy, type CachedResult, CachedFetcher } from '../cache/cached-fetcher.js'
+import type { WarningsResponse } from '@weatherhub/shared'
+import type { CachePolicy, CachedResult } from '../cache/cached-fetcher.js'
+import { HeldValue } from '../cache/held-value.js'
 import { cacheControl } from '../http/cache-headers.js'
 import { SourceError } from '../http/source-error.js'
 import { ImgwClient } from '../imgw/imgw.client.js'
@@ -30,27 +24,25 @@ type Outcome<T> = { ok: true; result: CachedResult<T[]> } | { ok: false; error: 
 @Injectable()
 export class WarningsService {
   private readonly logger = new Logger(WarningsService.name)
-  private readonly pausedUntil = new Map<string, number>()
+  // In memory, not in the database: warnings then do not depend on it.
+  private readonly meteo
+  private readonly hydro
 
   constructor(
-    private readonly fetcher: CachedFetcher,
-    private readonly client: ImgwClient,
+    client: ImgwClient,
     private readonly metrics: MetricsService
-  ) {}
+  ) {
+    this.meteo = this.held('weather', () => client.meteoWarnings())
+    this.hydro = this.held('river', () => client.hydroWarnings())
+  }
 
   /**
    * Both lists, without the warnings past their end. A list that cannot be
    * had is null; without either, the first error is thrown.
    */
   async warnings(): Promise<WarningsResult> {
-    const [meteo, hydro] = await Promise.all([
-      this.read<MeteoWarning>('meteo', meteoWarningSchema, () => this.client.meteoWarnings()),
-      this.read<HydroWarning>('hydro', hydroWarningSchema, () => this.client.hydroWarnings())
-    ])
+    const [meteo, hydro] = await Promise.all([this.read(this.meteo), this.read(this.hydro)])
     if (!meteo.ok && !hydro.ok) throw meteo.error
-    for (const outcome of [meteo, hydro])
-      // The name only, as in ApiExceptionFilter.
-      if (!outcome.ok) this.logger.warn(`One list missing: ${(outcome.error as Error).name}`)
 
     const now = new Date()
     const results = [meteo, hydro].flatMap((outcome) => (outcome.ok ? [outcome.result] : []))
@@ -64,37 +56,25 @@ export class WarningsService {
     }
   }
 
-  private async read<T>(
-    kind: 'meteo' | 'hydro',
-    schema: z.ZodType<T>,
-    load: () => Promise<T[]>
-  ): Promise<Outcome<T>> {
+  /** A list held in memory, each failed fetch logged once. */
+  private held<T>(name: string, load: () => Promise<T[]>): HeldValue<T[]> {
+    const logged = async () => {
+      try {
+        return await load()
+      } catch (error) {
+        const message = `Could not fetch the ${name} warnings`
+        if (error instanceof SourceError) this.logger.warn(`${message}: ${error.message}`)
+        // Not the source's fault: a bug of ours, so with its stack.
+        else this.logger.error(message, error instanceof Error ? error.stack : undefined)
+        throw error
+      }
+    }
+    return new HeldValue(logged, WARNINGS_POLICY, FAILURE_PAUSE_MS)
+  }
+
+  private async read<T>(list: HeldValue<T[]>): Promise<Outcome<T>> {
     try {
-      const result = await this.metrics.track(
-        'warnings',
-        this.fetcher.get(
-          `warnings-${kind}:v1`,
-          z.array(schema),
-          WARNINGS_POLICY,
-          async () => {
-            try {
-              return await load()
-            } catch (error) {
-              this.pausedUntil.set(kind, Date.now() + FAILURE_PAUSE_MS)
-              throw error
-            }
-          },
-          {
-            // Without it, every visitor would wait for a source that is down.
-            beforeLoad: () => {
-              if (Date.now() < (this.pausedUntil.get(kind) ?? 0))
-                throw new SourceError('IMGW', 'unavailable')
-            },
-            label: `warnings-${kind}`
-          }
-        )
-      )
-      return { ok: true, result }
+      return { ok: true, result: await this.metrics.track('warnings', list.get()) }
     } catch (error) {
       return { ok: false, error }
     }

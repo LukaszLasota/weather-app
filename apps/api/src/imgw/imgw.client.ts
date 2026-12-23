@@ -6,6 +6,11 @@ import { type ParsedWarnings, parseHydroWarnings, parseMeteoWarnings } from './w
 
 const IMGW = 'IMGW'
 const BASE_URL = 'https://danepubliczne.imgw.pl/api/data'
+/** The two sentences IMGW requires wherever its data are shown, word for word. */
+export const IMGW_CREDIT = [
+  'Źródłem pochodzenia danych jest Instytut Meteorologii i Gospodarki Wodnej – Państwowy Instytut Badawczy',
+  'Dane Instytutu Meteorologii i Gospodarki Wodnej – Państwowego Instytutu Badawczego zostały przetworzone'
+] as const
 /** Well under the 10 s after which the front end gives up on us. */
 export const IMGW_TIMEOUT_MS = 6000
 
@@ -36,7 +41,9 @@ export class ImgwClient {
     const parsed = parse(raw)
     if (!parsed) throw new SourceError(IMGW, 'bad_response')
     if (parsed.skipped > 0)
-      this.logger.warn(`Left out ${parsed.skipped} entries of ${path}: not the shape we know`)
+      this.logger.warn(
+        `Left out ${parsed.skipped} entries of ${path}, wrong in: ${parsed.wrongFields.join(', ')}`
+      )
     return parsed.warnings
   }
 }

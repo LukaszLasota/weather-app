@@ -101,6 +101,14 @@ describe('GET /api/warnings', () => {
     expect(body.hydro!.warnings).toHaveLength(1)
   })
 
+  it('does so for the river list too', async () => {
+    imgw.meteoWarnings.mockResolvedValue([wind()])
+    imgw.hydroWarnings.mockImplementation(down)
+    const { meteo, hydro } = await read()
+    expect(meteo!.warnings).toHaveLength(1)
+    expect(hydro).toBeNull()
+  })
+
   it('is an error without either list, and leaves the source alone for a minute', async () => {
     imgw.meteoWarnings.mockImplementation(down)
     imgw.hydroWarnings.mockImplementation(down)
@@ -113,26 +121,55 @@ describe('GET /api/warnings', () => {
     expect((await read()).meteo!.warnings).toEqual([])
   })
 
+  it('fetches a new list once ten minutes have passed, before it answers', async () => {
+    imgw.meteoWarnings.mockResolvedValueOnce([]).mockResolvedValue([wind({ level: 3 })])
+    expect((await read()).meteo!.warnings).toEqual([])
+    vi.setSystemTime(NOW + WARNINGS_POLICY.freshMs)
+    expect((await read()).meteo).toEqual({
+      fetchedAt: new Date(NOW + WARNINGS_POLICY.freshMs).toISOString(),
+      stale: false,
+      warnings: [wind({ level: 3 })]
+    })
+  })
+
   it('serves an older list as stale while the source is down, for three hours at most', async () => {
     imgw.meteoWarnings.mockResolvedValueOnce([wind()]).mockImplementation(down)
     await read()
     vi.setSystemTime(NOW + WARNINGS_POLICY.freshMs)
     await get().expect(200).expect('Cache-Control', 'no-cache')
-    await fetcher.idle()
     vi.setSystemTime(NOW + 2 * 3_600_000)
     expect((await read()).meteo).toMatchObject({ stale: true, fetchedAt: at(0) })
-    await fetcher.idle()
     vi.setSystemTime(NOW + WARNINGS_POLICY.freshMs + WARNINGS_POLICY.staleMs)
     expect((await read()).meteo).toBeNull()
   })
 
-  it('answers 502 for an answer it cannot read, 503 without the database', async () => {
+  it('answers 502 for an answer it cannot read, also while it leaves the source alone', async () => {
     const bad = () => Promise.reject(new SourceError('IMGW', 'bad_response', 200))
     imgw.meteoWarnings.mockImplementation(bad)
     imgw.hydroWarnings.mockImplementation(bad)
-    expect(apiErrorSchema.parse((await get().expect(502)).body).error).toBe('source_error')
+    for (let i = 0; i < 2; i++)
+      expect(apiErrorSchema.parse((await get().expect(502)).body).error).toBe('source_error')
+    expect(imgw.meteoWarnings).toHaveBeenCalledTimes(1)
+  })
+
+  it('works without the database', async () => {
     store.failGet = new StorageUnavailableError(new Error('down'))
+    imgw.meteoWarnings.mockResolvedValue([wind()])
+    expect((await read()).meteo!.warnings).toHaveLength(1)
+  })
+
+  it('logs a failed fetch once, a bug of ours with its stack', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {})
+    const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {})
+    imgw.meteoWarnings.mockImplementation(down)
+    imgw.hydroWarnings.mockRejectedValue(new TypeError('x is not a function'))
     await get().expect(503)
+    await get().expect(503)
+    const fetches = warn.mock.calls.filter(([text]) => String(text).startsWith('Could not fetch'))
+    expect(fetches).toEqual([['Could not fetch the weather warnings: IMGW unavailable']])
+    expect(error.mock.calls).toEqual([
+      ['Could not fetch the river warnings', expect.stringContaining('TypeError')]
+    ])
   })
 })
 

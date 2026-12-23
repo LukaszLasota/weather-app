@@ -64,13 +64,13 @@ Rozstrzygnięcia Claude'a (do korekty):
 
 **Gałąź:** `feat/warnings-api`.
 
-**Pliki:** `scripts/geodata/counties.sh`, `packages/shared/data/counties.topo.json`, `packages/shared/src/{counties,warnings}.ts`, `apps/api/src/counties/`, `apps/api/src/imgw/`, `apps/api/src/warnings/`, `apps/api/test/{counties,warnings}.e2e-spec.ts`.
+**Pliki:** `scripts/geodata/counties.mjs`, `packages/shared/data/counties.topo.json`, `packages/shared/src/{counties,warnings}.ts`, `apps/api/src/counties/`, `apps/api/src/imgw/`, `apps/api/src/warnings/`, `apps/api/test/{counties,warnings}.e2e-spec.ts`.
 
-- [ ] **Krok 1:** granice: skrypt pobiera PRG i zapisuje TopoJSON (2%, 3 miejsca po przecinku, `teryt`, `name`); test: 380 powiatów, 16 województw, żaden pusty.
-- [ ] **Krok 2:** `packages/shared/src/counties.ts`: `decodeCounties(topology): County[]`, `findCounty(counties, lat, lon): County | null` (z zapasem 500 m), `nearPoland(lat, lon): boolean` (prostokąt, żeby nie pytać o zagranicę), `VOIVODESHIPS` (kod → nazwa PL/EN); testy na znanych miejscach, granicy, wybrzeżu, Berlinie.
-- [ ] **Krok 3:** `GET /api/counties?lat=…,…&lon=…,…` (1–20 punktów, bo tyle jest zapisanych miejsc; bez średników, bo gubi je proxy) → `{ counties: ({code, name, voivodeship} | null)[] }`, `Cache-Control: public, max-age=86400`.
-- [ ] **Krok 4:** `packages/shared/src/warnings.ts`: `meteoWarningSchema`, `hydroWarningSchema`, `warningsResponseSchema`: `{ meteo: {fetchedAt, stale, warnings} | null, hydro: … | null }`, czasy w UTC, `to: null` = do odwołania, `level: null` = susza.
-- [ ] **Krok 5:** `ImgwClient` (limit czasu, kształt odpowiedzi, czas polski → UTC, pojedyncze złe wpisy pomijane z logiem), `WarningsService` (`CachedFetcher`: świeże 10 min, po terminie do 3 h, wygasłe ostrzeżenia odfiltrowane przy odczycie), `GET /api/warnings`; jedno źródło padło: jego część `null`; oba: 503.
+- [x] **Krok 1:** granice: skrypt pobiera PRG i zapisuje TopoJSON (2%, 3 miejsca po przecinku, `teryt`, `name`); test: 380 powiatów, 16 województw, żaden pusty.
+- [x] **Krok 2:** `packages/shared/src/counties.ts`: `decodeCounties(topology): County[]`, `findCounty(counties, lat, lon): County | null` (z zapasem 500 m), `nearPoland(lat, lon): boolean` (prostokąt, żeby nie pytać o zagranicę), `VOIVODESHIPS` (kod → nazwa PL/EN); testy na znanych miejscach, granicy, wybrzeżu, Berlinie.
+- [x] **Krok 3:** `GET /api/counties?lat=…,…&lon=…,…` (1–20 punktów, bo tyle jest zapisanych miejsc; bez średników, bo gubi je proxy) → `{ counties: ({code, name, voivodeship} | null)[] }`, `Cache-Control: public, max-age=86400`.
+- [x] **Krok 4:** `packages/shared/src/warnings.ts`: `meteoWarningSchema`, `hydroWarningSchema`, `warningsResponseSchema`: `{ meteo: {fetchedAt, stale, warnings} | null, hydro: … | null }`, czasy w UTC, `to: null` = do odwołania, `level: null` = susza.
+- [x] **Krok 5:** `ImgwClient` (limit czasu, kształt odpowiedzi, czas polski → UTC, pojedyncze złe wpisy pomijane z logiem), `WarningsService` (listy w pamięci procesu, `HeldValue`: świeże 10 min, potem odwiedzający czeka na nową, a stara, do 3 h, tylko gdy IMGW nie odpowiada; wygasłe ostrzeżenia odfiltrowane przy odczycie), `GET /api/warnings`; jedno źródło padło: jego część `null`; oba: 503.
 - [ ] **Krok 6:** OpenAPI, `docs/api.md`, testy e2e tras; gate, Fable, PR, CI i CodeRabbit, merge, produkcja.
 
 ## Zadanie 2: Ostrzeżenia na stronie miejsca i na starcie

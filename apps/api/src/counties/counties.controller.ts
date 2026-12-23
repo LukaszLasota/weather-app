@@ -1,7 +1,7 @@
 import { Controller, Get, Header, Query } from '@nestjs/common'
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger'
+import { ApiOperation, ApiTags } from '@nestjs/swagger'
 import { type CountiesQuery, type CountiesResponse, countiesQuerySchema } from '@weatherhub/shared'
-import { ApiOkBody, ApiThrottled } from '../docs/openapi.js'
+import { ApiInvalidQuery, ApiOkBody, ApiThrottled } from '../docs/openapi.js'
 import { CountiesService } from './counties.service.js'
 
 @ApiTags('warnings')
@@ -15,10 +15,10 @@ export class CountiesController {
     operationId: 'getCounties',
     summary: 'The Polish counties (powiaty) points are in',
     description:
-      'For matching places with the warnings, which IMGW issues for counties. From the State Register of Borders, simplified: a point within about 200 m of a border can get the neighbour. `null` for a point outside Poland.'
+      'For matching places with the warnings, which IMGW issues for counties. From the State Register of Borders, simplified: a point within about 200 m of a border can get the neighbour. A point up to 500 m outside them all, at sea or just across the border, gets the nearest one; `null` for a point farther away.'
   })
   @ApiOkBody('CountiesResponse', 'One county or null for each point, in the order asked')
-  @ApiResponse({ status: 400, description: 'Invalid points' })
+  @ApiInvalidQuery()
   @ApiThrottled()
   // The borders change once a year at most.
   @Header('Cache-Control', 'public, max-age=86400')

@@ -46,6 +46,11 @@ describe('CountiesService', () => {
     expect(code(49.7498, 18.6354)).toBe('2403') // Cieszyn
   })
 
+  it('gives a town right across the border the nearest county', () => {
+    expect(code(49.74613, 18.62613)).toBe('2403') // Český Těšín
+    expect(code(49.7419, 18.6)).toBeNull() // 2 km farther
+  })
+
   it('has none abroad or at sea', () => {
     expect(code(52.52, 13.405)).toBeNull() // Berlin
     expect(code(49.8209, 18.2625)).toBeNull() // Ostrava

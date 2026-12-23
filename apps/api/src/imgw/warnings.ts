@@ -15,12 +15,11 @@ import { warsawToUtc } from './warsaw-time.js'
 
 const text = z.string().trim().min(1)
 /** A Polish local time as an ISO time in UTC. */
-const time = z.string().transform((value, ctx) => {
-  const utc = warsawToUtc(value)
-  if (utc) return utc.toISOString()
-  ctx.addIssue('Expected a time')
-  return z.NEVER
-})
+const time = z
+  .string()
+  .transform((value) => warsawToUtc(value)?.toISOString())
+  // Also what the API promises: a year of more than four digits is no time for it.
+  .pipe(z.iso.datetime())
 const level = z.enum(['1', '2', '3']).transform((value) => Number(value) as WarningLevel)
 /** Not worth losing a warning for: anything but a percentage, or no field, is null. */
 const probability = z
@@ -126,6 +125,8 @@ export interface ParsedWarnings<T> {
   warnings: T[]
   /** Entries left out, as their shape was not the one we know. */
   skipped: number
+  /** The fields that were wrong in them, for the log. */
+  wrongFields: string[]
 }
 
 /** The weather warnings of an answer; null when the answer is not a list of them. */
@@ -149,13 +150,20 @@ function parseList<T extends { id: string }>(
 ): ParsedWarnings<T> | null {
   if (!Array.isArray(raw)) {
     const none = z.object({ message: z.string().regex(/^brak ostrze/i) }).safeParse(raw)
-    return none.success ? { warnings: [], skipped: 0 } : null
+    return none.success ? { warnings: [], skipped: 0, wrongFields: [] } : null
   }
-  const parsed = raw.flatMap((entry) => schema.safeParse(entry).data ?? [])
+  const parsed: T[] = []
+  const wrongFields = new Set<string>()
+  for (const entry of raw) {
+    const { success, data, error } = schema.safeParse(entry)
+    if (success) parsed.push(data)
+    else for (const { path } of error.issues) wrongFields.add(String(path[0] ?? 'entry'))
+  }
   if (raw.length > 0 && parsed.length === 0) return null
   return {
     // The same warning twice would be shown twice.
     warnings: [...new Map(parsed.map((warning) => [warning.id, warning])).values()],
-    skipped: raw.length - parsed.length
+    skipped: raw.length - parsed.length,
+    wrongFields: [...wrongFields]
   }
 }

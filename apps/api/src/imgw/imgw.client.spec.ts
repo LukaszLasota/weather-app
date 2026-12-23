@@ -48,7 +48,7 @@ describe('ImgwClient', () => {
     })
   })
 
-  it('logs how many entries it left out', async () => {
+  it('logs how many entries it left out, and what was wrong with them', async () => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {})
     const good = {
       numer: '1',
@@ -61,10 +61,11 @@ describe('ImgwClient', () => {
       przebieg: 'Opis',
       obszary: [{ wojewodztwo: 'śląskie', opis: 'Warta' }]
     }
-    const client = new ImgwClient(answer(JSON.stringify([good, {}])))
+    const wrong = { ...good, stopień: '7' }
+    const client = new ImgwClient(answer(JSON.stringify([good, wrong])))
     expect(await client.hydroWarnings()).toHaveLength(1)
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('Left out 1 entries of warningshydro')
+      expect.stringContaining('Left out 1 entries of warningshydro, wrong in: stopień')
     )
   })
 })

@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common'
 import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { IMGW_CREDIT } from '../src/imgw/imgw.client.js'
 import { type App, createApiApp, fakeClient, MemoryStore } from './api-test-app.js'
 
 interface OpenApiDocument {
@@ -10,6 +11,7 @@ interface OpenApiDocument {
   components: { schemas: Record<string, SchemaObject> }
 }
 interface OperationObject {
+  description?: string
   tags?: string[]
   parameters?: {
     name: string
@@ -71,6 +73,8 @@ describe('OpenAPI docs', () => {
         '/api/places/{id}',
         '/api/places/nearest',
         '/api/map/cities',
+        '/api/warnings',
+        '/api/counties',
         '/api/health',
         '/api/status'
       ])
@@ -96,6 +100,23 @@ describe('OpenAPI docs', () => {
     for (const status of ['400', '429', '502', '503']) {
       expect(responseRef(get, status), status).toBe('#/components/schemas/ApiError')
     }
+  })
+
+  it('documents the warnings with the sentences IMGW requires, and no call budget', () => {
+    const get = doc.paths['/api/warnings']?.get
+    expect(responseRef(get, '200')).toBe('#/components/schemas/WarningsResponse')
+    expect(Object.keys(get!.responses).sort()).toEqual(['200', '429', '502', '503'])
+    for (const sentence of IMGW_CREDIT) expect(get!.description).toContain(sentence)
+  })
+
+  it('documents the counties query and its responses', () => {
+    const get = doc.paths['/api/counties']?.get
+    expect(get?.parameters?.map((p) => [p.name, p.required, p.schema?.example])).toEqual([
+      ['lat', true, '50.06,50.29'],
+      ['lon', true, '19.94,21.42']
+    ])
+    for (const status of ['400', '429'])
+      expect(responseRef(get, status), status).toBe('#/components/schemas/ApiError')
   })
 
   it('documents the place search query and its responses', () => {
