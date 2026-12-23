@@ -190,7 +190,9 @@
       "noneAsOf": "Brak ostrzeżeń hydrologicznych IMGW (województwo {name}), dane z {time}.",
       "incomplete": "Nie wszystkie ostrzeżenia hydrologiczne IMGW udało się odczytać, więc może ich tu brakować.",
       "failed": "Nie udało się sprawdzić ostrzeżeń hydrologicznych.",
-      "areas": "obszary: {count}"
+      "areas": "obszary: {count}",
+      "noneAnywhere": "Brak ostrzeżeń hydrologicznych IMGW w całej Polsce.",
+      "noneAnywhereAsOf": "Brak ostrzeżeń hydrologicznych IMGW w całej Polsce, dane z {time}."
     }
   },
   "air": {
@@ -490,7 +492,7 @@
   },
   "map": {
     "title": "Mapa pogody",
-    "description": "Temperatura i opad w wybranych miastach Polski godzina po godzinie, na dwie doby naprzód: mapa i tabela. Pogoda teraz w dowolnym punkcie mapy.",
+    "description": "Temperatura i opad w wybranych miastach Polski godzina po godzinie, na dwie doby naprzód, ostrzeżenia IMGW, jakość powietrza i stany rzek: na mapie, w tabelach i na listach.",
     "intro": "Temperatura i opad w wybranych miastach, godzina po godzinie na dwie doby naprzód.",
     "loading": "Wczytujemy pogodę w miastach…",
     "loaded": "Pogoda w miastach wczytana.",
@@ -537,6 +539,78 @@
       "forecast": "Prognoza dla miejsca",
       "forecastFor": "Prognoza dla miejsca: {place}",
       "conditions": "{weather}, wiatr {wind}"
+    },
+    "layer": {
+      "label": "Na mapie:",
+      "weather": "Pogoda",
+      "warnings": "Ostrzeżenia",
+      "air": "Powietrze",
+      "rivers": "Rzeki"
+    },
+    "legend": "Legenda",
+    "stations": {
+      "filter": "Województwo",
+      "everywhere": "Cała Polska",
+      "shown": "Pokazane: {shown} z {all}, od najgorszych",
+      "all": "Pokaż wszystkie ({count})",
+      "forecast": "Prognoza dla tego miejsca",
+      "loading": "Wczytujemy pomiary…",
+      "loaded": "Pomiary wczytane.",
+      "stale": "Dane z {time}. Nie udało się teraz pobrać nowszych.",
+      "unsupported": "Ta przeglądarka nie może pokazać mapy (potrzebny jest WebGL 2). Wszystko, co na niej jest, jest też w tabeli lub na liście."
+    },
+    "warnings": {
+      "intro": "Ostrzeżenia IMGW, w mocy i zapowiedziane. Powiat ma kolor najpoważniejszego ostrzeżenia. Kliknij powiat, żeby zobaczyć jego ostrzeżenia.",
+      "level": "{level}. stopień",
+      "counties": "powiaty: {count}",
+      "none": "Brak ostrzeżeń meteorologicznych IMGW w całej Polsce.",
+      "noAreas": "Granice powiatów się nie wczytały. Ostrzeżenia są na liście.",
+      "loading": "Wczytujemy ostrzeżenia…",
+      "loaded": "Ostrzeżenia wczytane.",
+      "noneAsOf": "Brak ostrzeżeń meteorologicznych IMGW w całej Polsce, dane z {time}."
+    },
+    "air": {
+      "intro": "Pomiary ze stacji GIOŚ i polski indeks jakości powietrza. Kliknij stację, żeby zobaczyć szczegóły.",
+      "caption": "Stacje GIOŚ",
+      "column": {
+        "name": "Stacja",
+        "value": "Indeks",
+        "extra": "Pomiar"
+      },
+      "none": "brak indeksu",
+      "noIndex": "Stacja nie ma teraz aktualnego indeksu.",
+      "credit": "Źródło: Główny Inspektorat Ochrony Środowiska (GIOŚ). Dane nie są weryfikowane na bieżąco.",
+      "tone": {
+        "calm": "bardzo dobry lub dobry",
+        "warning": "umiarkowany",
+        "severe": "dostateczny",
+        "bad": "zły lub bardzo zły",
+        "none": "brak indeksu"
+      },
+      "failed": "Nie udało się pobrać pomiarów powietrza"
+    },
+    "rivers": {
+      "intro": "Stany wody na wodowskazach IMGW, które mają stan ostrzegawczy i alarmowy. Kliknij wodowskaz, żeby zobaczyć szczegóły.",
+      "caption": "Wodowskazy IMGW",
+      "column": {
+        "name": "Rzeka, wodowskaz",
+        "value": "Stan",
+        "extra": "Przez dobę"
+      },
+      "none": "brak pomiaru",
+      "gauge": "wodowskaz {name}",
+      "credit": "Źródło: IMGW-PIB; dane zostały przetworzone.",
+      "tone": {
+        "calm": "poniżej stanu ostrzegawczego",
+        "severe": "stan ostrzegawczy",
+        "bad": "stan alarmowy",
+        "none": "brak pomiaru"
+      },
+      "word": {
+        "warning": "ostrzegawczy",
+        "alarm": "alarmowy"
+      },
+      "failed": "Nie udało się pobrać stanów wody"
     }
   },
   "privacy": {

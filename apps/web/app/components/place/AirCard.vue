@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AirResponse } from '@weatherhub/shared'
-import type { PointStatus } from '~/composables/usePointData'
+import type { DataStatus } from '~/composables/useApiData'
 import { BAND_CLASS, POLISH_INDEX, airBand } from '~/utils/air'
 
 // The air at the place: the CAMS model for this hour, and next to it what
@@ -13,7 +13,7 @@ const {
   utcOffsetSeconds = undefined
 } = defineProps<{
   air: AirResponse | null
-  status: PointStatus
+  status: DataStatus
   /** There may be newer data that could not be had. */
   stale?: boolean
   /** The place's offset, for the hour of the model; without it the hour is left out. */

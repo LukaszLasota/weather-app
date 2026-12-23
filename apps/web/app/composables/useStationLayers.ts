@@ -1,0 +1,112 @@
+import type { AirStation, Gauge } from '@weatherhub/shared'
+import { computed } from 'vue'
+import type { StationRow } from '~/components/map/MapStationTable.vue'
+import { POLISH_INDEX } from '~/utils/air'
+import {
+  type MapStation,
+  type StationTone,
+  airStation,
+  isAirStations,
+  gaugeName,
+  isRivers,
+  riverStation
+} from '~/utils/map-layers'
+import type { MapOverlay } from '~/utils/map-style'
+import { useFormat } from './useFormat'
+import { useApiData } from './useApiData'
+
+/** Without newer data, the measurements on the map are soon not those of now. */
+const holdsUntil = ({ fetchedAt }: { fetchedAt: string }) => Date.parse(fetchedAt) + 2 * 3_600_000
+
+/** The points of a layer: the worst are drawn last, over the others. */
+const pointsOf = (stations: readonly MapStation[]): MapOverlay => ({
+  kind: 'points',
+  items: stations.toSorted((a, b) => a.rank - b.rank)
+})
+
+const countOf = (stations: readonly MapStation[], tone: StationTone) =>
+  stations.filter((station) => station.tone === tone).length
+
+/** The map's layer of the GIOŚ air quality stations. */
+export function useAirLayer(shown: () => boolean, chosen: () => string | null) {
+  const { t } = useI18n()
+  const f = useFormat()
+  const { data, status, stale, failure, retry } = useApiData(() => ({}), {
+    path: '/api/air/stations',
+    isAnswer: isAirStations,
+    holdsUntil,
+    isStale: (answer) => answer.stale,
+    shown
+  })
+  const rows = computed<StationRow[]>(() =>
+    (data.value?.stations ?? []).map((station) => ({
+      ...airStation(station),
+      name: station.name,
+      value: station.reading ? '' : t('map.air.none'),
+      word: station.reading && t(`air.polish.${POLISH_INDEX[station.reading.index]!.word}`),
+      extra: station.reading ? f.polishMoment(station.reading.measuredAt) : '—'
+    }))
+  )
+  return {
+    status,
+    failure,
+    retry,
+    rows,
+    overlay: computed(() => (data.value ? pointsOf(rows.value) : null)),
+    legend: computed(() =>
+      (['calm', 'warning', 'severe', 'bad', 'none'] as const).map((tone) => ({
+        tone,
+        label: t(`map.air.tone.${tone}`),
+        count: countOf(rows.value, tone)
+      }))
+    ),
+    staleSince: computed(() => (data.value && stale.value ? data.value.fetchedAt : null)),
+    station: computed<AirStation | null>(
+      () => data.value?.stations.find(({ id }) => String(id) === chosen()) ?? null
+    )
+  }
+}
+
+/** The map's layer of the IMGW river gauges. */
+export function useRiversLayer(shown: () => boolean, chosen: () => string | null) {
+  const { t } = useI18n()
+  const f = useFormat()
+  const { data, status, stale, failure, retry } = useApiData(() => ({}), {
+    path: '/api/rivers',
+    isAnswer: isRivers,
+    holdsUntil,
+    isStale: (answer) => answer.stale,
+    shown
+  })
+  const rows = computed<StationRow[]>(() =>
+    (data.value?.gauges ?? []).map((gauge) => {
+      const { reading } = gauge
+      return {
+        ...riverStation(gauge),
+        name: gaugeName(gauge),
+        value: reading ? f.level(reading.level) : t('map.rivers.none'),
+        // Under both levels goes without saying.
+        word: reading && reading.state !== 'normal' ? t(`map.rivers.word.${reading.state}`) : null,
+        extra: f.levelChange(reading?.change24h ?? null)
+      }
+    })
+  )
+  return {
+    status,
+    failure,
+    retry,
+    rows,
+    overlay: computed(() => (data.value ? pointsOf(rows.value) : null)),
+    legend: computed(() =>
+      (['calm', 'severe', 'bad', 'none'] as const).map((tone) => ({
+        tone,
+        label: t(`map.rivers.tone.${tone}`),
+        count: countOf(rows.value, tone)
+      }))
+    ),
+    staleSince: computed(() => (data.value && stale.value ? data.value.fetchedAt : null)),
+    station: computed<Gauge | null>(
+      () => data.value?.gauges.find(({ id }) => id === chosen()) ?? null
+    )
+  }
+}

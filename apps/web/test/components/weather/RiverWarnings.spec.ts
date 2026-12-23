@@ -1,7 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
-import RiverWarnings from '~/components/place/RiverWarnings.vue'
+import RiverWarnings from '~/components/weather/RiverWarnings.vue'
 import type { RiverWarnings as State } from '~/composables/usePlaceWarnings'
 import { expectNoAxeViolations } from '../../axe'
 import { WARNINGS_NOW, droughtFixture, riseFixture } from '../../warnings-fixture'

@@ -30,6 +30,11 @@
   --wh-error-bg: #fee2e2;
   --wh-error-border: #f5b5b5;
   --wh-error-text: #7f1d1d;
+  /* The map's own marks, each with an outline in the text colour. */
+  --wh-map-calm: #2563eb;
+  --wh-map-warning: #facc15;
+  --wh-map-severe: #f97316;
+  --wh-map-bad: #b91c1c;
   --wh-shadow: 0 8px 24px rgb(15 23 42 / 0.12);
   color-scheme: light;
 }
@@ -61,6 +66,10 @@
   --wh-error-bg: #3b1219;
   --wh-error-border: #7a2a35;
   --wh-error-text: #fecaca;
+  --wh-map-calm: #60a5fa;
+  --wh-map-warning: #fde047;
+  --wh-map-severe: #fb923c;
+  --wh-map-bad: #ef4444;
   --wh-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
   color-scheme: dark;
 }

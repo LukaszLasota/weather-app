@@ -13,14 +13,13 @@ import {
 } from '../../test/warnings-fixture'
 import { ApiFailure, apiGet } from '../utils/api'
 import { MAX_PLACES } from '../stores/places'
+import { clearKnownCounties, usePlaceWarnings } from './usePlaceWarnings'
 import {
   EARLY_WARNINGS_RETRIES,
   WARNINGS_REFRESH_MS,
   WARNINGS_RETRY_MS,
-  WARNINGS_TICK_MS,
-  clearKnownCounties,
-  usePlaceWarnings
-} from './usePlaceWarnings'
+  WARNINGS_TICK_MS
+} from './useWarnings'
 
 vi.mock('../utils/api', async (original) => ({
   ...(await original<typeof import('../utils/api')>()),

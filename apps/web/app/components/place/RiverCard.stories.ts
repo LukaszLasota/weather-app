@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { gaugeFixture } from '../../../test/rivers-fixture'
 import { droughtFixture, riseFixture } from '../../../test/warnings-fixture'
 import RiverCard from './RiverCard.vue'
-import RiverWarnings from './RiverWarnings.vue'
+import RiverWarnings from '../weather/RiverWarnings.vue'
 
 // The nearest river gauge on a place's page, with IMGW's river warnings.
 const now = Date.now()

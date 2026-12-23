@@ -32,6 +32,10 @@
   --color-error-bg: var(--wh-error-bg);
   --color-error-border: var(--wh-error-border);
   --color-error-text: var(--wh-error-text);
+  --color-map-calm: var(--wh-map-calm);
+  --color-map-warning: var(--wh-map-warning);
+  --color-map-severe: var(--wh-map-severe);
+  --color-map-bad: var(--wh-map-bad);
   --shadow-popover: var(--wh-shadow);
   /* Type sizes the mockups use beyond Tailwind's scale: text-caption
      (13 px: legends, small labels), text-body (15 px: the body text), and

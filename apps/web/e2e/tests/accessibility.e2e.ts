@@ -14,6 +14,9 @@ const PAGES = [
   '/en/map',
   // With the panel of a picked point and its pin.
   '/en/map?at=50.06,19.94',
+  '/pl/map?layer=warnings',
+  '/en/map?layer=air',
+  '/pl/map?layer=rivers',
   '/pl/sources',
   '/en/sources',
   '/pl/privacy',

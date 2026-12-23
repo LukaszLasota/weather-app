@@ -105,9 +105,9 @@ Rozstrzygnięcia Claude'a (do korekty):
 
 **Gałąź:** `feat/map-layers`.
 
-- [ ] **Krok 1:** `MapLayerSwitch` (grupa przycisków radiowych) i `?layer=warnings|air|rivers`; suwak, znaczniki miast i tabela miast tylko przy Pogodzie.
-- [ ] **Krok 2:** ostrzeżenia: powiaty jako warstwa MapLibre pod etykietami, granice ładowane tylko przy tej warstwie; `WarningList` pod mapą (meteo i hydro, obszary, godziny).
-- [ ] **Krok 3:** powietrze i rzeki: punkty jako warstwa `circle` (289 i 587 przycisków HTML byłoby za ciężkie), legenda, kliknięcie otwiera panel stacji; `MapStationTable` z wyborem województwa jako wersja tekstowa i droga z klawiatury (nazwa otwiera panel).
+- [x] **Krok 1:** `MapLayerSwitch` (grupa przycisków radiowych) i `?layer=warnings|air|rivers`; suwak, znaczniki miast i tabela miast tylko przy Pogodzie.
+- [x] **Krok 2:** ostrzeżenia: powiaty jako warstwa MapLibre pod etykietami, granice ładowane tylko przy tej warstwie; `WarningList` pod mapą (meteo i hydro, obszary, godziny).
+- [x] **Krok 3:** powietrze i rzeki: punkty jako warstwa `circle` (289 i 587 przycisków HTML byłoby za ciężkie), legenda, kliknięcie otwiera panel stacji; `MapStationTable` z wyborem województwa jako wersja tekstowa i droga z klawiatury (nazwa otwiera panel).
 - [ ] **Krok 4:** stany ładowania i błędu każdej warstwy, zmiana motywu i języka; gate, przeglądarka, Fable, PR, merge, produkcja.
 
 ## Zadanie 6: Testy e2e, audyt i wydanie `v2.2.0`

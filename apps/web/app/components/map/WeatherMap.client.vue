@@ -6,34 +6,51 @@ import {
   Map as MapLibre,
   type MapMouseEvent,
   Marker,
+  type StyleSpecification,
   setWorkerUrl
 } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 // MapLibre looks for its worker next to its own file, which the bundle renames.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { useGeolocation } from '~/composables/useGeolocation'
+import { useThemeColors } from '~/composables/useThemeColors'
 import { useSettingsStore } from '~/stores/settings'
 import { markersWithRoom, type MapCityValue } from '~/utils/map'
-import { adaptMapStyle, mapStyleUrl } from '~/utils/map-style'
+import {
+  OVERLAY,
+  type MapOverlay,
+  adaptMapStyle,
+  mapStyleUrl,
+  withOverlay
+} from '~/utils/map-style'
 import type { ParsedPlaceSlug } from '~/utils/place-slug'
 
 // The map (MapLibre on OpenFreeMap tiles), loaded only by the map page. The
 // markers are our own buttons, put into MapLibre's marker elements; those
 // without room at the current zoom wait until it is closer (the table under
-// the map has every city). `select` is a city's marker, `pick` any other point
-// of the map, `unsupported`: the browser has no WebGL 2.
+// the map has every city). The other layers are an `overlay` of areas or
+// points, too many to be buttons: tables beside the map have them all.
+// `select` is a city's marker, `item` an area or a point of the overlay,
+// `pick` any other point of a map without one, `unsupported`: the browser
+// has no WebGL 2.
 const {
   cities,
   time,
+  overlay = null,
+  waiting = false,
   chosen = null
 } = defineProps<{
   cities: MapCityValue[]
   time: string
+  overlay?: MapOverlay | null
+  /** The cities are on their way: the background waits, as it leaves out their labels. */
+  waiting?: boolean
   /** What was selected or picked last: marked on the map. */
   chosen?: ParsedPlaceSlug | null
 }>()
 const emit = defineEmits<{
   select: [id: number]
+  item: [id: string]
   pick: [lat: number, lon: number]
   unsupported: []
 }>()
@@ -50,6 +67,19 @@ const LOCATION_ZOOM = 9
 const MARKER_TOP = 12
 /** A click waits this long: a second one makes it a double click, which only zooms. */
 const PICK_DELAY_MS = 300
+/** How far from a point of the overlay a click still means it, in pixels: 24 across. */
+const POINT_REACH = 12
+
+const colors = useThemeColors({
+  outline: '--wh-text',
+  border: '--wh-input-border',
+  accent: '--wh-accent',
+  none: '--wh-surface',
+  calm: '--wh-map-calm',
+  warning: '--wh-map-warning',
+  severe: '--wh-map-severe',
+  bad: '--wh-map-bad'
+})
 
 const container = useTemplateRef<HTMLElement>('container')
 let map: MapLibre | undefined
@@ -58,17 +88,38 @@ const language = computed(() => (locale.value === 'pl' ? 'pl' : 'en'))
 /** The background did not load; the markers work without it. */
 const noBackground = ref(false)
 
-/** Waits for the cities, whose own labels the background leaves out. */
+/** The background as it came, to dress again when the layer changes. */
+let loaded: { url: string; style: StyleSpecification } | null = null
+const dressed = (style: StyleSpecification) =>
+  withOverlay(adaptMapStyle(style, language.value, cities), overlay, colors.value)
+
 function setBackground() {
-  if (!map || cities.length === 0) return
+  if (!map || waiting) return
+  const url = mapStyleUrl(settings.isDark)
+  if (loaded?.url === url) {
+    map.setStyle(dressed(loaded.style))
+    return
+  }
+  loaded = null
   // MapLibre compares a new style with the last one, or waits for it to load:
   // after a failure it has to start from nothing.
   if (noBackground.value) map.setStyle(null)
   noBackground.value = false
-  const marked = [...cities]
-  map.setStyle(mapStyleUrl(settings.isDark), {
-    transformStyle: (_, style) => adaptMapStyle(style, language.value, marked)
+  map.setStyle(url, {
+    transformStyle: (_, style) => {
+      loaded = { url, style }
+      return dressed(style)
+    }
   })
+}
+
+const EMPTY: StyleSpecification = { version: 8, sources: {}, layers: [] }
+/** Without its background the map still shows our own layer. */
+function loseBackground() {
+  if (noBackground.value) return
+  noBackground.value = true
+  loaded = null
+  if (overlay) map?.setStyle(withOverlay(EMPTY, overlay, colors.value), { diff: false })
 }
 
 /**
@@ -83,7 +134,7 @@ function onMapError(event: ErrorEvent & { tile?: unknown; sourceId?: string }) {
   const isStyle = url === mapStyleUrl(true) || url === mapStyleUrl(false)
   // An answer cut short: these errors come without an address.
   const isCut = error instanceof SyntaxError || error instanceof TypeError
-  if (event.sourceId || isStyle || isCut) noBackground.value = true
+  if (event.sourceId || isStyle || isCut) loseBackground()
 }
 
 function retryBackground() {
@@ -173,12 +224,43 @@ function placePin() {
 }
 
 let picking: ReturnType<typeof setTimeout> | undefined
-function onMapClick({ lngLat, originalEvent }: MapMouseEvent) {
+function onMapClick({ lngLat, point, originalEvent }: MapMouseEvent) {
   // The clicks on the markers come here too.
   if (originalEvent.target !== map?.getCanvas()) return
-  const { lat, lng } = lngLat.wrap()
   clearTimeout(picking)
+  if (overlay) {
+    const id = itemAt(point)
+    if (id !== null) picking = setTimeout(() => emit('item', id), PICK_DELAY_MS)
+    return
+  }
+  const { lat, lng } = lngLat.wrap()
   picking = setTimeout(() => emit('pick', lat, lng), PICK_DELAY_MS)
+}
+
+/** The overlay's area at a point of the screen, or its nearest point within a finger's reach. */
+function itemAt({ x, y }: { x: number; y: number }): string | null {
+  if (!map?.getLayer(OVERLAY)) return null
+  const reach = overlay?.kind === 'points' ? POINT_REACH : 0
+  const found = map.queryRenderedFeatures(
+    [
+      [x - reach, y - reach],
+      [x + reach, y + reach]
+    ],
+    { layers: [OVERLAY] }
+  )
+  let nearest: string | null = null
+  let shortest = Infinity
+  for (const { geometry, properties } of found) {
+    let distance = 0
+    if (geometry.type === 'Point') {
+      const at = map.project(geometry.coordinates as [number, number])
+      distance = Math.hypot(at.x - x, at.y - y)
+    }
+    if (distance >= shortest) continue
+    nearest = String(properties.id)
+    shortest = distance
+  }
+  return nearest
 }
 function onSelect(id: number) {
   // A click on the map just before would take the city's place.
@@ -240,6 +322,9 @@ onMounted(async () => {
   map.on('error', onMapError)
   map.on('click', onMapClick)
   map.on('movestart', () => clearTimeout(picking))
+  const pointer = (cursor: string) => () => (map!.getCanvas().style.cursor = cursor)
+  map.on('mouseenter', OVERLAY, pointer('pointer'))
+  map.on('mouseleave', OVERLAY, pointer(''))
   // A point from the address can be outside Poland.
   if (chosen?.kind === 'coords' && !map.getBounds().contains([chosen.lon, chosen.lat]))
     map.jumpTo({ center: [chosen.lon, chosen.lat] })
@@ -255,7 +340,7 @@ watch(
     setBackground()
   }
 )
-watch(() => settings.isDark, setBackground)
+watch([() => settings.isDark, () => overlay, () => waiting], setBackground)
 // More rain can make a marker wider.
 watch(() => cities, makeRoom, { flush: 'post' })
 watch(
