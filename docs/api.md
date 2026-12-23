@@ -11,7 +11,7 @@ The front end only talks to our API, at `/api` on the same address. Every reques
 | `GET /api/forecast?lat=&lon=` | current conditions, the next 48 hours and 16 days for a point (metric units) |
 | `GET /api/places/search?q=&lang=pl\|en` | up to 10 places matching a name, best first (`lang` defaults to `en`) |
 | `GET /api/places/:id?lang=pl\|en` | one place by its GeoNames id, e.g. for a page address that holds the id |
-| `GET /api/places/nearest?lat=&lon=&lang=pl\|en` | the town or village nearest to a point, within 5 km (404 `place_not_found` beyond), answered like `/api/places/:id`; the front end names "my location" after it and keeps "My location" on a 404 |
+| `GET /api/places/nearest?lat=&lon=&lang=pl\|en` | the town or village nearest to a point, within 5 km (404 `place_not_found` beyond), answered like `/api/places/:id`; the front end names "my location" and a point picked on the map after it; on a 404 it shows "My location" for the visitor's own position and the coordinates for any other |
 | `GET /api/climate?lat=&lon=` | the last 30 days, today and the next 7 at a point, each with the 1991–2020 normal of its calendar day (see [Climate normals](#climate-normals)) |
 | `GET /api/map/cities?lang=pl\|en` | temperature, precipitation and weather code by the hour (48 hours) at the 18 voivodeship capitals of Poland, for the map (see [Map cities](#map-cities)) |
 | `GET /api/health` | `ok` or `degraded` (database down, 503), for the watchdog and the deploy check |

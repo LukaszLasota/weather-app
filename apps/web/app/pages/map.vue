@@ -1,19 +1,20 @@
 <script setup lang="ts">
+import { useHydrated } from '~/composables/useHydrated'
 import { useMapCities } from '~/composables/useMapCities'
+import { usePlaceForecast } from '~/composables/usePlaceForecast'
 import { usePlayback } from '~/composables/usePlayback'
 import { failureText } from '~/utils/failure-text'
-import { cityValues, mapTimes, parseMapHour } from '~/utils/map'
-import { placePath } from '~/utils/place-path'
-import { placeSlug } from '~/utils/place-slug'
+import { cityValues, mapTimes, parseMapHour, parseMapPoint } from '~/utils/map'
+import { coordsSlug, parsePlaceSlug } from '~/utils/place-slug'
 
-// The weather map: 18 Polish cities at one hour, picked with the slider
-// (kept in the address as ?h=, hours from now), on the map and as a table.
+// The weather map: the Polish cities of the API's list at one hour, picked with the slider
+// (kept in the address as ?h=, hours from now), on the map and as a table. A
+// click on a city or on any other point (?at=) shows the weather there now.
 const { t, locale } = useI18n()
 const route = useRoute()
+const language = computed(() => (locale.value === 'pl' ? 'pl' : 'en'))
 
-const { data, status, failure, now, retry } = useMapCities(() =>
-  locale.value === 'pl' ? 'pl' : 'en'
-)
+const { data, status, failure, now, retry } = useMapCities(() => language.value)
 
 const times = computed(() => mapTimes(data.value?.cities ?? [], now.value))
 const lastHour = () => Math.max(times.value.length - 1, 0)
@@ -37,22 +38,39 @@ const picked = computed({
   }
 })
 
-// Once the slider rests: browsers limit how often the address may change.
+/** The place chosen on the map, as a place page's address: an id or @lat,lon. */
+const point = ref(parseMapPoint(route.query.at))
+const chosen = computed(() => (point.value ? parsePlaceSlug(point.value) : null))
+// Without a point there is no request. A look at the map is not a place viewed last.
+const pointView = usePlaceForecast(
+  computed(() => point.value ?? ''),
+  language,
+  { remember: false }
+)
+/** The prerendered page knows no point from the address. */
+const hydrated = useHydrated()
+
 let timer: ReturnType<typeof setTimeout> | undefined
 /** The hour on its way into the address, to tell our own change from a link's. */
 let writing: number | undefined
 let leaving = false
+function writeAddress() {
+  clearTimeout(timer)
+  if (leaving) return
+  if (parseMapHour(route.query.h) === wanted.value && parseMapPoint(route.query.at) === point.value)
+    return
+  writing = wanted.value
+  const query = {
+    ...route.query,
+    h: wanted.value || undefined,
+    at: point.value?.replace('@', '')
+  }
+  void navigateTo({ query, hash: route.hash }, { replace: true })
+}
+// Once the slider rests: browsers limit how often the address may change.
 watch([wanted, playing], () => {
   clearTimeout(timer)
-  if (playing.value || leaving) return
-  timer = setTimeout(() => {
-    if (parseMapHour(route.query.h) === wanted.value) return
-    writing = wanted.value
-    void navigateTo(
-      { query: { ...route.query, h: wanted.value || undefined }, hash: route.hash },
-      { replace: true }
-    )
-  }, 300)
+  if (!playing.value) timer = setTimeout(writeAddress, 300)
 })
 // The address of a page being left must not change: that would cancel leaving.
 onBeforeRouteLeave(() => {
@@ -75,6 +93,34 @@ watch(
     writing = undefined
   }
 )
+watch(
+  () => parseMapPoint(route.query.at),
+  (asked) => (point.value = asked)
+)
+
+const mapBox = useTemplateRef<HTMLElement>('mapBox')
+const panel = useTemplateRef<{ show: () => void }>('panel')
+/** The marker, or the map itself, that focus goes back to from the panel. */
+let opener: HTMLElement | null = null
+
+function choose(slug: string) {
+  const active = document.activeElement as HTMLElement | null
+  opener = mapBox.value?.contains(active) ? active : null
+  point.value = slug
+  writeAddress()
+  void nextTick(() => panel.value?.show())
+}
+function closePoint() {
+  point.value = null
+  writeAddress()
+}
+function closePanel() {
+  closePoint()
+  opener?.focus()
+  // The marker can be gone or hidden by now.
+  if (!opener || document.activeElement !== opener)
+    (mapBox.value?.querySelector('canvas') ?? document.getElementById('main'))?.focus()
+}
 
 const statusText = computed(() => {
   if (status.value === 'loading') return t('map.loading')
@@ -87,10 +133,9 @@ function onRetry() {
 }
 
 const unsupported = ref(false)
-function openCity(id: number) {
-  const city = cities.value.find((c) => c.id === id)
-  if (city) void navigateTo(placePath(locale.value, placeSlug(city)))
-}
+const hasMap = computed(
+  () => !unsupported.value && (current.value !== undefined || status.value === 'loading')
+)
 
 useHead({ title: () => `${t('map.title')} · WeatherHub` })
 useSeoMeta({ description: () => t('map.description') })
@@ -101,7 +146,9 @@ useSeoMeta({ description: () => t('map.description') })
     <p role="status" class="sr-only">{{ statusText }}</p>
     <div class="flex flex-col gap-1">
       <h1 class="font-display text-title font-bold sm:text-title-lg">{{ t('map.title') }}</h1>
-      <p class="text-muted">{{ t('map.intro') }}</p>
+      <p class="text-muted">
+        {{ t('map.intro') }} <template v-if="hasMap">{{ t('map.point.hint') }}</template>
+      </p>
     </div>
 
     <UiAlert
@@ -122,13 +169,17 @@ useSeoMeta({ description: () => t('map.description') })
         <UiAlert v-if="unsupported" tone="warning" urgent>{{ t('map.unsupported') }}</UiAlert>
         <!-- A fixed height, so nothing moves when the map's code arrives. -->
         <div
-          v-else-if="current || status === 'loading'"
+          v-else-if="hasMap"
+          ref="mapBox"
           class="h-105 overflow-hidden rounded-2xl border border-border bg-skeleton sm:h-160"
+          @keydown.esc="closePoint"
         >
           <LazyWeatherMap
             :cities="current ? cities : []"
             :time="current?.local ?? ''"
-            @select="openCity"
+            :chosen="chosen"
+            @select="choose(String($event))"
+            @pick="(lat, lon) => choose(coordsSlug(lat, lon))"
             @unsupported="unsupported = true"
           />
         </div>
@@ -142,8 +193,21 @@ useSeoMeta({ description: () => t('map.description') })
         <UiSkeleton v-else-if="status === 'loading'" class="h-26 w-full" />
         <p v-if="current && !unsupported" class="text-caption text-muted">{{ t('map.more') }}</p>
       </div>
-      <MapCityTable v-if="current" :cities="cities" :time="current.local" />
-      <UiSkeleton v-else-if="status === 'loading'" class="h-180 w-full" />
+      <div class="flex min-w-0 flex-col gap-6">
+        <MapPointPanel
+          v-if="point && hydrated"
+          ref="panel"
+          :slug="point"
+          :place="pointView.place.value"
+          :forecast="pointView.forecast.value"
+          :status="pointView.status.value"
+          :failure="pointView.failure.value"
+          @close="closePanel"
+          @retry="pointView.retry"
+        />
+        <MapCityTable v-if="current" :cities="cities" :time="current.local" />
+        <UiSkeleton v-else-if="status === 'loading'" class="h-180 w-full" />
+      </div>
     </div>
   </div>
 </template>

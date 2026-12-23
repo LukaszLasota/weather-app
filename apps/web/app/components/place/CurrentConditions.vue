@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { ForecastCurrent } from '@weatherhub/shared'
-import { compassPoint } from '~/utils/units'
 import { weatherKind } from '~/utils/weather-code'
 
 // Current conditions and when they were fetched (the place's own time).
@@ -15,14 +14,6 @@ const titleId = useId()
 
 const kind = computed(() => weatherKind(current?.weatherCode ?? null, current?.isDay ?? null))
 
-/** "24 km/h from the west"; the direction only with a speed to go with it. */
-const wind = computed(() => {
-  if (!current) return ''
-  const speed = f.wind(current.windSpeed)
-  const point = compassPoint(current.windDirection)
-  return point && current.windSpeed !== null ? `${speed} ${t(`place.windFrom.${point}`)}` : speed
-})
-
 interface Detail {
   key: string
   value?: string
@@ -36,7 +27,7 @@ const details = computed<Detail[]>(() => [
   { key: 'humidity', value: current ? f.percent(current.humidity) : undefined },
   {
     key: 'wind',
-    value: current ? wind.value : undefined,
+    value: current ? f.windFrom(current) : undefined,
     extra:
       current && current.windGusts !== null
         ? t('place.now.gusts', { value: f.wind(current.windGusts) })

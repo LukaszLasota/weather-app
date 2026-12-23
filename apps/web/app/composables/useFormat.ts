@@ -1,7 +1,9 @@
+import type { ForecastCurrent } from '@weatherhub/shared'
 import { computed } from 'vue'
 import { useSettingsStore } from '~/stores/settings'
 import { formatLocalDay, formatLocalTime, placeNow } from '~/utils/local-time'
 import {
+  compassPoint,
   formatDegrees,
   formatPercent,
   formatPrecipitation,
@@ -18,7 +20,7 @@ import {
  * they change.
  */
 export function useFormat() {
-  const { locale, localeProperties } = useI18n()
+  const { t, locale, localeProperties } = useI18n()
   const settings = useSettingsStore()
   const tag = computed(() => localeProperties.value.language ?? locale.value)
 
@@ -30,6 +32,15 @@ export function useFormat() {
     const time = formatLocalTime(local, tag.value)
     if (local.slice(0, 10) === placeNow(utcOffsetSeconds).slice(0, 10)) return time
     return `${formatLocalDay(local, tag.value, 'short')}, ${time}`
+  }
+
+  const wind = (kmh: number | null) => formatWind(kmh, settings.windUnit, tag.value)
+
+  /** "24 km/h from the west"; the direction only with a speed to go with it. */
+  function windFrom({ windSpeed, windDirection }: ForecastCurrent): string {
+    const point = compassPoint(windDirection)
+    const speed = wind(windSpeed)
+    return point && windSpeed !== null ? `${speed} ${t(`place.windFrom.${point}`)}` : speed
   }
 
   return {
@@ -44,7 +55,8 @@ export function useFormat() {
     temperatureDifference: (celsius: number | null) =>
       formatTemperatureDelta(celsius, settings.temperatureUnit, tag.value, false),
     snow: (cm: number | null) => formatSnow(cm, tag.value),
-    wind: (kmh: number | null) => formatWind(kmh, settings.windUnit, tag.value),
+    wind,
+    windFrom,
     precipitation: (mm: number | null) => formatPrecipitation(mm, tag.value),
     pressure: (hpa: number | null) => formatPressure(hpa, tag.value),
     percent: (value: number | null) => formatPercent(value, tag.value),

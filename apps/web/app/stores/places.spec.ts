@@ -137,6 +137,10 @@ describe('readLastPlace', () => {
     expect(readLastPlace(last)).toEqual(last)
     const here = { ...last, slug: '@1,2', id: null, names: {} }
     expect(readLastPlace(here)).toEqual(here)
+    // Only a position can be somebody else's.
+    expect(readLastPlace({ ...here, own: false })).toEqual({ ...here, own: false })
+    expect(readLastPlace({ ...here, own: 'x' })).toEqual(here)
+    expect(readLastPlace({ ...last, own: false })).toEqual(last)
     expect(readLastPlace({ slug: '1-a', name: 'A' })).toBeNull()
     expect(readLastPlace([])).toBeNull()
   })

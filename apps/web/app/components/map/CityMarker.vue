@@ -6,10 +6,12 @@ import { temperatureBand, type MapCityValue, type TemperatureBand } from '~/util
 // there is any. The rain line keeps its room, so markers do not change size
 // from hour to hour. The button's name is its text, so what is seen is also
 // what a voice command can say.
-const { city, time } = defineProps<{
+const { city, time, selected } = defineProps<{
   city: MapCityValue
   /** The chosen hour, in the cities' local time. */
   time: string
+  /** Its weather is open in the panel. */
+  selected?: boolean
 }>()
 const emit = defineEmits<{ select: [id: number] }>()
 const { t } = useI18n()
@@ -36,12 +38,16 @@ const spoken = computed(() => {
 <template>
   <button
     type="button"
-    class="flex max-w-24 cursor-pointer flex-col items-center text-xs leading-4 font-semibold"
+    :aria-current="selected || undefined"
+    class="pointer-events-auto flex max-w-24 cursor-pointer flex-col items-center text-xs leading-4 font-semibold"
     @click="emit('select', city.id)"
   >
     <span
       class="flex h-6 min-w-11 items-center justify-center rounded-full border px-2 text-sm font-bold"
-      :class="BANDS[band ?? 'mild']"
+      :class="[
+        BANDS[band ?? 'mild'],
+        { 'ring-2 ring-text ring-offset-2 ring-offset-surface': selected }
+      ]"
     >
       {{ f.degrees(city.hour?.temperature ?? null) }}
     </span>

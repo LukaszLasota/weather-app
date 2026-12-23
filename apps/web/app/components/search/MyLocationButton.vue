@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useGeolocation } from '~/composables/useGeolocation'
+import { usePlacesStore } from '~/stores/places'
 import { placePath } from '~/utils/place-path'
 import { coordsSlug } from '~/utils/place-slug'
 
@@ -8,6 +9,7 @@ import { coordsSlug } from '~/utils/place-slug'
 // or failure shows a message instead of an empty page.
 const { t, locale } = useI18n()
 const { locate, status, error } = useGeolocation()
+const places = usePlacesStore()
 
 const busy = computed(() => status.value === 'locating')
 
@@ -23,7 +25,9 @@ async function onClick() {
   try {
     const { lat, lon } = await locate()
     if (!active) return
-    await navigateTo(placePath(locale.value, coordsSlug(lat, lon)))
+    const slug = coordsSlug(lat, lon)
+    places.setOwnPosition(slug)
+    await navigateTo(placePath(locale.value, slug))
   } catch {
     // The message comes from `error`.
   }

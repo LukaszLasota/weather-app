@@ -269,6 +269,22 @@ describe('start page', () => {
     wrapper.unmount()
   })
 
+  it('shows a point from the map by its coordinates, not as my location', async () => {
+    store(LAST_PLACE_KEY, {
+      slug: '@54.9,18.9',
+      id: null,
+      names: {},
+      latitude: 54.9,
+      longitude: 18.9,
+      own: false
+    })
+    const wrapper = await open()
+    await vi.waitFor(() =>
+      expect(nb(wrapper.get('main section h2').text())).toBe('Now in 54.9° N, 18.9° E')
+    )
+    wrapper.unmount()
+  })
+
   it('invites a search when nothing is saved, and takes the user there', async () => {
     const wrapper = await open()
     await vi.waitFor(() => expect(wrapper.text()).toContain('You have no saved places yet.'))

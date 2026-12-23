@@ -1,7 +1,8 @@
 import type { Place } from '@weatherhub/shared'
 import { computed, onMounted, watch } from 'vue'
-import { usePlacesStore, type PlaceLanguage, type PlaceNames } from '~/stores/places'
+import { usePlacesStore, type LastPlace, type PlaceLanguage } from '~/stores/places'
 import { ApiFailure, apiGet } from '~/utils/api'
+import { formatCoordinates } from '~/utils/units'
 
 // Names come from the same per-address quota of new places as forecasts, so
 // they wait: each card asks only once its forecast has settled, one lookup at
@@ -30,21 +31,26 @@ export function clearAskedNames() {
 /**
  * A kept place's name in the page's language. A place saved in the other
  * language shows that name until `/api/places/:id?lang=` gives this one,
- * which is then kept. A position ("my location") has no name to ask for.
+ * which is then kept. A position has no name to ask for: it is "My location",
+ * or its coordinates when it is not the visitor's own.
  * `ready` holds the lookup back (until the card's own forecast has settled).
  */
 export function usePlaceName(
-  place: () => { id: number | null; names: PlaceNames } | null,
+  place: () => Omit<LastPlace, 'slug'> | null,
   ready: () => boolean = () => true
 ) {
   const { t, locale } = useI18n()
+  const { tag } = useFormat()
   const places = usePlacesStore()
   const lang = computed<PlaceLanguage>(() => (locale.value === 'pl' ? 'pl' : 'en'))
 
   const name = computed(() => {
     const p = place()
     if (!p) return ''
-    if (p.id === null) return t('place.myLocation')
+    if (p.id === null)
+      return p.own === false
+        ? formatCoordinates(p.latitude, p.longitude, tag.value)
+        : t('place.myLocation')
     return p.names[lang.value] ?? p.names.pl ?? p.names.en ?? ''
   })
 

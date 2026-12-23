@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { usePersistedRef } from '~/composables/usePersistedRef'
 import { parsePlaceSlug } from '~/utils/place-slug'
 
@@ -19,7 +19,7 @@ export interface SavedPlace {
 
 /**
  * The place viewed last: the "Forecast" link and the start page's "Now" card
- * when no place is saved. A position from "my location" has no id and no names.
+ * when no place is saved. A position has no id and no names.
  */
 export interface LastPlace {
   slug: string
@@ -27,6 +27,8 @@ export interface LastPlace {
   names: PlaceNames
   latitude: number
   longitude: number
+  /** Kept for a position that is not "my location": picked on the map, or opened from a link. */
+  own?: false
 }
 
 export const PLACES_KEY = 'weatherhub:places:v1'
@@ -119,7 +121,8 @@ export function readLastPlace(value: unknown): LastPlace | null {
     id: value.id as number | null,
     names: kept,
     latitude: value.latitude,
-    longitude: value.longitude
+    longitude: value.longitude,
+    ...(value.id === null && value.own === false ? { own: false } : {})
   }
 }
 
@@ -169,6 +172,19 @@ export const usePlacesStore = defineStore('places', () => {
       storedLast.value = { ...last, names: { ...last.names, [lang]: name } }
   }
 
+  /** Where "my location" last led in this visit. */
+  const ownPosition = ref<string | null>(null)
+  const setOwnPosition = (slug: string) => {
+    ownPosition.value = slug
+  }
+
+  /** Whether a position's address is the visitor's own, not a point from the map or a link. */
+  function isOwnPosition(slug: string): boolean {
+    if (ownPosition.value === slug) return true
+    const last = lastPlace.value
+    return last?.slug === slug && last.id === null && last.own !== false
+  }
+
   /** Called when a place page has loaded; keeps names learnt in the other language. */
   function remember(place: {
     slug: string
@@ -185,10 +201,21 @@ export const usePlacesStore = defineStore('places', () => {
       id: place.id,
       names: place.id === null ? {} : { ...known, [place.lang]: place.name },
       latitude: place.latitude,
-      longitude: place.longitude
+      longitude: place.longitude,
+      ...(place.id === null && !isOwnPosition(place.slug) ? { own: false } : {})
     } satisfies LastPlace
     if (place.id !== null) setName(place.id, place.lang, place.name)
   }
 
-  return { places, lastPlace, has, add, remove, setName, remember }
+  return {
+    places,
+    lastPlace,
+    has,
+    add,
+    remove,
+    setName,
+    remember,
+    setOwnPosition,
+    isOwnPosition
+  }
 })
