@@ -25,6 +25,10 @@ const TEXT_PAIRS = [
   ['accent', 'accent-soft'],
   ['on-accent', 'accent'],
   ['warm', 'warm-soft'],
+  // The map markers' colours, from freezing to hot.
+  ['text', 'accent-soft'],
+  ['text', 'warm-soft'],
+  ['on-accent', 'warm'],
   ['warning-text', 'warning-bg'],
   ['error-text', 'error-bg'],
   ['text', 'info-bg']
@@ -34,6 +38,7 @@ const TEXT_PAIRS = [
 const UI_PAIRS = [
   ['input-border', 'surface'],
   ['input-border', 'bg'],
+  ['warm', 'surface'],
   ['focus', 'surface'],
   ['focus', 'bg']
 ] as const

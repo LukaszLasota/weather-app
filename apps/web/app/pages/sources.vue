@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Where the data comes from, under which licence and how fresh it is. Only the
-// sources the app uses today; the later ones (IMGW, GIOŚ, maps) join in their
+// sources the app uses today; the later ones (IMGW, GIOŚ) join in their
 // stages. NASA POWER asks for its project to be credited; ERA5 comes through
 // Open-Meteo under CC BY 4.0.
 const { t } = useI18n()
@@ -10,6 +10,10 @@ const LICENCE = 'https://creativecommons.org/licenses/by/4.0/'
 const GEONAMES = 'https://www.geonames.org/'
 const COPERNICUS = 'https://cds.climate.copernicus.eu/'
 const POWER = 'https://power.larc.nasa.gov/'
+const OPENFREEMAP = 'https://openfreemap.org/'
+const OPENMAPTILES = 'https://www.openmaptiles.org/'
+const OSM = 'https://www.openstreetmap.org/copyright'
+const MAPLIBRE = 'https://maplibre.org/'
 // The acknowledgements both ask for, in their own words.
 const COPERNICUS_CREDIT = 'Generated using Copernicus Climate Change Service information.'
 const POWER_CREDIT =
@@ -82,6 +86,27 @@ useHead({ title: () => `${t('sources.title')} · WeatherHub` })
           >
         </i18n-t>
         <p>{{ t('sources.climate.stored') }}</p>
+      </div>
+    </UiCard>
+
+    <UiCard>
+      <template #title>{{ t('sources.map.title') }}</template>
+      <div class="flex flex-col gap-3">
+        <i18n-t keypath="sources.map.text" tag="p" scope="global">
+          <template #openfreemap
+            ><a :href="OPENFREEMAP" class="underline underline-offset-2">OpenFreeMap</a></template
+          >
+          <template #openmaptiles
+            ><a :href="OPENMAPTILES" class="underline underline-offset-2">OpenMapTiles</a></template
+          >
+          <template #osm
+            ><a :href="OSM" class="underline underline-offset-2">OpenStreetMap</a></template
+          >
+          <template #maplibre
+            ><a :href="MAPLIBRE" class="underline underline-offset-2">MapLibre</a></template
+          >
+        </i18n-t>
+        <p>{{ t('sources.map.weather') }}</p>
       </div>
     </UiCard>
   </div>

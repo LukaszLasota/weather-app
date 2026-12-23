@@ -21,6 +21,7 @@ const AREAS = [
   'sources',
   'footer',
   'climate',
+  'map',
   'privacy',
   'meta'
 ]

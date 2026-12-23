@@ -10,6 +10,8 @@ const PAGES = [
   '/en/place/3094802-krakow/climate',
   '/pl/climate',
   '/en/climate',
+  '/pl/map',
+  '/en/map',
   '/pl/sources',
   '/en/sources',
   '/pl/privacy',
@@ -17,12 +19,32 @@ const PAGES = [
   '/pl/place/999999999-nowhere'
 ]
 
+/** The map's background comes from another service: here it is empty, with its credits. */
+const MAP_STYLE = {
+  version: 8,
+  sources: {
+    openmaptiles: {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] },
+      attribution:
+        '<a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }
+  },
+  layers: [
+    { id: 'background', type: 'background', paint: { 'background-color': '#ddd' } },
+    { id: 'water', type: 'fill', source: 'openmaptiles' }
+  ]
+}
+
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`${scheme} theme`, () => {
     test.use({ colorScheme: scheme })
 
     for (const path of PAGES)
       test(`${path} has no WCAG 2.1 AA violations`, async ({ page }) => {
+        await page.route('https://tiles.openfreemap.org/**', (route) =>
+          route.fulfill({ json: MAP_STYLE })
+        )
         await page.goto(path)
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
         // Charts and data load after the page: check what the visitor ends up with.

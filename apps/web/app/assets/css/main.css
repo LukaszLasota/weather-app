@@ -58,6 +58,8 @@
      35rem of list: 30.5rem of columns and six 0.75rem gaps. In rem, so
      enlarged text falls back to the narrow columns. */
   --container-daily-wide: 35rem;
+  /* @map-ticks: the room the map slider's four labels need side by side. */
+  --container-map-ticks: 12rem;
   --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
   --font-display: 'Space Grotesk Variable', 'Inter Variable', Inter, system-ui, sans-serif;
 }
@@ -129,6 +131,9 @@ html[data-now] .now-slot.reserve:empty {
 }
 @utility grid-cards {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+@utility grid-map {
+  grid-template-columns: minmax(0, 1fr) 22rem;
 }
 @utility grid-label-value {
   grid-template-columns: 1fr auto;

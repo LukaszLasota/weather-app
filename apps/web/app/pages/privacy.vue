@@ -1,12 +1,13 @@
 <script setup lang="ts">
 // What happens to data while someone uses WeatherHub. Every sentence follows
 // the code: localStorage and the language cookie, the IP address only in the
-// API's memory for limits, logs without it, the cache by place, and what the
-// server sends to Open-Meteo and NASA POWER. Change it with the code.
+// API's memory for limits, logs without it, the cache by place, what the
+// server sends to Open-Meteo and NASA POWER, and the map tiles the browser
+// loads from OpenFreeMap. Change it with the code.
 const { t, d } = useI18n()
 
 const EMAIL = 'lukaszlasota89r@gmail.com'
-const UPDATED = new Date('2026-12-21T12:00:00Z')
+const UPDATED = new Date('2026-12-23T12:00:00Z')
 
 useHead({ title: () => `${t('privacy.title')} · WeatherHub` })
 </script>
@@ -58,6 +59,7 @@ useHead({ title: () => `${t('privacy.title')} · WeatherHub` })
       <div class="flex flex-col gap-3">
         <p>{{ t('privacy.third.openMeteo') }}</p>
         <p>{{ t('privacy.third.power') }}</p>
+        <p>{{ t('privacy.third.map') }}</p>
         <p>{{ t('privacy.third.location') }}</p>
         <p>{{ t('privacy.third.github') }}</p>
       </div>
