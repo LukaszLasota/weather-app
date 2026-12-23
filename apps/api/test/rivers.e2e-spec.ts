@@ -7,6 +7,7 @@ import {
 import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CachedFetcher } from '../src/cache/cached-fetcher.js'
+import { HOURLY_TASKS, type HourlyTask } from '../src/collector/hourly-collector.js'
 import { StorageUnavailableError } from '../src/db/storage-error.js'
 import { SourceError } from '../src/http/source-error.js'
 import type { MeasuredGauge } from '../src/imgw/gauges.js'
@@ -200,6 +201,12 @@ describe('GET /api/rivers/nearest', () => {
 })
 
 describe('RiversService.collect', () => {
+  it('is one of the tasks done every hour', async () => {
+    const tasks = app.get<HourlyTask[]>(HOURLY_TASKS)
+    await Promise.all(tasks.map(({ run }) => run()))
+    expect(readings.rows).toEqual([{ gaugeId: '150210120', measuredAt: ago(0.25), level: 232 }])
+  })
+
   it('stores what the gauges show and drops what is too old', async () => {
     imgw.gauges.mockResolvedValue([
       mielec(),

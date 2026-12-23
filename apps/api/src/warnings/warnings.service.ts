@@ -4,7 +4,7 @@ import type { CachePolicy, CachedResult } from '../cache/cached-fetcher.js'
 import { HeldValue } from '../cache/held-value.js'
 import { cacheControl } from '../http/cache-headers.js'
 import { SourceError } from '../http/source-error.js'
-import { ImgwClient } from '../imgw/imgw.client.js'
+import { ImgwClient, type WarningList } from '../imgw/imgw.client.js'
 import { MetricsService } from '../observability/metrics.service.js'
 
 /** A warning can come at any time; one hours old may no longer hold. */
@@ -19,7 +19,7 @@ export interface WarningsResult {
   cacheControl: string
 }
 
-type Outcome<T> = { ok: true; result: CachedResult<T[]> } | { ok: false; error: unknown }
+type Outcome<T> = { ok: true; result: CachedResult<WarningList<T>> } | { ok: false; error: unknown }
 
 @Injectable()
 export class WarningsService {
@@ -57,7 +57,7 @@ export class WarningsService {
   }
 
   /** A list held in memory, each failed fetch logged once. */
-  private held<T>(name: string, load: () => Promise<T[]>): HeldValue<T[]> {
+  private held<T>(name: string, load: () => Promise<WarningList<T>>): HeldValue<WarningList<T>> {
     const logged = async () => {
       try {
         return await load()
@@ -72,7 +72,7 @@ export class WarningsService {
     return new HeldValue(logged, WARNINGS_POLICY, FAILURE_PAUSE_MS)
   }
 
-  private async read<T>(list: HeldValue<T[]>): Promise<Outcome<T>> {
+  private async read<T>(list: HeldValue<WarningList<T>>): Promise<Outcome<T>> {
     try {
       return { ok: true, result: await this.metrics.track('warnings', list.get()) }
     } catch (error) {
@@ -87,6 +87,7 @@ function part<T extends { to: string | null }>(outcome: Outcome<T>, now: Date) {
   return {
     fetchedAt: fetchedAt.toISOString(),
     stale,
-    warnings: value.filter(({ to }) => to === null || Date.parse(to) > now.getTime())
+    complete: value.complete,
+    warnings: value.warnings.filter(({ to }) => to === null || Date.parse(to) > now.getTime())
   }
 }

@@ -22,7 +22,7 @@ import type { AppConfig } from '../src/config/config.js'
 import { configureApp } from '../src/configure-app.js'
 import { DbHealth } from '../src/db/db-health.js'
 import { GeoPlacesStore } from '../src/geo-places/geo-places.store.js'
-import { ImgwClient } from '../src/imgw/imgw.client.js'
+import { ImgwClient, type WarningList } from '../src/imgw/imgw.client.js'
 import { GaugeReadingsStore, type StoredReading } from '../src/rivers/gauge-readings.store.js'
 import { mapCurrent, mapForecast, mapPlace, mapPlaces } from '../src/open-meteo/mappers.js'
 import { OpenMeteoClient, PlaceNotFoundError } from '../src/open-meteo/open-meteo.client.js'
@@ -109,11 +109,17 @@ export function fakePower() {
   }
 }
 
+/** A list as the IMGW client gives it, nothing in it unreadable. */
+export const warningList = <T>(warnings: T[], complete = true): WarningList<T> => ({
+  warnings,
+  complete
+})
+
 /** An IMGW client without any warnings and gauges; tests give it theirs. */
 export function fakeImgw() {
   return {
-    meteoWarnings: vi.fn<ImgwClient['meteoWarnings']>(() => Promise.resolve([])),
-    hydroWarnings: vi.fn<ImgwClient['hydroWarnings']>(() => Promise.resolve([])),
+    meteoWarnings: vi.fn<ImgwClient['meteoWarnings']>(() => Promise.resolve(warningList([]))),
+    hydroWarnings: vi.fn<ImgwClient['hydroWarnings']>(() => Promise.resolve(warningList([]))),
     gauges: vi.fn<ImgwClient['gauges']>(() => Promise.resolve([]))
   }
 }

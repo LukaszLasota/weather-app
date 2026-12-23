@@ -123,15 +123,19 @@ export function parseMeteoWarnings(raw: unknown): ParsedList<MeteoWarning> | nul
 
 /** The river warnings of an answer; null when the answer is not a list. */
 export function parseHydroWarnings(raw: unknown): ParsedList<HydroWarning> | null {
-  return parseWarnings(raw, hydroSchema)
+  return parseWarnings(raw, hydroSchema, ({ areas }) =>
+    // No place gets a warning for an area we cannot put on the map.
+    areas.some(({ voivodeship }) => voivodeship === null) ? 'obszary' : null
+  )
 }
 
 /** Without warnings IMGW sends `{"message": "Brak ostrzeżeń meteorologicznych"}` instead of a list. */
 function parseWarnings<T extends { id: string }>(
   raw: unknown,
-  schema: z.ZodType<T>
+  schema: z.ZodType<T>,
+  missingIn?: (entry: T) => string | null
 ): ParsedList<T> | null {
-  if (Array.isArray(raw)) return parseList(raw, schema)
+  if (Array.isArray(raw)) return parseList(raw, schema, missingIn)
   const none = z.object({ message: z.string().regex(/^brak ostrze/i) }).safeParse(raw)
-  return none.success ? { entries: [], skipped: 0, wrongFields: [] } : null
+  return none.success ? { entries: [], skipped: 0, partial: 0, wrongFields: [] } : null
 }

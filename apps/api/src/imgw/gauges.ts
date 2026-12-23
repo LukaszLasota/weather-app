@@ -8,7 +8,8 @@ import { type ParsedList, parseList } from './parse-list.js'
 export interface MeasuredGauge {
   id: string
   name: string
-  river: string
+  /** Null where IMGW names none, as by the sea in Gdańsk. */
+  river: string | null
   latitude: number
   longitude: number
   /** In cm, like every level. */
@@ -19,7 +20,8 @@ export interface MeasuredGauge {
 
 const text = z.string().trim().min(1)
 const number = text.transform(Number).pipe(z.number())
-const cm = number.transform(Math.round)
+/** The rivers here stay between 0 and some 10 m: far outside that, it is no level. */
+const cm = number.pipe(z.number().min(-1000).max(3000)).transform(Math.round)
 /** "2026-12-23 13:50:00" */
 const utc = z
   .string()
@@ -36,7 +38,11 @@ const gaugeSchema = z
   .looseObject({
     id_stacji: text.max(12),
     stacja: text,
-    rzeka: text,
+    // "-" for none.
+    rzeka: z
+      .string()
+      .nullish()
+      .transform((name) => (name && /\p{L}/u.test(name) ? name.trim() : null)),
     lat: number.pipe(z.number().min(-90).max(90)),
     lon: number.pipe(z.number().min(-180).max(180)),
     stan_ostrzegawczy: cm,
@@ -57,11 +63,15 @@ const gaugeSchema = z
 /** A third of the gauges have no levels to compare with: nothing is wrong with them. */
 const hasLevels = z.object({ stan_ostrzegawczy: z.string(), stan_alarmowy: z.string() })
 
+/** Whether a gauge came with a measurement, readable or not. */
+const saysLevel = (entry: unknown) => z.object({ stan_wody: text }).safeParse(entry).success
+
 /** The gauges with both levels; null when the answer is not a list. */
 export function parseGauges(raw: unknown): ParsedList<MeasuredGauge> | null {
   if (!Array.isArray(raw)) return null
   return parseList(
     raw.filter((entry) => hasLevels.safeParse(entry).success),
-    gaugeSchema
+    gaugeSchema,
+    ({ measured }, entry) => (measured === null && saysLevel(entry) ? 'stan_wody' : null)
   )
 }

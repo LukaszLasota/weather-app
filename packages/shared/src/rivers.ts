@@ -26,7 +26,8 @@ export const gaugeSchema = z.object({
   id: z.string(),
   /** Where it stands, in Polish: "Mielec 2". */
   name: z.string(),
-  river: z.string(),
+  /** Null where IMGW names none, as by the sea in Gdańsk. */
+  river: z.string().nullable(),
   latitude: z.number(),
   longitude: z.number(),
   warningLevel: cm,

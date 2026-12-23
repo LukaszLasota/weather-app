@@ -17,14 +17,11 @@ describe('parseGauges', () => {
       id: '150210120',
       name: 'Mielec 2',
       river: 'Wisłoka',
-      latitude: Number(mielec.lat),
-      longitude: Number(mielec.lon),
+      latitude: 50.2789,
+      longitude: 21.4303,
       warningLevel: 480,
       alarmLevel: 650,
-      measured: {
-        level: Number(mielec.stan_wody),
-        at: new Date(`${mielec.stan_wody_data_pomiaru!.replace(' ', 'T')}Z`)
-      }
+      measured: { level: 232, at: new Date('2026-12-23T13:50:00Z') }
     })
   })
 
@@ -34,18 +31,36 @@ describe('parseGauges', () => {
       recorded.filter((entry) => entry.stan_ostrzegawczy && entry.stan_alarmowy).length
     )
     expect(result.entries.length).toBeLessThan(recorded.length)
-    expect(result).toMatchObject({ skipped: 0, wrongFields: [] })
+    expect(result).toMatchObject({ skipped: 0, partial: 0, wrongFields: [] })
   })
 
-  it('keeps a gauge whose measurement is missing or unreadable', () => {
-    const { entries, skipped } = parse(
-      { stan_wody: null, stan_wody_data_pomiaru: null },
-      { stan_wody: '' },
+  it('keeps a gauge whose measurement is missing or unreadable, and tells these apart', () => {
+    const silent = parse({ stan_wody: null, stan_wody_data_pomiaru: null }, { stan_wody: '' })
+    const unreadable = parse(
       { stan_wody: 'b/d' },
       { stan_wody_data_pomiaru: '2026-13-01 10:00:00' }
     )
-    expect(entries.map(({ measured }) => measured)).toEqual([null, null, null, null])
-    expect(skipped).toBe(0)
+    for (const { entries, skipped } of [silent, unreadable]) {
+      expect(entries.map(({ measured }) => measured)).toEqual([null, null])
+      expect(skipped).toBe(0)
+    }
+    expect(silent).toMatchObject({ partial: 0, wrongFields: [] })
+    expect(unreadable).toMatchObject({ partial: 2, wrongFields: ['stan_wody'] })
+  })
+
+  it('takes a level no river here can have for none', () => {
+    const { entries, partial } = parse(
+      { stan_wody: '99999' },
+      { stan_wody: '-9999' },
+      { stan_wody: '3000' }
+    )
+    expect(entries.map(({ measured }) => measured?.level)).toEqual([undefined, undefined, 3000])
+    expect(partial).toBe(2)
+  })
+
+  it('keeps a gauge without a river', () => {
+    const { entries } = parse({ rzeka: '-' }, { rzeka: null }, { rzeka: ' Wisła ' })
+    expect(entries.map(({ river }) => river)).toEqual([null, null, 'Wisła'])
   })
 
   it('reads a level of zero and one below the mark', () => {
@@ -59,11 +74,11 @@ describe('parseGauges', () => {
       { lat: null },
       { lon: '200' },
       { stan_alarmowy: '480' },
-      { rzeka: null }
+      { stacja: '' }
     )
     expect(entries.map(({ id }) => id)).toEqual(['0'])
     expect(skipped).toBe(4)
-    expect(wrongFields).toEqual(['lat', 'lon', 'stan_alarmowy', 'rzeka'])
+    expect(wrongFields).toEqual(['lat', 'lon', 'stan_alarmowy', 'stacja'])
   })
 
   it('is null for anything but a list', () => {
