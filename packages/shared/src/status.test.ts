@@ -13,7 +13,9 @@ const status = {
     search: counts,
     place: counts,
     warnings: counts,
-    rivers: counts
+    rivers: counts,
+    air: counts,
+    airStations: counts
   },
   upstream: { calls: 3, errors: 1, budgetRejections: 0 },
   budget: { minute: window, hour: window, day: window, month: window },

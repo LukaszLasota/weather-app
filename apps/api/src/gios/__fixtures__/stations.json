@@ -1,0 +1,44 @@
+{
+  "Lista stacji pomiarowych": [
+    {
+      "Identyfikator stacji": 400,
+      "Kod stacji": "MpKrakAlKras",
+      "Nazwa stacji": "Kraków, Aleja Krasińskiego",
+      "WGS84 φ N": "50.057678",
+      "WGS84 λ E": "19.926189",
+      "Identyfikator miasta": 415,
+      "Nazwa miasta": "Kraków",
+      "Gmina": "Kraków",
+      "Powiat": "Kraków",
+      "Województwo": "MAŁOPOLSKIE",
+      "Ulica": "Al. Krasińskiego"
+    },
+    {
+      "Identyfikator stacji": 71,
+      "Kod stacji": "DsOlesBrzozo",
+      "Nazwa stacji": "Oleśnica, ul. Brzozowa",
+      "WGS84 φ N": "51.217483",
+      "WGS84 λ E": "17.389997",
+      "Identyfikator miasta": 637,
+      "Nazwa miasta": "Oleśnica",
+      "Gmina": "Oleśnica",
+      "Powiat": "oleśnicki",
+      "Województwo": "DOLNOŚLĄSKIE",
+      "Ulica": "ul. Brzozowa 7"
+    },
+    {
+      "Identyfikator stacji": 164,
+      "Kod stacji": "KpCiechTezni",
+      "Nazwa stacji": "Ciechocinek, ul. Tężniowa",
+      "WGS84 φ N": "52.888422",
+      "WGS84 λ E": "18.780908",
+      "Identyfikator miasta": 122,
+      "Nazwa miasta": "Ciechocinek",
+      "Gmina": "Ciechocinek",
+      "Powiat": "aleksandrowski",
+      "Województwo": "KUJAWSKO-POMORSKIE",
+      "Ulica": "ul. Tężniowa - Park Tężniowy"
+    }
+  ],
+  "totalPages": 1
+}

@@ -20,7 +20,9 @@ describe('MetricsService', () => {
       search: { hit: 0, miss: 0, stale: 0, refused: 0, error: 1 },
       place: { hit: 1, miss: 0, stale: 0, refused: 0, error: 0 },
       warnings: { hit: 0, miss: 0, stale: 1, refused: 0, error: 0 },
-      rivers: { hit: 0, miss: 0, stale: 0, refused: 0, error: 0 }
+      rivers: { hit: 0, miss: 0, stale: 0, refused: 0, error: 0 },
+      air: { hit: 0, miss: 0, stale: 0, refused: 0, error: 0 },
+      airStations: { hit: 0, miss: 0, stale: 0, refused: 0, error: 0 }
     })
   })
 

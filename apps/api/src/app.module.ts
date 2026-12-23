@@ -1,6 +1,9 @@
 import { type DynamicModule, Module } from '@nestjs/common'
 import { APP_GUARD } from '@nestjs/core'
 import { ThrottlerModule } from '@nestjs/throttler'
+import { AirStationsService } from './air/air-stations.service.js'
+import { AirController } from './air/air.controller.js'
+import { AirQuota, AirService } from './air/air.service.js'
 import { BudgetModule } from './budget/budget.module.js'
 import { CacheCleanupService } from './cache/cache-cleanup.service.js'
 import { CacheModule } from './cache/cache.module.js'
@@ -21,6 +24,7 @@ import { DRIZZLE, DatabaseModule } from './db/database.module.js'
 import { ForecastController } from './forecast/forecast.controller.js'
 import { ForecastService } from './forecast/forecast.service.js'
 import { GeoPlacesStore } from './geo-places/geo-places.store.js'
+import { GiosClient } from './gios/gios.client.js'
 import { HealthController } from './health/health.controller.js'
 import { IpThrottlerGuard } from './http/ip-throttler.guard.js'
 import { NewPlacesQuota, SearchQuota } from './http/new-places-quota.js'
@@ -64,6 +68,7 @@ export class AppModule {
         ClimateController,
         MapController,
         RiversController,
+        AirController,
         CountiesController,
         WarningsController
       ],
@@ -104,6 +109,8 @@ export class AppModule {
           inject: [ClimateNormalsStore],
           useFactory: (store: ClimateNormalsStore) => new PowerNormals(new PowerClient(), store)
         },
+        { provide: AirQuota, useFactory: () => new AirQuota() },
+        { provide: GiosClient, useFactory: () => new GiosClient() },
         { provide: ImgwClient, useFactory: () => new ImgwClient() },
         {
           provide: GaugeReadingsStore,
@@ -112,13 +119,16 @@ export class AppModule {
         },
         {
           provide: HOURLY_TASKS,
-          inject: [RiversService],
-          useFactory: (rivers: RiversService): HourlyTask[] => [
-            { name: 'river levels', run: () => rivers.collect() }
+          inject: [RiversService, AirStationsService],
+          useFactory: (rivers: RiversService, air: AirStationsService): HourlyTask[] => [
+            { name: 'river levels', run: () => rivers.collect() },
+            { name: 'air quality stations', run: () => air.collect() }
           ]
         },
         HourlyCollector,
         RiversService,
+        AirStationsService,
+        AirService,
         CountiesService,
         ForecastService,
         MapService,

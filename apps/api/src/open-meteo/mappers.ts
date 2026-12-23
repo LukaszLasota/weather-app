@@ -1,6 +1,7 @@
 import {
   FORECAST_DAYS,
   FORECAST_HOURS,
+  type AirHour,
   type ForecastCurrent,
   type ForecastDay,
   type ForecastHour,
@@ -140,6 +141,40 @@ export function mapCurrent(
       isDay: c.is_day === null ? null : c.is_day === 1
     }
   }
+}
+
+const rawAirSchema = (hours: number) =>
+  z.object({
+    // Asked for in GMT, so the times are in UTC.
+    utc_offset_seconds: z.literal(0),
+    hourly: series(
+      {
+        european_aqi: values,
+        pm10: values,
+        pm2_5: values,
+        nitrogen_dioxide: values,
+        ozone: values
+      },
+      hours
+    )
+  })
+
+/** Throws a ZodError when `raw` is not an air quality response of `hours` hours. */
+export function mapAir(raw: unknown, hours: number): AirHour[] {
+  const { hourly } = rawAirSchema(hours).parse(raw)
+  // The model can go slightly under zero.
+  const amount = (column: (number | null)[], i: number) => {
+    const value = column[i] ?? null
+    return value === null ? null : Math.max(0, value)
+  }
+  return hourly.time.map((time, i) => ({
+    time: new Date(`${time}Z`).toISOString(),
+    europeanAqi: amount(hourly.european_aqi, i),
+    pm25: amount(hourly.pm2_5, i),
+    pm10: amount(hourly.pm10, i),
+    no2: amount(hourly.nitrogen_dioxide, i),
+    o3: amount(hourly.ozone, i)
+  }))
 }
 
 /** Throws a ZodError when `raw` is not a 48-hour, 16-day forecast response. */

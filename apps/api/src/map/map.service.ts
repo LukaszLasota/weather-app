@@ -7,16 +7,14 @@ import {
   type MapHour
 } from '@weatherhub/shared'
 import { BudgetExhaustedError } from '../budget/budget.service.js'
-import { LoadedValueInvalidError } from '../cache/cached-fetcher.js'
-import { StorageUnavailableError } from '../db/storage-error.js'
 import { ForecastService, type HourlyResult } from '../forecast/forecast.service.js'
 import { cacheControl } from '../http/cache-headers.js'
+import { isSourceFailure } from '../http/is-source-failure.js'
 import {
   NewPlacesQuota,
   type NewPlacesLimits,
   TooManyNewPlacesError
 } from '../http/new-places-quota.js'
-import { UpstreamError } from '../open-meteo/open-meteo.client.js'
 
 /**
  * City forecasts the map may load, for all visitors together: rounds of the
@@ -131,7 +129,7 @@ export class MapService {
         result: await this.forecasts.hourly(city.latitude, city.longitude, this.take)
       }
     } catch (error) {
-      if (!isSourceError(error)) throw error
+      if (!isSourceFailure(error)) throw error
       return { ok: false, error }
     }
   }
@@ -139,13 +137,4 @@ export class MapService {
 
 function toMapHour({ time, temperature, precipitation, weatherCode }: MapHour): MapHour {
   return { time, temperature, precipitation, weatherCode }
-}
-
-function isSourceError(error: unknown): boolean {
-  return (
-    error instanceof UpstreamError ||
-    error instanceof BudgetExhaustedError ||
-    error instanceof StorageUnavailableError ||
-    error instanceof LoadedValueInvalidError
-  )
 }

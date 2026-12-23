@@ -86,6 +86,21 @@ describe('OpenMeteoClient', () => {
     )
   })
 
+  it('asks for 48 hours of air quality in UTC, as one call', async () => {
+    fetchFn.mockResolvedValue(json(fixture('air-krakow'), 200, { 'X-RateLimit-Cost': '1.0' }))
+    expect(await client.airQuality(50.1, 19.9)).toHaveLength(48)
+    const url = urlOf()
+    expect(url.origin + url.pathname).toBe('https://air-quality-api.open-meteo.com/v1/air-quality')
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      latitude: '50.1',
+      longitude: '19.9',
+      hourly: 'european_aqi,pm10,pm2_5,nitrogen_dioxide,ozone',
+      forecast_hours: '48',
+      timezone: 'GMT'
+    })
+    expect(budget.reserve).toHaveBeenCalledWith(1, NOW, undefined)
+  })
+
   it('records the estimate when the cost header is missing', async () => {
     fetchFn.mockResolvedValue(json(fixture('forecast-krakow')))
     const result = await client.forecast(50.1, 19.9)

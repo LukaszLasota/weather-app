@@ -3,7 +3,7 @@ import type { HydroWarning, MeteoWarning } from '@weatherhub/shared'
 import { fetchJson } from '../http/fetch-json.js'
 import { SourceError } from '../http/source-error.js'
 import { type MeasuredGauge, parseGauges } from './gauges.js'
-import type { ParsedList } from './parse-list.js'
+import type { ParsedList } from '../source-data/parse-list.js'
 import { parseHydroWarnings, parseMeteoWarnings } from './warnings.js'
 
 const IMGW = 'IMGW'

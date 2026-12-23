@@ -8,8 +8,8 @@ import {
   voivodeshipByName
 } from '@weatherhub/shared'
 import { z } from 'zod'
-import { type ParsedList, parseList } from './parse-list.js'
-import { warsawToUtc } from './warsaw-time.js'
+import { type ParsedList, parseList } from '../source-data/parse-list.js'
+import { warsawToUtc } from '../source-data/warsaw-time.js'
 
 // The warnings of https://danepubliczne.imgw.pl/api/data/{warningsmeteo,warningshydro},
 // every value a string. Their times are Polish local times.
