@@ -10,6 +10,7 @@ import {
   mysqlEnum,
   mysqlTable,
   primaryKey,
+  smallint,
   tinyint,
   varchar
 } from 'drizzle-orm/mysql-core'
@@ -93,4 +94,22 @@ export const climateNormals = mysqlTable(
     stats: json('stats').notNull()
   },
   (table) => [primaryKey({ columns: [table.source, table.cellLat, table.cellLon, table.monthDay] })]
+)
+
+/**
+ * What the IMGW river gauges showed, about once an hour, for the last three
+ * days: IMGW gives only the latest measurement, and we compare it with the
+ * one of a day before. The time comes first in the key, as reads and
+ * deletes go by it.
+ */
+export const gaugeReadings = mysqlTable(
+  'gauge_readings',
+  {
+    measuredAt: datetime('measured_at', { mode: 'date' }).notNull(),
+    /** IMGW's id of the gauge: "150210120". */
+    gaugeId: varchar('gauge_id', { length: 12 }).notNull(),
+    /** On the gauge's own scale, so it can be below zero. */
+    level: smallint('level_cm').notNull()
+  },
+  (table) => [primaryKey({ columns: [table.measuredAt, table.gaugeId] })]
 )

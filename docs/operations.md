@@ -20,7 +20,7 @@ Logs, live counters and how the setup would grow. Back to the [README](../README
 - **`X-Request-Id`.** Every response carries this header with that `requestId`.
 - **`GET /api/status`.** It shows counters kept in memory since the process started:
   - `version`, `uptimeSeconds` and `memoryRssMb`;
-  - per kind of cache entry (`current`, `forecast`, `search`, `place`, `warnings`), how many requests were served `hit`, `stale` or `miss` (loaded from the source, an unknown place included), `refused` (by the budget, a 429, the new-places limit or the map's limit) or `error` (the source or the database failed); one request for the map cities counts as 21 of `forecast`, and one for the warnings as two;
+  - per kind of cache entry (`current`, `forecast`, `search`, `place`, `warnings`, `rivers`), how many requests were served `hit`, `stale` or `miss` (loaded from the source, an unknown place included), `refused` (by the budget, a 429, the new-places limit or the map's limit) or `error` (the source or the database failed); one request for the map cities counts as 21 of `forecast`, and one for the warnings as two;
   - `upstream`: calls to Open-Meteo, the ones that failed, and the ones the budget stopped before they went out;
   - the budget `used` and its `limit` in each window, and `blockedUntil` after a 429.
 
@@ -40,7 +40,8 @@ The setup fits one process on shared hosting. The next steps, roughly in order, 
    - single-flight loads and the 60 s refresh backoff;
    - the throttler, the new-places, search and map quotas, and the limit of calls to Open-Meteo at once, whose limits multiply by the number of instances;
    - the call costs and 429 blocks the client could not write to the database yet;
-   - the `/api/status` counters.
+   - the `/api/status` counters;
+   - the hourly collection of river levels, which every instance would do (harmless: the same readings).
 
    The gap between checking and spending the budget also grows with instances. Moving these to Redis, or to the database with locks, pays off at the second instance, not before.
 3. **Refreshing from a queue.** Today an entry refreshes only when someone asks for it. A cron-driven queue (a database table, planned for stage 4) can refresh popular places before they expire, so users never see stale data. Worth it once a few hundred places make up most of the traffic.

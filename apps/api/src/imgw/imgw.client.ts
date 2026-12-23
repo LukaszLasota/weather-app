@@ -2,7 +2,9 @@ import { Logger } from '@nestjs/common'
 import type { HydroWarning, MeteoWarning } from '@weatherhub/shared'
 import { fetchJson } from '../http/fetch-json.js'
 import { SourceError } from '../http/source-error.js'
-import { type ParsedWarnings, parseHydroWarnings, parseMeteoWarnings } from './warnings.js'
+import { type MeasuredGauge, parseGauges } from './gauges.js'
+import type { ParsedList } from './parse-list.js'
+import { parseHydroWarnings, parseMeteoWarnings } from './warnings.js'
 
 const IMGW = 'IMGW'
 const BASE_URL = 'https://danepubliczne.imgw.pl/api/data'
@@ -25,18 +27,20 @@ export class ImgwClient {
 
   /** The weather warnings IMGW publishes now. */
   meteoWarnings(): Promise<MeteoWarning[]> {
-    return this.warnings('warningsmeteo', parseMeteoWarnings)
+    return this.list('warningsmeteo', parseMeteoWarnings)
   }
 
   /** The warnings about rivers IMGW publishes now, droughts included. */
   hydroWarnings(): Promise<HydroWarning[]> {
-    return this.warnings('warningshydro', parseHydroWarnings)
+    return this.list('warningshydro', parseHydroWarnings)
   }
 
-  private async warnings<T>(
-    path: string,
-    parse: (raw: unknown) => ParsedWarnings<T> | null
-  ): Promise<T[]> {
+  /** The river gauges that have both a warning and an alarm level. */
+  gauges(): Promise<MeasuredGauge[]> {
+    return this.list('hydro', parseGauges)
+  }
+
+  private async list<T>(path: string, parse: (raw: unknown) => ParsedList<T> | null): Promise<T[]> {
     const raw = await fetchJson(IMGW, `${BASE_URL}/${path}`, this.timeoutMs, this.fetchFn)
     const parsed = parse(raw)
     if (!parsed) throw new SourceError(IMGW, 'bad_response')
@@ -45,8 +49,8 @@ export class ImgwClient {
         `Left out ${parsed.skipped} entries of ${path}, wrong in: ${parsed.wrongFields.join(', ')}`
       )
       // A list without a readable entry must not pass for "no warnings".
-      if (parsed.warnings.length === 0) throw new SourceError(IMGW, 'bad_response')
+      if (parsed.entries.length === 0) throw new SourceError(IMGW, 'bad_response')
     }
-    return parsed.warnings
+    return parsed.entries
   }
 }

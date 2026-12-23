@@ -6,8 +6,10 @@ import {
   countiesResponseSchema,
   forecastResponseSchema,
   mapCitiesResponseSchema,
+  nearestGaugeResponseSchema,
   placeSchema,
   placeSearchResponseSchema,
+  riversResponseSchema,
   statusResponseSchema,
   warningsResponseSchema
 } from '@weatherhub/shared'
@@ -26,8 +28,10 @@ const components = {
   ClimateResponse: climateResponseSchema,
   CountiesResponse: countiesResponseSchema,
   MapCitiesResponse: mapCitiesResponseSchema,
+  NearestGaugeResponse: nearestGaugeResponseSchema,
   PlaceSearchResponse: placeSearchResponseSchema,
   Place: placeSchema,
+  RiversResponse: riversResponseSchema,
   StatusResponse: statusResponseSchema,
   WarningsResponse: warningsResponseSchema,
   ApiError: apiErrorSchema
@@ -165,7 +169,7 @@ export function setupOpenApi(app: INestApplication): void {
   const config = new DocumentBuilder()
     .setTitle('WeatherHub API')
     .setDescription(
-      'Weather forecasts and place search, served from a cache in front of Open-Meteo (CC BY 4.0), and warnings for Poland from IMGW-PIB (processed). Units are metric.'
+      'Weather forecasts and place search, served from a cache in front of Open-Meteo (CC BY 4.0), and warnings and river levels for Poland from IMGW-PIB (processed). Units are metric.'
     )
     .setVersion(version)
     .build()

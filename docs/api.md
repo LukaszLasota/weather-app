@@ -16,6 +16,8 @@ The front end only talks to our API, at `/api` on the same address. Every reques
 | `GET /api/map/cities?lang=pl\|en` | temperature, precipitation and weather code by the hour (48 hours) at the map's 21 Polish cities (the 18 voivodeship capitals, Mielec, Dębica and Radomyśl Wielki), for the map (see [Map cities](#map-cities)) |
 | `GET /api/warnings` | the IMGW warnings for Poland, in force and announced: weather by county, rivers by catchment (see [Warnings](#warnings)) |
 | `GET /api/counties?lat=&lon=` | the Polish county (powiat) a point is in, or `null` more than 500 m from Poland; up to 20 points in one request, as two lists separated by commas |
+| `GET /api/rivers` | the IMGW river gauges with their warning and alarm levels, the latest level and its change in a day (see [River levels](#river-levels)) |
+| `GET /api/rivers/nearest?lat=&lon=` | the gauge nearest to a point, or `null` when there is none within 20 km |
 | `GET /api/health` | `ok` or `degraded` (database down, 503), for the watchdog and the deploy check |
 | `GET /api/status` | counters of the running process (see [Operations](operations.md#observability)) |
 
@@ -75,6 +77,15 @@ Open-Meteo's free tier allows 600 calls a minute, 5,000 an hour, 10,000 a day an
 - **Lifetimes.** A list is fresh for 10 minutes. After that a visitor waits for a new one (6 seconds at most), unlike with forecasts: an old list could miss a new warning. Only while IMGW does not answer is the old one served, with `stale: true`, for 3 hours more. After a failed fetch IMGW is left alone for a minute. The lists are kept in the API's memory, so they do not depend on the database. Warnings past their end are left out when the answer is built.
 - **Counties.** IMGW issues weather warnings for counties by their TERYT code. `/api/counties` finds a point's county in the borders from the State Register of Borders (PRG, GUGiK), simplified to 2% of their points (`packages/shared/data/counties.topo.json`, 75 kB gzipped, written by `scripts/geodata/counties.mjs`). Of 6,000 random Polish places, 99.1% get the county GeoNames gives them, and most of the others have none in GeoNames. A point up to 500 m outside every county gets the nearest one, as the simplified borders cut off bits of the coast and of the mountains; so does a town right across the border, such as Český Těšín.
 - **Texts** are IMGW's own, in Polish. IMGW requires two sentences wherever its data are used: „Źródłem pochodzenia danych jest Instytut Meteorologii i Gospodarki Wodnej – Państwowy Instytut Badawczy” and „Dane Instytutu Meteorologii i Gospodarki Wodnej – Państwowego Instytutu Badawczego zostały przetworzone”.
+
+## River levels
+
+`/api/rivers` carries the IMGW river gauges that have both a warning and an alarm level (600 of 913), `/api/rivers/nearest` the one nearest to a point, 20 km away at most. A gauge with a current measurement goes before a nearer one without.
+
+- **A level is not a depth.** It is read in centimetres on the gauge's own scale, so it means something only next to the gauge's own two levels: `state` is `normal`, `warning` or `alarm`, each from its level up.
+- **Current or nothing.** The gauges measure every 10 minutes, but some fall silent for months and IMGW keeps sending their last value. A measurement older than 3 hours is `reading: null`. Unlike the warnings, these times are in UTC at the source.
+- **The change in a day.** IMGW gives only the latest measurement, so the API stores what the gauges show about once an hour (`HourlyCollector`, inside the API process; the `gauge_readings` table, 3 days). `change24h` compares a measurement with the stored one closest to 24 hours before it, 20 to 28 hours; without one, as on the first day after a release, it is `null`. When the database does not answer, only the changes are missing.
+- **Lifetimes** are those of the warnings: 10 minutes in memory, then a visitor waits for new data, and old data only while IMGW does not answer, for 3 hours.
 
 ## Climate normals
 
