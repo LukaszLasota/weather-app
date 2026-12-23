@@ -21,6 +21,8 @@ import { GeoPlacesStore } from './geo-places/geo-places.store.js'
 import { HealthController } from './health/health.controller.js'
 import { IpThrottlerGuard } from './http/ip-throttler.guard.js'
 import { NewPlacesQuota, SearchQuota } from './http/new-places-quota.js'
+import { MapController } from './map/map.controller.js'
+import { MapQuota, MapService } from './map/map.service.js'
 import { ObservabilityModule } from './observability/observability.module.js'
 import { StatusController } from './observability/status.controller.js'
 import { OpenMeteoClient } from './open-meteo/open-meteo.client.js'
@@ -50,7 +52,8 @@ export class AppModule {
         StatusController,
         ForecastController,
         PlacesController,
-        ClimateController
+        ClimateController,
+        MapController
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },
@@ -69,6 +72,8 @@ export class AppModule {
           inject: [DRIZZLE],
           useFactory: (db: MySql2Database) => new ClimateNormalsStore(db)
         },
+        // All visitors share the map's loads: a quota of its own.
+        { provide: MapQuota, useFactory: () => new MapQuota() },
         // New climate cells cost about 400 calls each: a quota of their own.
         { provide: ClimateQuota, useFactory: () => new ClimateQuota() },
         {
@@ -88,6 +93,7 @@ export class AppModule {
           useFactory: (store: ClimateNormalsStore) => new PowerNormals(new PowerClient(), store)
         },
         ForecastService,
+        MapService,
         PlacesService,
         ClimateService,
         CacheCleanupService

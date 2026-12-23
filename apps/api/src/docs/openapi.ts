@@ -4,6 +4,7 @@ import {
   apiErrorSchema,
   climateResponseSchema,
   forecastResponseSchema,
+  mapCitiesResponseSchema,
   placeSchema,
   placeSearchResponseSchema,
   statusResponseSchema
@@ -21,6 +22,7 @@ import { NO_STORE } from '../http/cache-headers.js'
 const components = {
   ForecastResponse: forecastResponseSchema,
   ClimateResponse: climateResponseSchema,
+  MapCitiesResponse: mapCitiesResponseSchema,
   PlaceSearchResponse: placeSearchResponseSchema,
   Place: placeSchema,
   StatusResponse: statusResponseSchema,

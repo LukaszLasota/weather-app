@@ -70,6 +70,7 @@ describe('OpenAPI docs', () => {
         '/api/places/search',
         '/api/places/{id}',
         '/api/places/nearest',
+        '/api/map/cities',
         '/api/health',
         '/api/status'
       ])
@@ -130,6 +131,15 @@ describe('OpenAPI docs', () => {
     expect(params.lang).toMatchObject({ in: 'query', required: false })
     expect(responseRef(get, '200')).toBe('#/components/schemas/Place')
     expect(responseRef(get, '404')).toBe('#/components/schemas/ApiError')
+  })
+
+  it('documents the map cities with their query and component', () => {
+    const get = doc.paths['/api/map/cities']?.get
+    const params = Object.fromEntries((get?.parameters ?? []).map((p) => [p.name, p]))
+    expect(params.lang).toMatchObject({ in: 'query', required: false })
+    expect(get?.tags).toEqual(['map'])
+    expect(responseRef(get, '200')).toBe('#/components/schemas/MapCitiesResponse')
+    expect(responseRef(get, '503')).toBe('#/components/schemas/ApiError')
   })
 
   it('documents the status route with its own component and only the throttler error', () => {
