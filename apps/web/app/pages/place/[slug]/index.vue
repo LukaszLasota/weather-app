@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useClimate } from '~/composables/useClimate'
 import { usePlaceForecast } from '~/composables/usePlaceForecast'
-import { usePlaceWarnings } from '~/composables/usePlaceWarnings'
+import { WARNINGS_LOADING, usePlaceWarnings } from '~/composables/usePlaceWarnings'
 import { MAX_PLACES, usePlacesStore } from '~/stores/places'
 import { placeNow } from '~/utils/local-time'
 import { failureText } from '~/utils/failure-text'
@@ -23,9 +23,23 @@ const { place, forecast, status, failure, retry } = usePlaceForecast(slug, langu
 const climateState = useClimate(() => place.value)
 const climateLink = computed(() => climatePath(placePath(locale.value, slug.value)))
 
-// IMGW's warnings, for a place in Poland.
-const warnings = usePlaceWarnings(() => (place.value ? [place.value] : []))
-const placeWarnings = computed(() => warnings.at(place.value))
+// IMGW's warnings, for a place in Poland. A position is in its address, so
+// it need not wait for its name.
+const point = computed(() => {
+  if (place.value) return place.value
+  const target = parsePlaceSlug(slug.value)
+  return target?.kind === 'coords' ? { latitude: target.lat, longitude: target.lon } : null
+})
+const warnings = usePlaceWarnings(() => (point.value ? [point.value] : []))
+/**
+ * Until the place is known, their room is held on the Polish page, where
+ * most places are in Poland: else the page would jump when they come.
+ */
+const placeWarnings = computed(() =>
+  !point.value && status.value === 'loading' && locale.value === 'pl'
+    ? WARNINGS_LOADING
+    : warnings.at(point.value)
+)
 
 // "Add to my places": only a place with an id (not "my location") can be kept.
 const places = usePlacesStore()

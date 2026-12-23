@@ -34,6 +34,7 @@ export interface PlaceWarnings {
 }
 
 const OFF: PlaceWarnings = { status: 'off', county: null, warnings: [], staleSince: null }
+export const WARNINGS_LOADING: PlaceWarnings = { ...OFF, status: 'loading' }
 
 const keyOf = ({ latitude, longitude }: Coordinates) => `${latitude},${longitude}`
 const isNear = ({ latitude, longitude }: Coordinates) => nearPoland(latitude, longitude)

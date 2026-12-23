@@ -6,7 +6,8 @@ import { LEVEL_CLASS, isCityCounty, isInForce, polishOffsetSeconds } from '~/uti
 // IMGW's weather warnings for the place's county, at the top of its page: a
 // line each, with the description inside. In Poland the section is always
 // there, saying also that there are none or that they could not be checked,
-// so the page does not jump when the answer comes. Elsewhere it is absent.
+// so the page does not jump when the answer comes: every state is as high as
+// a closed warning (min-h-warning, main.css). Elsewhere it is absent.
 const { state } = defineProps<{ state: PlaceWarnings }>()
 const { t } = useI18n()
 const f = useFormat()
@@ -32,7 +33,9 @@ const hours = (warning: MeteoWarning) =>
 <template>
   <section v-if="state.status !== 'off'" :aria-labelledby="titleId" class="flex flex-col gap-2">
     <h2 :id="titleId" class="sr-only">{{ t('warnings.title') }}</h2>
-    <UiSkeleton v-if="state.status === 'loading'" class="h-lh w-72 max-w-full text-sm" />
+    <div v-if="state.status === 'loading'" class="flex min-h-warning items-center">
+      <UiSkeleton class="h-lh w-72 max-w-full text-sm" />
+    </div>
     <template v-else>
       <details
         v-for="warning in state.warnings"
@@ -41,7 +44,7 @@ const hours = (warning: MeteoWarning) =>
         :class="LEVEL_CLASS[warning.level]"
       >
         <summary
-          class="flex min-h-11 cursor-pointer list-none items-center gap-3 px-4 py-2 [&::-webkit-details-marker]:hidden"
+          class="-my-px flex min-h-warning cursor-pointer list-none items-center gap-3 px-4 py-2 [&::-webkit-details-marker]:hidden"
         >
           <WarningIcon />
           <span class="flex min-w-0 grow flex-wrap gap-x-2">
@@ -78,13 +81,18 @@ const hours = (warning: MeteoWarning) =>
           <p class="text-sm">{{ t('warnings.credit') }}</p>
         </div>
       </details>
-      <p v-if="state.status === 'error'" class="text-sm">
-        {{ t('warnings.failed') }}
-        <a :href="IMGW_WARNINGS" class="underline underline-offset-2">{{
-          t('warnings.failedLink')
-        }}</a>
-      </p>
-      <p v-else-if="state.warnings.length === 0" class="text-sm text-muted">
+      <div v-if="state.status === 'error'" class="flex min-h-warning items-center text-sm">
+        <p>
+          {{ t('warnings.failed') }}
+          <a :href="IMGW_WARNINGS" class="underline underline-offset-2">{{
+            t('warnings.failedLink')
+          }}</a>
+        </p>
+      </div>
+      <p
+        v-else-if="state.warnings.length === 0"
+        class="flex min-h-warning items-center text-sm text-muted"
+      >
         {{
           state.staleSince
             ? t('warnings.noneAsOf', { area, time: moment(state.staleSince) })

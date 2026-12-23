@@ -148,6 +148,15 @@ html[data-now] .now-slot.reserve:empty {
   margin-top: 1.78125rem;
 }
 
+/* A closed warning on the place page: two lines on a phone, one elsewhere. */
+@utility min-h-warning {
+  min-height: 4rem;
+
+  @media (width >= 40rem) {
+    min-height: 2.75rem;
+  }
+}
+
 /* The search suggestions: at most 24rem, less when the screen has less room. */
 @utility max-h-popover {
   max-height: min(24rem, var(--reka-combobox-content-available-height));
