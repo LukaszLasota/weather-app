@@ -103,6 +103,12 @@ describe('parseHydroWarnings', () => {
     expect(warnings[1]!.areas.map((area) => area.voivodeship)).toEqual(['10', '16', '24', '30'])
   })
 
+  it('takes only a real date of the year 9999 for "until further notice"', () => {
+    const end = (data_do: string) => parseHydroWarnings([{ ...fixture('hydro')[0], data_do }])!
+    expect(end(' 9999-12-31 23:59:59 ').warnings[0]!.to).toBeNull()
+    expect(end('9999-not-a-date')).toMatchObject({ warnings: [], wrongFields: ['data_do'] })
+  })
+
   it('keeps a warning for a voivodeship it does not know', () => {
     const [entry] = fixture('hydro')
     const { warnings } = parseHydroWarnings([

@@ -73,13 +73,7 @@ const hydroSchema = z
     prawdopodobienstwo: probability,
     data_od: time,
     // 9999-12-31 is "until further notice".
-    data_do: z.union([
-      z
-        .string()
-        .startsWith('9999-')
-        .transform(() => null),
-      time
-    ]),
+    data_do: time.transform((end) => (end.startsWith('9999-') ? null : end)),
     opublikowano: time,
     przebieg: text,
     komentarz: comment,

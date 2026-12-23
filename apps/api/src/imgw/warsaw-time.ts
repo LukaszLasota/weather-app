@@ -17,7 +17,10 @@ function offsetHours(utc: number): number {
  * first of the two, one that is skipped (March) the hour after it.
  */
 export function warsawToUtc(text: string): Date | null {
-  const iso = `${text.trim().replace(' ', 'T')}.000Z`
+  const trimmed = text.trim()
+  // Also a guard for Intl, which throws for a year far out of range.
+  if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(trimmed)) return null
+  const iso = `${trimmed.replace(' ', 'T')}.000Z`
   const local = Date.parse(iso)
   // Compared, since 30 February would be read as 2 March.
   if (Number.isNaN(local) || new Date(local).toISOString() !== iso) return null

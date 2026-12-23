@@ -29,6 +29,9 @@ describe('warsawToUtc', () => {
     '2026-02-30 12:00:00',
     '2026-11-21 24:30:00',
     '21.11.2026 12:00',
+    // Dates JavaScript has, the second one too far back for Intl.
+    '+012026-11-21 12:00:00',
+    '-271821-04-20 00:00:00',
     '-'
   ])('has no time for %j', (text) => {
     expect(warsawToUtc(text)).toBeNull()
