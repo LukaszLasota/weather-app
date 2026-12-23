@@ -1,6 +1,6 @@
-// The web app may use values only from the modules without schemas: areas, grid,
-// limits, map-cities and voivodeships. One value from a module with a schema
-// brings all of zod to the page. Types cost nothing, from any of them.
+// The web app takes values only from the modules without schemas (areas, grid,
+// health, limits, map-cities, voivodeships): one function or object from a
+// module with a schema brings zod to the page. Types cost nothing, from any.
 export * from './air.js'
 export * from './areas.js'
 export * from './climate-archive.js'
