@@ -1,6 +1,6 @@
 // Loaded into the API with `node --import` for the end-to-end tests: the real
 // API, database and HTTP stack, with `fetch` answering for Open-Meteo, NASA
-// POWER and IMGW instead of the network. Forecasts are the recorded Kraków
+// POWER, IMGW and GIOŚ instead of the network. Forecasts are the recorded Kraków
 // responses moved to today; climate series are made up but plausible (a
 // seasonal curve, the recent days a little warmer than the normal).
 import { readFileSync } from 'node:fs'
@@ -21,6 +21,10 @@ globalThis.fetch = async (input, init) => {
       return geocoding(url)
     case 'archive-api.open-meteo.com':
       return archive(url)
+    case 'air-quality-api.open-meteo.com':
+      return json(airQuality())
+    case 'api.gios.gov.pl':
+      return gios(url)
     case 'danepubliczne.imgw.pl':
       return imgw(url)
     case 'power.larc.nasa.gov':
@@ -224,6 +228,54 @@ function imgw(url) {
       teryt: ['1217']
     }
   ])
+}
+
+/** 48 hours of fair air, from this hour, in UTC as asked. */
+function airQuality() {
+  const first = Math.floor(Date.now() / 3_600_000) * 3_600_000
+  const hours = Array.from({ length: 48 }, (_, i) => first + i * 3_600_000)
+  const all = (value) => hours.map(() => value)
+  return {
+    utc_offset_seconds: 0,
+    hourly: {
+      time: hours.map((at) => new Date(at).toISOString().slice(0, 16)),
+      european_aqi: all(35),
+      pm10: all(16.7),
+      pm2_5: all(12.5),
+      nitrogen_dioxide: all(7.8),
+      ozone: all(33)
+    }
+  }
+}
+
+/** A station in Kraków, and 160 at Suwałki (the API takes fewer than 150 for a cut list). */
+function gios(url) {
+  const station = (id, name, latitude, longitude, voivodeship) => ({
+    'Identyfikator stacji': id,
+    'Nazwa stacji': name,
+    'WGS84 φ N': latitude,
+    'WGS84 λ E': longitude,
+    Województwo: voivodeship
+  })
+  if (url.pathname.endsWith('/station/findAll'))
+    return json({
+      'Lista stacji pomiarowych': [
+        station(400, 'Kraków, Aleja Krasińskiego', '50.057678', '19.926189', 'MAŁOPOLSKIE'),
+        ...Array.from({ length: 160 }, (_, i) =>
+          station(1000 + i, `Suwałki ${i + 1}`, '54.1', '22.9', 'PODLASKIE')
+        )
+      ],
+      totalPages: 1
+    })
+  // A good index an hour ago; none at Suwałki.
+  const id = Number(url.pathname.split('/').at(-1))
+  return json({
+    AqIndex: {
+      'Identyfikator stacji pomiarowej': id,
+      'Wartość indeksu': id === 400 ? 1 : -1,
+      'Data danych źródłowych, z których policzono wartość indeksu dla wskaźnika st': polishTime(-1)
+    }
+  })
 }
 
 function archive(url) {

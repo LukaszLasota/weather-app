@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAir } from '~/composables/useAir'
 import { useClimate } from '~/composables/useClimate'
 import { useNearestGauge } from '~/composables/useNearestGauge'
 import { usePlaceForecast } from '~/composables/usePlaceForecast'
@@ -46,6 +47,8 @@ const placeWarnings = computed(() =>
     ? WARNINGS_LOADING
     : warnings.at(point.value)
 )
+
+const airState = useAir(() => point.value)
 
 // The nearest river gauge, for a place in Poland only.
 const river = useNearestGauge(() => point.value)
@@ -183,7 +186,13 @@ useHead({
         </div>
         <div class="flex min-w-0 grow basis-80 flex-col gap-4">
           <SunCard v-if="status !== 'error'" :day="todayForecast" />
-          <!-- With its warnings, also when the forecast fails. -->
+          <!-- These two also when the forecast fails, the river with its warnings. -->
+          <AirCard
+            :air="airState.air.value"
+            :status="airState.status.value"
+            :stale="airState.stale.value"
+            :utc-offset-seconds="forecast?.location.utcOffsetSeconds"
+          />
           <RiverCard :gauge="river.gauge.value" :status="riverStatus" :stale="river.stale.value">
             <RiverWarnings :state="riverWarnings" />
           </RiverCard>

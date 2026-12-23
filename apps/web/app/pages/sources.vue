@@ -1,13 +1,15 @@
 <script setup lang="ts">
 // Where the data comes from, under which licence and how fresh it is. Only the
-// sources the app uses today; GIOŚ joins with the air quality. NASA POWER asks
-// for its project to be credited; ERA5 comes through Open-Meteo under CC BY 4.0.
+// sources the app uses today. NASA POWER asks for its project to be credited;
+// ERA5 and CAMS come through Open-Meteo under CC BY 4.0.
 const { t } = useI18n()
 
 const OPEN_METEO = 'https://open-meteo.com/'
 const LICENCE = 'https://creativecommons.org/licenses/by/4.0/'
 const GEONAMES = 'https://www.geonames.org/'
 const COPERNICUS = 'https://cds.climate.copernicus.eu/'
+const CAMS = 'https://atmosphere.copernicus.eu/'
+const GIOS = 'https://powietrze.gios.gov.pl/pjp/home'
 const POWER = 'https://power.larc.nasa.gov/'
 const OPENFREEMAP = 'https://openfreemap.org/'
 const OPENMAPTILES = 'https://www.openmaptiles.org/'
@@ -17,6 +19,7 @@ const PRG = 'https://www.geoportal.gov.pl/pl/dane/panstwowy-rejestr-granic-prg/'
 const MAPLIBRE = 'https://maplibre.org/'
 // The acknowledgements both ask for, in their own words.
 const COPERNICUS_CREDIT = 'Generated using Copernicus Climate Change Service information.'
+const CAMS_CREDIT = 'Generated using Copernicus Atmosphere Monitoring Service information.'
 const POWER_CREDIT =
   'These data were obtained from the NASA Langley Research Center (LaRC) POWER Project funded through the NASA Earth Science/Applied Science Program.'
 
@@ -125,6 +128,33 @@ useHead({ title: () => `${t('sources.title')} · WeatherHub` })
         </i18n-t>
         <p>{{ t('sources.rivers.warnings') }}</p>
         <p v-for="sentence in IMGW_CREDIT" :key="sentence" lang="pl">{{ sentence }}</p>
+      </div>
+    </UiCard>
+
+    <UiCard>
+      <template #title>{{ t('sources.air.title') }}</template>
+      <div class="flex flex-col gap-3">
+        <i18n-t keypath="sources.air.model" tag="p" scope="global">
+          <template #copernicus
+            ><a :href="CAMS" lang="en" class="underline underline-offset-2"
+              >Copernicus Atmosphere Monitoring Service</a
+            ></template
+          >
+          <template #source
+            ><a :href="OPEN_METEO" class="underline underline-offset-2">Open-Meteo</a></template
+          >
+          <template #licence
+            ><a :href="LICENCE" class="underline underline-offset-2">CC BY 4.0</a></template
+          >
+        </i18n-t>
+        <p lang="en">{{ CAMS_CREDIT }}</p>
+        <i18n-t keypath="sources.air.stations" tag="p" scope="global">
+          <template #gios
+            ><a :href="GIOS" lang="pl" class="underline underline-offset-2"
+              >Główny Inspektorat Ochrony Środowiska (GIOŚ)</a
+            ></template
+          >
+        </i18n-t>
       </div>
     </UiCard>
 

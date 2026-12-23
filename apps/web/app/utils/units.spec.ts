@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   compassPoint,
+  formatConcentration,
   formatCoordinates,
   formatDegrees,
   formatDistance,
@@ -12,6 +13,7 @@ import {
   formatSnow,
   formatTemperature,
   formatTemperatureDelta,
+  formatWhole,
   formatWind
 } from './units'
 
@@ -155,6 +157,28 @@ describe('formatDistance', () => {
     expect(formatDistance(1.24, 'pl')).toBe(nb('1,2 km'))
     expect(formatDistance(12.6, 'en')).toBe(nb('13 km'))
     expect(formatDistance(null, 'pl')).toBe('—')
+  })
+})
+
+describe('formatConcentration', () => {
+  it.each([
+    [7.84, 'pl', '7,8 µg/m³'],
+    [0, 'en', '0 µg/m³'],
+    [10, 'en', '10 µg/m³'],
+    [61.24, 'pl', '61 µg/m³']
+  ])('%d for %s is %s', (value, locale, expected) => {
+    expect(formatConcentration(value, locale)).toBe(nb(expected))
+  })
+
+  it('shows a dash for a missing value', () => {
+    expect(formatConcentration(null, 'pl')).toBe('—')
+  })
+})
+
+describe('formatWhole', () => {
+  it('rounds, and shows a dash for a missing value', () => {
+    expect(formatWhole(35.4, 'pl')).toBe('35')
+    expect(formatWhole(null, 'pl')).toBe('—')
   })
 })
 

@@ -18,7 +18,7 @@
 - Zgoda Łukasza z 2026-12-23: commity, pushe, PR-y, merge i wydania w 4b i 4c bez pytania, z informacją; każde zadanie z pełnym gate'em, review Fable (`xhigh`) i CodeRabbita oraz sprawdzeniem produkcji.
 - Tylko źródła bez klucza i konta, wyłącznie z backendu. Bez nieudokumentowanych API (`hydro-back.imgw.pl`, `meteo.imgw.pl`).
 - IMGW: żadnych reklam i dwa obowiązkowe zdania, słowo w słowo: „Źródłem pochodzenia danych jest Instytut Meteorologii i Gospodarki Wodnej – Państwowy Instytut Badawczy” oraz „Dane Instytutu Meteorologii i Gospodarki Wodnej – Państwowego Instytutu Badawczego zostały przetworzone”. Są na stronie „Źródła danych” i krótko przy danych.
-- Cache: ostrzeżenia i stany wody 10 min, pomiary GIOŚ 1 h, lista stacji GIOŚ 24 h, model powietrza 1 h, granice powiatów na stałe.
+- Cache: ostrzeżenia i stany wody 10 min, pomiary GIOŚ 1 h, lista stacji GIOŚ 24 h, model powietrza 6 h (wpis ma 48 godzin prognozy), granice powiatów na stałe.
 - Bez dodatkowej linii crona na serwerze: zbieranie co godzinę działa w procesie API.
 - Powierzchnia dla ludzi: PL i EN, oba motywy, WCAG 2.1 AA, od 320 px; mapa nie może być jedyną drogą do danych; kolor nigdy sam (zawsze słowo albo liczba).
 - `maplibre-gl` i granice powiatów tylko na `/map`; Lighthouse pozostałych stron bez zmian.
@@ -96,9 +96,9 @@ Rozstrzygnięcia Claude'a (do korekty):
 
 **Gałąź:** `feat/air`.
 
-- [ ] **Krok 1:** `OpenMeteoClient.airQuality` (wspólny budżet), cache na oczko 0,1° przez 1 h; `GiosClient` (lista 24 h, indeksy co godzinę w `HourlyCollector`, 6 naraz).
-- [ ] **Krok 2:** `GET /api/air?lat&lon` → `{ model | null, station | null }` (stacja z indeksem do 10 km) i `GET /api/air/stations`.
-- [ ] **Krok 3:** `AirCard`: wartość i słowo europejskiego indeksu, PM2,5, PM10, NO₂, O₃; obok pomiar stacji z odległością i godziną; podpis, co jest modelem, a co pomiarem; Storybook, axe.
+- [x] **Krok 1:** `OpenMeteoClient.airQuality` (wspólny budżet), cache na oczko 0,1°: 6 h świeży i jeszcze 36 h przy awarii, bo wpis trzyma 48 godzin prognozy (mniej wywołań niż przy 1 h, a godzina i tak się zgadza); `GiosClient` (lista 24 h, indeksy co godzinę w `HourlyCollector`, 6 naraz; lista krótsza niż 150 stacji albo w dużej części nieczytelna jest odrzucana, zostaje poprzednia).
+- [x] **Krok 2:** `GET /api/air?lat&lon` → `{ model | null, station | null }` (stacja z indeksem do 10 km) i `GET /api/air/stations`.
+- [x] **Krok 3:** `AirCard`: wartość i słowo europejskiego indeksu, PM2,5, PM10, NO₂, O₃; obok pomiar stacji z odległością i godziną; podpis, co jest modelem, a co pomiarem; Storybook, axe.
 - [ ] **Krok 4:** „Źródła danych” (GIOŚ, CAMS), dokumentacja, gate, Fable, PR, merge, produkcja.
 
 ## Zadanie 5: Warstwy mapy

@@ -5,6 +5,7 @@ import { formatLocalDay, formatLocalTime, placeNow } from '~/utils/local-time'
 import { polishOffsetSeconds } from '~/utils/warnings'
 import {
   compassPoint,
+  formatConcentration,
   formatDegrees,
   formatDistance,
   formatLevel,
@@ -15,6 +16,7 @@ import {
   formatSnow,
   formatTemperature,
   formatTemperatureDelta,
+  formatWhole,
   formatWind
 } from '~/utils/units'
 
@@ -69,6 +71,8 @@ export function useFormat() {
     snow: (cm: number | null) => formatSnow(cm, tag.value),
     level: (cm: number | null) => formatLevel(cm, tag.value),
     levelChange: (cm: number | null) => formatLevelChange(cm, tag.value),
+    concentration: (value: number | null) => formatConcentration(value, tag.value),
+    whole: (value: number | null) => formatWhole(value, tag.value),
     distance: (km: number | null) => formatDistance(km, tag.value),
     wind,
     windFrom,

@@ -110,7 +110,7 @@ klient wznawia połączenie; dopóki strumień dłuższy niż 5 min nie przejdzi
   SHP/GML, potrzebny skrypt konwersji i uproszczenia do GeoJSON), liczone w Node.
 - Strategia cache (wzorzec cache-aside):
   - Klucz: współrzędne zaokrąglone do siatki modelu (prognoza ok. 0,1°, archiwum ERA5 0,25°), więc pobliskie miejsca dzielą jeden wpis.
-  - Czas ważności według częstotliwości aktualizacji źródła: prognoza 1 h, warunki bieżące 15 min, jakość powietrza 1 h,
+  - Czas ważności według częstotliwości aktualizacji źródła: prognoza 1 h, warunki bieżące 15 min, jakość powietrza 6 h (wpis trzyma 48 godzin prognozy),
     ostrzeżenia IMGW 10–15 min, pomiary IMGW i GIOŚ 1 h, lista stacji GIOŚ 24 h, wyniki wyszukiwania miejsc 30 dni.
   - Dane historyczne (okna „30 lat”, archiwum) się nie zmieniają: zapisywane na stałe w tabelach, nie w cache.
   - Cache w tabeli bazy (przetrwa uśpienie i restart procesu na hostingu), opcjonalnie pamięć procesu dla najczęstszych kluczy.

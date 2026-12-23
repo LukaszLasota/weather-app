@@ -193,6 +193,44 @@
       "areas": "areas: {count}"
     }
   },
+  "air": {
+    "title": "Air quality",
+    "european": {
+      "good": "Good",
+      "fair": "Fair",
+      "moderate": "Moderate",
+      "poor": "Poor",
+      "veryPoor": "Very poor",
+      "extreme": "Extremely poor"
+    },
+    "index": "European index: {value}",
+    "pollutant": {
+      "pm25": "Fine particles PM2.5",
+      "pm10": "Particles PM10",
+      "no2": "Nitrogen dioxide",
+      "o3": "Ozone"
+    },
+    "model": "The model’s forecast for this hour.",
+    "modelAt": "The model’s forecast for {time}.",
+    "noModel": "The air quality forecast could not be loaded.",
+    "failed": "The air quality could not be loaded.",
+    "stale": "We could not check for newer data just now.",
+    "station": {
+      "title": "Measured nearby",
+      "away": "{distance} away",
+      "measured": "Polish index for {time}."
+    },
+    "polish": {
+      "veryGood": "Very good",
+      "good": "Good",
+      "moderate": "Moderate",
+      "sufficient": "Sufficient",
+      "bad": "Bad",
+      "veryBad": "Very bad"
+    },
+    "credit": "Source: the CAMS model, through Open-Meteo.",
+    "creditBoth": "Sources: the CAMS model, through Open-Meteo, and the stations of GIOŚ, the Polish environmental inspectorate. The two indexes have different scales, so they can differ."
+  },
   "search": {
     "label": "Search for a place",
     "placeholder": "e.g. Kraków, Lisbon, Oslo",
@@ -270,7 +308,7 @@
   "footer": {
     "links": "Footer links",
     "sources": "Data sources",
-    "attribution": "Weather data: Open-Meteo (CC BY 4.0). Warnings: IMGW-PIB. Place names: GeoNames (CC BY 4.0).",
+    "attribution": "Weather data: Open-Meteo (CC BY 4.0). Warnings and rivers: IMGW-PIB. Air: CAMS, GIOŚ. Place names: GeoNames (CC BY 4.0).",
     "privacy": "Privacy"
   },
   "sources": {
@@ -303,6 +341,11 @@
       "title": "Rivers",
       "levels": "The water levels come from the river gauges of {imgw}. We show the nearest one within 20 km, out of those with a warning level and an alarm level. We refresh the readings every 10 minutes and compare them with the ones from a day before.",
       "warnings": "IMGW issues its river warnings by catchment; we show all those in the voivodeship the place is in."
+    },
+    "air": {
+      "title": "Air quality",
+      "model": "The forecast for the whole world comes from the CAMS model ({copernicus}), provided by {source} under {licence}. The word is that of the European index: up to 20 good, up to 40 fair, up to 60 moderate, up to 80 poor, up to 100 very poor, above that extremely poor.",
+      "stations": "The measurements in Poland come from the stations of {gios}, the Polish environmental inspectorate. We fetch them every hour and show the nearest station within 10 km that has a current index. GIOŚ does not verify these data as they come, so they may change later."
     },
     "map": {
       "title": "Map background",

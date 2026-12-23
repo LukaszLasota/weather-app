@@ -193,6 +193,44 @@
       "areas": "obszary: {count}"
     }
   },
+  "air": {
+    "title": "Jakość powietrza",
+    "european": {
+      "good": "Dobra",
+      "fair": "Zadowalająca",
+      "moderate": "Umiarkowana",
+      "poor": "Zła",
+      "veryPoor": "Bardzo zła",
+      "extreme": "Skrajnie zła"
+    },
+    "index": "indeks europejski: {value}",
+    "pollutant": {
+      "pm25": "Pył PM2,5",
+      "pm10": "Pył PM10",
+      "no2": "Dwutlenek azotu",
+      "o3": "Ozon"
+    },
+    "model": "Prognoza modelu na bieżącą godzinę.",
+    "modelAt": "Prognoza modelu na godzinę {time}.",
+    "noModel": "Nie udało się pobrać prognozy jakości powietrza.",
+    "failed": "Nie udało się pobrać jakości powietrza.",
+    "stale": "Nie udało się teraz sprawdzić, czy są nowsze dane.",
+    "station": {
+      "title": "Pomiar w pobliżu",
+      "away": "{distance} stąd",
+      "measured": "Polski indeks z godziny {time}."
+    },
+    "polish": {
+      "veryGood": "Bardzo dobry",
+      "good": "Dobry",
+      "moderate": "Umiarkowany",
+      "sufficient": "Dostateczny",
+      "bad": "Zły",
+      "veryBad": "Bardzo zły"
+    },
+    "credit": "Źródło: model CAMS przez Open-Meteo.",
+    "creditBoth": "Źródła: model CAMS przez Open-Meteo i stacje GIOŚ. Oba indeksy mają różne skale, więc mogą się różnić."
+  },
   "search": {
     "label": "Szukaj miejsca",
     "placeholder": "np. Zakopane, Gdańsk, Lizbona",
@@ -270,7 +308,7 @@
   "footer": {
     "links": "Linki w stopce",
     "sources": "Źródła danych",
-    "attribution": "Dane pogodowe: Open-Meteo (CC BY 4.0). Ostrzeżenia: IMGW-PIB. Nazwy miejsc: GeoNames (CC BY 4.0).",
+    "attribution": "Dane pogodowe: Open-Meteo (CC BY 4.0). Ostrzeżenia i rzeki: IMGW-PIB. Powietrze: CAMS, GIOŚ. Nazwy miejsc: GeoNames (CC BY 4.0).",
     "privacy": "Prywatność"
   },
   "sources": {
@@ -303,6 +341,11 @@
       "title": "Rzeki",
       "levels": "Stany wody pochodzą z wodowskazów {imgw}. Pokazujemy najbliższy w promieniu 20 km spośród tych, które mają stan ostrzegawczy i alarmowy. Pomiary odświeżamy co 10 minut, a zmianę liczymy względem odczytu sprzed doby.",
       "warnings": "Ostrzeżenia hydrologiczne IMGW wydaje dla zlewni, a my pokazujemy wszystkie z województwa, w którym leży miejsce."
+    },
+    "air": {
+      "title": "Jakość powietrza",
+      "model": "Prognozę dla całego świata liczy model CAMS ({copernicus}), a udostępnia ją {source} na licencji {licence}. Słowo pochodzi z indeksu europejskiego: do 20 dobra, do 40 zadowalająca, do 60 umiarkowana, do 80 zła, do 100 bardzo zła, wyżej skrajnie zła.",
+      "stations": "Pomiary w Polsce pochodzą ze stacji {gios}. Pobieramy je co godzinę i pokazujemy najbliższą stację w promieniu 10 km, która ma aktualny indeks. GIOŚ nie weryfikuje tych danych na bieżąco, więc mogą się później zmienić."
     },
     "map": {
       "title": "Podkład mapy",

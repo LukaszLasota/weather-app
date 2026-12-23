@@ -4,6 +4,7 @@ import { useNuxtApp } from '#imports'
 import App from '~/app.vue'
 import { clearKnownCounties } from '~/composables/usePlaceWarnings'
 import { LAST_PLACE_KEY, MAX_PLACES, PLACES_KEY, usePlacesStore } from '~/stores/places'
+import { airFixture } from '../../air-fixture'
 import { climateFixture } from '../../climate-fixture'
 import { forecastFixture, krakow } from '../../forecast-fixture'
 import { gaugeFixture, nearestGaugeFixture } from '../../rivers-fixture'
@@ -28,6 +29,7 @@ let nearest: () => Response
 let climate: () => Response
 let warnings: () => Response
 let river: () => Response
+let air: () => Response
 let countyCalls: string[]
 
 beforeEach(() => {
@@ -44,6 +46,8 @@ beforeEach(() => {
   registerEndpoint('/api/warnings', () => warnings())
   river = vi.fn(() => json(nearestGaugeFixture(gaugeFixture({}, Date.now()), { now: Date.now() })))
   registerEndpoint('/api/rivers/nearest', () => river())
+  air = () => json(airFixture({}, Date.now()))
+  registerEndpoint('/api/air', () => air())
   countyCalls = []
   registerEndpoint('/api/counties', (event: { path: string }) => {
     countyCalls.push(decodeURIComponent(new URL(event.path, 'http://x').search))
@@ -223,6 +227,26 @@ describe('place page', () => {
     )
     // Nothing of the forecast is left waiting beside it.
     expect(wrapper.find('main .animate-pulse, main [aria-busy="true"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('shows the air quality, of the model and of the station near', async () => {
+    const wrapper = await open('/en/place/3094802')
+    const card = () => wrapper.findAll('section').find((s) => s.text().includes('Air quality'))
+    await vi.waitFor(() => expect(card()?.text()).toContain('European index: 35'))
+    expect(card()!.text()).toContain('Mielec, ul. Biernackiego')
+    await expectNoAxeViolations(document.body)
+    wrapper.unmount()
+  })
+
+  it('keeps the rest of the page when the air quality fails', async () => {
+    air = () => json({ error: 'source_unavailable' }, 503)
+    const wrapper = await open('/en/place/3094802')
+    await vi.waitFor(() =>
+      expect(wrapper.get('main').text()).toContain('The air quality could not be loaded.')
+    )
+    await vi.waitFor(() => expect(wrapper.findAll('[data-bar]')).toHaveLength(16))
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
