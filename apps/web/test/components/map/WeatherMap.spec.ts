@@ -107,6 +107,7 @@ const gl = vi.hoisted(() => {
 vi.mock('maplibre-gl', () => gl)
 
 const LIGHT = 'https://tiles.openfreemap.org/styles/positron'
+const DARK = 'https://tiles.openfreemap.org/styles/dark'
 const time = '2026-12-23T15:00'
 const cities = cityValues(mapFixture().cities, MAP_START)
 
@@ -342,8 +343,58 @@ describe('WeatherMap', () => {
       map.transform!(undefined, background)
       useSettingsStore().theme = 'dark'
       await nextTick()
-      expect(map.styles).toEqual([LIGHT, 'https://tiles.openfreemap.org/styles/dark'])
+      expect(map.styles).toEqual([LIGHT, DARK])
       expect(ids(map.transform!(undefined, background))).toEqual(['land', 'wh-overlay'])
+      wrapper.unmount()
+    })
+
+    it('asks once for the background of a theme changed while the first is on its way', async () => {
+      useSettingsStore().theme = 'light'
+      const wrapper = await mounted({ cities: [], time: '', overlay: points })
+      const map = gl.Map.last
+      const light = map.transform!
+      const background = { version: 8, sources: {}, layers: [{ id: 'land', type: 'background' }] }
+      useSettingsStore().theme = 'dark'
+      await nextTick()
+      // The answer of the other theme comes late: the dark one is still on its way.
+      light(undefined, background)
+      await wrapper.setProps({ overlay: areas })
+      await nextTick()
+      expect(map.styles).toEqual([LIGHT, DARK])
+      wrapper.unmount()
+    })
+
+    it('tries a missing background again with the theme, and after a late answer', async () => {
+      useSettingsStore().theme = 'light'
+      const wrapper = await mounted({ cities: [], time: '', overlay: points })
+      const map = gl.Map.last
+      map.fire('error', { error: { url: LIGHT } })
+      await nextTick()
+      useSettingsStore().theme = 'dark'
+      await nextTick()
+      expect(map.styles.slice(-2)).toEqual([null, DARK])
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+      const dark = map.transform!
+      // Its tiles fail before the style itself is there.
+      map.fire('error', { error: new Error('x'), sourceId: 'openmaptiles' })
+      await nextTick()
+      dark(undefined, { version: 8, sources: {}, layers: [] })
+      await wrapper.get('[role="alert"] button').trigger('click')
+      expect(map.styles.slice(-2)).toEqual([null, DARK])
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('tries a missing background again also while the cities load', async () => {
+      useSettingsStore().theme = 'light'
+      const wrapper = await mounted({ cities: [], time: '', overlay: points })
+      const map = gl.Map.last
+      map.fire('error', { error: { url: LIGHT } })
+      await wrapper.setProps({ overlay: null, waiting: true })
+      await nextTick()
+      await wrapper.get('[role="alert"] button').trigger('click')
+      expect(map.styles.slice(-2)).toEqual([null, LIGHT])
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
       wrapper.unmount()
     })
 

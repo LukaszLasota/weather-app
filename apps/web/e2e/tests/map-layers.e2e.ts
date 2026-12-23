@@ -22,6 +22,8 @@ test.beforeEach(({ page }) =>
 
 test('the warnings colour their counties, and a click opens those of one', async ({ page }) => {
   await page.goto('/pl/map')
+  // The borders of the counties are big: they load with their layer, not before.
+  await expect(page.locator('link[href*="counties.topo"]')).toHaveCount(0)
   await expect(page.getByRole('slider')).toBeVisible()
   await page.getByRole('radio', { name: 'Ostrzeżenia' }).click()
   await expect(page).toHaveURL(/\?layer=warnings$/)
@@ -94,6 +96,39 @@ for (const [layer, lat, lon, name] of [
     await expect(panel).toHaveCount(0)
     await expect(page.locator('.maplibregl-canvas')).toBeFocused()
   })
+
+test('without its background the map still shows a layer, and tries again when told', async ({
+  page
+}) => {
+  let asked = 0
+  let down = true
+  await page.route('https://tiles.openfreemap.org/**', (route) => {
+    asked++
+    return down ? route.abort() : route.fulfill({ json: { version: 8, sources: {}, layers: [] } })
+  })
+  await page.goto('/pl/map?layer=air')
+  const alert = page.getByRole('alert')
+  await expect(alert).toBeVisible()
+  const click = async (lat: number, lon: number, name: string) => {
+    const panel = page.getByRole('region', { name, exact: true })
+    await expect(async () => {
+      await page.locator('.maplibregl-canvas').click({ position: await onMap(page, lat, lon) })
+      await expect(panel).toBeVisible({ timeout: 1000 })
+    }).toPass()
+  }
+  await click(50.0577, 19.9262, 'Kraków, Aleja Krasińskiego')
+  await page.keyboard.press('Escape')
+  await page.getByRole('radio', { name: 'Rzeki' }).click()
+  await click(50.0436, 19.8406, 'Wisła')
+  await page.keyboard.press('Escape')
+  expect(asked).toBe(1)
+
+  down = false
+  await alert.getByRole('button').click()
+  await expect(alert).toHaveCount(0)
+  await expect.poll(() => asked).toBe(2)
+  await click(50.0436, 19.8406, 'Wisła')
+})
 
 for (const [layer, path, message, silent] of [
   [

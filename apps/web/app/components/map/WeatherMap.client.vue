@@ -95,9 +95,9 @@ let coming: string | null = null
 const dressed = (style: StyleSpecification) =>
   withOverlay(adaptMapStyle(style, language.value, cities), overlay, colors.value)
 
-function setBackground() {
+function setBackground({ now = false } = {}) {
   // The labels of the cities are left out: a first background waits for them.
-  if (!map || (waiting && !loaded)) return
+  if (!map || (waiting && !loaded && !now)) return
   const url = mapStyleUrl(settings.isDark)
   if (loaded?.url === url) {
     map.setStyle(dressed(loaded.style))
@@ -112,8 +112,11 @@ function setBackground() {
   noBackground.value = false
   map.setStyle(url, {
     transformStyle: (_, style) => {
-      loaded = { url, style }
-      coming = null
+      // An answer nobody waits for any more, as after a change of the theme.
+      if (coming === url) {
+        loaded = { url, style }
+        coming = null
+      }
       return dressed(style)
     }
   })
@@ -126,9 +129,11 @@ function loseBackground() {
   noBackground.value = true
   loaded = null
   coming = null
-  if (overlay) drawAlone()
+  // Not as a change of the style that did not load.
+  if (overlay) drawAlone({ diff: false })
 }
-const drawAlone = () => map?.setStyle(withOverlay(EMPTY, overlay, colors.value), { diff: false })
+const drawAlone = (options?: { diff: boolean }) =>
+  map?.setStyle(withOverlay(EMPTY, overlay, colors.value), options)
 
 /** For other data. A missing background is not tried again for them: that takes the button or the theme. */
 function redraw() {
@@ -154,7 +159,7 @@ function onMapError(event: ErrorEvent & { tile?: unknown; sourceId?: string }) {
 }
 
 function retryBackground() {
-  setBackground()
+  setBackground({ now: true })
   // The button goes away with the message.
   map?.getCanvas().focus()
 }
@@ -357,7 +362,10 @@ watch(
   }
 )
 watch([() => overlay, () => waiting], redraw)
-watch(() => settings.isDark, setBackground)
+watch(
+  () => settings.isDark,
+  () => setBackground()
+)
 // More rain can make a marker wider.
 watch(() => cities, makeRoom, { flush: 'post' })
 watch(
