@@ -133,13 +133,13 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
   }
 
   function tick() {
-    if (document.hidden) return
-    const wait = lookAt === null ? null : lookAt - Date.now()
+    // `now` waits for an answer on its way: by an old list alone, a place
+    // could seem to have no warnings.
+    if (document.hidden || lookAt === null) return
+    const wait = lookAt - Date.now()
     // Longer than ever planned: the clock was set back meanwhile.
-    if (wait !== null && (wait <= 0 || wait > WARNINGS_REFRESH_MS + REFRESH_MARGIN_MS)) {
-      // `now` waits for the answer: by an old list alone, a place could seem to have no warnings.
-      void ask()
-    } else now.value = Date.now() + skew
+    if (wait <= 0 || wait > WARNINGS_REFRESH_MS + REFRESH_MARGIN_MS) void ask()
+    else now.value = Date.now() + skew
   }
 
   /** What is known for one of the places. */

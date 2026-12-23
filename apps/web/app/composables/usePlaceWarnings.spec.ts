@@ -267,11 +267,14 @@ describe('usePlaceWarnings', () => {
     await pass(8 * 3_600_000)
     expect(calls('/api/warnings')).toHaveLength(1)
     hidden.mockReturnValue(false)
-    warnings = () =>
-      warningsFixture([warningFixture({ id: 'new' }, Date.now())], { now: Date.now() })
+    const slow = held()
+    warnings = () => slow.answer
     document.dispatchEvent(new Event('visibilitychange'))
     // Until the answer, the old warning stays: not "none" by a list eight hours old.
     expect(at(KRAKOW).warnings.map(({ id }) => id)).toEqual(['Sk1'])
+    await pass(WARNINGS_TICK_MS)
+    expect(at(KRAKOW).warnings.map(({ id }) => id)).toEqual(['Sk1'])
+    slow.give(warningsFixture([warningFixture({ id: 'new' }, Date.now())], { now: Date.now() }))
     await flush()
     expect(at(KRAKOW).warnings.map(({ id }) => id)).toEqual(['new'])
     // Seen again soon after, it has nothing to ask for.
