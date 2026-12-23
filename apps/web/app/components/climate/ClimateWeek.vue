@@ -9,12 +9,8 @@ const { climate } = defineProps<{ climate: ClimateResponse }>()
 const { t } = useI18n()
 const f = useFormat()
 const titleId = useId()
-const tableId = useId()
-const captionId = useId()
 
 const variable = ref<ClimateVariable>('max')
-const showTable = ref(false)
-const CELL = 'border-b border-border px-3 py-2'
 const TONE = { warm: 'text-warm', cool: 'text-accent', neutral: 'text-muted' } as const
 
 const period = computed(() =>
@@ -68,6 +64,33 @@ function spread(normal: { p10: number; p90: number } | null) {
       })
     : '—'
 }
+
+const columns = computed(() => [
+  { label: t('climate.week.day') },
+  { label: t('climate.week.value') },
+  { label: t('climate.week.mean') },
+  { label: t('climate.week.spread') },
+  { label: t('climate.week.record') },
+  { label: t('climate.week.verdict'), words: true }
+])
+const tableRows = computed(() =>
+  rows.value.map((row) => ({
+    key: row.date,
+    cells: [
+      row.long,
+      f.temperature(row.value),
+      f.temperature(row.normal?.mean ?? null),
+      spread(row.normal),
+      row.normal
+        ? t('climate.records.value', {
+            value: f.temperature(row.normal.record),
+            year: row.normal.recordYear
+          })
+        : '—',
+      { text: row.verdict ? t(`climate.verdict.${row.verdict}`) : '—', tone: row.tone }
+    ]
+  }))
+)
 </script>
 
 <template>
@@ -101,7 +124,11 @@ function spread(normal: { p10: number; p90: number } | null) {
     <div class="h-60 sm:h-64">
       <LazyClimateWeekChart :points="points" :description="description" />
     </div>
-    <div class="flex flex-wrap items-center justify-between gap-3">
+    <UiChartTable
+      :caption="t('climate.week.caption', { name, ...period })"
+      :columns="columns"
+      :rows="tableRows"
+    >
       <ul
         :aria-label="t('climate.week.legend')"
         class="flex flex-wrap gap-x-5 gap-y-2 text-caption text-muted"
@@ -119,75 +146,6 @@ function spread(normal: { p10: number; p90: number } | null) {
           {{ t('climate.week.range') }}
         </li>
       </ul>
-      <UiButton :aria-expanded="showTable" :aria-controls="tableId" @click="showTable = !showTable">
-        {{ showTable ? t('place.hourly.hideTable') : t('place.hourly.showTable') }}
-      </UiButton>
-    </div>
-    <!-- Focusable, so the table scrolls from the keyboard too. -->
-    <div
-      v-show="showTable"
-      :id="tableId"
-      role="region"
-      :aria-labelledby="captionId"
-      tabindex="0"
-      class="overflow-auto rounded-lg border border-border"
-    >
-      <table class="w-full border-separate border-spacing-0 text-sm">
-        <caption :id="captionId" class="px-3 py-2.5 text-left font-semibold">
-          {{
-            t('climate.week.caption', { name, ...period })
-          }}
-        </caption>
-        <thead class="bg-table-head text-muted">
-          <tr>
-            <th scope="col" :class="CELL" class="text-left font-semibold">
-              {{ t('climate.week.day') }}
-            </th>
-            <th scope="col" :class="CELL" class="text-right font-semibold">
-              {{ t('climate.week.value') }}
-            </th>
-            <th scope="col" :class="CELL" class="text-right font-semibold">
-              {{ t('climate.week.mean') }}
-            </th>
-            <th scope="col" :class="CELL" class="text-right font-semibold">
-              {{ t('climate.week.spread') }}
-            </th>
-            <th scope="col" :class="CELL" class="text-right font-semibold">
-              {{ t('climate.week.record') }}
-            </th>
-            <th scope="col" :class="CELL" class="text-left font-semibold">
-              {{ t('climate.week.verdict') }}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in rows" :key="row.date">
-            <th scope="row" :class="CELL" class="text-left font-semibold whitespace-nowrap">
-              {{ row.long }}
-            </th>
-            <td :class="CELL" class="text-right whitespace-nowrap">
-              {{ f.temperature(row.value) }}
-            </td>
-            <td :class="CELL" class="text-right whitespace-nowrap">
-              {{ f.temperature(row.normal?.mean ?? null) }}
-            </td>
-            <td :class="CELL" class="text-right whitespace-nowrap">{{ spread(row.normal) }}</td>
-            <td :class="CELL" class="text-right whitespace-nowrap">
-              {{
-                row.normal
-                  ? t('climate.records.value', {
-                      value: f.temperature(row.normal.record),
-                      year: row.normal.recordYear
-                    })
-                  : '—'
-              }}
-            </td>
-            <td :class="[CELL, row.tone]" class="font-semibold">
-              {{ row.verdict ? t(`climate.verdict.${row.verdict}`) : '—' }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    </UiChartTable>
   </section>
 </template>

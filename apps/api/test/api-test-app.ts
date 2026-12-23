@@ -7,13 +7,14 @@ import { BUDGET_LIMITS } from '../src/budget/budget-windows.js'
 import { BudgetService, type BudgetUsage } from '../src/budget/budget.service.js'
 import { CACHE_STORE, type CacheStore, type StoredEntry } from '../src/cache/cache-store.js'
 import { CachedFetcher } from '../src/cache/cached-fetcher.js'
-import type { AirHour, ClimateNormal } from '@weatherhub/shared'
+import type { AirHour, ClimateNormal, ClimateYear } from '@weatherhub/shared'
 import {
   type ClimateCell,
   ClimateNormalsStore,
   type ClimateSource
 } from '../src/climate/climate-normals.store.js'
 import { ClimatePreparer, ClimateQuota } from '../src/climate/climate-preparer.js'
+import { ClimateYearsStore } from '../src/climate/climate-years.store.js'
 import { datesAround, localDate } from '../src/climate/climate.service.js'
 import { PowerNormals } from '../src/climate/power-normals.js'
 import type { PowerClient } from '../src/climate/power.client.js'
@@ -163,6 +164,22 @@ export class MemoryNormals {
   }
 }
 
+/** A ClimateYearsStore in memory, by `latitude:longitude`; `fail` makes every call reject. */
+export class MemoryYears {
+  readonly cells = new Map<string, readonly ClimateYear[]>()
+  fail: Error | undefined
+  years(cell: ClimateCell) {
+    if (this.fail) return Promise.reject(this.fail)
+    return Promise.resolve(this.cells.get(`${cell.latitude}:${cell.longitude}`) ?? [])
+  }
+  yearsByCell() {
+    if (this.fail) return Promise.reject(this.fail)
+    return Promise.resolve(
+      new Map([...this.cells].map(([cell, years]) => [cell, years.map(({ year }) => year)]))
+    )
+  }
+}
+
 /** A GaugeReadingsStore in memory; `fail` makes every call reject. */
 export class MemoryReadings {
   rows: StoredReading[] = []
@@ -222,7 +239,8 @@ const config: AppConfig = {
 /**
  * The real AppModule and app setup without a database or network: the cache
  * in memory, a fake Open-Meteo client, the budget, the place table, the
- * climate normals, IMGW, GIOŚ, the gauge readings and the health check stubbed.
+ * climate normals and archive, IMGW, GIOŚ, the gauge readings and the health
+ * check stubbed.
  */
 export async function createApiApp(
   store: MemoryStore,
@@ -234,7 +252,8 @@ export async function createApiApp(
     power = fakePower(),
     imgw = fakeImgw(),
     readings = new MemoryReadings(),
-    gios = fakeGios()
+    gios = fakeGios(),
+    years = new MemoryYears()
   }: {
     budget?: ReturnType<typeof fakeBudget>
     geo?: ReturnType<typeof fakeGeo>
@@ -243,6 +262,7 @@ export async function createApiApp(
     imgw?: ReturnType<typeof fakeImgw>
     readings?: MemoryReadings
     gios?: ReturnType<typeof fakeGios>
+    years?: MemoryYears
   } = {}
 ): Promise<{ app: INestApplication<App>; fetcher: CachedFetcher }> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] })
@@ -256,6 +276,8 @@ export async function createApiApp(
     .useValue(geo)
     .overrideProvider(ClimateNormalsStore)
     .useValue(normals)
+    .overrideProvider(ClimateYearsStore)
+    .useValue(years)
     .overrideProvider(PowerNormals)
     .useFactory({
       inject: [ClimateNormalsStore],

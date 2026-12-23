@@ -61,11 +61,11 @@
 **Gałąź:** `feat/climate-archive-page`.
 
 **Interfejsy:**
-- `GET /api/climate/archive` → `{ period: { from, to }, cities: [{ id, ready }] }`; `GET /api/climate/archive/:id` → `{ status: 'ready', cell, period, years: ClimateYear[], trend: { perDecade, reference, lastDecade }, records: { warmest, coldest, wettest, warmestYear, coldestYear } } | { status: 'pending', years: number }`; nieznane id → 404 `place_not_found`.
-- `archiveTrend(years)`, `archiveRecords(years)` w `apps/api/src/climate/years.ts`.
+- `GET /api/climate/archive` → `{ cities: [{ id, ready }] }`; `GET /api/climate/archive/:id` → `{ status: 'ready', cell, period, years: ClimateYear[], trend: { perDecade, reference, recent }, records: { warmest, coldest, wettest, warmestYear, coldestYear } } | { status: 'pending', years, of }`; nieznane id → 404 `place_not_found`.
+- `archiveTrend(years)`, `archiveRecords(years)` w `apps/api/src/climate/archive-summary.ts`.
 
-- [ ] **Krok 1:** API z testami (gotowe, w toku, 404, awaria bazy 503, `Cache-Control`: doba dla gotowych, 10 min dla pozostałych), `docs/api.md`.
-- [ ] **Krok 2:** `ClimateYears` (wykres ECharts: średnie lat i linia trendu, zdanie z trendem, tabela pod wykresem) i `ClimateArchiveRecords`; tylko dla miejsc z `MAP_CITIES`; odróżnić od „Rekordy dla {data}”.
+- [x] **Krok 1:** API z testami (gotowe, w toku, 404, awaria bazy 503, `Cache-Control`: doba dla gotowych, 10 min dla pozostałych), `docs/api.md`.
+- [x] **Krok 2:** `ClimateYears` (wykres ECharts: średnie lat i linia trendu, zdanie z trendem, tabela pod wykresem) i `ClimateArchiveRecords`; tylko dla miejsc z `MAP_CITIES`; odróżnić od „Rekordy dla {data}”.
 - [ ] **Krok 3:** stany: pobieranie, błąd, brak; Storybook, axe, CLS; gate, Fable, PR, merge, produkcja.
 
 ## Zadanie 3: Porównanie dwóch miast

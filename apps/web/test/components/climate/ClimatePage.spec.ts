@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
 import App from '~/app.vue'
 import { LAST_PLACE_KEY } from '~/stores/places'
+import { archiveFixture } from '../../climate-archive-fixture'
 import { climateFixture } from '../../climate-fixture'
 import { forecastFixture, krakow } from '../../forecast-fixture'
 import { expectNoAxeViolations } from '../../axe'
@@ -20,14 +21,30 @@ mockComponent('ClimatePastChart', {
   props: ['bars', 'description'],
   template: '<div data-past :data-count="bars.length" :data-description="description" />'
 })
+mockComponent('ClimateYearsChart', {
+  props: ['points', 'description'],
+  template: '<div data-years :data-count="points.length" />'
+})
 
 let climate: () => Response
+let place: () => Response
+let archive: () => Response
+/** Ids of the cities whose archive was asked for. */
+let archives: string[]
 
 beforeEach(() => {
-  registerEndpoint('/api/places/3094802', () => json(krakow))
+  registerEndpoint('/api/places/3094802', () => place())
   registerEndpoint('/api/forecast', () => json(forecastFixture()))
   climate = () => json(climateFixture())
   registerEndpoint('/api/climate', () => climate())
+  archives = []
+  place = () => json(krakow)
+  archive = () => json(archiveFixture())
+  for (const id of ['3094802', '1'])
+    registerEndpoint(`/api/climate/archive/${id}`, () => {
+      archives.push(id)
+      return archive()
+    })
 })
 
 afterEach(async () => {
@@ -59,6 +76,21 @@ describe('climate page', () => {
     expect(text(wrapper)).toContain('Normy pochodzą z reanalizy ERA5')
     await expectNoAxeViolations(document.body)
     wrapper.unmount()
+  })
+
+  it('has the archive since 1940 of a city of the map, and asks for none elsewhere', async () => {
+    const city = await open('/en/place/3094802/climate')
+    await vi.waitFor(() => expect(city.find('[data-years]').exists()).toBe(true))
+    expect(text(city)).toContain('Mean temperature year by year, 1940–2025')
+    expect(city.find('[role="alert"]').exists()).toBe(false)
+    city.unmount()
+    archives = []
+    registerEndpoint('/api/places/1', () => json({ ...krakow, id: 1, name: 'Rabka' }))
+    const other = await open('/en/place/1/climate')
+    await vi.waitFor(() => expect(other.find('[data-week]').exists()).toBe(true))
+    expect(other.find('[data-years]').exists()).toBe(false)
+    expect(archives).toEqual([])
+    other.unmount()
   })
 
   it('switches the week between highs and lows, and shows it as a table', async () => {
@@ -147,7 +179,41 @@ describe('climate page', () => {
     )
     climate = () => json(climateFixture())
     await wrapper.get('[role="alert"] button').trigger('click')
+    // The button is gone with the message; focus must not go with it.
+    expect(document.activeElement?.id).toBe('main')
     await vi.waitFor(() => expect(wrapper.find('[data-week]').exists()).toBe(true))
+    wrapper.unmount()
+  })
+
+  it('offers a retry when only the archive fails', async () => {
+    archive = () => json({ error: 'source_unavailable' }, 503)
+    const wrapper = await open('/en/place/3094802/climate')
+    await vi.waitFor(() =>
+      expect(wrapper.get('[role="alert"]').text()).toContain('The climate archive could not be')
+    )
+    await vi.waitFor(() => expect(wrapper.find('[data-week]').exists()).toBe(true))
+    archive = () => json(archiveFixture())
+    await wrapper.get('[role="alert"] button').trigger('click')
+    // Focus stays at the archive: the page above it has not changed.
+    const focused = document.activeElement
+    expect(focused?.id).toBe('')
+    expect(focused?.tagName).toBe('DIV')
+    await vi.waitFor(() => expect(focused?.querySelector('[data-years]')).toBeTruthy())
+    expect(document.activeElement).toBe(focused)
+    wrapper.unmount()
+  })
+
+  it('keeps the archive when the place could not be had', async () => {
+    place = () => json({ error: 'source_unavailable' }, 503)
+    const wrapper = await open('/en/place/3094802/climate')
+    await vi.waitFor(() =>
+      expect(wrapper.get('[role="alert"]').text()).toContain('The climate data could not be loaded')
+    )
+    await vi.waitFor(() => expect(wrapper.find('[data-years]').exists()).toBe(true))
+    expect(wrapper.find('[data-week]').exists()).toBe(false)
+    // The name is known without the place, and nothing seems to be on its way.
+    expect(wrapper.get('h1').text()).toBe('Krakow against the normal')
+    expect(wrapper.get('main p[role="status"]').text()).toBe('')
     wrapper.unmount()
   })
 

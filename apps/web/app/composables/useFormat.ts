@@ -1,7 +1,7 @@
 import type { ForecastCurrent } from '@weatherhub/shared'
 import { computed } from 'vue'
 import { useSettingsStore } from '~/stores/settings'
-import { formatLocalDay, formatLocalTime, placeNow } from '~/utils/local-time'
+import { formatLocalDate, formatLocalDay, formatLocalTime, placeNow } from '~/utils/local-time'
 import { polishOffsetSeconds } from '~/utils/warnings'
 import {
   compassPoint,
@@ -67,7 +67,10 @@ export function useFormat() {
       formatTemperatureDelta(celsius, settings.temperatureUnit, tag.value),
     /** The size of a difference, for "warmer by 2.6 °C". */
     temperatureDifference: (celsius: number | null) =>
-      formatTemperatureDelta(celsius, settings.temperatureUnit, tag.value, false),
+      formatTemperatureDelta(celsius, settings.temperatureUnit, tag.value, { signed: false }),
+    /** A change in ten years: small, and alike in most cities to one decimal place. */
+    temperatureTrend: (celsius: number | null) =>
+      formatTemperatureDelta(celsius, settings.temperatureUnit, tag.value, { digits: 2 }),
     snow: (cm: number | null) => formatSnow(cm, tag.value),
     level: (cm: number | null) => formatLevel(cm, tag.value),
     levelChange: (cm: number | null) => formatLevelChange(cm, tag.value),
@@ -81,6 +84,7 @@ export function useFormat() {
     percent: (value: number | null) => formatPercent(value, tag.value),
     time: (local: string | null) => (local ? formatLocalTime(local, tag.value) : '—'),
     day: (local: string, style: 'short' | 'long') => formatLocalDay(local, tag.value, style),
+    date: (local: string) => formatLocalDate(local, tag.value),
     placeMoment,
     polishMoment
   }

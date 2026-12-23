@@ -8,7 +8,9 @@ import { BudgetModule } from './budget/budget.module.js'
 import { CacheCleanupService } from './cache/cache-cleanup.service.js'
 import { CacheModule } from './cache/cache.module.js'
 import { ClimateNormalsStore } from './climate/climate-normals.store.js'
+import { ClimateArchiveService } from './climate/climate-archive.service.js'
 import { ClimatePreparer, ClimateQuota } from './climate/climate-preparer.js'
+import { ClimateYearsStore } from './climate/climate-years.store.js'
 import { ClimateController } from './climate/climate.controller.js'
 import { CLIMATE_CLOCK, ClimateService } from './climate/climate.service.js'
 import { PowerNormals } from './climate/power-normals.js'
@@ -89,6 +91,11 @@ export class AppModule {
           inject: [DRIZZLE],
           useFactory: (db: MySql2Database) => new ClimateNormalsStore(db)
         },
+        {
+          provide: ClimateYearsStore,
+          inject: [DRIZZLE],
+          useFactory: (db: MySql2Database) => new ClimateYearsStore(db)
+        },
         // All visitors share the map's loads: a quota of its own.
         { provide: MapQuota, useFactory: () => new MapQuota() },
         // New climate cells cost about 400 calls each: a quota of their own.
@@ -134,6 +141,7 @@ export class AppModule {
         MapService,
         PlacesService,
         ClimateService,
+        ClimateArchiveService,
         WarningsService,
         CacheCleanupService
       ]

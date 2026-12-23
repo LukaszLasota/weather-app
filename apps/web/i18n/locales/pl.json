@@ -330,7 +330,8 @@
       "title": "Klimat",
       "era5": "Normy z lat 1991–2020 liczymy z reanalizy ERA5 ({copernicus}), którą udostępnia archiwum {source}, na licencji {licence}: {credit}",
       "power": "Zanim norma z ERA5 będzie gotowa, pokazujemy wstępną, z danych {power} (dopisek „przybliżenie”): {credit}",
-      "stored": "Normy liczymy raz dla każdego oczka siatki i zachowujemy na stałe; ostatnie 30 dni i najbliższy tydzień pochodzą z prognozy Open-Meteo."
+      "stored": "Normy liczymy raz dla każdego oczka siatki i zachowujemy na stałe; ostatnie 30 dni i najbliższy tydzień pochodzą z prognozy Open-Meteo.",
+      "archive": "Dla 21 miast z mapy pobieramy z ERA5 każdy rok od 1940; trend to linia dopasowana do średnich rocznych."
     },
     "warnings": {
       "title": "Ostrzeżenia meteorologiczne",
@@ -476,6 +477,36 @@
       "rain": "Opadu było {value}, zwykle ok. {normal}.",
       "standout": "Wyróżnia się {day}: {value}, {verdict}.",
       "noStandout": "Najbliższy tydzień nie wychodzi poza to, co bywa w 9 na 10 lat."
+    },
+    "archive": {
+      "title": "Średnia temperatura rok po roku, {from}–{to}",
+      "change": {
+        "warmer": "Lata {recentFrom}–{recentTo} były średnio o {value} cieplejsze niż lata {from}–{to}.",
+        "cooler": "Lata {recentFrom}–{recentTo} były średnio o {value} chłodniejsze niż lata {from}–{to}.",
+        "same": "Lata {recentFrom}–{recentTo} były średnio tak samo ciepłe jak lata {from}–{to}."
+      },
+      "perDecade": "Trend od {from} roku: {value} na dekadę.",
+      "chart": "Wykres liniowy: średnia temperatura każdego roku od {from} do {to} i linia trendu ({perDecade} na dekadę). Najcieplejszy rok: {warmest} ({warmestMean}), najchłodniejszy: {coldest} ({coldestMean}). Szczegóły w tabeli pod wykresem.",
+      "caption": "Każdy rok od {from} do {to}, od ostatniego",
+      "year": "Rok",
+      "mean": "Średnia roku",
+      "trend": "Trend",
+      "max": "Najwyższa temp.",
+      "min": "Najniższa temp.",
+      "precipitation": "Opad",
+      "note": "Dane z reanalizy ERA5 (model dla oczka ok. 25 km), nie ze stacji w mieście. Lata 40. i 50. opierają się na mniejszej liczbie pomiarów, więc początek wykresu jest mniej pewny.",
+      "records": {
+        "title": "Rekordy z lat {from}–{to}",
+        "warmest": "Najwyższa temperatura",
+        "coldest": "Najniższa temperatura",
+        "wettest": "Największy opad w ciągu doby",
+        "warmestYear": "Najcieplejszy rok (średnia)",
+        "coldestYear": "Najchłodniejszy rok (średnia)",
+        "note": "Oczko uśrednia pogodę okolicy, więc rekordy stacji bywają ostrzejsze."
+      },
+      "errorTitle": "Nie udało się pobrać archiwum klimatu",
+      "pendingTitle": "Klimat od {from} roku",
+      "pending": "Archiwum tego miasta pobieramy nocami: mamy już {years} z {of} lat. Wykres i rekordy pojawią się, gdy będą wszystkie."
     },
     "about": {
       "title": "Skąd te liczby",

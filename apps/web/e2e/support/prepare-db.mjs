@@ -1,7 +1,8 @@
 // Before the API starts for the end-to-end tests (after its migrations):
 // empties the tables, so every run starts with no cache, budget or normals,
 // and adds Kraków to the place table, so "My location" near it has a name,
-// and what its river gauge showed a day ago.
+// what its river gauge showed a day ago and a whole climate archive. Of the
+// archive of Warsaw only the first years are there.
 import { createRequire } from 'node:module'
 
 const { createConnection } = createRequire(new URL('../../../api/package.json', import.meta.url))(
@@ -18,6 +19,7 @@ try {
     'upstream_budget',
     'upstream_block',
     'climate_normals',
+    'climate_years',
     'gauge_readings',
     'geo_places'
   ])
@@ -31,6 +33,25 @@ try {
     '150190340',
     184
   ])
+  const lastYear = new Date().getUTCFullYear() - 1
+  await seedYears([50, 20], lastYear)
+  await seedYears([52.25, 21], 1964)
 } finally {
   await db.end()
+}
+
+/** The years since 1940 of a grid cell: 0.02 °C warmer each year, up and down by the year. */
+async function seedYears([latitude, longitude], to) {
+  const years = Array.from({ length: to - 1940 + 1 }, (_, i) => 1940 + i)
+  const stats = (year) => ({
+    year,
+    mean: Number((7.4 + (year - 1940) * 0.02 + Math.sin(year) * 0.8).toFixed(2)),
+    warmest: { value: year === 1994 ? 35.4 : 32, date: `${year}-07-29` },
+    coldest: { value: year === 1987 ? -26.1 : -18, date: `${year}-01-13` },
+    wettest: { value: year === 1997 ? 78.2 : 31, date: `${year}-07-08` },
+    precipitation: 640 + (year % 7) * 20
+  })
+  await db.query('INSERT INTO climate_years (cell_lat, cell_lon, year, stats) VALUES ?', [
+    years.map((year) => [latitude, longitude, year, JSON.stringify(stats(year))])
+  ])
 }

@@ -154,11 +154,14 @@ describe('NormCard', () => {
 
   it('offers a retry after a failure, and no link', async () => {
     const wrapper = await mountSuspended(NormCard, {
-      props: props({ climate: null, status: 'error', failure: new ApiFailure('network') })
+      props: props({ climate: null, status: 'error', failure: new ApiFailure('network') }),
+      attachTo: document.body
     })
     expect(wrapper.get('[role="alert"]').text()).toContain('The climate data could not be loaded')
     await wrapper.get('[role="alert"] button').trigger('click')
     expect(wrapper.emitted('retry')).toHaveLength(1)
+    // The button goes away with the message; focus stays on the card.
+    expect(document.activeElement).toBe(wrapper.get('section').element)
     expect(wrapper.find('a').exists()).toBe(false)
   })
 })

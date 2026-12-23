@@ -25,6 +25,18 @@ afterAll(() => testDb.close())
 beforeEach(() => clearTables(testDb.db, 'climate_years'))
 
 describe('ClimateYearsStore against MariaDB', () => {
+  it('has the years there are of every cell', async () => {
+    await store.save(krakow, [year(1946), year(1945)])
+    await store.save(gdansk, [year(1940)])
+    // The keys are those the service asks by, without the zeros of the column.
+    expect(await store.yearsByCell()).toEqual(
+      new Map([
+        ['50:20', [1945, 1946]],
+        ['54.25:18.75', [1940]]
+      ])
+    )
+  })
+
   it('has the years of a cell, the oldest first, and of no other cell', async () => {
     await store.save(krakow, [year(1945), year(1946)])
     await store.save(krakow, [year(1940)])

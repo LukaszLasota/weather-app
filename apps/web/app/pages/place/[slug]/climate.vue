@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { useClimate } from '~/composables/useClimate'
+import { MAP_CITIES } from '@weatherhub/shared'
 import { usePlaceForecast } from '~/composables/usePlaceForecast'
 import { pastOf, pastTotals, todayOf } from '~/utils/climate'
 import { failureText } from '~/utils/failure-text'
+import { focusPage } from '~/utils/focus'
 import { placePath } from '~/utils/place-path'
+import { parsePlaceSlug } from '~/utils/place-slug'
 import { formatCoordinates } from '~/utils/units'
 
 // The climate of one place: /<locale>/place/3094802-krakow/climate. The place
@@ -18,6 +21,14 @@ const language = computed(() => (locale.value === 'pl' ? 'pl' : 'en'))
 const placeState = usePlaceForecast(slug, language)
 const { place, status: placeStatus } = placeState
 const { climate, status, failure, stalled, retry } = useClimate(() => place.value)
+
+/** A city with an archive since 1940; from the address, so nothing waits for the place. */
+const city = computed(() => {
+  const parsed = parsePlaceSlug(slug.value)
+  const id = parsed?.kind === 'id' ? parsed.id : null
+  return MAP_CITIES.find((city) => city.id === id) ?? null
+})
+const name = computed(() => place.value?.name ?? city.value?.name[language.value] ?? null)
 
 const forecastLink = computed(() => placePath(locale.value, slug.value))
 const normals = computed(() => climate.value?.normals ?? null)
@@ -38,8 +49,14 @@ const subtitle = computed(() => {
   })
 })
 
+function onRetry(again: () => void) {
+  again()
+  focusPage()
+}
+
 const statusText = computed(() => {
   if (placeStatus.value === 'not_found') return t('place.notFound.title')
+  if (placeFailed.value) return ''
   if (status.value === 'loading') return t('climate.loading')
   // The first answer; how the normals change after it, ClimateNotice says.
   if (status.value === 'ready') return t('climate.loaded')
@@ -48,8 +65,8 @@ const statusText = computed(() => {
 
 useHead({
   title: () =>
-    place.value
-      ? `${t('climate.pageTitle', { place: place.value.name })} · WeatherHub`
+    name.value
+      ? `${t('climate.pageTitle', { place: name.value })} · WeatherHub`
       : `${t('climate.title')} · WeatherHub`
 })
 </script>
@@ -62,12 +79,13 @@ useHead({
       <p class="text-sm">
         <NuxtLink :to="forecastLink" class="font-semibold text-accent no-underline">
           <span aria-hidden="true">← </span
-          >{{ t('climate.back', { place: place?.name ?? t('place.title') }) }}
+          >{{ t('climate.back', { place: name ?? t('place.title') }) }}
         </NuxtLink>
       </p>
       <div class="flex min-w-0 flex-col gap-1.5">
         <h1 class="font-display text-title font-bold break-words sm:text-title-lg">
-          <template v-if="place">{{ t('climate.pageTitle', { place: place.name }) }}</template>
+          <template v-if="name">{{ t('climate.pageTitle', { place: name }) }}</template>
+          <template v-else-if="placeFailed">{{ t('climate.title') }}</template>
           <template v-else>
             <span class="sr-only">{{ t('climate.title') }}</span>
             <UiSkeleton class="h-lh w-72 max-w-full" />
@@ -79,7 +97,7 @@ useHead({
       <UiAlert v-if="placeFailed" tone="error" urgent class="flex flex-col items-start gap-3">
         <template #title>{{ t('climate.state.errorTitle') }}</template>
         <p>{{ failureText(placeState.failure.value, t) }}</p>
-        <UiButton variant="primary" @click="placeState.retry">
+        <UiButton variant="primary" @click="onRetry(placeState.retry)">
           {{ t('climate.state.retry') }}
         </UiButton>
       </UiAlert>
@@ -88,7 +106,7 @@ useHead({
           :climate="climate"
           :failure="status === 'error' ? failure : null"
           :stalled="stalled"
-          @retry="retry"
+          @retry="onRetry(retry)"
         />
         <div v-if="climate && ready" class="rounded-2xl bg-accent-soft px-4 py-4 sm:px-6 sm:py-5">
           <ClimateSummary :climate="climate" />
@@ -119,11 +137,14 @@ useHead({
           <UiSkeleton class="h-72 w-full" />
           <UiSkeleton class="h-64 w-full" />
         </div>
-        <ClimateAbout
-          :period="ready?.period ?? { from: 1991, to: 2020 }"
-          :source="ready?.source ?? 'era5'"
-        />
       </template>
+      <!-- It goes by the address, so it is there also when the place could not be had. -->
+      <ClimateArchive v-if="city" :id="city.id" />
+      <ClimateAbout
+        v-if="!placeFailed"
+        :period="ready?.period ?? { from: 1991, to: 2020 }"
+        :source="ready?.source ?? 'era5'"
+      />
     </div>
   </div>
 </template>

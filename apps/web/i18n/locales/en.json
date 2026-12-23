@@ -330,7 +330,8 @@
       "title": "Climate",
       "era5": "The 1991–2020 normals are worked out from the ERA5 reanalysis ({copernicus}), served by the {source} archive under {licence}: {credit}",
       "power": "Until the ERA5 normal is ready, a first one comes from {power} (marked \"approximate\"): {credit}",
-      "stored": "Normals are worked out once for each grid cell and kept; the last 30 days and the week ahead come from the Open-Meteo forecast."
+      "stored": "Normals are worked out once for each grid cell and kept; the last 30 days and the week ahead come from the Open-Meteo forecast.",
+      "archive": "For the 21 cities of the map we take every year since 1940 from ERA5; the trend is the line that fits the yearly means best."
     },
     "warnings": {
       "title": "Weather warnings",
@@ -476,6 +477,36 @@
       "rain": "Precipitation was {value}, usually about {normal}.",
       "standout": "One day stands out, {day}: {value}, {verdict}.",
       "noStandout": "The coming week stays within what 9 years out of 10 bring."
+    },
+    "archive": {
+      "title": "Mean temperature year by year, {from}–{to}",
+      "change": {
+        "warmer": "The years {recentFrom}–{recentTo} were on average {value} warmer than {from}–{to}.",
+        "cooler": "The years {recentFrom}–{recentTo} were on average {value} cooler than {from}–{to}.",
+        "same": "The years {recentFrom}–{recentTo} were on average as warm as {from}–{to}."
+      },
+      "perDecade": "Trend since {from}: {value} a decade.",
+      "chart": "Line chart: the mean temperature of each year from {from} to {to} and the trend line ({perDecade} a decade). Warmest year: {warmest} ({warmestMean}), coolest: {coldest} ({coldestMean}). Details in the table below the chart.",
+      "caption": "Each year from {from} to {to}, the latest first",
+      "year": "Year",
+      "mean": "Mean of the year",
+      "trend": "Trend",
+      "max": "Highest temp.",
+      "min": "Lowest temp.",
+      "precipitation": "Precipitation",
+      "note": "From the ERA5 reanalysis (a model, for a cell of about 25 km), not from a station in the city. The 1940s and 1950s rest on fewer measurements, so the start of the chart is less certain.",
+      "records": {
+        "title": "Records of {from}–{to}",
+        "warmest": "Highest temperature",
+        "coldest": "Lowest temperature",
+        "wettest": "Most precipitation in a day",
+        "warmestYear": "Warmest year (mean)",
+        "coldestYear": "Coolest year (mean)",
+        "note": "A cell averages the weather around, so the records of stations can be sharper."
+      },
+      "errorTitle": "The climate archive could not be loaded",
+      "pendingTitle": "The climate since {from}",
+      "pending": "The archive of this city is downloaded at night: {years} of {of} years are here. The chart and the records will appear once all are."
     },
     "about": {
       "title": "Where the numbers come from",

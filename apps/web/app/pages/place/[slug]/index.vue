@@ -7,6 +7,7 @@ import { WARNINGS_LOADING, usePlaceWarnings } from '~/composables/usePlaceWarnin
 import { MAX_PLACES, usePlacesStore } from '~/stores/places'
 import { placeNow } from '~/utils/local-time'
 import { failureText } from '~/utils/failure-text'
+import { focusPage } from '~/utils/focus'
 import { climatePath, placePath } from '~/utils/place-path'
 import { parsePlaceSlug } from '~/utils/place-slug'
 
@@ -121,8 +122,7 @@ const statusText = computed(() => {
 
 function onRetry() {
   retry()
-  // The button goes away with the message: keep focus on the page, not on <body>.
-  document.getElementById('main')?.focus()
+  focusPage()
 }
 
 useHead({

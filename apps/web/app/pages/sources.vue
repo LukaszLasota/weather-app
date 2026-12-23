@@ -96,6 +96,7 @@ useHead({ title: () => `${t('sources.title')} · WeatherHub` })
           >
         </i18n-t>
         <p>{{ t('sources.climate.stored') }}</p>
+        <p>{{ t('sources.climate.archive') }}</p>
       </div>
     </UiCard>
 
