@@ -287,13 +287,20 @@ describe('AirStationsService.collect', () => {
     expect(body.stations.filter((station) => station.reading)).toHaveLength(270)
   })
 
-  it('refuses an hour almost without indexes, and keeps the last one', async () => {
+  it('keeps the last indexes in an hour almost without any, and asks again soon', async () => {
     gios.stations.mockResolvedValue(many)
     await collect()
+    vi.setSystemTime(NOW + HOUR)
     gios.index.mockImplementation((id) => Promise.resolve(id <= 10 ? reading(1) : null))
     await expect(collect()).rejects.toThrow('GIOŚ')
-    const body = airStationsResponseSchema.parse((await stations().expect(200)).body)
-    expect(body.stations.every((station) => station.reading?.index === 0)).toBe(true)
+    // Nobody keeps the answer: the next one may have all the stations.
+    const response = await stations().expect(200).expect('Cache-Control', 'no-cache')
+    const body = airStationsResponseSchema.parse(response.body)
+    expect(body.stale).toBe(true)
+    expect(body.fetchedAt).toBe('2026-12-23T13:20:00.000Z')
+    const newer = body.stations.map((station) => station.reading?.index === 1)
+    expect(newer).toEqual(many.map(({ id }) => id <= 10))
+    expect(body.stations.every((station) => station.reading)).toBe(true)
   })
 
   it('refuses an hour of old indexes, so that it asks again soon', async () => {
@@ -302,6 +309,11 @@ describe('AirStationsService.collect', () => {
     vi.setSystemTime(NOW + 5 * HOUR)
     // GIOŚ still answers, with the indexes of five hours ago.
     await expect(collect()).rejects.toThrow('GIOŚ')
+    // Kept, it would look new for ever.
+    expect((await stations().expect(200)).body).toMatchObject({
+      fetchedAt: '2026-12-23T12:20:00.000Z',
+      stale: true
+    })
     gios.index.mockResolvedValue({ index: 3, measuredAt: '2026-12-23T16:00:00.000Z' })
     await collect()
     const body = airStationsResponseSchema.parse((await stations().expect(200)).body)
@@ -310,38 +322,40 @@ describe('AirStationsService.collect', () => {
 
   it('takes a quarter with a current index for enough, whatever the others have', async () => {
     gios.stations.mockResolvedValue(many)
-    await collect()
-    vi.setSystemTime(NOW + HOUR)
     const old = { index: 4, measuredAt: '2026-12-23T07:00:00.000Z' }
-    let current = 14
-    gios.index.mockImplementation((id) => Promise.resolve(id <= current ? reading(1) : old))
+    gios.index.mockImplementation((id) => Promise.resolve(id <= 14 ? reading(1) : old))
     await expect(collect()).rejects.toThrow('GIOŚ')
-    expect((await stations().expect(200)).body).toMatchObject({
-      fetchedAt: '2026-12-23T12:20:00.000Z'
-    })
-    current = 15
+    expect((await stations().expect(200)).body).toMatchObject({ stale: true })
+    gios.index.mockImplementation((id) => Promise.resolve(id <= 15 ? reading(1) : old))
     await collect()
     const body = airStationsResponseSchema.parse((await stations().expect(200)).body)
+    expect(body.stale).toBe(false)
     expect(body.stations.filter((station) => station.reading)).toHaveLength(15)
   })
 
-  it('keeps the few indexes of a source coming back, and still asks again soon', async () => {
+  it('shows the few indexes of a source coming back', async () => {
     gios.stations.mockResolvedValue(many)
     await collect()
-    // Five hours later none of the last indexes is current.
-    vi.setSystemTime(NOW + 5 * HOUR)
-    const back = { index: 3, measuredAt: '2026-12-23T16:00:00.000Z' }
+    // Eight hours later nothing of the last collection is left.
+    vi.setSystemTime(NOW + 8 * HOUR)
+    await stations().expect(503)
+    const back = { index: 3, measuredAt: '2026-12-23T19:00:00.000Z' }
     gios.index.mockImplementation((id) => Promise.resolve(id <= 10 ? back : null))
     await expect(collect()).rejects.toThrow('GIOŚ')
     const body = airStationsResponseSchema.parse((await stations().expect(200)).body)
-    expect(body.stale).toBe(false)
     expect(body.stations.filter((station) => station.reading?.index === 3)).toHaveLength(10)
-    // As many as before, only newer.
-    const next = { index: 1, measuredAt: '2026-12-23T17:00:00.000Z' }
-    gios.index.mockImplementation((id) => Promise.resolve(id <= 10 ? next : null))
+  })
+
+  it('puts no few indexes over a collection it cannot read', async () => {
+    gios.stations.mockResolvedValue(many)
+    await collect()
+    await app.close()
+    await start()
+    gios.index.mockImplementation((id) => Promise.resolve(id <= 3 ? reading(1) : null))
+    vi.spyOn(store, 'get').mockRejectedValueOnce(new StorageUnavailableError('down'))
     await expect(collect()).rejects.toThrow('GIOŚ')
-    const after = airStationsResponseSchema.parse((await stations().expect(200)).body)
-    expect(after.stations.filter((station) => station.reading?.index === 1)).toHaveLength(10)
+    const body = airStationsResponseSchema.parse((await stations().expect(200)).body)
+    expect(body.stations.every((station) => station.reading?.index === 0)).toBe(true)
   })
 
   it('drops an index that got too old while the database was read', async () => {

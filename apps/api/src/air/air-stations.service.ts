@@ -28,9 +28,14 @@ const FEWEST_WITH_INDEX = 1 / 4
 export const STATIONS_KEY = 'air-stations:v1'
 const storedSchema = z.array(airStationSchema)
 
+type Reading = AirStation['reading']
+
 interface Collection {
   stations: AirStation[]
   fetchedAt: Date
+  /** Its `fetchedAt` when it has few indexes: then it is stale from the start. */
+  freshUntil: Date
+  staleUntil: Date
 }
 
 /**
@@ -64,17 +69,16 @@ export class AirStationsService {
       this.last ??= stored
     }
     const now = Date.now()
-    const age = this.last ? now - this.last.fetchedAt.getTime() : Infinity
-    if (!this.last || age >= STATIONS_POLICY.freshMs + STATIONS_POLICY.staleMs)
+    if (!this.last || now >= this.last.staleUntil.getTime())
       throw new SourceError('GIOŚ', 'unavailable')
-    const { stations, fetchedAt } = this.last
-    const stale = age >= STATIONS_POLICY.freshMs
+    const { stations, fetchedAt, freshUntil } = this.last
+    const stale = now >= freshUntil.getTime()
     return {
       value: stations.map((station) =>
-        hasCurrent(station, now) ? station : { ...station, reading: null }
+        isNow(station.reading, now) ? station : { ...station, reading: null }
       ),
       fetchedAt,
-      freshUntil: new Date(fetchedAt.getTime() + STATIONS_POLICY.freshMs),
+      freshUntil,
       stale,
       outcome: stale ? 'stale' : outcome
     }
@@ -83,61 +87,44 @@ export class AirStationsService {
   /**
    * Asks GIOŚ for every station's index and keeps them. Throws a SourceError
    * when it is worth asking again soon: always when it kept nothing, but also
-   * after a collection with few indexes, kept because the last one is no better.
+   * after it kept few indexes, as of a source coming back.
    */
   async collect(): Promise<void> {
     const { value: stations } = await this.list.get()
-    const last = this.last ?? (await this.stored().catch(() => undefined))
-    const known = new Map(last?.stations.map(({ id, reading }) => [id, reading]))
-    const collected: AirStation[] = []
-    let failed = 0
-    let withIndex = 0
-    let reason = ''
-    const queue = stations.values()
-    let down = false
-    const work = async () => {
-      for (const station of queue) {
-        if (down) return
-        try {
-          const reading = await this.client.index(station.id)
-          const answered = { ...station, reading }
-          // An index too old to show is as good as none.
-          if (hasCurrent(answered, Date.now())) withIndex++
-          collected.push(answered)
-        } catch (error) {
-          // One station's failure is not another's; it keeps its last index while that holds.
-          failed++
-          reason = error instanceof Error ? error.message : 'unknown'
-          collected.push({ ...station, reading: known.get(station.id) ?? null })
-          down ||= failed > MAX_FAILED_CALLS && failed > collected.length / 3
-          if (down) throw error
-        }
-      }
-    }
-    await Promise.all(Array.from({ length: CALLS_AT_A_TIME }, work))
-    if (failed > 0) this.logger.warn(`${failed} stations gave no answer, the last: ${reason}`)
-    const answers = collected.length - failed
-    const few = withIndex < answers * FEWEST_WITH_INDEX
+    const answers = await this.ask(stations)
     const fetchedAt = new Date()
+    const now = fetchedAt.getTime()
+    // An index too old to show is as good as none.
+    const withIndex = [...answers.values()].filter((reading) => isNow(reading, now)).length
+    const few = withIndex < answers.size * FEWEST_WITH_INDEX
     if (few) {
-      this.logger.warn(`Only ${withIndex} of ${answers} answers have a current index`)
-      // An hour without indexes is a fault of the source, and must not replace a better one.
-      const current = (stations: AirStation[]) =>
-        stations.filter((station) => hasCurrent(station, fetchedAt.getTime())).length
-      if (withIndex === 0 || current(collected) < current(last?.stations ?? []))
-        throw new SourceError('GIOŚ', 'bad_response')
+      this.logger.warn(`Only ${withIndex} of ${answers.size} answers have a current index`)
+      if (withIndex === 0) throw new SourceError('GIOŚ', 'bad_response')
     }
 
-    this.last = { stations: collected.sort((a, b) => a.id - b.id), fetchedAt }
-    const freshUntil = new Date(fetchedAt.getTime() + STATIONS_POLICY.freshMs)
-    const staleUntil = new Date(freshUntil.getTime() + STATIONS_POLICY.staleMs)
+    // What the last collection had, or null when the database does not say. The
+    // few must not take its place then: it may have more.
+    const last = this.last ?? (await this.stored().catch(() => null))
+    if (few && last === null) throw new SourceError('GIOŚ', 'bad_response')
+    const known = new Map(last?.stations.map(({ id, reading }) => [id, reading]))
+    const collected = stations.map((station): AirStation => {
+      const reading = answers.get(station.id)
+      // One station's failure is not another's; it keeps its last index while
+      // that holds. So does one without an index, when that is the source's fault.
+      const missed = reading === undefined || (few && !isNow(reading, now))
+      return { ...station, reading: (missed ? known.get(station.id) : reading) ?? null }
+    })
+    const freshUntil = new Date(now + (few ? 0 : STATIONS_POLICY.freshMs))
+    const staleUntil = new Date(now + STATIONS_POLICY.freshMs + STATIONS_POLICY.staleMs)
+    this.last = {
+      stations: collected.sort((a, b) => a.id - b.id),
+      fetchedAt,
+      freshUntil,
+      staleUntil
+    }
     try {
-      await this.store.set(STATIONS_KEY, {
-        value: this.last.stations,
-        fetchedAt,
-        freshUntil,
-        staleUntil
-      })
+      const { stations: value, ...times } = this.last
+      await this.store.set(STATIONS_KEY, { value, ...times })
     } catch (error) {
       if (!(error instanceof StorageUnavailableError)) throw error
       // Served from memory all the same; only a restart would miss it.
@@ -146,14 +133,39 @@ export class AirStationsService {
     if (few) throw new SourceError('GIOŚ', 'bad_response')
   }
 
+  /** The index of each station that answered. Throws when so many do not that GIOŚ must be down. */
+  private async ask(stations: readonly GiosStation[]): Promise<Map<number, Reading>> {
+    const answers = new Map<number, Reading>()
+    let failed = 0
+    let reason = ''
+    let down = false
+    const queue = stations.values()
+    const work = async () => {
+      for (const { id } of queue) {
+        if (down) return
+        try {
+          answers.set(id, await this.client.index(id))
+        } catch (error) {
+          failed++
+          reason = error instanceof Error ? error.message : 'unknown'
+          down ||= failed > MAX_FAILED_CALLS && failed > (answers.size + failed) / 3
+          if (down) throw error
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: CALLS_AT_A_TIME }, work))
+    if (failed > 0) this.logger.warn(`${failed} stations gave no answer, the last: ${reason}`)
+    return answers
+  }
+
   private async stored(): Promise<Collection | undefined> {
     const entry = await this.store.get(STATIONS_KEY)
     const parsed = storedSchema.safeParse(entry?.value)
-    return entry && parsed.success
-      ? { stations: parsed.data, fetchedAt: entry.fetchedAt }
-      : undefined
+    if (!entry || !parsed.success) return undefined
+    const { fetchedAt, freshUntil, staleUntil } = entry
+    return { stations: parsed.data, fetchedAt, freshUntil, staleUntil }
   }
 }
 
-const hasCurrent = ({ reading }: AirStation, now: number) =>
+const isNow = (reading: Reading, now: number) =>
   reading !== null && isCurrent(Date.parse(reading.measuredAt), now, INDEX_MAX_AGE_MS)
