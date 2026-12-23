@@ -84,7 +84,7 @@ Checks: `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build`. Storybook: `p
 
 ## Quality
 
-Every pull request runs lint, type-check, about 800 Vitest tests with coverage (shared code, API and front end, axe included, API integration tests against MariaDB 10.6), the build, the Storybook build, a dependency audit, and Playwright end-to-end tests on the static build: search and save a place, My location, the climate page, the language switch, and axe on every page in both themes, on a desktop and a phone viewport. A separate workflow adds an advisory AI review when a pull request opens. A merge to `main` that changes the app deploys, runs a smoke test against the live site and rolls back if it fails.
+Every pull request runs lint, type-check, about 800 Vitest tests with coverage (shared code, API and front end, axe included, API integration tests against MariaDB 10.6), the build, the Storybook build, a dependency audit, and Playwright end-to-end tests on the static build: search and save a place, My location, the climate page, the language switch, and axe on every page in both themes, on a desktop and a phone viewport. A separate workflow, started by hand for larger changes, adds an advisory AI review. A merge to `main` that changes the app deploys, runs a smoke test against the live site and rolls back if it fails.
 
 Lighthouse on the live site (2026-12-21; start, place and climate pages): accessibility, best practices and SEO 100 everywhere; performance 88–96 on a phone and 100 on a desktop. The pre-release audit (keyboard, reflow at 320 px, text at 200%, the accessibility tree) is in [docs/accessibility.md](docs/accessibility.md).
 
