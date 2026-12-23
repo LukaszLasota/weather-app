@@ -393,3 +393,19 @@ Szczegóły w [plans/2026-12-21-etap-4a-mapa.md](plans/2026-12-21-etap-4a-mapa.m
 | M6 | Kliknięcie w punkt | ustalone: panel z najbliższą miejscowością (do 5 km) albo współrzędnymi |
 | M7 | Dostępność mapy | ustalone: znaczniki jako przyciski, tabela miast jako wersja tekstowa |
 | M8 | Biblioteka i podkład | ustalone: `maplibre-gl`, OpenFreeMap `positron` i `dark`, ładowane tylko na `/map` |
+
+# Plan etapu 4b (rozmowa, 2026-12-23)
+
+Szczegóły w [plans/2026-12-23-etap-4b-dane-z-polski.md](plans/2026-12-23-etap-4b-dane-z-polski.md), sekcja „Decyzje”.
+
+| # | Pytanie | Status |
+|---|---|---|
+| N1 | Warstwy mapy | ustalone: jedna naraz (Pogoda, Ostrzeżenia, Powietrze, Rzeki), suwak tylko przy Pogodzie |
+| N2 | Ostrzeżenia na mapie | ustalone: meteo jako kolor powiatów i lista, hydrologiczne tylko na liście |
+| N3 | Rzeki | ustalone: wodowskazy ze stanem ostrzegawczym i alarmowym; na stronie miejsca najbliższy do 20 km, ze strzałką z ostatniej doby |
+| N4 | Powietrze | ustalone: na stronie miejsca model dla każdego miejsca i stacja GIOŚ do 10 km; na mapie tylko stacje |
+| N5 | Ostrzeżenia poza mapą | ustalone: na górze strony miejsca i znak przy zapisanych miejscach |
+| N6 | Ostrzeżenia po angielsku | ustalone: nazwa, stopień i godziny; opis po polsku |
+| N7 | Powiat dla punktu | ustalone (zmiana M3): z granic PRG, tych samych co na mapie, zamiast z GeoNames |
+| N8 | Archiwum klimatu (4c) | ustalone: 21 miast z mapy; średnia rok po roku z trendem i rekordy na stronie klimatu miasta, osobna strona porównania dwóch miast |
+| N9 | Tryb pracy w 4b i 4c | ustalone: bez pytania o zgodę na commity, PR-y, merge i wydania `v2.2.0` i `v2.3.0`; każde zadanie dokładnie, z review Fable |
