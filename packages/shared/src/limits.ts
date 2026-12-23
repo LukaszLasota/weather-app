@@ -1,0 +1,24 @@
+/** Hours in `hourly` and days in `daily` (Open-Meteo `forecast_hours` and `forecast_days`). */
+export const FORECAST_HOURS = 48
+export const FORECAST_DAYS = 16
+
+/** The reference period of the normals (WMO). */
+export const CLIMATE_PERIOD = { from: 1991, to: 2020 } as const
+
+/** Days around a calendar day whose values make its sample (±7: 15 days a year). */
+export const CLIMATE_WINDOW_DAYS = 7
+
+/** Days before today and after it that GET /api/climate answers for. */
+export const CLIMATE_PAST_DAYS = 30
+export const CLIMATE_FUTURE_DAYS = 7
+
+/** The first year of the archive: ERA5 begins on 1 January 1940. */
+export const ARCHIVE_FROM = 1940
+
+/** What the last years are compared with: WMO's reference period for the change of the climate. */
+export const CHANGE_REFERENCE = { from: 1961, to: 1990 } as const
+/** The last years compared with it. */
+export const CHANGE_RECENT_YEARS = 10
+
+/** Points in one GET /api/counties: as many as the front end keeps saved places. */
+export const MAX_COUNTY_POINTS = 20
