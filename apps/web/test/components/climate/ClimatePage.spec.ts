@@ -211,6 +211,9 @@ describe('climate page', () => {
     )
     await vi.waitFor(() => expect(wrapper.find('[data-years]').exists()).toBe(true))
     expect(wrapper.find('[data-week]').exists()).toBe(false)
+    // The name is known without the place, and nothing seems to be on its way.
+    expect(wrapper.get('h1').text()).toBe('Krakow against the normal')
+    expect(wrapper.get('main p[role="status"]').text()).toBe('')
     wrapper.unmount()
   })
 

@@ -22,12 +22,13 @@ const placeState = usePlaceForecast(slug, language)
 const { place, status: placeStatus } = placeState
 const { climate, status, failure, stalled, retry } = useClimate(() => place.value)
 
-/** The id of a city with an archive since 1940; from the address, so nothing waits for its name. */
-const archiveId = computed(() => {
+/** A city with an archive since 1940; from the address, so nothing waits for the place. */
+const city = computed(() => {
   const parsed = parsePlaceSlug(slug.value)
   const id = parsed?.kind === 'id' ? parsed.id : null
-  return MAP_CITIES.some((city) => city.id === id) ? id : null
+  return MAP_CITIES.find((city) => city.id === id) ?? null
 })
+const name = computed(() => place.value?.name ?? city.value?.name[language.value] ?? null)
 
 const forecastLink = computed(() => placePath(locale.value, slug.value))
 const normals = computed(() => climate.value?.normals ?? null)
@@ -55,6 +56,7 @@ function onRetry(again: () => void) {
 
 const statusText = computed(() => {
   if (placeStatus.value === 'not_found') return t('place.notFound.title')
+  if (placeFailed.value) return ''
   if (status.value === 'loading') return t('climate.loading')
   // The first answer; how the normals change after it, ClimateNotice says.
   if (status.value === 'ready') return t('climate.loaded')
@@ -63,8 +65,8 @@ const statusText = computed(() => {
 
 useHead({
   title: () =>
-    place.value
-      ? `${t('climate.pageTitle', { place: place.value.name })} · WeatherHub`
+    name.value
+      ? `${t('climate.pageTitle', { place: name.value })} · WeatherHub`
       : `${t('climate.title')} · WeatherHub`
 })
 </script>
@@ -77,12 +79,13 @@ useHead({
       <p class="text-sm">
         <NuxtLink :to="forecastLink" class="font-semibold text-accent no-underline">
           <span aria-hidden="true">← </span
-          >{{ t('climate.back', { place: place?.name ?? t('place.title') }) }}
+          >{{ t('climate.back', { place: name ?? t('place.title') }) }}
         </NuxtLink>
       </p>
       <div class="flex min-w-0 flex-col gap-1.5">
         <h1 class="font-display text-title font-bold break-words sm:text-title-lg">
-          <template v-if="place">{{ t('climate.pageTitle', { place: place.name }) }}</template>
+          <template v-if="name">{{ t('climate.pageTitle', { place: name }) }}</template>
+          <template v-else-if="placeFailed">{{ t('climate.title') }}</template>
           <template v-else>
             <span class="sr-only">{{ t('climate.title') }}</span>
             <UiSkeleton class="h-lh w-72 max-w-full" />
@@ -136,7 +139,7 @@ useHead({
         </div>
       </template>
       <!-- It goes by the address, so it is there also when the place could not be had. -->
-      <ClimateArchive v-if="archiveId !== null" :id="archiveId" />
+      <ClimateArchive v-if="city" :id="city.id" />
       <ClimateAbout
         v-if="!placeFailed"
         :period="ready?.period ?? { from: 1991, to: 2020 }"

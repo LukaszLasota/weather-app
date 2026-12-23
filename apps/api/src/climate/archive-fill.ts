@@ -38,7 +38,7 @@ export interface ArchiveResult {
   cells: number
   /** Years added in this run. */
   added: number
-  /** Years the source had too few values for. */
+  /** Years not kept: too few values, or one that would not parse. */
   incomplete: number
   /** Calls spent, by our estimate. */
   calls: number
