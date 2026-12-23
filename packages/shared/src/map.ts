@@ -12,8 +12,9 @@ export interface MapCity {
 
 /**
  * The cities the map shows: the 18 voivodeship capitals (two voivodeships
- * have two, one for the governor and one for the assembly), the most populous
- * first. Ids, coordinates and names are those of GET /api/places/:id.
+ * have two, one for the governor and one for the assembly) and three towns of
+ * the author's choice, the most populous first. Ids, coordinates and names are
+ * those of GET /api/places/:id.
  */
 export const MAP_CITIES: readonly MapCity[] = [
   city(756135, 'Warszawa', 'Warsaw', 52.22977, 21.01178),
@@ -33,7 +34,10 @@ export const MAP_CITIES: readonly MapCity[] = [
   city(763166, 'Olsztyn', 'Olsztyn', 53.78376, 20.49272),
   city(3090048, 'Opole', 'Opole', 50.67119, 17.92604),
   city(3080165, 'Zielona Góra', 'Zielona Góra', 51.93548, 15.50643),
-  city(3098722, 'Gorzów Wielkopolski', 'Gorzów Wielkopolski', 52.73371, 15.22505)
+  city(3098722, 'Gorzów Wielkopolski', 'Gorzów Wielkopolski', 52.73371, 15.22505),
+  city(764849, 'Mielec', 'Mielec', 50.28709, 21.4239),
+  city(773380, 'Dębica', 'Dębica', 50.05146, 21.41141),
+  city(760769, 'Radomyśl Wielki', 'Radomyśl Wielki', 50.19693, 21.27693)
 ]
 
 function city(id: number, pl: string, en: string, latitude: number, longitude: number): MapCity {

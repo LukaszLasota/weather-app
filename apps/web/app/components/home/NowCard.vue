@@ -5,7 +5,6 @@ import { usePlacesStore } from '~/stores/places'
 import { failureText } from '~/utils/failure-text'
 import { placePath } from '~/utils/place-path'
 import { placeSlug } from '~/utils/place-slug'
-import { compassPoint } from '~/utils/units'
 import { weatherKind } from '~/utils/weather-code'
 
 // "Now" on the start page: the first saved place, else the place viewed
@@ -42,18 +41,11 @@ const dataTime = computed(() =>
     ? f.placeMoment(forecast.value.meta.currentFetchedAt, forecast.value.location.utcOffsetSeconds)
     : null
 )
-const wind = computed(() => {
-  const c = current.value
-  if (!c) return ''
-  const point = compassPoint(c.windDirection)
-  const speed = f.wind(c.windSpeed)
-  return point && c.windSpeed !== null ? `${speed} ${t(`place.windFrom.${point}`)}` : speed
-})
 const details = computed(() => {
   const c = current.value
   return [
     { key: 'feelsLike', value: c ? f.temperature(c.apparentTemperature) : null },
-    { key: 'wind', value: c ? wind.value : null },
+    { key: 'wind', value: c ? f.windFrom(c) : null },
     { key: 'precipitation', value: c ? f.precipitation(c.precipitation) : null },
     { key: 'humidity', value: c ? f.percent(c.humidity) : null }
   ]

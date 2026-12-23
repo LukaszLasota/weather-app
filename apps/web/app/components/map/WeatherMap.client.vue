@@ -4,6 +4,7 @@ import {
   type ErrorEvent,
   GPUInitializationError,
   Map as MapLibre,
+  type MapMouseEvent,
   Marker,
   setWorkerUrl
 } from 'maplibre-gl'
@@ -14,13 +15,28 @@ import { useGeolocation } from '~/composables/useGeolocation'
 import { useSettingsStore } from '~/stores/settings'
 import { markersWithRoom, type MapCityValue } from '~/utils/map'
 import { adaptMapStyle, mapStyleUrl } from '~/utils/map-style'
+import type { ParsedPlaceSlug } from '~/utils/place-slug'
 
 // The map (MapLibre on OpenFreeMap tiles), loaded only by the map page. The
 // markers are our own buttons, put into MapLibre's marker elements; those
 // without room at the current zoom wait until it is closer (the table under
-// the map has every city). `unsupported`: the browser has no WebGL 2.
-const { cities, time } = defineProps<{ cities: MapCityValue[]; time: string }>()
-const emit = defineEmits<{ select: [id: number]; unsupported: [] }>()
+// the map has every city). `select` is a city's marker, `pick` any other point
+// of the map, `unsupported`: the browser has no WebGL 2.
+const {
+  cities,
+  time,
+  chosen = null
+} = defineProps<{
+  cities: MapCityValue[]
+  time: string
+  /** What was selected or picked last: marked on the map. */
+  chosen?: ParsedPlaceSlug | null
+}>()
+const emit = defineEmits<{
+  select: [id: number]
+  pick: [lat: number, lon: number]
+  unsupported: []
+}>()
 const { t, locale } = useI18n()
 const settings = useSettingsStore()
 
@@ -32,6 +48,8 @@ const POLAND: [[number, number], [number, number]] = [
 const LOCATION_ZOOM = 9
 /** Half a marker's first line: the point on the map is its middle. */
 const MARKER_TOP = 12
+/** A click waits this long: a second one makes it a double click, which only zooms. */
+const PICK_DELAY_MS = 300
 
 const container = useTemplateRef<HTMLElement>('container')
 let map: MapLibre | undefined
@@ -83,11 +101,21 @@ const holders = shallowRef<Holder[]>([])
 const crowded = shallowRef<ReadonlySet<number>>(new Set())
 const byId = computed(() => new Map(cities.map((city) => [city.id, city])))
 
+/**
+ * MapLibre's element of a marker lets clicks through to the map: it is there
+ * also while the button in it is hidden. The button takes its own.
+ */
+function markerElement(): HTMLElement {
+  const element = document.createElement('div')
+  element.className = 'pointer-events-none'
+  return element
+}
+
 function placeMarkers() {
   if (!map) return
   for (const { marker } of holders.value) marker.remove()
   holders.value = cities.map(({ id, latitude, longitude }) => {
-    const element = document.createElement('div')
+    const element = markerElement()
     const marker = new Marker({ element, anchor: 'top', offset: [0, -MARKER_TOP] })
       .setLngLat([longitude, latitude])
       .addTo(map!)
@@ -97,11 +125,17 @@ function placeMarkers() {
   void nextTick(makeRoom)
 }
 
-/** Hides the markers that would cover a bigger city's, or the one with the focus. */
+const isChosen = (id: number) => chosen?.kind === 'id' && chosen.id === id
+
+/**
+ * Hides the markers without room: the one with the focus always stays, then
+ * comes the chosen city, then the bigger ones.
+ */
 function makeRoom() {
   if (!map) return
-  const focused = holders.value.filter(({ element }) => element.contains(document.activeElement))
-  const ordered = [...focused, ...holders.value.filter((holder) => !focused.includes(holder))]
+  const rank = ({ id, element }: Holder) =>
+    element.contains(document.activeElement) ? 0 : isChosen(id) ? 1 : 2
+  const ordered = [...holders.value].sort((a, b) => rank(a) - rank(b))
   const room = markersWithRoom(
     ordered.map(({ element, marker }) => {
       const { x, y } = map!.project(marker.getLngLat())
@@ -124,6 +158,34 @@ function reveal({ element, marker }: Holder) {
   if (!inside) map?.easeTo({ center: marker.getLngLat() })
 }
 
+/** The marker of a picked point; a chosen city has its own. */
+const pin = shallowRef<{ element: HTMLElement; marker: Marker } | null>(null)
+function placePin() {
+  if (!map) return
+  pin.value?.marker.remove()
+  pin.value = null
+  if (chosen?.kind !== 'coords') return
+  const element = markerElement()
+  const marker = new Marker({ element, anchor: 'bottom' })
+    .setLngLat([chosen.lon, chosen.lat])
+    .addTo(map)
+  pin.value = { element, marker }
+}
+
+let picking: ReturnType<typeof setTimeout> | undefined
+function onMapClick({ lngLat, originalEvent }: MapMouseEvent) {
+  // The clicks on the markers come here too.
+  if (originalEvent.target !== map?.getCanvas()) return
+  const { lat, lng } = lngLat.wrap()
+  clearTimeout(picking)
+  picking = setTimeout(() => emit('pick', lat, lng), PICK_DELAY_MS)
+}
+function onSelect(id: number) {
+  // A click on the map just before would take the city's place.
+  clearTimeout(picking)
+  emit('select', id)
+}
+
 const { locate, status: locating, error: locationError } = useGeolocation()
 /** The visitor's marker on the map, once they asked for it. */
 const here = shallowRef<{ element: HTMLElement; marker: Marker } | null>(null)
@@ -137,7 +199,7 @@ async function showLocation() {
     if (!map) return
     if (here.value) here.value.marker.setLngLat([lon, lat])
     else {
-      const element = document.createElement('div')
+      const element = markerElement()
       here.value = { element, marker: new Marker({ element }).setLngLat([lon, lat]).addTo(map) }
     }
     map.flyTo({ center: [lon, lat], zoom: LOCATION_ZOOM })
@@ -176,7 +238,13 @@ onMounted(async () => {
   map.on('zoom', makeRoom)
   map.on('resize', makeRoom)
   map.on('error', onMapError)
+  map.on('click', onMapClick)
+  map.on('movestart', () => clearTimeout(picking))
+  // A point from the address can be outside Poland.
+  if (chosen?.kind === 'coords' && !map.getBounds().contains([chosen.lon, chosen.lat]))
+    map.jumpTo({ center: [chosen.lon, chosen.lat] })
   placeMarkers()
+  placePin()
   setBackground()
 })
 // Before the map is there these do nothing; it starts with what they watch.
@@ -190,7 +258,17 @@ watch(
 watch(() => settings.isDark, setBackground)
 // More rain can make a marker wider.
 watch(() => cities, makeRoom, { flush: 'post' })
+watch(
+  () => chosen,
+  () => {
+    // Also a panel closed meanwhile must not open again.
+    clearTimeout(picking)
+    placePin()
+    makeRoom()
+  }
+)
 onBeforeUnmount(() => {
+  clearTimeout(picking)
   map?.remove()
   map = undefined
 })
@@ -205,8 +283,9 @@ onBeforeUnmount(() => {
         v-if="byId.get(holder.id)"
         :city="byId.get(holder.id)!"
         :time="time"
+        :selected="isChosen(holder.id)"
         :class="{ invisible: crowded.has(holder.id) }"
-        @select="emit('select', $event)"
+        @select="onSelect"
         @focus="reveal(holder)"
       />
     </Teleport>
@@ -216,6 +295,25 @@ onBeforeUnmount(() => {
         :aria-label="t('map.here')"
         class="block size-4 rounded-full border-2 border-surface bg-accent ring-2 ring-accent"
       />
+    </Teleport>
+
+    <Teleport v-if="pin" :to="pin.element">
+      <svg
+        role="img"
+        :aria-label="t('map.point.pin')"
+        class="block text-accent"
+        width="32"
+        height="40"
+        viewBox="0 0 32 40"
+      >
+        <path
+          d="M16 39C16 39 30 25 30 15a14 14 0 0 0-28 0c0 10 14 24 14 24Z"
+          fill="currentColor"
+          stroke="var(--wh-surface)"
+          stroke-width="2"
+        />
+        <circle cx="16" cy="15" r="5" fill="var(--wh-surface)" />
+      </svg>
     </Teleport>
 
     <div class="absolute top-3 right-3 flex flex-col gap-2">

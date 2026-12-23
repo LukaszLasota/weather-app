@@ -6,6 +6,7 @@ import {
   mapTimes,
   markersWithRoom,
   parseMapHour,
+  parseMapPoint,
   temperatureBand
 } from './map'
 
@@ -101,6 +102,20 @@ describe('cityValues', () => {
     const values = cityValues(mapFixture().cities, MAP_START + 48 * HOUR_MS)
     expect(values.map((c) => c.hour)).toEqual([null, null, null])
   })
+})
+
+describe('parseMapPoint', () => {
+  it.each([
+    ['50.0612,19.9366', '@50.06,19.94'],
+    ['-0.001,-179.999', '@0,-180'],
+    ['3094802', '3094802'],
+    ['3094802-krakow', '3094802']
+  ])('reads %s as %s', (value, slug) => expect(parseMapPoint(value)).toBe(slug))
+
+  it.each([undefined, null, '', 'abc', '999,0', '0,181', '@50,19', '50,', '0', ['50,19']])(
+    'gives null for %j',
+    (value) => expect(parseMapPoint(value)).toBeNull()
+  )
 })
 
 describe('parseMapHour', () => {

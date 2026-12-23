@@ -3,10 +3,13 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { useNuxtApp } from '#imports'
 import CityMarker from '~/components/map/CityMarker.vue'
 import MapCityTable from '~/components/map/MapCityTable.vue'
+import MapPointPanel from '~/components/map/MapPointPanel.vue'
 import MapTimeSlider from '~/components/map/MapTimeSlider.vue'
 import { useSettingsStore } from '~/stores/settings'
+import { ApiFailure } from '~/utils/api'
 import { cityValues, mapTimes } from '~/utils/map'
 import { expectNoAxeViolations } from '../../axe'
+import { forecastFixture, krakow } from '../../forecast-fixture'
 import { MAP_START, mapFixture, markerName } from '../../map-fixture'
 
 const HOUR_MS = 3_600_000
@@ -105,5 +108,54 @@ describe('MapCityTable', () => {
     ])
     expect(rows[0]!.get('a').attributes('href')).toBe('/pl/place/3094802-krakow')
     await expectNoAxeViolations(document.body, { isolated: true })
+  })
+})
+
+describe('MapPointPanel', () => {
+  const empty = { slug: '3094802', place: null, forecast: null, failure: null }
+
+  it.each([
+    ['loading', { ...empty, status: 'loading' as const }, 'Loading the weather at this place…'],
+    [
+      'failed',
+      { ...empty, status: 'error' as const, failure: new ApiFailure('unavailable') },
+      'Picked on the map'
+    ],
+    ['unknown', { ...empty, status: 'not_found' as const }, 'Place not found'],
+    [
+      'ready',
+      { ...empty, place: krakow, forecast: forecastFixture(), status: 'ready' as const },
+      'Kraków'
+    ]
+  ])('has a heading and no axe violations when %s', async (_, props, heading) => {
+    const wrapper = await mountSuspended(MapPointPanel, { props, attachTo: document.body })
+    expect(wrapper.get('h2').text()).toBe(heading)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(props.status === 'error')
+    await expectNoAxeViolations(document.body, { isolated: true })
+    wrapper.unmount()
+  })
+
+  it('gives the time of older data instead of "now"', async () => {
+    const forecast = forecastFixture()
+    const wrapper = await mountSuspended(MapPointPanel, {
+      props: { ...empty, place: krakow, forecast, status: 'ready' }
+    })
+    const spoken = () => wrapper.get('[role="status"]').text().replaceAll('\u00a0', ' ')
+    expect(spoken()).toMatch(/^Kraków, now: /)
+    expect(wrapper.text()).toContain('Now, data from')
+    await wrapper.setProps({ forecast: forecastFixture((f) => (f.meta.stale = true)) })
+    expect(spoken()).toMatch(/^Kraków, data from .*\d{2}:\d{2}: /)
+    expect(wrapper.text()).not.toContain('Now, data from')
+    expect(wrapper.text()).toContain('Data from')
+    wrapper.unmount()
+  })
+
+  it('says the weather in words beside its icon', async () => {
+    const wrapper = await mountSuspended(MapPointPanel, {
+      props: { ...empty, place: krakow, forecast: forecastFixture(), status: 'ready' }
+    })
+    const seen = wrapper.findAll('p:not(.sr-only)').map((p) => p.text().replaceAll('\u00a0', ' '))
+    expect(seen).toContain('Partly cloudy, wind 24 km/h from the west')
+    wrapper.unmount()
   })
 })

@@ -364,8 +364,8 @@
   },
   "map": {
     "title": "Mapa pogody",
-    "description": "Temperatura i opad w 18 miastach Polski godzina po godzinie, na dwie doby naprzód: mapa i tabela.",
-    "intro": "Temperatura i opad w 18 miastach wojewódzkich, godzina po godzinie na dwie doby naprzód.",
+    "description": "Temperatura i opad w wybranych miastach Polski godzina po godzinie, na dwie doby naprzód: mapa i tabela. Pogoda teraz w dowolnym punkcie mapy.",
+    "intro": "Temperatura i opad w wybranych miastach, godzina po godzinie na dwie doby naprzód.",
     "loading": "Wczytujemy pogodę w miastach…",
     "loaded": "Pogoda w miastach wczytana.",
     "canvas": "Mapa pogody. Strzałki przesuwają mapę, plus i minus zmieniają powiększenie.",
@@ -397,6 +397,20 @@
       "temperature": "Temperatura",
       "precipitation": "Opad",
       "noData": "brak danych"
+    },
+    "point": {
+      "hint": "Kliknij mapę, żeby sprawdzić pogodę w dowolnym miejscu.",
+      "picked": "Wybrane na mapie",
+      "loading": "Wczytujemy pogodę w wybranym miejscu…",
+      "close": "Zamknij",
+      "pin": "Wybrane miejsce",
+      "dataFrom": "Teraz, dane z {time}",
+      "dataFromStale": "Dane z {time}",
+      "spoken": "{place}, teraz: {temperature}, {conditions}.",
+      "spokenStale": "{place}, dane z {time}: {temperature}, {conditions}.",
+      "forecast": "Prognoza dla miejsca",
+      "forecastFor": "Prognoza dla miejsca: {place}",
+      "conditions": "{weather}, wiatr {wind}"
     }
   },
   "privacy": {
@@ -424,7 +438,7 @@
       "title": "Co trafia do innych serwisów",
       "openMeteo": "Open-Meteo dostaje współrzędne miejsca zaokrąglone do siatki (prognoza, dane z ostatnich dni i archiwum do normy), identyfikator miejsca, język oraz tekst wpisany w wyszukiwarkę. Pyta nasz serwer, nie twoja przeglądarka, więc Open-Meteo nie widzi twojego adresu IP.",
       "power": "NASA POWER dostaje współrzędne oczka siatki (ok. 55 × 45 km), gdy dla miejsca liczymy wstępną normę. Również tylko z naszego serwera.",
-      "map": "Podkład na stronie Mapa przeglądarka pobiera wprost z OpenFreeMap (tiles.openfreemap.org), więc ten serwis widzi twój adres IP, adres naszej strony i oglądany obszar mapy. „Pokaż moją lokalizację” na mapie tylko przesuwa widok: pozycja nie trafia na nasz serwer, ale OpenFreeMap widzi, o którą okolicę pyta przeglądarka. Na innych stronach nic się stamtąd nie ładuje.",
+      "map": "Podkład na stronie Mapa przeglądarka pobiera wprost z OpenFreeMap (tiles.openfreemap.org), więc ten serwis widzi twój adres IP, adres naszej strony i oglądany obszar mapy. „Pokaż moją lokalizację” na mapie tylko przesuwa widok: pozycja nie trafia na nasz serwer, ale OpenFreeMap widzi, o którą okolicę pyta przeglądarka. Na innych stronach nic się stamtąd nie ładuje. Punkt kliknięty na mapie zaokrąglamy do ok. 1 km; trafia do adresu strony i do zapytań do naszego API (prognoza, nazwa najbliższej miejscowości).",
       "location": "„Moja lokalizacja” działa tylko po twojej zgodzie w przeglądarce. Pozycję zaokrąglamy do ok. 1 km. Trafia do adresu strony i do zapytań do naszego API (prognoza, nazwa najbliższej miejscowości, klimat), a przeglądarka zapamiętuje ją jako miejsce oglądane ostatnio. Serwer nie zapisuje jej razem z niczym, co cię identyfikuje.",
       "github": "Link do GitHuba w stopce prowadzi do zewnętrznego serwisu z jego własnymi zasadami."
     },

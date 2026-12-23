@@ -91,6 +91,7 @@ describe('usePlaceForecast', () => {
   })
 
   it('remembers my location without a name', async () => {
+    usePlacesStore().setOwnPosition('@50.06,19.94')
     const { status, stop } = start('@50.06,19.94')
     await settled(status)
     expect(usePlacesStore().lastPlace).toEqual({
@@ -128,14 +129,49 @@ describe('usePlaceForecast', () => {
     ['no place nearby (404)', () => Promise.reject(new ApiFailure('not_found'))],
     ['the API failing', () => Promise.reject(new ApiFailure('unavailable'))],
     ['an answer that is no place', () => '<html>']
-  ])('names a position "my location" with %s, and still shows its forecast', async (_n, answer) => {
-    answers.set('/api/places/nearest', answer)
-    const { place, forecast, status, stop } = start('@50.06,19.94')
+  ])(
+    'shows a position without a name with %s, and still shows its forecast',
+    async (_n, answer) => {
+      answers.set('/api/places/nearest', answer)
+      const { place, forecast, status, stop } = start('@50.06,19.94')
+      await settled(status)
+      expect(status.value).toBe('ready')
+      expect(place.value).toMatchObject({
+        id: null,
+        name: '50.06°\u00a0N, 19.94°\u00a0E',
+        admin1: null
+      })
+      expect(forecast.value?.daily).toHaveLength(16)
+      stop()
+    }
+  )
+
+  it('calls only the visitor\'s own position "my location", also after a reload', async () => {
+    usePlacesStore().setOwnPosition('@50.06,19.94')
+    const first = start('@50.06,19.94')
+    await settled(first.status)
+    expect(first.place.value?.name).toBe('My location')
+    first.stop()
+    // A new page: only what the browser keeps is left.
+    setActivePinia(createPinia())
+    const reloaded = start('@50.06,19.94')
+    await settled(reloaded.status)
+    expect(reloaded.place.value?.name).toBe('My location')
+    reloaded.address.value = '@54.9,18.9'
+    await vi.waitFor(() => expect(reloaded.place.value?.name).toBe('54.9°\u00a0N, 18.9°\u00a0E'))
+    await vi.waitFor(() => expect(usePlacesStore().lastPlace).toMatchObject({ own: false }))
+    reloaded.stop()
+  })
+
+  it('does not remember a place when asked not to', async () => {
+    const scope = effectScope()
+    const { status } = scope.run(() =>
+      usePlaceForecast(ref('3094802-krakow'), ref('en'), { remember: false })
+    )!
     await settled(status)
     expect(status.value).toBe('ready')
-    expect(place.value).toMatchObject({ id: null, name: 'My location', admin1: null })
-    expect(forecast.value?.daily).toHaveLength(16)
-    stop()
+    expect(usePlacesStore().lastPlace).toBeNull()
+    scope.stop()
   })
 
   it("shows a position's forecast without waiting long for its name, then names it", async () => {
@@ -147,7 +183,7 @@ describe('usePlaceForecast', () => {
     await vi.advanceTimersByTimeAsync(NAME_WAIT_MS)
     await settled(status)
     expect(status.value).toBe('ready')
-    expect(place.value).toMatchObject({ name: 'My location', latitude: 50.06 })
+    expect(place.value).toMatchObject({ name: '50.06°\u00a0N, 19.94°\u00a0E', latitude: 50.06 })
     answerName(krakow)
     await vi.waitFor(() => expect(place.value?.name).toBe('Kraków'))
     expect(place.value).toMatchObject({ id: null, admin1: 'Małopolskie', latitude: 50.06 })
@@ -287,7 +323,7 @@ describe('usePlaceForecast', () => {
     // Lisbon answers after the user moved on: it must not count.
     release()
     await new Promise((r) => setTimeout(r, 10))
-    expect(place.value?.name).toBe('My location')
+    expect(place.value?.name).toBe('50.06°\u00a0N, 19.94°\u00a0E')
     stop()
   })
 

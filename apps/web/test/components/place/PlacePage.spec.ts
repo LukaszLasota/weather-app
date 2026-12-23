@@ -230,10 +230,13 @@ describe('place page', () => {
     wrapper.unmount()
   })
 
-  it('names a position "my location" when no place is near', async () => {
+  it('shows a position by its coordinates when no place is near', async () => {
     const wrapper = await open('/en/place/@50.06,19.94')
     await vi.waitFor(() => expect(wrapper.findAll('[data-bar]')).toHaveLength(16))
-    expect(wrapper.get('h1').text()).toBe('My location')
+    const coordinates = '50.06°\u00a0N, 19.94°\u00a0E'
+    expect(wrapper.get('h1').text()).toBe(coordinates)
+    // Not again under the heading.
+    expect(wrapper.get('h1').element.nextElementSibling).toBeNull()
     wrapper.unmount()
   })
 

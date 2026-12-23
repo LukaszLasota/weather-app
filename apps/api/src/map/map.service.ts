@@ -19,14 +19,19 @@ import {
 import { UpstreamError } from '../open-meteo/open-meteo.client.js'
 
 /**
- * City forecasts the map may load, for all visitors together. The cache asks
- * for 18 an hour, 432 a day; the rest is for trying again. A failed call costs
- * budget too, so without this limit an outage of the source would let the map
- * spend the whole site's day. Three rounds an hour: the day still holds every
- * hourly refresh after 8 hours of an outage. Loads refused before they went
+ * City forecasts the map may load, for all visitors together: rounds of the
+ * whole list. The cache asks for one an hour, 24 a day; the rest is for trying
+ * again. A failed call costs budget too, so without this limit an outage of
+ * the source would let the map spend the whole site's day. Three rounds an
+ * hour, 40 a day: the day still holds every hourly refresh after 8 hours of an
+ * outage. Loads refused before they went
  * out (no turn in the client, a block) count as well.
  */
-export const MAP_LIMITS: NewPlacesLimits = { minute: 18, hour: 54, day: 720 }
+export const MAP_LIMITS: NewPlacesLimits = {
+  minute: MAP_CITIES.length,
+  hour: 3 * MAP_CITIES.length,
+  day: 40 * MAP_CITIES.length
+}
 /** The key all visitors share in the quota. */
 const EVERYONE = 'map'
 

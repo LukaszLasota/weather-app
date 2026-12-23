@@ -13,7 +13,8 @@ const details = computed(() => {
   if (!place) return ''
   const where = [place.admin1, place.country].filter(Boolean).join(', ')
   const coords = formatCoordinates(place.latitude, place.longitude, f.tag.value)
-  return [where, coords].filter(Boolean).join(' · ')
+  // A position without a name has its coordinates as the heading.
+  return [where, coords === place.name ? '' : coords].filter(Boolean).join(' · ')
 })
 </script>
 
@@ -27,7 +28,7 @@ const details = computed(() => {
         <UiSkeleton class="h-lh w-56 max-w-full" />
       </template>
     </h1>
-    <p v-if="place" class="text-sm text-muted sm:text-body">{{ details }}</p>
-    <UiSkeleton v-else-if="loading" class="h-lh w-80 max-w-full text-sm sm:text-body" />
+    <p v-if="details" class="text-sm text-muted sm:text-body">{{ details }}</p>
+    <UiSkeleton v-else-if="loading && !place" class="h-lh w-80 max-w-full text-sm sm:text-body" />
   </div>
 </template>

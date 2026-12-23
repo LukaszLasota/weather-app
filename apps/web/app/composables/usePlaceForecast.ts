@@ -3,10 +3,12 @@ import { onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { usePlacesStore } from '~/stores/places'
 import { ApiFailure, apiGet } from '~/utils/api'
 import { parsePlaceSlug } from '~/utils/place-slug'
+import { formatCoordinates } from '~/utils/units'
 
 /**
- * What the page shows of a place. A position ("my location") has no id: it
- * carries the name of the nearest place, and its own coordinates.
+ * What the page shows of a place. A position ("my location", a point on the
+ * map) has no id: it carries the name of the nearest place, and its own
+ * coordinates.
  */
 export interface PlaceView {
   id: number | null
@@ -19,7 +21,7 @@ export interface PlaceView {
 
 export type PlaceForecastStatus = 'loading' | 'ready' | 'not_found' | 'error'
 
-/** How long a position's page waits for its name before it shows "My location". */
+/** How long a position waits for its name before it is shown without one. */
 export const NAME_WAIT_MS = 1500
 
 /** What `promise` gives within `ms`, or undefined. */
@@ -58,15 +60,20 @@ export const isForecast = (body: unknown): body is ForecastResponse =>
  * The place and its forecast for a page address (`3094802-krakow` or
  * `@50.06,19.94`). A bad address is `not_found` without a request, and so
  * is a 404 from the API. Loads in the browser only: the static build has no
- * page for each place, so the server renders the loading state.
+ * page for each place, so the server renders the loading state. `remember`:
+ * whether it becomes the place viewed last.
  */
-export function usePlaceForecast(slug: Ref<string>, locale: Ref<'pl' | 'en'>) {
+export function usePlaceForecast(
+  slug: Ref<string>,
+  locale: Ref<'pl' | 'en'>,
+  { remember = true }: { remember?: boolean } = {}
+) {
   const place = shallowRef<PlaceView | null>(null)
   const forecast = shallowRef<ForecastResponse | null>(null)
   const status = ref<PlaceForecastStatus>('loading')
   const failure = shallowRef<ApiFailure | null>(null)
   // Taken now: load() also runs from a click, outside the setup context.
-  const { t } = useNuxtApp().$i18n
+  const { t, localeProperties } = useNuxtApp().$i18n
   const places = usePlacesStore()
 
   let controller: AbortController | undefined
@@ -111,8 +118,8 @@ export function usePlaceForecast(slug: Ref<string>, locale: Ref<'pl' | 'en'>) {
         }
       } else {
         // Both requests go out now. The name gets a moment (a cached place
-        // answers at once); after that the page goes on as "My location" and
-        // takes the name when it comes.
+        // answers at once); after that the page goes on without it and takes
+        // the name when it comes.
         forecastRequest = getForecast(target.lat, target.lon, current.signal)
         // Swallowed until awaited below, so a failure first seen there is not unhandled.
         forecastRequest.catch(() => {})
@@ -136,14 +143,15 @@ export function usePlaceForecast(slug: Ref<string>, locale: Ref<'pl' | 'en'>) {
       if (!isForecast(body)) throw new ApiFailure('unknown')
       forecast.value = body
       status.value = 'ready'
-      places.remember({
-        slug: slug.value,
-        id: view.id,
-        lang: locale.value,
-        name: view.name,
-        latitude: view.latitude,
-        longitude: view.longitude
-      })
+      if (remember)
+        places.remember({
+          slug: slug.value,
+          id: view.id,
+          lang: locale.value,
+          name: view.name,
+          latitude: view.latitude,
+          longitude: view.longitude
+        })
     } catch (error) {
       if (current.signal.aborted) return
       const known =
@@ -161,9 +169,12 @@ export function usePlaceForecast(slug: Ref<string>, locale: Ref<'pl' | 'en'>) {
   const getForecast = (lat: number, lon: number, signal: AbortSignal) =>
     apiGet<ForecastResponse>('/api/forecast', { lat, lon }, signal)
 
+  /** A position without a name: "My location" when it is the visitor's own, else its coordinates. */
   const positionView = (lat: number, lon: number): PlaceView => ({
     id: null,
-    name: t('place.myLocation'),
+    name: places.isOwnPosition(slug.value)
+      ? t('place.myLocation')
+      : formatCoordinates(lat, lon, localeProperties.value.language ?? locale.value),
     admin1: null,
     country: null,
     latitude: lat,
@@ -191,11 +202,19 @@ export function usePlaceForecast(slug: Ref<string>, locale: Ref<'pl' | 'en'>) {
   }
 
   if (import.meta.client) {
-    watch([slug, locale], () => void load())
     // A prerendered page shows the loading state: load once hydration ends,
-    // so the first client render matches it.
+    // so the first client render matches it. The address gets its query back
+    // at that moment too, which must not make it load twice.
     const nuxtApp = tryUseNuxtApp()
-    if (nuxtApp?.isHydrating) nuxtApp.hooks.hookOnce('app:suspense:resolve', () => void load())
+    let hydrating = nuxtApp?.isHydrating === true
+    watch([slug, locale], () => {
+      if (!hydrating) void load()
+    })
+    if (hydrating)
+      nuxtApp!.hooks.hookOnce('app:suspense:resolve', () => {
+        hydrating = false
+        void load()
+      })
     else void load()
   }
 

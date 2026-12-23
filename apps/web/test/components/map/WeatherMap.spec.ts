@@ -18,7 +18,8 @@ const gl = vi.hoisted(() => {
     static failure: Error | null = null
     handlers: Record<string, Handler[]> = {}
     removed = false
-    canvas = { focus: vi.fn() }
+    canvas = Object.assign(document.createElement('canvas'), { focus: vi.fn() })
+    jumps: { center: [number, number] }[] = []
     /** Pixels per degree. */
     scale = 100
     styles: (string | null)[] = []
@@ -40,6 +41,15 @@ const gl = vi.hoisted(() => {
     }
     project({ lng, lat }: { lng: number; lat: number }) {
       return { x: lng * this.scale, y: -lat * this.scale }
+    }
+    /** The view: Poland. */
+    getBounds() {
+      return {
+        contains: ([lon, lat]: [number, number]) => lon > 14 && lon < 24.2 && lat > 49 && lat < 55
+      }
+    }
+    jumpTo(options: { center: [number, number] }) {
+      this.jumps.push(options)
     }
     easeTo = vi.fn()
     zoomIn = vi.fn()
@@ -83,7 +93,7 @@ const LIGHT = 'https://tiles.openfreemap.org/styles/positron'
 const time = '2026-12-23T15:00'
 const cities = cityValues(mapFixture().cities, MAP_START)
 
-async function mounted(props = { cities, time }) {
+async function mounted(props: InstanceType<typeof WeatherMap>['$props'] = { cities, time }) {
   const wrapper = await mountSuspended(WeatherMap, { props, attachTo: document.body })
   await vi.waitFor(() => expect(gl.setWorkerUrl).toHaveBeenCalled())
   await nextTick()
@@ -101,6 +111,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(50)
 })
 afterEach(async () => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   gl.setWorkerUrl.mockClear()
@@ -133,6 +144,126 @@ describe('WeatherMap', () => {
     expect(label()).toBe('-1° Warszawa 0.2 mm of precipitation, 16:00')
     // The same cities: the markers and the background stay.
     expect(gl.Map.last.styles).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('reports a click on the map as a point, but not a double click or one on a marker', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const wrapper = await mountSuspended(WeatherMap, { props: { cities, time } })
+    await vi.waitFor(() => expect(gl.setWorkerUrl).toHaveBeenCalled())
+    await nextTick()
+    const map = gl.Map.last
+    const click = (target: Element, lng = 18.9) =>
+      map.fire('click', {
+        lngLat: { wrap: () => ({ lat: 54.9, lng }) },
+        originalEvent: { target }
+      })
+    click(document.createElement('button'))
+    vi.advanceTimersByTime(1000)
+    expect(wrapper.emitted('pick')).toBeUndefined()
+    // The first click of two: the map starts to zoom.
+    click(map.canvas)
+    map.fire('movestart')
+    vi.advanceTimersByTime(1000)
+    expect(wrapper.emitted('pick')).toBeUndefined()
+    click(map.canvas, 18)
+    click(map.canvas)
+    vi.advanceTimersByTime(300)
+    const picks = wrapper.emitted('pick')
+    expect(picks).toEqual([[54.9, 18.9]])
+    click(map.canvas)
+    wrapper.unmount()
+    vi.advanceTimersByTime(1000)
+    expect(picks).toHaveLength(1)
+  })
+
+  it('forgets a click on the map when a city is chosen or the panel closed right after', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const wrapper = await mountSuspended(WeatherMap, {
+      props: { cities, time, chosen: { kind: 'id', id: 756135 } },
+      attachTo: document.body
+    })
+    await vi.waitFor(() => expect(gl.setWorkerUrl).toHaveBeenCalled())
+    await nextTick()
+    const map = gl.Map.last
+    const click = () =>
+      map.fire('click', {
+        lngLat: { wrap: () => ({ lat: 54.9, lng: 18.9 }) },
+        originalEvent: { target: map.canvas }
+      })
+    click()
+    document.querySelector<HTMLElement>('.weather-map button')!.click()
+    vi.advanceTimersByTime(1000)
+    expect(wrapper.emitted('select')).toHaveLength(1)
+    expect(wrapper.emitted('pick')).toBeUndefined()
+    click()
+    await wrapper.setProps({ chosen: null })
+    vi.advanceTimersByTime(1000)
+    expect(wrapper.emitted('pick')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('marks the chosen city, or the picked point with a pin', async () => {
+    const wrapper = await mounted()
+    const current = () =>
+      [...document.querySelectorAll('.weather-map [aria-current="true"]')].map(
+        (button) => button.children[1]!.textContent
+      )
+    const pins = () => document.querySelectorAll('.weather-map [aria-label="The chosen place"]')
+    await wrapper.setProps({ chosen: { kind: 'id', id: 3094802 } })
+    expect(current()).toEqual(['Kraków'])
+    expect(pins()).toHaveLength(0)
+    await wrapper.setProps({ chosen: { kind: 'coords', lat: 54.9, lon: 18.9 } })
+    expect(current()).toEqual([])
+    expect(pins()).toHaveLength(1)
+    expect(gl.Marker.last.position).toEqual({ lng: 18.9, lat: 54.9 })
+    await expectNoAxeViolations(document.body, { isolated: true })
+    await wrapper.setProps({ chosen: null })
+    expect(pins()).toHaveLength(0)
+    // In view already: the map stays where it is.
+    expect(gl.Map.last.jumps).toEqual([])
+    wrapper.unmount()
+  })
+
+  it('keeps the chosen city when there is no room for all', async () => {
+    const wrapper = await mounted()
+    await wrapper.setProps({ chosen: { kind: 'id', id: 3083271 } })
+    gl.Map.last.scale = 1
+    gl.Map.last.fire('zoom')
+    await nextTick()
+    expect(
+      markers()
+        .filter((m) => !m.hidden)
+        .map((m) => m.name)
+    ).toEqual(['Toruń'])
+    wrapper.unmount()
+  })
+
+  it('keeps the marker with the focus even beside the chosen city', async () => {
+    const wrapper = await mounted()
+    await wrapper.setProps({ chosen: { kind: 'id', id: 756135 } })
+    const krakow = document.querySelectorAll<HTMLElement>('.weather-map button')[1]!
+    krakow.focus()
+    gl.Map.last.scale = 1
+    gl.Map.last.fire('zoom')
+    await nextTick()
+    expect(
+      markers()
+        .filter((m) => !m.hidden)
+        .map((m) => m.name)
+    ).toEqual(['Kraków'])
+    expect(document.activeElement).toBe(krakow)
+    wrapper.unmount()
+  })
+
+  it('starts at a point of the address outside Poland', async () => {
+    const wrapper = await mounted({
+      cities,
+      time,
+      chosen: { kind: 'coords', lat: 35.68, lon: 139.69 }
+    })
+    expect(gl.Map.last.jumps).toEqual([{ center: [139.69, 35.68] }])
+    expect(gl.Marker.last.position).toEqual({ lng: 139.69, lat: 35.68 })
     wrapper.unmount()
   })
 

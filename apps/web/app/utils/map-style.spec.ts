@@ -76,7 +76,7 @@ describe('adaptMapStyle', () => {
       ['!=', ['get', 'class'], 'state'],
       [
         'any',
-        ['!=', ['get', 'class'], 'city'],
+        ['!', ['in', ['get', 'class'], ['literal', ['city', 'town']]]],
         ['!', ['within', { type: 'MultiPolygon', coordinates: [[ring]] }]]
       ]
     ])

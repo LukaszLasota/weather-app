@@ -6,15 +6,6 @@ Weather and climate from open public data, in Polish and English: forecasts for 
 
 **Live:** [weatherhub.darqha.vot.pl](https://weatherhub.darqha.vot.pl/pl/) · [Storybook](https://weatherhub.darqha.vot.pl/storybook/)
 
-<p align="center">
-  <img src="docs/screenshots/desktop-light-place.png" alt="The forecast for Krakow in the light theme on a desktop: current conditions, sun times and today's high against the climate normal" width="49%">
-  <img src="docs/screenshots/desktop-dark-climate.png" alt="Krakow against the 1991–2020 normal in the dark theme on a desktop: a summary of the last 30 days and a chart of the coming week" width="49%">
-</p>
-<p align="center">
-  <img src="docs/screenshots/phone-light-home.png" alt="The start page in the light theme on a phone: place search, My location and the weather now" width="24%">
-  <img src="docs/screenshots/phone-dark-place.png" alt="The forecast for Krakow in the dark theme on a phone" width="24%">
-</p>
-
 ## Built with
 
 [![Tech](https://skillicons.dev/icons?i=vue,nuxtjs,nestjs,ts,tailwind,vitest,pnpm,githubactions)](#built-with)

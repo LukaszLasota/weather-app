@@ -1,4 +1,5 @@
 import type { MapCitiesResponse, MapCityForecast, MapHour } from '@weatherhub/shared'
+import { coordsSlug, parsePlaceSlug } from './place-slug'
 
 const HOUR_MS = 3_600_000
 /** The slider's hours: the current one and the 47 after it. */
@@ -109,6 +110,18 @@ export function cityValues(
 export function parseMapHour(value: unknown): number {
   if (typeof value !== 'string' || !/^\d+$/.test(value)) return 0
   return Math.min(Number(value), MAP_HOURS - 1)
+}
+
+/**
+ * The place picked on the map from the page address, as a place page's
+ * address: `?at=50.06,19.94` is `@50.06,19.94` (rounded like a click),
+ * `?at=3094802` a city. Null when missing or not a place.
+ */
+export function parseMapPoint(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const place = parsePlaceSlug(value.includes(',') ? `@${value}` : value)
+  if (!place) return null
+  return place.kind === 'id' ? String(place.id) : coordsSlug(place.lat, place.lon)
 }
 
 export type TemperatureBand = 'freezing' | 'cold' | 'mild' | 'warm' | 'hot'

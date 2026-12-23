@@ -12,6 +12,8 @@ const PAGES = [
   '/en/climate',
   '/pl/map',
   '/en/map',
+  // With the panel of a picked point and its pin.
+  '/en/map?at=50.06,19.94',
   '/pl/sources',
   '/en/sources',
   '/pl/privacy',
@@ -51,7 +53,13 @@ for (const scheme of ['light', 'dark'] as const) {
         // (Kraków's climate shows the NASA POWER stand-in or, once its ERA5 cell
         // is ready during the run, the ERA5 normal; both must pass.)
         await page.waitForLoadState('networkidle')
-        if (path.endsWith('/map')) {
+        if (path.includes('?at=')) {
+          await expect(
+            page.getByRole('link', { name: 'Forecast for this place: Kraków' })
+          ).toBeVisible()
+          await expect(page.getByRole('img', { name: 'The chosen place' })).toBeVisible()
+        }
+        if (path.includes('/map')) {
           await expect(page.getByRole('table')).toBeVisible()
           await expect(page.getByRole('slider')).toBeVisible()
           await expect(page.getByRole('button', { name: /Warszawa|Warsaw/ })).toBeVisible()

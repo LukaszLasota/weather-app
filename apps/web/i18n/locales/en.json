@@ -364,8 +364,8 @@
   },
   "map": {
     "title": "Weather map",
-    "description": "Temperature and precipitation in 18 Polish cities, hour by hour for the next two days, as a map and a table.",
-    "intro": "Temperature and precipitation in the 18 regional capitals of Poland, hour by hour for the next two days.",
+    "description": "Temperature and precipitation in selected Polish cities, hour by hour for the next two days, as a map and a table. The weather now at any point of the map.",
+    "intro": "Temperature and precipitation in selected Polish cities, hour by hour for the next two days.",
     "loading": "Loading the weather in the cities…",
     "loaded": "Weather in the cities loaded.",
     "canvas": "Weather map. Arrow keys move the map, plus and minus zoom.",
@@ -397,6 +397,20 @@
       "temperature": "Temperature",
       "precipitation": "Precipitation",
       "noData": "no data"
+    },
+    "point": {
+      "hint": "Click the map to check the weather anywhere.",
+      "picked": "Picked on the map",
+      "loading": "Loading the weather at this place…",
+      "close": "Close",
+      "pin": "The chosen place",
+      "dataFrom": "Now, data from {time}",
+      "dataFromStale": "Data from {time}",
+      "spoken": "{place}, now: {temperature}, {conditions}.",
+      "spokenStale": "{place}, data from {time}: {temperature}, {conditions}.",
+      "forecast": "Forecast for this place",
+      "forecastFor": "Forecast for this place: {place}",
+      "conditions": "{weather}, wind {wind}"
     }
   },
   "privacy": {
@@ -424,7 +438,7 @@
       "title": "What other services receive",
       "openMeteo": "Open-Meteo receives a place’s coordinates rounded to its grid (forecast, recent days and the archive for the normals), the place’s id, the language and the text typed into the search. Our server asks, not your browser, so Open-Meteo does not see your IP address.",
       "power": "NASA POWER receives the coordinates of a grid cell (about 55 × 45 km) when a first normal is worked out for a place. Also from our server only.",
-      "map": "On the Map page your browser loads the background straight from OpenFreeMap (tiles.openfreemap.org), so that service sees your IP address, our site’s address and the area you look at. \"Show my location\" on the map only moves the view: the position does not go to our server, but OpenFreeMap sees which area the browser asks for. No other page loads anything from there.",
+      "map": "On the Map page your browser loads the background straight from OpenFreeMap (tiles.openfreemap.org), so that service sees your IP address, our site’s address and the area you look at. \"Show my location\" on the map only moves the view: the position does not go to our server, but OpenFreeMap sees which area the browser asks for. No other page loads anything from there. A point you click on the map is rounded to about 1 km; it goes into the page address and into our API’s requests (forecast, nearest place name).",
       "location": "\"My location\" works only after you allow it in the browser. The position is rounded to about 1 km. It goes into the page address and into our API’s requests (forecast, nearest place name, climate), and this browser keeps it as the place viewed last. The server does not store it with anything that identifies you.",
       "github": "The GitHub link in the footer leads to an outside service with its own rules."
     },
