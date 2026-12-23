@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import {
-  FORECAST_DAYS,
-  FORECAST_HOURS,
-  forecastQuerySchema,
-  forecastResponseSchema
-} from './forecast.js'
+import { forecastQuerySchema, forecastResponseSchema } from './forecast.js'
+import { FORECAST_DAYS, FORECAST_HOURS } from './limits.js'
 
 describe('forecastQuerySchema', () => {
   it('turns query strings into numbers', () => {
