@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { type Page, expect, test } from '@playwright/test'
 import { expectNoAxeViolations } from './axe'
 
 const PAGES = [
@@ -41,6 +41,20 @@ const MAP_STYLE = {
   ]
 }
 
+/** Nothing makes the page scroll sideways at 320 px, nor on a phone with text at 200%. */
+async function expectReflow(page: Page) {
+  const sideways = () =>
+    page.evaluate(() => {
+      const { scrollWidth, clientWidth } = document.documentElement
+      return scrollWidth - clientWidth
+    })
+  await page.setViewportSize({ width: 320, height: 800 })
+  await expect.poll(sideways, '320 px').toBe(0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addStyleTag({ content: ':root { font-size: 200% }' })
+  await expect.poll(sideways, 'text at 200%').toBe(0)
+}
+
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`${scheme} theme`, () => {
     test.use({ colorScheme: scheme })
@@ -72,6 +86,8 @@ for (const scheme of ['light', 'dark'] as const) {
           await expect(page.getByRole('button', { name: /Warszawa|Warsaw/ })).toBeVisible()
         }
         await expectNoAxeViolations(page)
+        // The same in both themes and on both screens: once is enough.
+        if (scheme === 'light' && test.info().project.name === 'phone') await expectReflow(page)
       })
   })
 }

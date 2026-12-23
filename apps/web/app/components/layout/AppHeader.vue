@@ -28,7 +28,7 @@ const { t } = useI18n()
         <span class="font-display text-xl font-bold">WeatherHub</span>
       </NuxtLinkLocale>
       <AppNav />
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <LanguageSwitch />
         <UnitsMenu />
         <ThemeToggle />

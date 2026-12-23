@@ -105,7 +105,7 @@ const tableRows = computed(() =>
       <div
         role="group"
         :aria-label="t('climate.week.variable')"
-        class="flex gap-1 rounded-xl border border-border p-1"
+        class="flex flex-wrap gap-1 rounded-xl border border-border p-1"
       >
         <button
           v-for="option in ['max', 'min'] as const"

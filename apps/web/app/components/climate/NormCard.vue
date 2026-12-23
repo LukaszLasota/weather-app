@@ -83,7 +83,7 @@ const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase() + text.
     class="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4 focus:outline-none sm:p-6"
   >
     <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h2 :id="titleId" class="font-display flex items-center gap-2 text-xl font-bold">
+      <h2 :id="titleId" class="font-display flex flex-wrap items-center gap-2 text-xl font-bold">
         {{ t('climate.card.title') }}
         <UiBadge v-if="ready?.source === 'power'" tone="warm" class="font-sans text-xs">
           {{ t('climate.state.standIn') }}
