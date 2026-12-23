@@ -59,10 +59,13 @@ function setBackground() {
  */
 function onMapError(event: ErrorEvent & { tile?: unknown; sourceId?: string }) {
   if (event.tile) return
-  const { url } = event.error as Partial<AJAXError>
+  const error: unknown = event.error
+  const { url } = error as Partial<AJAXError>
   // Either theme's: it can change while the first style is still on its way.
   const isStyle = url === mapStyleUrl(true) || url === mapStyleUrl(false)
-  if (event.sourceId || isStyle) noBackground.value = true
+  // An answer cut short: these errors come without an address.
+  const isCut = error instanceof SyntaxError || error instanceof TypeError
+  if (event.sourceId || isStyle || isCut) noBackground.value = true
 }
 
 function retryBackground() {
@@ -185,6 +188,8 @@ watch(
   }
 )
 watch(() => settings.isDark, setBackground)
+// More rain can make a marker wider.
+watch(() => cities, makeRoom, { flush: 'post' })
 onBeforeUnmount(() => {
   map?.remove()
   map = undefined

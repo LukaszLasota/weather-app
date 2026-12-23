@@ -39,12 +39,15 @@ const picked = computed({
 
 // Once the slider rests: browsers limit how often the address may change.
 let timer: ReturnType<typeof setTimeout> | undefined
-let written: number | undefined
+/** The hour on its way into the address, to tell our own change from a link's. */
+let writing: number | undefined
+let leaving = false
 watch([wanted, playing], () => {
   clearTimeout(timer)
-  if (playing.value) return
+  if (playing.value || leaving) return
   timer = setTimeout(() => {
-    written = wanted.value
+    if (parseMapHour(route.query.h) === wanted.value) return
+    writing = wanted.value
     void navigateTo(
       { query: { ...route.query, h: wanted.value || undefined }, hash: route.hash },
       { replace: true }
@@ -52,13 +55,24 @@ watch([wanted, playing], () => {
   }, 300)
 })
 // The address of a page being left must not change: that would cancel leaving.
-onBeforeRouteLeave(() => clearTimeout(timer))
-onBeforeUnmount(() => clearTimeout(timer))
+onBeforeRouteLeave(() => {
+  leaving = true
+  stop()
+  clearTimeout(timer)
+})
+const offAfterEach = useRouter().afterEach((_to, _from, failure) => {
+  if (failure) leaving = false
+})
+onBeforeUnmount(() => {
+  offAfterEach()
+  clearTimeout(timer)
+})
 // The address changed by a link, such as "Map" in the header.
 watch(
   () => parseMapHour(route.query.h),
   (asked) => {
-    if (asked !== written) picked.value = asked
+    if (asked !== writing) picked.value = asked
+    writing = undefined
   }
 )
 

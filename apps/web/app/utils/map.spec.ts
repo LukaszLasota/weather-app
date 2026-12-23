@@ -49,6 +49,19 @@ describe('mapTimes', () => {
     expect(times[0]!.local).toBe('2026-12-23T18:00')
   })
 
+  it('shows Polish clocks when they change within the 48 hours', () => {
+    // Fetched in summer time, whose offset holds for the whole list.
+    const start = Date.parse('2026-10-24T23:00Z')
+    const city = mapCity(1, 'A', 50, 20, 0, start)
+    const times = mapTimes([city], start)
+    expect(times.slice(0, 4).map(({ local }) => local)).toEqual([
+      '2026-10-25T01:00',
+      '2026-10-25T02:00',
+      '2026-10-25T02:00',
+      '2026-10-25T03:00'
+    ])
+  })
+
   it('ends with the city whose list ends last', () => {
     const cities = [
       mapCity(1, 'A', 50, 20, 0, MAP_START - 5 * HOUR_MS),

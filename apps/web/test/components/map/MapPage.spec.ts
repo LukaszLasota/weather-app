@@ -81,13 +81,35 @@ describe('map page', () => {
     page.unmount()
   })
 
-  it('does not call off leaving right after the slider moved', async () => {
+  it('follows the address back and forth, also right after it changed', async () => {
     const page = await open('/en/map')
     await loaded(page)
     const router = useRouter()
-    // The next page's code takes longer to come than the slider's 300 ms.
-    const slow = router.beforeResolve(() => new Promise((resolve) => setTimeout(resolve, 500)))
-    await page.get('input[type="range"]').setValue('5')
+    const slider = page.get<HTMLInputElement>('input[type="range"]')
+    await slider.setValue('5')
+    await vi.waitFor(() => expect(router.currentRoute.value.query).toEqual({ h: '5' }))
+    await router.push('/en/map')
+    await vi.waitFor(() => expect(slider.element.value).toBe('0'))
+    await router.push('/en/map?h=5')
+    await vi.waitFor(() => expect(slider.element.value).toBe('5'))
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(slider.element.value).toBe('5')
+    expect(router.currentRoute.value.query).toEqual({ h: '5' })
+    page.unmount()
+  })
+
+  it.each([
+    ['after the slider moved', { hour: '5', play: false, wait: 500 }],
+    ['when playing would end meanwhile', { hour: '46', play: true, wait: 1300 }]
+  ])('does not call off leaving %s', async (_, { hour, play, wait }) => {
+    const page = await open('/en/map')
+    await loaded(page)
+    const router = useRouter()
+    // The next page's code takes longer to come than the slider's 300 ms,
+    // and than playing its last hour.
+    const slow = router.beforeResolve(() => new Promise((resolve) => setTimeout(resolve, wait)))
+    await page.get('input[type="range"]').setValue(hour)
+    if (play) await page.get('button[aria-label="Play the next hours"]').trigger('click')
     await router.push('/en/sources')
     slow()
     expect(router.currentRoute.value.path).toBe('/en/sources')

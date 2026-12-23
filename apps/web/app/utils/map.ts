@@ -1,5 +1,4 @@
 import type { MapCitiesResponse, MapCityForecast, MapHour } from '@weatherhub/shared'
-import { placeNow } from './local-time'
 
 const HOUR_MS = 3_600_000
 /** The slider's hours: the current one and the 47 after it. */
@@ -47,6 +46,15 @@ export interface MapTime {
   local: string
 }
 
+// "YYYY-MM-DD HH:mm" on Poland's clocks.
+const POLISH_TIME = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Warsaw',
+  dateStyle: 'short',
+  timeStyle: 'short'
+})
+/** The Polish clock time of an instant, right also after a clock change within the 48 hours. */
+const polishTime = (at: number) => POLISH_TIME.format(at).replace(' ', 'T')
+
 /** The instant of a city's local hour: its offset holds for its whole list. */
 const instantOf = (time: string, utcOffsetSeconds: number) =>
   Date.parse(`${time}:00Z`) - utcOffsetSeconds * 1000
@@ -58,7 +66,6 @@ const instantOf = (time: string, utcOffsetSeconds: number) =>
  */
 export function mapTimes(cities: readonly MapCityForecast[], now: number): MapTime[] {
   const forecasts = cities.flatMap(({ forecast }) => forecast ?? [])
-  const offset = forecasts[0]?.utcOffsetSeconds ?? 0
   const last = Math.max(
     ...forecasts.map(({ hourly, utcOffsetSeconds }) => {
       const hour = hourly.at(-1)
@@ -71,7 +78,7 @@ export function mapTimes(cities: readonly MapCityForecast[], now: number): MapTi
     at <= last && times.length < MAP_HOURS;
     at += HOUR_MS
   ) {
-    times.push({ at, local: placeNow(offset, new Date(at)) })
+    times.push({ at, local: polishTime(at) })
   }
   return times
 }

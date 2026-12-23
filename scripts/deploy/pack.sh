@@ -14,7 +14,7 @@ stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 
 pnpm build
-scripts/build-storybook.sh
+scripts/deploy/build-storybook.sh
 pnpm --filter @weatherhub/api deploy --prod "$stage/api"
 cp -R apps/web/.output/public "$stage/web"
 cp scripts/deploy/htaccess "$stage/web/.htaccess"

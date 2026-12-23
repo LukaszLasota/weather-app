@@ -152,6 +152,19 @@ describe('WeatherMap', () => {
     wrapper.unmount()
   })
 
+  it('makes room again when a marker gets wider with the hour', async () => {
+    const wrapper = await mounted()
+    gl.Map.last.scale = 25
+    gl.Map.last.fire('zoom')
+    await nextTick()
+    expect(markers().map((m) => m.hidden)).toEqual([false, false, false])
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(70)
+    await wrapper.setProps({ cities: cityValues(mapFixture().cities, MAP_START + 3_600_000) })
+    await nextTick()
+    expect(markers().map((m) => m.hidden)).toEqual([false, false, true])
+    wrapper.unmount()
+  })
+
   it('takes cities that come later, and changes the background with the theme', async () => {
     useSettingsStore().theme = 'light'
     const wrapper = await mounted({ cities: [], time: '' })
@@ -173,6 +186,7 @@ describe('WeatherMap', () => {
   it.each([
     ['its style', { error: { url: LIGHT } }],
     ['the style of the theme before', { error: { url: LIGHT.replace('positron', 'dark') } }],
+    ['the end of its style', { error: new SyntaxError('Unexpected end of JSON input') }],
     ['the description of its tiles', { error: new Error('x'), sourceId: 'openmaptiles' }]
   ])('says when the background is missing without %s, and tries again', async (_, event) => {
     useSettingsStore().theme = 'light'

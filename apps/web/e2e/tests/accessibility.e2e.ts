@@ -51,6 +51,11 @@ for (const scheme of ['light', 'dark'] as const) {
         // (Kraków's climate shows the NASA POWER stand-in or, once its ERA5 cell
         // is ready during the run, the ERA5 normal; both must pass.)
         await page.waitForLoadState('networkidle')
+        if (path.endsWith('/map')) {
+          await expect(page.getByRole('table')).toBeVisible()
+          await expect(page.getByRole('slider')).toBeVisible()
+          await expect(page.getByRole('button', { name: /Warszawa|Warsaw/ })).toBeVisible()
+        }
         await expectNoAxeViolations(page)
       })
   })
