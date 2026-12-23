@@ -7,7 +7,7 @@ const status = {
   version: '0.1.0',
   uptimeSeconds: 60,
   memoryRssMb: 101.3,
-  cache: { current: counts, forecast: counts, search: counts, place: counts },
+  cache: { current: counts, forecast: counts, search: counts, place: counts, warnings: counts },
   upstream: { calls: 3, errors: 1, budgetRejections: 0 },
   budget: { minute: window, hour: window, day: window, month: window },
   blockedUntil: '2026-12-17T12:00:00.000Z'
