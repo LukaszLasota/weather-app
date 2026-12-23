@@ -21,7 +21,7 @@ export const INDEX_MAX_AGE_MS = 4 * HOUR_MS
 export const CALLS_AT_A_TIME = 6
 /** With more calls without an answer than this, and more than a third of all, the source is down. */
 export const MAX_FAILED_CALLS = 20
-/** Of the stations that answered; 208 of 289 had an index on 2026-12-23. */
+/** With an index of now, of the stations that answered; 208 of 289 had one on 2026-12-23. */
 const FEWEST_WITH_INDEX = 1 / 4
 
 /** The key of the last collection in the cache; a new shape needs a new version. */
@@ -57,13 +57,13 @@ export class AirStationsService {
    * cannot be known.
    */
   async current(): Promise<CachedResult<AirStation[]>> {
-    const now = Date.now()
     const outcome = this.last ? 'hit' : 'miss'
     if (!this.last) {
       const stored = await this.stored()
       // Unless a collection has ended meanwhile.
       this.last ??= stored
     }
+    const now = Date.now()
     const age = this.last ? now - this.last.fetchedAt.getTime() : Infinity
     if (!this.last || age >= STATIONS_POLICY.freshMs + STATIONS_POLICY.staleMs)
       throw new SourceError('GIOŚ', 'unavailable')
@@ -96,8 +96,10 @@ export class AirStationsService {
         if (down) return
         try {
           const reading = await this.client.index(station.id)
-          if (reading) withIndex++
-          collected.push({ ...station, reading })
+          const answered = { ...station, reading }
+          // An index too old to show is as good as none.
+          if (reading && holds(answered, Date.now())) withIndex++
+          collected.push(answered)
         } catch (error) {
           // One station's failure is not another's; it keeps its last index while that holds.
           failed++

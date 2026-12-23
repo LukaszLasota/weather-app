@@ -219,9 +219,11 @@ describe('GET /api/air/stations', () => {
   })
 
   it('takes an index from the future for none', async () => {
-    gios.index.mockResolvedValue({ index: 0, measuredAt: '2026-12-23T13:00:00.000Z' })
+    const future = { index: 0, measuredAt: '2026-12-23T13:00:00.000Z' }
+    gios.index.mockImplementation((id) => Promise.resolve(id === 400 ? future : reading(3)))
     await collect()
-    expect((await air()).station).toBeNull()
+    // Aleja Krasińskiego is nearer.
+    expect((await air()).station).toMatchObject({ id: 401, reading: { index: 3 } })
   })
 
   it('is an error before the first collection, and without the database', async () => {
@@ -292,6 +294,31 @@ describe('AirStationsService.collect', () => {
     await expect(collect()).rejects.toThrow('GIOŚ')
     const body = airStationsResponseSchema.parse((await stations().expect(200)).body)
     expect(body.stations.every((station) => station.reading?.index === 0)).toBe(true)
+  })
+
+  it('refuses an hour of old indexes, so that it asks again soon', async () => {
+    gios.stations.mockResolvedValue(many)
+    await collect()
+    vi.setSystemTime(NOW + 5 * HOUR)
+    // GIOŚ still answers, with the indexes of five hours ago.
+    await expect(collect()).rejects.toThrow('GIOŚ')
+    gios.index.mockResolvedValue({ index: 3, measuredAt: '2026-12-23T16:00:00.000Z' })
+    await collect()
+    const body = airStationsResponseSchema.parse((await stations().expect(200)).body)
+    expect(body.stations.every((station) => station.reading?.index === 3)).toBe(true)
+  })
+
+  it('drops an index that got too old while the database was read', async () => {
+    await collect()
+    await app.close()
+    await start()
+    const stored = await store.get('air-stations:v1')
+    vi.spyOn(store, 'get').mockImplementationOnce(() => {
+      vi.setSystemTime(Date.parse(reading(0).measuredAt) + INDEX_MAX_AGE_MS + 1)
+      return Promise.resolve(stored)
+    })
+    const { value } = await app.get(AirStationsService).current()
+    expect(value.map((station) => station.reading)).toEqual([null, null])
   })
 
   it('does not put the stored collection over one that ended while it was read', async () => {
