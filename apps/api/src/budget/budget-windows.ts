@@ -69,6 +69,8 @@ const REASON_WINDOWS = new Map<string, WindowKind>([
  * - `Retry-After` as whole seconds or as an HTTP date in the future;
  * - otherwise the window the error `reason` names ("Minutely", "Hourly",
  *   "Daily" or "Monthly API request limit exceeded"), to its end;
+ * - "Too many concurrent requests" is over as soon as the others end: the
+ *   shortest block;
  * - otherwise one hour.
  * The result is kept between MIN_BLOCK_MS and MAX_BLOCK_MS from now.
  */
@@ -89,5 +91,6 @@ export function blockedUntilFrom429(
   const word = /\b(minutely|hourly|daily|monthly)\b/i.exec(reason ?? '')?.[1]?.toLowerCase()
   const kind = word ? REASON_WINDOWS.get(word) : undefined
   if (kind) return cap(windowEnd(kind, now).getTime())
+  if (/\bconcurrent\b/i.test(reason ?? '')) return cap(now.getTime() + MIN_BLOCK_MS)
   return cap(now.getTime() + DEFAULT_BLOCK_MS)
 }

@@ -8,6 +8,8 @@ import { CLIMATE_DAILY_FIELDS } from './mappers.js'
 import {
   ARCHIVE_TIMEOUT_MS,
   CLIMATE_CEILINGS,
+  MAX_CONCURRENT_CALLS,
+  MAX_WAIT_MS,
   OpenMeteoClient,
   PlaceNotFoundError,
   UPSTREAM_TIMEOUT_MS,
@@ -494,6 +496,109 @@ function climateBody(start: string, days: number) {
     }
   }
 }
+
+describe('OpenMeteoClient with many calls at once', () => {
+  /**
+   * Open-Meteo's rule for the free API: at most 5 requests of one address in
+   * progress or waiting, a 429 for the next one.
+   */
+  function sourceWithItsLimit() {
+    let inFlight = 0
+    fetchFn.mockImplementation(async () => {
+      if (inFlight >= 5) return json({ error: true, reason: 'Too many concurrent requests' }, 429)
+      inFlight++
+      await new Promise((resolve) => setTimeout(resolve, 1))
+      inFlight--
+      return json(fixture('forecast-krakow'), 200, { 'X-RateLimit-Cost': '1.6' })
+    })
+  }
+
+  /** Calls the source never answers, until their time limit. */
+  function silentSource() {
+    fetchFn.mockImplementation(
+      (_url, init) =>
+        new Promise((_, reject) => {
+          init!.signal!.addEventListener('abort', () => reject(new Error('aborted')))
+        })
+    )
+  }
+
+  // Production, 2026-12-22: a start page with several saved places sent more
+  // than 5 calls at once, and the 429 stopped every call for an hour.
+  it('stays under the limit of the source, and answers them all', async () => {
+    sourceWithItsLimit()
+    const forecasts = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => client.forecast(40 + i, 20))
+    )
+    expect(forecasts).toHaveLength(20)
+    expect(fetchFn).toHaveBeenCalledTimes(20)
+    expect(budget.block).not.toHaveBeenCalled()
+  })
+
+  it('counts each server of the source on its own', async () => {
+    vi.useFakeTimers()
+    silentSource()
+    const calls = Array.from({ length: MAX_CONCURRENT_CALLS + 1 }, () => client.current(50.1, 19.9))
+    const search = client.searchPlaces('kraków', 'pl')
+    const outcomes = Promise.allSettled([...calls, search])
+    await vi.advanceTimersByTimeAsync(0)
+    const hosts = fetchFn.mock.calls.map((_, n) => urlOf(n).host)
+    expect(hosts.filter((h) => h === 'api.open-meteo.com')).toHaveLength(MAX_CONCURRENT_CALLS)
+    expect(hosts.filter((h) => h === 'geocoding-api.open-meteo.com')).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(MAX_WAIT_MS + UPSTREAM_TIMEOUT_MS)
+    await outcomes
+  })
+
+  it('fails a call that waited 4 s for its turn as unavailable, unsent and without cost', async () => {
+    vi.useFakeTimers()
+    silentSource()
+    const running = Array.from({ length: MAX_CONCURRENT_CALLS }, () => client.current(50.1, 19.9))
+    const ran = Promise.allSettled(running)
+    const waiting = client.current(52.2, 21).catch((err: unknown) => err)
+    await vi.advanceTimersByTimeAsync(MAX_WAIT_MS)
+    expect(await waiting).toMatchObject({ name: 'UpstreamError', kind: 'unavailable' })
+    await vi.advanceTimersByTimeAsync(UPSTREAM_TIMEOUT_MS)
+    await ran
+    expect(fetchFn).toHaveBeenCalledTimes(MAX_CONCURRENT_CALLS)
+    expect(budget.record).toHaveBeenCalledTimes(MAX_CONCURRENT_CALLS)
+    expect(metrics.snapshot().upstream.calls).toBe(MAX_CONCURRENT_CALLS)
+  })
+
+  it('gives a call that waited its full time limit', async () => {
+    vi.useFakeTimers()
+    silentSource()
+    const ran = Promise.allSettled(
+      Array.from({ length: MAX_CONCURRENT_CALLS }, () => client.searchPlaces('kraków', 'pl'))
+    )
+    await vi.advanceTimersByTimeAsync(UPSTREAM_TIMEOUT_MS - 1000)
+    const waited = vi.fn()
+    client.searchPlaces('warszawa', 'pl').catch(waited)
+    // Its turn comes after 1 s, when the running ones give up.
+    await vi.advanceTimersByTimeAsync(1000)
+    await ran
+    expect(fetchFn).toHaveBeenCalledTimes(MAX_CONCURRENT_CALLS + 1)
+    await vi.advanceTimersByTimeAsync(UPSTREAM_TIMEOUT_MS - 1)
+    expect(waited).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(waited).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops the calls still waiting when a running one gets a 429', async () => {
+    // As the real budget: once blocked, nothing more goes out.
+    budget.block.mockImplementation((until) => {
+      budget.reserve.mockRejectedValue(new BudgetExhaustedError(until))
+      return Promise.resolve()
+    })
+    fetchFn.mockImplementation(() =>
+      Promise.resolve(json({ error: true, reason: 'Hourly API request limit exceeded' }, 429))
+    )
+    const outcomes = await Promise.allSettled(
+      Array.from({ length: 10 }, (_, i) => client.current(40 + i, 20))
+    )
+    expect(outcomes.every((o) => o.status === 'rejected')).toBe(true)
+    expect(fetchFn.mock.calls.length).toBeLessThanOrEqual(MAX_CONCURRENT_CALLS)
+  })
+})
 
 describe('OpenMeteoClient climate calls', () => {
   it('dailyCallCost follows the source weight, at least 1', () => {

@@ -12,6 +12,7 @@ import { BudgetExhaustedError, type BudgetService } from '../budget/budget.servi
 import { StorageUnavailableError } from '../db/storage-error.js'
 import type { MetricsService } from '../observability/metrics.service.js'
 import type { DailyValues } from '../climate/normals.js'
+import { CallSlots, NoSlotError } from './call-slots.js'
 import {
   CLIMATE_DAILY_FIELDS,
   mapClimateDaily,
@@ -57,6 +58,21 @@ const ARCHIVE_URL = 'https://archive-api.open-meteo.com/v1/archive'
 /** The whole call, body included. One try: a retry costs budget too. */
 export const UPSTREAM_TIMEOUT_MS = 5000
 
+/**
+ * Calls sent to one server of the source at a time. The free API answers one
+ * request at a time per address and lets four more wait; the next one gets a
+ * 429 "Too many concurrent requests". Two places stay free, since other
+ * accounts on the host call from the same address.
+ * https://github.com/open-meteo/open-meteo/blob/main/docs/api-rate-limiting.md
+ */
+export const MAX_CONCURRENT_CALLS = 3
+/**
+ * How long a call may wait for its turn. With UPSTREAM_TIMEOUT_MS that is 9 s
+ * at most, plus the budget check in the database: the front end gives up on us
+ * after 10.
+ */
+export const MAX_WAIT_MS = 4000
+
 /** An archive call of years of days: about 1 s measured for 5 years; bounded all the same. */
 export const ARCHIVE_TIMEOUT_MS = 20_000
 
@@ -97,10 +113,12 @@ const DAILY_FIELDS =
 const COST_PATTERN = /^\d{1,9}(\.\d{1,12})?$/
 
 /**
- * Calls Open-Meteo, counting every call against the BudgetService. Each call:
- * `reserve` the estimate, fetch with a 5 s limit, then `record` the cost from
- * X-RateLimit-Cost (the estimate without a usable header, and also after a
- * time limit or network error, since the source may have counted the call).
+ * Calls Open-Meteo, counting every call against the BudgetService. At most
+ * MAX_CONCURRENT_CALLS run at a time per server, the others wait their turn.
+ * Each call: `reserve` the estimate, fetch with a 5 s limit, then `record` the
+ * cost from X-RateLimit-Cost (the estimate without a usable header, and also
+ * after a time limit or network error, since the source may have counted the
+ * call).
  * A 429 blocks further calls until the window it names ends.
  *
  * When the database fails to record a cost or a block after a call went out,
@@ -120,6 +138,8 @@ export class OpenMeteoClient {
   private unstoredBlock: Date | undefined
   /** The attempt to pay both, while one runs. */
   private settling: Promise<void> | undefined
+  /** The calls running and waiting, per host. */
+  private readonly slots = new Map<string, CallSlots>()
 
   constructor(
     private readonly budget: BudgetService,
@@ -229,15 +249,41 @@ export class OpenMeteoClient {
   }
 
   /**
-   * One counted call: the JSON body of a 2xx response, mapped by `map`. Every
-   * call sent counts in the metrics, as an error unless it gave mapped data
-   * or a clear "not found".
+   * One call in its turn: see `callNow`. Throws an UpstreamError
+   * (`unavailable`) when its turn does not come in MAX_WAIT_MS; such a call
+   * is not sent and costs nothing.
    */
   private async call<T>(
     url: URL,
     estimate: number,
     map: (raw: unknown) => T,
     options: SendOptions = {}
+  ): Promise<T> {
+    let slots = this.slots.get(url.host)
+    if (!slots) {
+      slots = new CallSlots(MAX_CONCURRENT_CALLS, MAX_WAIT_MS)
+      this.slots.set(url.host, slots)
+    }
+    try {
+      return await slots.run(() => this.callNow(url, estimate, map, options))
+    } catch (err) {
+      if (!(err instanceof NoSlotError)) throw err
+      this.logger.warn(`No turn for a call to ${url.host} in ${MAX_WAIT_MS / 1000} s: not sent`)
+      throw new UpstreamError('unavailable', undefined, { cause: err })
+    }
+  }
+
+  /**
+   * One counted call: the JSON body of a 2xx response, mapped by `map`. Every
+   * call sent counts in the metrics, as an error unless it gave mapped data
+   * or a clear "not found". The debts and the budget are checked in its turn,
+   * so a call that waited sees the block a call before it got.
+   */
+  private async callNow<T>(
+    url: URL,
+    estimate: number,
+    map: (raw: unknown) => T,
+    options: SendOptions
   ): Promise<T> {
     await this.settleDebts()
     try {
