@@ -77,12 +77,16 @@ async function learnCounties(points: Coordinates[], signal: AbortSignal): Promis
  * country's list and one for the places' counties; none when no place is
  * near Poland. Asks after the component is mounted, when the places change
  * and when the list is ten minutes old; sooner after an old list or a
- * failure. A hidden page asks for nothing until it is seen again.
+ * failure. A hidden page does not look again until it is seen.
  */
 export function usePlaceWarnings(points: () => Coordinates[]) {
   /** The last weather list, kept when a later look fails. */
   const list = shallowRef<WarningsResponse['meteo']>(null)
   const status = ref<'loading' | 'ready' | 'error'>('loading')
+  /** The last look learnt no counties: it says nothing of the places still without one. */
+  const noCounties = ref(false)
+  /** Looking again long after it was due, as on a computer that slept. */
+  const overdue = ref(false)
   const now = ref(0)
   let controller: AbortController | undefined
   let timer: ReturnType<typeof setInterval> | undefined
@@ -91,7 +95,7 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
   let lookAt: number | null = null
   let earlyRetries = 0
 
-  /** Plans the next look: `fetchedAt` is that of a current list, null without one. */
+  /** Plans the next look: `fetchedAt` is that of a current list, null when something is missing. */
   function lookAgain(fetchedAt: string | null) {
     const soon = fetchedAt === null && earlyRetries < EARLY_WARNINGS_RETRIES
     earlyRetries = soon ? earlyRetries + 1 : 0
@@ -107,29 +111,26 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
     if (near.length === 0) return
     const current = new AbortController()
     controller = current
-    let fresh: string | null = null
-    try {
-      const [body] = await Promise.all([
-        apiGet<unknown>('/api/warnings', {}, current.signal),
-        learnCounties(near, current.signal)
-      ])
-      if (current.signal.aborted) return
-      if (!isWarnings(body)) throw new ApiFailure('unknown')
-      // Without the weather list the last one stays, marked as not checked.
-      if (body.meteo) {
-        list.value = body.meteo
-        const found = clockSkew(body.meteo, Date.now())
-        // An old list cannot show that the clock is right: what a current one showed holds.
-        if (found !== 0 || !body.meteo.stale) skew = found
-        if (!body.meteo.stale) fresh = body.meteo.fetchedAt
-      }
-      status.value = body.meteo ? 'ready' : 'error'
-    } catch {
-      if (current.signal.aborted) return
-      status.value = 'error'
+    // Each on its own: a new place without its county takes nothing from the others.
+    const [listed, learnt] = await Promise.allSettled([
+      apiGet<unknown>('/api/warnings', {}, current.signal),
+      learnCounties(near, current.signal)
+    ])
+    if (current.signal.aborted) return
+    const body = listed.status === 'fulfilled' && isWarnings(listed.value) ? listed.value : null
+    const meteo = body?.meteo ?? null
+    // Without the weather list the last one stays, marked as not checked.
+    if (meteo) {
+      list.value = meteo
+      const found = clockSkew(meteo, Date.now())
+      // An old list cannot show that the clock is right: what a current one showed holds.
+      if (found !== 0 || !meteo.stale) skew = found
     }
+    status.value = meteo ? 'ready' : 'error'
+    noCounties.value = learnt.status === 'rejected'
+    overdue.value = false
     now.value = Date.now() + skew
-    lookAgain(fresh)
+    lookAgain(meteo && !meteo.stale && !noCounties.value ? meteo.fetchedAt : null)
   }
 
   function tick() {
@@ -138,8 +139,10 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
     if (document.hidden || lookAt === null) return
     const wait = lookAt - Date.now()
     // Longer than ever planned: the clock was set back meanwhile.
-    if (wait <= 0 || wait > WARNINGS_REFRESH_MS + REFRESH_MARGIN_MS) void ask()
-    else now.value = Date.now() + skew
+    if (wait <= 0 || wait > WARNINGS_REFRESH_MS + REFRESH_MARGIN_MS) {
+      overdue.value = wait < -WARNINGS_REFRESH_MS
+      void ask()
+    } else now.value = Date.now() + skew
   }
 
   /** What is known for one of the places. */
@@ -148,12 +151,15 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
     const county = counties.get(keyOf(point))
     if (county === null) return OFF
     if (county === undefined) {
-      return { ...OFF, status: status.value === 'error' ? 'error' : 'loading' }
+      return { ...OFF, status: status.value === 'error' || noCounties.value ? 'error' : 'loading' }
     }
+    const warnings = list.value ? warningsFor(list.value.warnings, county.code, now.value) : []
+    // An empty list from before a long sleep does not mean there are none now.
+    const unsure = overdue.value && status.value === 'ready' && warnings.length === 0
     return {
-      status: status.value,
+      status: unsure ? 'loading' : status.value,
       county,
-      warnings: list.value ? warningsFor(list.value.warnings, county.code, now.value) : [],
+      warnings,
       staleSince: list.value?.stale ? list.value.fetchedAt : null,
       now: now.value
     }
@@ -167,6 +173,7 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
     watch(key, () => {
       earlyRetries = 0
       if (!list.value) status.value = 'loading'
+      noCounties.value = false
       void ask()
     })
   })

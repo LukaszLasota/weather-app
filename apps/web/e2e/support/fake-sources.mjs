@@ -45,12 +45,12 @@ function today() {
 }
 
 /** Kraków's offset from UTC now, in seconds: 3600 in winter, 7200 in summer. */
-function offsetSeconds() {
+function offsetSeconds(at = new Date()) {
   const zone = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Europe/Warsaw',
     timeZoneName: 'shortOffset'
   })
-    .formatToParts(new Date())
+    .formatToParts(at)
     .find((part) => part.type === 'timeZoneName').value
   // "GMT+1", or "GMT+01:00" in some ICU versions.
   const [, sign = '+', hours = '0', minutes = '0'] =
@@ -154,7 +154,8 @@ function geocoding(url) {
 
 /** IMGW's Polish local time: "2026-12-23 14:00:00", `hours` from now. */
 function polishTime(hours) {
-  const local = Date.now() + offsetSeconds() * 1000 + hours * 3_600_000
+  const at = Date.now() + hours * 3_600_000
+  const local = at + offsetSeconds(new Date(at)) * 1000
   return new Date(local).toISOString().slice(0, 19).replace('T', ' ')
 }
 

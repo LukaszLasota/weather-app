@@ -62,7 +62,9 @@ describe('PlaceWarnings', () => {
     expect(none.text()).toContain('No weather warnings from IMGW (mielecki county).')
     none.unmount()
     const stale = await show({ warnings: [], county: KRAKOW_COUNTY, staleSince: at(-1) })
-    expect(stale.text()).toContain('No weather warnings from IMGW (city of Kraków) as of 12:00.')
+    expect(stale.text()).toContain(
+      'No weather warnings from IMGW (city of Kraków), data from 12:00.'
+    )
     stale.unmount()
   })
 

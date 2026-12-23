@@ -35,7 +35,9 @@ export function warningEvent(name: string): WarningEvent | null {
     .toLocaleLowerCase('pl')
     .replace(/\s*\/\s*/g, '/')
     .replace(/\s+/g, ' ')
-  return Object.hasOwn(EVENTS, key) ? EVENTS[key as keyof typeof EVENTS] : null
+  // hasOwnProperty, not Object.hasOwn: the latter is missing before Safari 15.4.
+  const known = Object.prototype.hasOwnProperty.call(EVENTS, key)
+  return known ? EVENTS[key as keyof typeof EVENTS] : null
 }
 
 /** Yellow, orange and red, as IMGW marks its levels; the level is always written out too. */

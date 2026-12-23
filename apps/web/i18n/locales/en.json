@@ -128,7 +128,7 @@
     "county": "{name} county",
     "city": "city of {name}",
     "none": "No weather warnings from IMGW ({area}).",
-    "noneAsOf": "No weather warnings from IMGW ({area}) as of {time}.",
+    "noneAsOf": "No weather warnings from IMGW ({area}), data from {time}.",
     "stale": "Warnings as of {time}. IMGW is not answering at the moment, so there may be newer ones.",
     "failed": "The weather warnings could not be checked.",
     "failedLink": "See them at IMGW",

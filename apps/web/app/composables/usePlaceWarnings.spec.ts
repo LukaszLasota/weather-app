@@ -179,6 +179,41 @@ describe('usePlaceWarnings', () => {
     wrapper.unmount()
   })
 
+  it('shows the warnings of the places it knows when a new one has no county', async () => {
+    const { points, at, wrapper } = page(KRAKOW)
+    await flush()
+    const storm = warningFixture({ id: 'new', event: 'Burze' })
+    warnings = () => warningsFixture([storm], { now: Date.now() })
+    counties = () => {
+      throw new ApiFailure('unavailable')
+    }
+    points.value = [KRAKOW, MIELEC]
+    await flush()
+    expect(at(KRAKOW)).toMatchObject({ status: 'ready', warnings: [storm] })
+    expect(at(MIELEC)).toMatchObject({ status: 'error', county: null, warnings: [] })
+    // It asks for the missing one again soon, not in ten minutes.
+    counties = () => ({ counties: [MIELEC_COUNTY] })
+    await pass(WARNINGS_RETRY_MS)
+    expect(at(MIELEC)).toMatchObject({ status: 'ready', county: MIELEC_COUNTY })
+    wrapper.unmount()
+  })
+
+  it('does not say there are none by a list from before a long sleep', async () => {
+    warnings = () => warningsFixture([])
+    const { at, wrapper } = page(KRAKOW)
+    await flush()
+    expect(at(KRAKOW)).toMatchObject({ status: 'ready', warnings: [] })
+    const slow = held()
+    warnings = () => slow.answer
+    vi.setSystemTime(WARNINGS_NOW + 8 * 3_600_000)
+    await vi.advanceTimersByTimeAsync(WARNINGS_TICK_MS)
+    expect(at(KRAKOW)).toMatchObject({ status: 'loading', warnings: [] })
+    slow.give(warningsFixture([], { now: Date.now() }))
+    await flush()
+    expect(at(KRAKOW)).toMatchObject({ status: 'ready', warnings: [] })
+    wrapper.unmount()
+  })
+
   it('keeps the known warnings after a later failure, until they end', async () => {
     const { at, wrapper } = page(KRAKOW)
     await flush()
