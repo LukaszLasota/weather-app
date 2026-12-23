@@ -21,6 +21,8 @@ export interface DataSource<T> {
   holdsUntil: (answer: T) => number
   /** Whether an answer itself says that its source gives nothing newer. */
   isStale?: (answer: T) => boolean
+  /** What of an answer still holds (at `now`, ms) when a newer one could not be had; by default all. */
+  prune?: (answer: T, now: number) => T
   /** Whether anything shows the data now; by default always. Without it nothing is asked for. */
   shown?: () => boolean
 }
@@ -33,7 +35,14 @@ export interface DataSource<T> {
  */
 export function useApiData<T>(
   query: () => Record<string, number> | null,
-  { path, isAnswer, holdsUntil, isStale = () => false, shown = () => true }: DataSource<T>
+  {
+    path,
+    isAnswer,
+    holdsUntil,
+    isStale = () => false,
+    prune = (answer) => answer,
+    shown = () => true
+  }: DataSource<T>
 ) {
   const data = shallowRef<T | null>(null)
   const status = ref<DataStatus>('off')
@@ -89,7 +98,7 @@ export function useApiData<T>(
         failure.value =
           error instanceof ApiFailure ? error : new ApiFailure('unknown', null, { cause: error })
         status.value = 'error'
-      }
+      } else if (data.value) data.value = prune(data.value, Date.now())
     }
     const soon = misses > 0 && misses <= DATA_RETRIES
     const next = Date.now() + (soon ? DATA_RETRY_MS : DATA_REFRESH_MS)

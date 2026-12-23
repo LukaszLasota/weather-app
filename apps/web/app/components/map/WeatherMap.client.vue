@@ -90,17 +90,22 @@ const noBackground = ref(false)
 
 /** The background as it came, to dress again when the layer changes. */
 let loaded: { url: string; style: StyleSpecification } | null = null
+/** The background on its way: it is dressed when it comes, with what the map shows by then. */
+let coming: string | null = null
 const dressed = (style: StyleSpecification) =>
   withOverlay(adaptMapStyle(style, language.value, cities), overlay, colors.value)
 
 function setBackground() {
-  if (!map || waiting) return
+  // The labels of the cities are left out: a first background waits for them.
+  if (!map || (waiting && !loaded)) return
   const url = mapStyleUrl(settings.isDark)
   if (loaded?.url === url) {
     map.setStyle(dressed(loaded.style))
     return
   }
+  if (coming === url) return
   loaded = null
+  coming = url
   // MapLibre compares a new style with the last one, or waits for it to load:
   // after a failure it has to start from nothing.
   if (noBackground.value) map.setStyle(null)
@@ -108,6 +113,7 @@ function setBackground() {
   map.setStyle(url, {
     transformStyle: (_, style) => {
       loaded = { url, style }
+      coming = null
       return dressed(style)
     }
   })
@@ -119,7 +125,15 @@ function loseBackground() {
   if (noBackground.value) return
   noBackground.value = true
   loaded = null
-  if (overlay) map?.setStyle(withOverlay(EMPTY, overlay, colors.value), { diff: false })
+  coming = null
+  if (overlay) drawAlone()
+}
+const drawAlone = () => map?.setStyle(withOverlay(EMPTY, overlay, colors.value), { diff: false })
+
+/** For other data. A missing background is not tried again for them: that takes the button or the theme. */
+function redraw() {
+  if (noBackground.value) drawAlone()
+  else setBackground()
 }
 
 /**
@@ -134,7 +148,9 @@ function onMapError(event: ErrorEvent & { tile?: unknown; sourceId?: string }) {
   const isStyle = url === mapStyleUrl(true) || url === mapStyleUrl(false)
   // An answer cut short: these errors come without an address.
   const isCut = error instanceof SyntaxError || error instanceof TypeError
-  if (event.sourceId || isStyle || isCut) loseBackground()
+  // Our own layer is not the background.
+  const isTiles = event.sourceId !== undefined && event.sourceId !== OVERLAY
+  if (isTiles || isStyle || (isCut && !event.sourceId)) loseBackground()
 }
 
 function retryBackground() {
@@ -337,10 +353,11 @@ watch(
   () => cities.map((city) => city.id).join(),
   () => {
     placeMarkers()
-    setBackground()
+    redraw()
   }
 )
-watch([() => settings.isDark, () => overlay, () => waiting], setBackground)
+watch([() => overlay, () => waiting], redraw)
+watch(() => settings.isDark, setBackground)
 // More rain can make a marker wider.
 watch(() => cities, makeRoom, { flush: 'post' })
 watch(

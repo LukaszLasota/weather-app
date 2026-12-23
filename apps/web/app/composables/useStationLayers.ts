@@ -1,7 +1,7 @@
 import type { AirStation, Gauge } from '@weatherhub/shared'
 import { computed } from 'vue'
 import type { StationRow } from '~/components/map/MapStationTable.vue'
-import { POLISH_INDEX } from '~/utils/air'
+import { INDEX_MAX_AGE_MS, POLISH_INDEX } from '~/utils/air'
 import {
   type MapStation,
   type StationTone,
@@ -12,11 +12,24 @@ import {
   riverStation
 } from '~/utils/map-layers'
 import type { MapOverlay } from '~/utils/map-style'
+import { READING_MAX_AGE_MS } from '~/utils/rivers'
 import { useFormat } from './useFormat'
 import { useApiData } from './useApiData'
 
 /** Without newer data, the measurements on the map are soon not those of now. */
 const holdsUntil = ({ fetchedAt }: { fetchedAt: string }) => Date.parse(fetchedAt) + 2 * 3_600_000
+
+/** The stations, with only the readings the API would still give. */
+const withCurrent = <S extends { reading: { measuredAt: string } | null }>(
+  stations: S[],
+  now: number,
+  maxAgeMs: number
+): S[] =>
+  stations.map((station) =>
+    station.reading && now - Date.parse(station.reading.measuredAt) > maxAgeMs
+      ? { ...station, reading: null }
+      : station
+  )
 
 /** The points of a layer: the worst are drawn last, over the others. */
 const pointsOf = (stations: readonly MapStation[]): MapOverlay => ({
@@ -36,6 +49,10 @@ export function useAirLayer(shown: () => boolean, chosen: () => string | null) {
     isAnswer: isAirStations,
     holdsUntil,
     isStale: (answer) => answer.stale,
+    prune: (answer, now) => ({
+      ...answer,
+      stations: withCurrent(answer.stations, now, INDEX_MAX_AGE_MS)
+    }),
     shown
   })
   const rows = computed<StationRow[]>(() =>
@@ -76,6 +93,10 @@ export function useRiversLayer(shown: () => boolean, chosen: () => string | null
     isAnswer: isRivers,
     holdsUntil,
     isStale: (answer) => answer.stale,
+    prune: (answer, now) => ({
+      ...answer,
+      gauges: withCurrent(answer.gauges, now, READING_MAX_AGE_MS)
+    }),
     shown
   })
   const rows = computed<StationRow[]>(() =>

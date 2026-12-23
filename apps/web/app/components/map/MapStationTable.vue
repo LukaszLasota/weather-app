@@ -45,6 +45,14 @@ const found = computed(() =>
 const shown = computed(() => (whole.value ? found.value : found.value.slice(0, FIRST_ROWS)))
 watch(voivodeship, () => (whole.value = false))
 
+const body = useTemplateRef<HTMLElement>('body')
+async function showAll() {
+  whole.value = true
+  await nextTick()
+  // The button is gone: on to the first of the rows it brought.
+  body.value?.querySelectorAll('button')[FIRST_ROWS]?.focus()
+}
+
 const CELL = 'border-b border-border px-2 py-2 first:pl-3 last:pr-3 sm:px-3'
 </script>
 
@@ -79,7 +87,7 @@ const CELL = 'border-b border-border px-2 py-2 first:pl-3 last:pr-3 sm:px-3'
             <th scope="col" :class="CELL" class="text-right font-semibold">{{ columns.extra }}</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody ref="body">
           <tr v-for="row in shown" :key="row.id">
             <th scope="row" :class="CELL" class="text-left font-semibold">
               <button
@@ -105,7 +113,7 @@ const CELL = 'border-b border-border px-2 py-2 first:pl-3 last:pr-3 sm:px-3'
         </tbody>
       </table>
     </div>
-    <UiButton v-if="shown.length < found.length" class="mx-3 mb-3 self-start" @click="whole = true">
+    <UiButton v-if="shown.length < found.length" class="mx-3 mb-3 self-start" @click="showAll">
       {{ t('map.stations.all', { count: found.length }) }}
     </UiButton>
   </div>

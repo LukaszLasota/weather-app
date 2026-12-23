@@ -77,16 +77,18 @@ const picked = computed({
 
 /** The place chosen on the map, as a place page's address: an id or @lat,lon. */
 const point = ref(parseMapPoint(route.query.at))
+/** An address can have a point along with another layer, which has no use for it. */
+const weatherPoint = computed(() => (layer.value === 'weather' ? point.value : null))
 const chosen = computed(() => {
   if (station.value) {
     const { latitude: lat, longitude: lon } = station.value
     return { kind: 'coords', lat, lon } as const
   }
-  return point.value ? parsePlaceSlug(point.value) : null
+  return weatherPoint.value ? parsePlaceSlug(weatherPoint.value) : null
 })
 // Without a point there is no request. A look at the map is not a place viewed last.
 const pointView = usePlaceForecast(
-  computed(() => point.value ?? ''),
+  computed(() => weatherPoint.value ?? ''),
   language,
   { remember: false }
 )
@@ -201,12 +203,13 @@ const statusText = computed(() => {
   if (status.value === 'loading') return t('map.loading')
   return current.value ? t('map.loaded') : ''
 })
-function onRetry() {
-  if (stations.value) stations.value.retry()
-  else retry()
+function onRetry(again: () => unknown) {
+  void again()
   // The button goes away with the message: keep focus on the page, not on <body>.
   document.getElementById('main')?.focus()
 }
+const retryLayer = () =>
+  layer.value === 'warnings' ? warnings.retry() : (stations.value?.retry ?? retry)()
 
 const unsupported = ref(false)
 const hasMap = computed(
@@ -214,9 +217,10 @@ const hasMap = computed(
     !unsupported.value &&
     (layer.value !== 'weather' || current.value !== undefined || status.value === 'loading')
 )
-/** What went wrong with the layer shown. The warnings say it themselves, in their lists. */
+/** What went wrong with the layer shown. */
 const layerFailure = computed(() => {
-  if (layer.value === 'warnings') return null
+  if (layer.value === 'warnings')
+    return warnings.failed.value ? { title: t('warnings.failed'), reason: null } : null
   const { status: state, failure: reason } = stations.value ?? { status, failure }
   if (state.value !== 'error') return null
   const title = layer.value === 'weather' ? 'place.error.title' : `map.${layer.value}.failed`
@@ -257,8 +261,10 @@ useSeoMeta({ description: () => t('map.description') })
       urgent
     >
       <template #title>{{ layerFailure.title }}</template>
-      <p>{{ failureText(layerFailure.reason, t) }}</p>
-      <UiButton class="mt-3" @click="onRetry">{{ t('place.error.retry') }}</UiButton>
+      <p>
+        {{ layerFailure.reason ? failureText(layerFailure.reason, t) : t('map.warnings.unknown') }}
+      </p>
+      <UiButton class="mt-3" @click="onRetry(retryLayer)">{{ t('place.error.retry') }}</UiButton>
     </UiAlert>
     <UiAlert
       v-else-if="layer === 'weather' && status === 'ready' && !current"
@@ -311,10 +317,13 @@ useSeoMeta({ description: () => t('map.description') })
           />
           <UiAlert v-if="warnings.noAreas.value && !unsupported" tone="warning" urgent>
             <p>{{ t('map.warnings.noAreas') }}</p>
-            <UiButton class="mt-3" @click="warnings.retryAreas">{{
+            <UiButton class="mt-3" @click="onRetry(warnings.retryAreas)">{{
               t('place.error.retry')
             }}</UiButton>
           </UiAlert>
+          <p v-if="warnings.staleSince.value" class="text-sm">
+            {{ t('map.stations.stale', { time: moment(warnings.staleSince.value) }) }}
+          </p>
           <p class="text-caption text-muted">{{ t('warnings.credit') }}</p>
         </template>
         <template v-else-if="stations">

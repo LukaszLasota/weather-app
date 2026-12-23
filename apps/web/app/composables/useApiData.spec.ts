@@ -35,7 +35,10 @@ const flush = async () => {
 /** Lets `ms` pass, and the page see it. */
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms + DATA_TICK_MS)
 
-function page(start: Record<string, number> | null = MIELEC) {
+function page(
+  start: Record<string, number> | null = MIELEC,
+  prune?: (answer: Answer, now: number) => Answer
+) {
   const query = shallowRef(start)
   let state!: ReturnType<typeof useApiData<Answer>>
   const wrapper = mount(
@@ -46,6 +49,7 @@ function page(start: Record<string, number> | null = MIELEC) {
           isAnswer: (body): body is Answer => typeof body === 'object',
           holdsUntil: ({ until }) => until,
           isStale: ({ stale }) => stale === true,
+          prune,
           shown: () => shown.value
         })
         return () => h('div')
@@ -100,6 +104,18 @@ describe('useApiData', () => {
     expect(stale.value).toBe(true)
     await pass(HOUR + DATA_REFRESH_MS)
     expect(says()).toEqual(['error', null])
+    wrapper.unmount()
+  })
+
+  it('drops from a kept answer what no longer holds', async () => {
+    vi.mocked(apiGet).mockImplementationOnce(async () => answer(1))
+    vi.mocked(apiGet).mockImplementation(fails)
+    const { says, wrapper } = page(MIELEC, (kept, now) => ({ ...kept, value: now - NOW }))
+    await flush()
+    expect(says()).toEqual(['ready', 1])
+    await pass(DATA_REFRESH_MS)
+    expect(says()).toEqual(['ready', expect.any(Number)])
+    expect(says()[1]).toBeGreaterThanOrEqual(DATA_REFRESH_MS)
     wrapper.unmount()
   })
 

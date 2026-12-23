@@ -287,6 +287,74 @@ describe('WeatherMap', () => {
       expect(wrapper.get('[role="alert"]').text()).toContain('background')
       wrapper.unmount()
     })
+
+    it('does not ask for a missing background again for other data, only when told', async () => {
+      useSettingsStore().theme = 'light'
+      const wrapper = await mounted({ cities: [], time: '', overlay: points })
+      const map = gl.Map.last
+      map.fire('error', { error: { url: LIGHT } })
+      await wrapper.setProps({ overlay: areas })
+      await nextTick()
+      expect(ids(map.styles.at(-1))).toEqual(['wh-overlay', 'wh-overlay-line'])
+      // The weather has no layer of its own: only markers.
+      await wrapper.setProps({ cities, time, overlay: null })
+      await nextTick()
+      expect(ids(map.styles.at(-1))).toEqual([])
+      expect(map.styles.filter((style) => style === LIGHT)).toHaveLength(1)
+      expect(wrapper.get('[role="alert"]').text()).toContain('background')
+      await wrapper.get('[role="alert"] button').trigger('click')
+      expect(map.styles.slice(-2)).toEqual([null, LIGHT])
+      wrapper.unmount()
+    })
+
+    it('asks for a background on its way once, and dresses it with the latest data', async () => {
+      useSettingsStore().theme = 'light'
+      const wrapper = await mounted({ cities: [], time: '', overlay: points })
+      const map = gl.Map.last
+      await wrapper.setProps({ overlay: areas })
+      await nextTick()
+      expect(map.styles).toEqual([LIGHT])
+      const background = { version: 8, sources: {}, layers: [{ id: 'land', type: 'background' }] }
+      expect(ids(map.transform!(undefined, background))).toEqual([
+        'land',
+        'wh-overlay',
+        'wh-overlay-line'
+      ])
+      wrapper.unmount()
+    })
+
+    it('leaves no points behind while the cities of the weather load', async () => {
+      useSettingsStore().theme = 'light'
+      const wrapper = await mounted({ cities: [], time: '', overlay: points })
+      const map = gl.Map.last
+      map.transform!(undefined, { version: 8, sources: {}, layers: [] })
+      await wrapper.setProps({ overlay: null, waiting: true })
+      await nextTick()
+      expect(ids(map.styles.at(-1))).toEqual([])
+      wrapper.unmount()
+    })
+
+    it('is drawn on the background of the other theme too', async () => {
+      useSettingsStore().theme = 'light'
+      const wrapper = await mounted({ cities: [], time: '', overlay: points })
+      const map = gl.Map.last
+      const background = { version: 8, sources: {}, layers: [{ id: 'land', type: 'background' }] }
+      map.transform!(undefined, background)
+      useSettingsStore().theme = 'dark'
+      await nextTick()
+      expect(map.styles).toEqual([LIGHT, 'https://tiles.openfreemap.org/styles/dark'])
+      expect(ids(map.transform!(undefined, background))).toEqual(['land', 'wh-overlay'])
+      wrapper.unmount()
+    })
+
+    it('takes no trouble with its own data for a missing background', async () => {
+      useSettingsStore().theme = 'light'
+      const wrapper = await mounted({ cities: [], time: '', overlay: points })
+      gl.Map.last.fire('error', { error: new TypeError('x'), sourceId: 'wh-overlay' })
+      await nextTick()
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+      wrapper.unmount()
+    })
   })
 
   it('forgets a click on the map when a city is chosen or the panel closed right after', async () => {

@@ -1,4 +1,17 @@
-import { expect, test } from '@playwright/test'
+import { type Page, expect, test } from '@playwright/test'
+
+/** Where the map, still showing all of Poland, has a point: as `fitBounds` of WeatherMap puts it. */
+async function onMap(page: Page, lat: number, lon: number) {
+  const { width, height } = (await page.locator('.maplibregl-canvas').boundingBox())!
+  const mercator = (north: number) =>
+    (Math.log(Math.tan(Math.PI / 4 + (north * Math.PI) / 360)) * 180) / Math.PI
+  const [west, south, east, north] = [14.1, mercator(49), 24.2, mercator(54.9)]
+  const scale = Math.min((width - 32) / (east - west), (height - 32) / (north - south))
+  return {
+    x: width / 2 + (lon - (west + east) / 2) * scale,
+    y: height / 2 - (mercator(lat) - (south + north) / 2) * scale
+  }
+}
 
 test.beforeEach(({ page }) =>
   // The background comes from another service: here it is empty.
@@ -63,18 +76,43 @@ test('the air stations come from the address', async ({ page, request }) => {
   )
 })
 
-for (const [layer, path, message] of [
-  ['warnings', '**/api/warnings', 'Nie udało się sprawdzić ostrzeżeń meteorologicznych.'],
-  ['rivers', '**/api/rivers', 'Nie udało się pobrać stanów wody'],
-  ['air', '**/api/air/stations', 'Nie udało się pobrać pomiarów powietrza']
+for (const [layer, lat, lon, name] of [
+  ['air', 50.0577, 19.9262, 'Kraków, Aleja Krasińskiego'],
+  ['rivers', 50.0436, 19.8406, 'Wisła']
+] as const)
+  test(`a click on a point of the layer "${layer}" opens its station`, async ({ page }) => {
+    await page.goto(`/pl/map?layer=${layer}`)
+    await expect(page.getByRole('caption')).toContainText('Pokazane')
+    const panel = page.getByRole('region', { name, exact: true })
+    await expect(async () => {
+      const position = await onMap(page, lat, lon)
+      await page.locator('.maplibregl-canvas').click({ position })
+      await expect(panel).toBeVisible({ timeout: 1000 })
+    }).toPass()
+    await expect(panel.getByRole('heading')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+    await expect(page.locator('.maplibregl-canvas')).toBeFocused()
+  })
+
+for (const [layer, path, message, silent] of [
+  [
+    'warnings',
+    '**/api/warnings',
+    'Nie udało się sprawdzić ostrzeżeń meteorologicznych.',
+    /Brak ostrzeżeń|stopień \(0\)/
+  ],
+  ['rivers', '**/api/rivers', 'Nie udało się pobrać stanów wody', /Pokazane: 0|\(0\)/],
+  ['air', '**/api/air/stations', 'Nie udało się pobrać pomiarów powietrza', /Pokazane: 0|\(0\)/]
 ] as const)
   test(`without its source the layer "${layer}" says so`, async ({ page }) => {
     await page.route(path, (route) =>
       route.fulfill({ status: 503, json: { error: 'source_unavailable', message: 'x' } })
     )
     await page.goto(`/pl/map?layer=${layer}`)
-    await expect(page.getByText(message)).toBeVisible()
-    await expect(page.getByText(/^Brak ostrzeżeń/)).toHaveCount(0)
+    await expect(page.getByRole('alert').getByText(message)).toBeVisible()
+    // Nothing that reads as "there is nothing".
+    await expect(page.getByText(silent)).toHaveCount(0)
     // The others work on.
     await page.getByRole('radio', { name: 'Pogoda' }).click()
     await expect(page.getByRole('row', { name: /Warszawa/ })).toBeVisible()

@@ -61,6 +61,7 @@ beforeEach(() => {
   noted('/api/warnings', () => warnings())
   noted('/api/air/stations', () => air())
   noted('/api/rivers', () => rivers())
+  noted('/api/forecast', () => json({ error: 'source_unavailable', message: 'x' }, 503))
 })
 afterEach(async () => {
   document.body.innerHTML = ''
@@ -163,7 +164,15 @@ describe('the layers of the map page', () => {
     expect(text(page.get('main'))).toContain('The river warnings could not be checked.')
     expect(text(page.get('main'))).not.toMatch(/No (weather|river) warnings/)
     expect(legend(page)).toEqual([])
+    // Said at once, over a map without colours; the status has nothing to add.
+    const alert = page.get('[role="alert"]')
+    expect(text(alert)).toContain('No colours on the map does not mean no warnings.')
     expect(page.get('main [role="status"]').text()).toBe('')
+    warnings = () => json(warningsFixture([warningFixture({ id: 'b' }, Date.now())]))
+    await alert.get('button').trigger('click')
+    expect(document.activeElement?.id).toBe('main')
+    await shows(page, 'counties: 2')
+    expect(page.find('[role="alert"]').exists()).toBe(false)
     page.unmount()
   })
 
@@ -172,6 +181,7 @@ describe('the layers of the map page', () => {
     warnings = () => json(warningsFixture([], { now, stale: true }))
     const old = await open('/en/map?layer=warnings')
     await shows(old, 'No weather warnings from IMGW anywhere in Poland, data from')
+    expect(text(old.get('main'))).toContain('We could not get newer ones just now.')
     expect(text(old.get('main'))).toContain('No river warnings from IMGW anywhere in Poland, data')
     old.unmount()
     warnings = () => json(warningsFixture([], { now, complete: false }))
@@ -188,6 +198,8 @@ describe('the layers of the map page', () => {
     await shows(page, 'The county borders could not be loaded.')
     await shows(page, 'counties: 2')
     await page.get('[role="alert"] button').trigger('click')
+    // The button is gone with the message, and the focus is not lost with it.
+    expect(document.activeElement?.id).toBe('main')
     expect((await overlay(page)).items).toHaveLength(3)
     expect(page.find('[role="alert"]').exists()).toBe(false)
     page.unmount()
@@ -242,6 +254,32 @@ describe('the layers of the map page', () => {
     expect(text(panel(page))).toContain('gauge Brynica, Silesia')
     expect(text(panel(page))).toContain('12 cm higher than a day ago')
     await expectNoAxeViolations(document.body)
+    page.unmount()
+  })
+
+  it('show fifteen stations first, and go on from there with the keyboard', async () => {
+    const body = airStationsFixture(Date.now())
+    const stations = Array.from({ length: 20 }, (_, i) => ({
+      ...body.stations[0]!,
+      id: i + 1,
+      name: `Stacja ${String(i + 1).padStart(2, '0')}`
+    }))
+    air = () => json({ ...body, stations })
+    const page = await open('/pl/map?layer=air')
+    await vi.waitFor(() => expect(page.findAll('tbody tr')).toHaveLength(15))
+    const all = page.findAll('button').find((button) => button.text() === 'Pokaż wszystkie (20)')!
+    await all.trigger('click')
+    await vi.waitFor(() => expect(document.activeElement?.textContent.trim()).toBe('Stacja 16'))
+    expect(page.findAll('tbody tr')).toHaveLength(20)
+    page.unmount()
+  })
+
+  it('have no use for a point from the address', async () => {
+    const page = await open('/en/map?layer=air&at=54.9,18.9')
+    await vi.waitFor(() => expect(page.find('tbody').exists()).toBe(true))
+    expect(page.get('[data-map]').attributes('data-chosen')).toBe('null')
+    expect(asked).toContain('/api/air/stations')
+    expect(asked).not.toContain('/api/forecast')
     page.unmount()
   })
 

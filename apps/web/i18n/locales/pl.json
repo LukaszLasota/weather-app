@@ -510,7 +510,7 @@
     },
     "more": "Po przybliżeniu mapy widać więcej miast. Wszystkie są w tabeli.",
     "unsupported": "Ta przeglądarka nie może pokazać mapy (potrzebny jest WebGL 2). Pogoda we wszystkich miastach jest w tabeli.",
-    "noBackground": "Podkład mapy się nie wczytał. Pogoda w miastach działa bez niego.",
+    "noBackground": "Podkład mapy się nie wczytał. Dane na mapie działają bez niego.",
     "outdated": "Nie ma teraz aktualnej prognozy dla miast. Spróbuj ponownie za kilka minut.",
     "time": {
       "label": "Godzina prognozy",
@@ -567,7 +567,8 @@
       "noAreas": "Granice powiatów się nie wczytały. Ostrzeżenia są na liście.",
       "loading": "Wczytujemy ostrzeżenia…",
       "loaded": "Ostrzeżenia wczytane.",
-      "noneAsOf": "Brak ostrzeżeń meteorologicznych IMGW w całej Polsce, dane z {time}."
+      "noneAsOf": "Brak ostrzeżeń meteorologicznych IMGW w całej Polsce, dane z {time}.",
+      "unknown": "Nie wiemy teraz, czy i gdzie obowiązują. Brak kolorów na mapie nie znaczy, że ostrzeżeń nie ma."
     },
     "air": {
       "intro": "Pomiary ze stacji GIOŚ i polski indeks jakości powietrza. Kliknij stację, żeby zobaczyć szczegóły.",

@@ -15,7 +15,7 @@ const TONES = { 1: 'warning', 2: 'severe', 3: 'bad' } as const
  * for catchments, whose borders we do not have: only a list.
  */
 export function useWarningsLayer(shown: () => boolean, chosen: () => string | null) {
-  const { meteo, hydro, now, known, look } = useWarnings(shown)
+  const { meteo, hydro, status, now, known, look, restart } = useWarnings(shown)
   const areas = shallowRef<CountyArea[] | null>(null)
   /** The borders did not load: the lists work without them. */
   const noAreas = shallowRef(false)
@@ -96,5 +96,26 @@ export function useWarningsLayer(shown: () => boolean, chosen: () => string | nu
     }))
   })
 
-  return { overlay, noAreas, retryAreas: loadAreas, everywhere, rivers, county, counts, names }
+  /** The map has nothing to colour the counties by, which must not look like no warnings. */
+  const failed = computed(() => status.value.meteo === 'error' && !meteo.value)
+  /** When the warnings on the map are from, if newer ones could not be had. */
+  const staleSince = computed(() =>
+    meteo.value && (meteo.value.stale || status.value.meteo === 'error')
+      ? meteo.value.fetchedAt
+      : null
+  )
+
+  return {
+    overlay,
+    noAreas,
+    retryAreas: loadAreas,
+    failed,
+    staleSince,
+    retry: restart,
+    everywhere,
+    rivers,
+    county,
+    counts,
+    names
+  }
 }

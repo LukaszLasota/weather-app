@@ -24,10 +24,13 @@ const notes = computed(() => warningsNotes(state))
 
 /** The warning's counties by voivodeship, both by name. */
 function areasOf(warning: MeteoWarning) {
-  const byVoivodeship = Map.groupBy(warning.counties, voivodeshipOf)
+  const byVoivodeship = new Map<VoivodeshipCode, string[]>()
+  for (const county of warning.counties) {
+    const code = voivodeshipOf(county)
+    if (code) byVoivodeship.set(code, [...(byVoivodeship.get(code) ?? []), county])
+  }
   const compare = new Intl.Collator('pl').compare
   return [...byVoivodeship]
-    .filter((entry): entry is [VoivodeshipCode, string[]] => entry[0] !== null)
     .map(([code, counties]) => ({
       code,
       name: VOIVODESHIPS[code][locale.value === 'pl' ? 'pl' : 'en'],

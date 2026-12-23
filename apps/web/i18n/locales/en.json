@@ -510,7 +510,7 @@
     },
     "more": "Zoom in to see more cities. All of them are in the table.",
     "unsupported": "This browser cannot show the map (it needs WebGL 2). The weather in every city is in the table.",
-    "noBackground": "The map’s background did not load. The weather in the cities works without it.",
+    "noBackground": "The map’s background did not load. The data on the map work without it.",
     "outdated": "There is no current forecast for the cities right now. Try again in a few minutes.",
     "time": {
       "label": "Forecast hour",
@@ -567,7 +567,8 @@
       "noAreas": "The county borders could not be loaded. The warnings are in the list.",
       "loading": "Loading the warnings…",
       "loaded": "Warnings loaded.",
-      "noneAsOf": "No weather warnings from IMGW anywhere in Poland, data from {time}."
+      "noneAsOf": "No weather warnings from IMGW anywhere in Poland, data from {time}.",
+      "unknown": "We do not know now whether and where there are any. No colours on the map does not mean no warnings."
     },
     "air": {
       "intro": "Measurements from the GIOŚ stations and the Polish air quality index. Click a station for details.",
