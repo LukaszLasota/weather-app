@@ -4,7 +4,10 @@ const { t } = useI18n()
 
 <template>
   <header class="border-b border-border bg-surface">
-    <div class="mx-auto flex max-w-page flex-wrap items-center gap-x-6 gap-y-3 px-6 py-2.5">
+    <!-- Closer together on a tablet: one row at 768 px also beside a scrollbar. -->
+    <div
+      class="mx-auto flex max-w-page flex-wrap items-center gap-x-6 gap-y-3 px-6 py-2.5 md:max-lg:gap-x-4"
+    >
       <NuxtLinkLocale
         to="/"
         :aria-label="t('nav.home')"
