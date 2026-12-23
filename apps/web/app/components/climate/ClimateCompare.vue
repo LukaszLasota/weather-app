@@ -180,14 +180,28 @@ const CELL = 'border-b border-border px-2 py-2 align-top sm:px-3'
       >
         <thead>
           <tr>
-            <td :class="CELL" />
-            <th scope="col" :class="CELL" class="w-1/3 text-left font-semibold">{{ names.a }}</th>
-            <th scope="col" :class="CELL" class="w-1/3 text-left font-semibold">{{ names.b }}</th>
+            <td :class="CELL" class="hidden sm:table-cell" />
+            <th scope="col" :class="CELL" class="w-1/2 text-left font-semibold sm:w-1/3">
+              {{ names.a }}
+            </th>
+            <th scope="col" :class="CELL" class="w-1/2 text-left font-semibold sm:w-1/3">
+              {{ names.b }}
+            </th>
           </tr>
         </thead>
-        <tbody>
-          <tr v-for="row in rows" :key="row.label">
-            <th scope="row" :class="CELL" class="text-left font-normal text-muted">
+        <!-- On a phone the label takes a line of its own: three columns do not fit. -->
+        <tbody v-for="row in rows" :key="row.label">
+          <tr class="sm:hidden">
+            <th colspan="2" scope="rowgroup" class="px-2 pt-2 text-left font-normal text-muted">
+              {{ row.label }}
+            </th>
+          </tr>
+          <tr>
+            <th
+              scope="row"
+              :class="CELL"
+              class="hidden text-left font-normal text-muted sm:table-cell"
+            >
               {{ row.label }}
             </th>
             <td v-for="(cell, index) in row.cells" :key="index" :class="CELL">

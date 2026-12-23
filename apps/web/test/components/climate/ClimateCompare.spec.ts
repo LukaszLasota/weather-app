@@ -81,7 +81,10 @@ describe('the comparison of two cities', () => {
     const rows = years!.findAll('tbody tr')
     expect(rows).toHaveLength(86)
     expect(rows[0]!.findAll('th, td').map(text)).toEqual(['2025', '10,6 °C', '9,4 °C', '+1,2 °C'])
-    const cells = numbers!.findAll('tbody tr').map((row) => row.findAll('th, td').map(text))
+    // Each number is a group of two rows: its name on a phone, and the values.
+    const groups = numbers!.findAll('tbody').map((group) => group.findAll('tr'))
+    expect(groups.every(([name, values]) => text(name!) === text(values!.get('th')))).toBe(true)
+    const cells = groups.map(([, values]) => values!.findAll('th, td').map(text))
     expect(cells).toHaveLength(9)
     expect(cells[2]).toEqual(['Trend na dekadę', '+0,27 °C', '+0,27 °C'])
     expect(cells[4]).toEqual(['Najwyższa temperatura', ...Array(2).fill('37,2 °C8 sierpnia 2015')])
@@ -133,9 +136,12 @@ describe('the comparison of two cities', () => {
     expect(page.find('[data-compare]').exists()).toBe(false)
     answers[KRAKOW] = () => json(warmer(1.2))
     await page.get('[role="alert"] button').trigger('click')
+    // The button is gone with the message; focus stays where the results come.
+    const focused = document.activeElement
     await shows(page, 'The numbers side by side')
+    expect(focused?.querySelector('[data-compare]')).toBeTruthy()
+    expect(document.activeElement).toBe(focused)
     expect(asked).toEqual([WARSAW, KRAKOW, KRAKOW])
-    expect(document.activeElement?.id).toBe('main')
     page.unmount()
   })
 

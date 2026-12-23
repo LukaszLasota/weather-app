@@ -4,7 +4,6 @@ import { useClimateArchive } from '~/composables/useClimateArchive'
 import { useWaitingArchives } from '~/composables/useWaitingArchives'
 import { cityOf, parsePair } from '~/utils/climate-compare'
 import { failureText } from '~/utils/failure-text'
-import { focusPage } from '~/utils/focus'
 
 // The climate of two cities of the map since 1940, side by side. The address
 // says which: /<locale>/climate/compare?a=756135&b=3094802.
@@ -43,9 +42,11 @@ const pending = computed(() =>
   )
 )
 const failed = computed(() => [first, second].filter(({ status }) => status.value === 'error'))
+const results = useTemplateRef<HTMLElement>('results')
 function onRetry() {
   for (const { retry } of failed.value) retry()
-  focusPage()
+  // The button goes away with the message: focus stays here, after the choice of cities.
+  results.value?.focus({ preventScroll: true })
 }
 const loading = computed(() => [first, second].some(({ status }) => status.value === 'loading'))
 
@@ -81,24 +82,26 @@ useHead({ title: () => `${title.value} · WeatherHub` })
         :waiting="waiting"
       />
     </div>
-    <UiAlert v-if="failed.length" tone="error" class="flex flex-col items-start gap-3">
-      <template #title>{{ t('climate.archive.errorTitle') }}</template>
-      <p>{{ failureText(failed[0]!.failure.value, t) }}</p>
-      <UiButton variant="primary" @click="onRetry">
-        {{ t('climate.state.retry') }}
-      </UiButton>
-    </UiAlert>
-    <UiAlert v-else-if="pending.length">
-      <template #title>{{ t('climate.compare.pendingTitle') }}</template>
-      <p v-for="city in pending" :key="city.city">
-        {{ t('climate.compare.pending', { ...city }) }}
-      </p>
-    </UiAlert>
-    <ClimateCompare v-else-if="ready" :a="ready.a" :b="ready.b" :names="names" />
-    <div v-else class="flex flex-col gap-6" aria-hidden="true">
-      <UiSkeleton class="h-20 w-full" />
-      <UiSkeleton class="h-96 w-full" />
-      <UiSkeleton class="h-96 w-full" />
+    <div ref="results" tabindex="-1" class="focus:outline-none">
+      <UiAlert v-if="failed.length" tone="error" class="flex flex-col items-start gap-3">
+        <template #title>{{ t('climate.archive.errorTitle') }}</template>
+        <p>{{ failureText(failed[0]!.failure.value, t) }}</p>
+        <UiButton variant="primary" @click="onRetry">
+          {{ t('climate.state.retry') }}
+        </UiButton>
+      </UiAlert>
+      <UiAlert v-else-if="pending.length">
+        <template #title>{{ t('climate.compare.pendingTitle') }}</template>
+        <p v-for="city in pending" :key="city.city">
+          {{ t('climate.compare.pending', { ...city }) }}
+        </p>
+      </UiAlert>
+      <ClimateCompare v-else-if="ready" :a="ready.a" :b="ready.b" :names="names" />
+      <div v-else class="flex flex-col gap-6" aria-hidden="true">
+        <UiSkeleton class="h-20 w-full" />
+        <UiSkeleton class="h-96 w-full" />
+        <UiSkeleton class="h-96 w-full" />
+      </div>
     </div>
   </div>
 </template>

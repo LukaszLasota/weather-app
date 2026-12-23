@@ -69,12 +69,23 @@ test('two cities are compared: chosen on the page, kept in the address', async (
   ).toBeVisible()
   await expect(page.getByRole('img', { name: /^Wykres liniowy: .* Gdańsk i Kraków/ })).toBeVisible()
   const numbers = page.getByRole('table', { name: 'Liczby obok siebie' })
-  await expect(numbers.getByRole('row', { name: /^Najwyższa temperatura/ })).toContainText('1994')
+  await expect(
+    numbers.getByRole('rowgroup').filter({ hasText: 'Najwyższa temperatura' })
+  ).toContainText('1994')
 
   // The address alone is enough, also for the way back from another page.
   await page.reload()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Gdańsk i Kraków: klimat')
   await expect(numbers).toBeVisible()
+
+  // On the narrowest phone the numbers stay inside their card.
+  await page.setViewportSize({ width: 320, height: 800 })
+  expect(
+    await numbers.evaluate((table) => {
+      const card = table.closest('section')!.getBoundingClientRect()
+      return table.getBoundingClientRect().right <= card.right
+    })
+  ).toBe(true)
 })
 
 test('the climate page without a place asks for one', async ({ page }) => {
