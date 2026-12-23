@@ -60,7 +60,7 @@ export class CachedFetcher {
   /**
    * The value for `key`: fresh from the store, stale from the store (and
    * refreshed in the background), or loaded now. `load` must settle in
-   * bounded time (the Open-Meteo client gives up after 5 s): every caller of
+   * bounded time (the Open-Meteo client gives up after about 8 s): every caller of
    * the key waits for the load in progress. `schema` checks both a loaded
    * value and, later, the stored copy of its output, so it must accept its own
    * output: no `.transform` or `z.coerce` that changes the type. A StorageUnavailableError

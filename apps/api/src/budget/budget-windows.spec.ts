@@ -96,6 +96,16 @@ describe('blockedUntilFrom429', () => {
     )
   })
 
+  it('blocks for a minute when too many requests came at once', () => {
+    // Over as soon as the other requests end; Open-Meteo sends no Retry-After with it.
+    expect(iso(blockedUntilFrom429(null, 'Too many concurrent requests', now))).toBe(
+      '2026-12-17T12:35:56.789Z'
+    )
+    expect(iso(blockedUntilFrom429('120', 'Too many concurrent requests', now))).toBe(
+      '2026-12-17T12:36:56.789Z'
+    )
+  })
+
   it('blocks for one hour without a usable header or reason', () => {
     expect(iso(blockedUntilFrom429(null, null, now))).toBe('2026-12-17T13:34:56.789Z')
     expect(iso(blockedUntilFrom429(null, 'Too many requests', now))).toBe(
