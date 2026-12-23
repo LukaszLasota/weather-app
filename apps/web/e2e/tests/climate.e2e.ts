@@ -33,6 +33,25 @@ test('a new place gets a first normal from NASA POWER, then its climate in a tab
   await expect(past.getByRole('row')).toHaveCount(31)
 })
 
+test('a city of the map has its climate since 1940, year by year', async ({ page }) => {
+  await page.goto('/pl/place/3094802-krakow/climate')
+  const lastYear = new Date().getUTCFullYear() - 1
+  const years = page.getByRole('region', {
+    name: `Średnia temperatura rok po roku, 1940–${lastYear}`
+  })
+  await expect(years.getByText(/były średnio o .* cieplejsze niż lata 1961–1990/)).toBeVisible()
+  await expect(years.getByRole('img', { name: /^Wykres liniowy/ })).toBeVisible()
+  await years.getByRole('button', { name: /tabel/i }).click()
+  await expect(years.getByRole('row')).toHaveCount(lastYear - 1940 + 2)
+  const records = page.getByRole('region', { name: /^Rekordy z lat 1940/ })
+  await expect(records.getByText('29 lipca 1994')).toBeVisible()
+  await expect(records.getByText('13 stycznia 1987')).toBeVisible()
+
+  // Warsaw's archive is still being downloaded.
+  await page.goto('/pl/place/756135-warszawa/climate')
+  await expect(page.getByText(/mamy już 25 z \d+ lat/)).toBeVisible()
+})
+
 test('the climate page without a place asks for one', async ({ page }) => {
   await page.goto('/pl/climate')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()

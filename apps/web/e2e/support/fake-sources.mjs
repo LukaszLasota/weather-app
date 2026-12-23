@@ -115,12 +115,24 @@ function forecast(url) {
 }
 
 /**
- * The places /v1/get knows: Kraków, and one place per test project for the
- * climate test, so that its ERA5 cell is never prepared by other tests'
+ * The places /v1/get knows: Kraków, Warsaw, whose climate archive is not whole
+ * (prepare-db.mjs), and one place per test project for the test of a first
+ * normal, so that its ERA5 cell is never prepared by other tests'
  * requests while the run lasts (a cell takes about three minutes).
  */
 const PLACES = new Map([
   [KRAKOW, {}],
+  [
+    756135,
+    {
+      name: 'Warszawa',
+      latitude: 52.22977,
+      longitude: 21.01178,
+      admin1: 'Województwo mazowieckie',
+      admin2: 'Warszawa',
+      admin3: 'Warszawa'
+    }
+  ],
   [
     3099434,
     {

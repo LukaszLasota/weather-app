@@ -1,7 +1,7 @@
 import type { ForecastCurrent } from '@weatherhub/shared'
 import { computed } from 'vue'
 import { useSettingsStore } from '~/stores/settings'
-import { formatLocalDay, formatLocalTime, placeNow } from '~/utils/local-time'
+import { formatLocalDate, formatLocalDay, formatLocalTime, placeNow } from '~/utils/local-time'
 import { polishOffsetSeconds } from '~/utils/warnings'
 import {
   compassPoint,
@@ -81,6 +81,7 @@ export function useFormat() {
     percent: (value: number | null) => formatPercent(value, tag.value),
     time: (local: string | null) => (local ? formatLocalTime(local, tag.value) : '—'),
     day: (local: string, style: 'short' | 'long') => formatLocalDay(local, tag.value, style),
+    date: (local: string) => formatLocalDate(local, tag.value),
     placeMoment,
     polishMoment
   }

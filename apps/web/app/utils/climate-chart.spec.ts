@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildPastOption,
   buildWeekOption,
+  buildYearsOption,
   deltaToUnit,
   toUnit,
   type ClimateChartOptions,
@@ -118,5 +119,33 @@ describe('buildPastOption', () => {
     expect(week.yAxis.axisLabel.formatter(-0.4)).toBe('0°')
     const [, , , value] = series(buildWeekOption(points, options()))
     expect(value!.label!.formatter({ value: -0.3 })).toBe('0°')
+  })
+})
+
+describe('buildYearsOption', () => {
+  const years = [1940, 1941, 1950, 1960].map((year, i) => ({
+    year,
+    mean: 7 + i / 2,
+    trend: 7.123 + i / 10,
+    tooltip: [String(year)]
+  }))
+  const label = (option: object) =>
+    (option as { xAxis: { axisLabel: { interval: (i: number, v: string) => boolean } } }).xAxis
+      .axisLabel.interval
+
+  it('draws each year and the trend, in the chosen unit', () => {
+    const [mean, trend] = series(buildYearsOption(years, options({ unit: 'f' })))
+    expect(mean!.data).toEqual([44.6, 45.5, 46.4, 47.3])
+    // Not rounded to a tenth: a trend is slower than that.
+    expect(trend!.data[0]).toBeCloseTo(44.8214, 4)
+  })
+
+  it('labels the decades, on a phone every other one', () => {
+    const shown = (narrow: boolean) =>
+      years
+        .filter((p) => label(buildYearsOption(years, options({ narrow })))(0, String(p.year)))
+        .map(({ year }) => year)
+    expect(shown(false)).toEqual([1940, 1950, 1960])
+    expect(shown(true)).toEqual([1940, 1960])
   })
 })

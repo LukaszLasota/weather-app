@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayLength, formatLocalDay, formatLocalTime, placeNow } from './local-time'
+import { dayLength, formatLocalDate, formatLocalDay, formatLocalTime, placeNow } from './local-time'
 
 // vitest.config.ts runs the tests in America/New_York: the place's local time
 // must not shift with the browser's time zone.
@@ -18,6 +18,11 @@ describe('local time of a place', () => {
     expect(formatLocalDay('2026-12-16', 'en', 'short')).toBe('Wed 16')
     expect(formatLocalDay('2026-12-16', 'pl', 'long')).toBe('środa, 16 grudnia')
     expect(formatLocalDay('2026-12-16T23:30', 'en-GB', 'long')).toBe('Wednesday 16 December')
+  })
+
+  it('formats a day with its year', () => {
+    expect(formatLocalDate('1987-01-14', 'pl-PL')).toBe('14 stycznia 1987')
+    expect(formatLocalDate('2015-08-08', 'en-GB')).toBe('8 August 2015')
   })
 
   it('measures the day between sunrise and sunset', () => {

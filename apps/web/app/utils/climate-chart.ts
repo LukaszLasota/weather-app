@@ -2,8 +2,8 @@ import type { EChartsCoreOption } from 'echarts/core'
 import type { ChartColors } from './hourly-chart'
 import type { TemperatureUnit } from './units'
 
-// The two climate charts: a week of values on the band of their normal, and
-// 30 days of differences from the normal as bars. Only types come from
+// The climate charts: a week of values on the band of their normal, 30 days
+// of differences from the normal as bars, and every year with the trend. Only types come from
 // ECharts here, so this file (and its tests) stay out of the chart's chunk.
 
 export interface ClimateChartOptions {
@@ -34,6 +34,15 @@ export interface WeekPoint {
 export interface PastBar {
   label: string
   difference: number | null
+  tooltip: string[]
+}
+
+/** A year of the archive chart, in °C. */
+export interface YearPoint {
+  year: number
+  mean: number
+  /** The trend line at this year. */
+  trend: number
   tooltip: string[]
 }
 
@@ -192,6 +201,59 @@ export function buildPastOption(bars: PastBar[], options: ClimateChartOptions): 
           const color = !value ? colors.muted : value > 0 ? colors.warm : colors.accent
           return { value, itemStyle: { color } }
         })
+      }
+    ]
+  }
+}
+
+export function buildYearsOption(
+  points: YearPoint[],
+  options: ClimateChartOptions
+): EChartsCoreOption {
+  const { unit, locale, colors, narrow = false } = options
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 })
+  const everyYears = narrow ? 20 : 10
+  return {
+    ...base(
+      options,
+      points.map((p) => p.tooltip)
+    ),
+    grid: { left: 44, right: 16, top: 16, bottom: 28 },
+    xAxis: {
+      type: 'category',
+      data: points.map((p) => String(p.year)),
+      boundaryGap: false,
+      axisLine: { lineStyle: { color: colors.border } },
+      axisTick: { show: false },
+      axisLabel: {
+        ...axisLabel(colors),
+        interval: (_index: number, year: string) => Number(year) % everyYears === 0
+      }
+    },
+    yAxis: {
+      type: 'value',
+      scale: true,
+      minInterval: 1,
+      splitLine: { lineStyle: { color: colors.border } },
+      axisLabel: { ...axisLabel(colors), formatter: (v: number) => `${whole(number, v)}°` }
+    },
+    series: [
+      {
+        type: 'line',
+        data: points.map((p) => toUnit(p.mean, unit)),
+        showSymbol: false,
+        symbol: 'circle',
+        symbolSize: 9,
+        lineStyle: { color: colors.warm, width: 2 },
+        itemStyle: { color: colors.warm, borderColor: colors.surface, borderWidth: 2 }
+      },
+      {
+        type: 'line',
+        // Not rounded like the values, or a slow change would be drawn in steps.
+        data: points.map((p) => (unit === 'f' ? (p.trend * 9) / 5 + 32 : p.trend)),
+        showSymbol: false,
+        silent: true,
+        lineStyle: { color: colors.text, type: 'dashed', width: 2 }
       }
     ]
   }

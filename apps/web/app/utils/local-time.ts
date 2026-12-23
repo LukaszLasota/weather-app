@@ -38,6 +38,16 @@ export function formatLocalDay(local: string, locale: string, style: 'short' | '
   return `${weekday} ${date.getUTCDate()}`
 }
 
+/** "20 lipca 2024" or "20 July 2024": a day of a year long past. */
+export function formatLocalDate(local: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC'
+  }).format(asUtc(local))
+}
+
 export function dayLength(
   sunrise: string | null,
   sunset: string | null

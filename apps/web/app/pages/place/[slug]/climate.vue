@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { useClimate } from '~/composables/useClimate'
+import { MAP_CITIES } from '@weatherhub/shared'
 import { usePlaceForecast } from '~/composables/usePlaceForecast'
 import { pastOf, pastTotals, todayOf } from '~/utils/climate'
 import { failureText } from '~/utils/failure-text'
 import { placePath } from '~/utils/place-path'
+import { parsePlaceSlug } from '~/utils/place-slug'
 import { formatCoordinates } from '~/utils/units'
 
 // The climate of one place: /<locale>/place/3094802-krakow/climate. The place
@@ -18,6 +20,13 @@ const language = computed(() => (locale.value === 'pl' ? 'pl' : 'en'))
 const placeState = usePlaceForecast(slug, language)
 const { place, status: placeStatus } = placeState
 const { climate, status, failure, stalled, retry } = useClimate(() => place.value)
+
+/** The id of a city with an archive since 1940; from the address, so nothing waits for its name. */
+const archiveId = computed(() => {
+  const parsed = parsePlaceSlug(slug.value)
+  const id = parsed?.kind === 'id' ? parsed.id : null
+  return MAP_CITIES.some((city) => city.id === id) ? id : null
+})
 
 const forecastLink = computed(() => placePath(locale.value, slug.value))
 const normals = computed(() => climate.value?.normals ?? null)
@@ -119,6 +128,7 @@ useHead({
           <UiSkeleton class="h-72 w-full" />
           <UiSkeleton class="h-64 w-full" />
         </div>
+        <ClimateArchive v-if="archiveId !== null" :id="archiveId" />
         <ClimateAbout
           :period="ready?.period ?? { from: 1991, to: 2020 }"
           :source="ready?.source ?? 'era5'"

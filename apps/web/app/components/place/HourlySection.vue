@@ -19,27 +19,32 @@ const { t } = useI18n()
 const f = useFormat()
 const settings = useSettingsStore()
 const titleId = useId()
-const tableId = useId()
-const captionId = useId()
-
-const showTable = ref(false)
 
 const summary = computed(() =>
   hours ? hourlySummary(hours, settings.temperatureUnit, f.tag.value, t) : ''
 )
 
-const rows = computed(() =>
-  (hours ?? []).map((hour) => ({
-    time: hour.time,
-    label: `${f.day(hour.time, 'short')} ${f.time(hour.time)}`,
-    temperature: f.temperature(hour.temperature),
-    precipitation: f.precipitation(hour.precipitation),
-    probability: f.percent(hour.precipitationProbability),
-    wind: f.wind(hour.windSpeed)
-  }))
+const rows = computed(
+  () =>
+    hours?.map((hour) => ({
+      key: hour.time,
+      cells: [
+        `${f.day(hour.time, 'short')} ${f.time(hour.time)}`,
+        f.temperature(hour.temperature),
+        f.precipitation(hour.precipitation),
+        f.percent(hour.precipitationProbability),
+        f.wind(hour.windSpeed)
+      ]
+    })) ?? null
 )
 
-const CELL = 'border-b border-border px-3 py-2'
+const columns = computed(() => [
+  { label: t('place.hourly.hour') },
+  { label: t('place.hourly.temperature') },
+  { label: t('place.hourly.precipitation') },
+  { label: t('place.hourly.probability') },
+  { label: t('place.hourly.wind') }
+])
 </script>
 
 <template>
@@ -62,7 +67,11 @@ const CELL = 'border-b border-border px-3 py-2'
       />
       <UiSkeleton v-else class="size-full" />
     </div>
-    <div class="flex flex-wrap items-center justify-between gap-3">
+    <UiChartTable
+      :caption="t('place.hourly.caption', { place: placeName ?? t('place.title') })"
+      :columns="columns"
+      :rows="rows"
+    >
       <ul
         :aria-label="t('place.hourly.legend')"
         class="flex flex-wrap gap-x-5 gap-y-2 text-caption text-muted"
@@ -76,61 +85,6 @@ const CELL = 'border-b border-border px-3 py-2'
           {{ t('place.hourly.precipitationLegend') }}
         </li>
       </ul>
-      <UiButton
-        :disabled="!hours"
-        :aria-expanded="showTable && !!hours"
-        :aria-controls="tableId"
-        @click="showTable = !showTable"
-      >
-        {{ showTable ? t('place.hourly.hideTable') : t('place.hourly.showTable') }}
-      </UiButton>
-    </div>
-    <!-- Focusable, so the table scrolls from the keyboard too. -->
-    <div
-      v-show="showTable && hours"
-      :id="tableId"
-      role="region"
-      :aria-labelledby="captionId"
-      tabindex="0"
-      class="max-h-90 overflow-auto rounded-lg border border-border"
-    >
-      <table class="w-full border-separate border-spacing-0 text-sm">
-        <caption :id="captionId" class="px-3 py-2.5 text-left font-semibold">
-          {{
-            t('place.hourly.caption', { place: placeName ?? t('place.title') })
-          }}
-        </caption>
-        <thead class="sticky top-0 bg-table-head text-muted">
-          <tr>
-            <th scope="col" :class="CELL" class="text-left font-semibold">
-              {{ t('place.hourly.hour') }}
-            </th>
-            <th scope="col" :class="CELL" class="text-right font-semibold">
-              {{ t('place.hourly.temperature') }}
-            </th>
-            <th scope="col" :class="CELL" class="text-right font-semibold">
-              {{ t('place.hourly.precipitation') }}
-            </th>
-            <th scope="col" :class="CELL" class="text-right font-semibold">
-              {{ t('place.hourly.probability') }}
-            </th>
-            <th scope="col" :class="CELL" class="text-right font-semibold">
-              {{ t('place.hourly.wind') }}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in rows" :key="row.time">
-            <th scope="row" :class="CELL" class="text-left font-semibold whitespace-nowrap">
-              {{ row.label }}
-            </th>
-            <td :class="CELL" class="text-right whitespace-nowrap">{{ row.temperature }}</td>
-            <td :class="CELL" class="text-right whitespace-nowrap">{{ row.precipitation }}</td>
-            <td :class="CELL" class="text-right whitespace-nowrap">{{ row.probability }}</td>
-            <td :class="CELL" class="text-right whitespace-nowrap">{{ row.wind }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    </UiChartTable>
   </section>
 </template>
