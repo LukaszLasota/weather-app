@@ -13,6 +13,7 @@ The front end only talks to our API, at `/api` on the same address. Every reques
 | `GET /api/places/:id?lang=pl\|en` | one place by its GeoNames id, e.g. for a page address that holds the id |
 | `GET /api/places/nearest?lat=&lon=&lang=pl\|en` | the town or village nearest to a point, within 5 km (404 `place_not_found` beyond), answered like `/api/places/:id`; the front end names "my location" after it and keeps "My location" on a 404 |
 | `GET /api/climate?lat=&lon=` | the last 30 days, today and the next 7 at a point, each with the 1991–2020 normal of its calendar day (see [Climate normals](#climate-normals)) |
+| `GET /api/map/cities?lang=pl\|en` | temperature, precipitation and weather code by the hour (48 hours) at the 18 voivodeship capitals of Poland, for the map (see [Map cities](#map-cities)) |
 | `GET /api/health` | `ok` or `degraded` (database down, 503), for the watchdog and the deploy check |
 | `GET /api/status` | counters of the running process (see [Operations](operations.md#observability)) |
 
@@ -54,6 +55,14 @@ Open-Meteo's free tier allows 600 calls a minute, 5,000 an hour, 10,000 a day an
 - **Calls at once.** Open-Meteo [answers one request at a time per address](https://github.com/open-meteo/open-meteo/blob/main/docs/api-rate-limiting.md#concurrent-http-requests-and-queuing) and lets four more wait; the next one gets a 429. The API sends each of its servers at most 3 calls at a time, and the others wait their turn, first come, first served. A call whose turn does not come in 3 s is not sent and costs nothing: the answer is `source_unavailable`, or the stale entry.
 - **Database down.** If the database is down, the budget cannot be checked, so the API does not call the source and answers 503 (fail closed). Cached data is unreachable then too.
 - **Per-client limits.** Each address gets 60 requests a minute, counted together across all routes but `/api/health` (docs files are not counted either). It also gets at most 10 places new to the cache a minute, 100 an hour and 300 a day (forecasts and place lookups), and 60 new searches a minute (in practice the request limit), 300 an hour and 600 a day (a search box asks as the user types), so one client cannot spend the budget. Fresh hits do not count against the new-places limit; a stale hit's background refresh does, and when the limit is used up the stale data is served without a refresh. The address is the last `X-Forwarded-For` value when the request comes from the local proxy. It is used for limits only, never for access.
+
+## Map cities
+
+`/api/map/cities` reads the same `forecast:v1` entries as the pages of those cities, so either one fills the cache for the other. A forecast costs about 1.6 calls, so the 18 cities cost about 29 an hour, and only while someone uses the map.
+
+- **A city without a forecast** has `forecast: null`, and the answer may then be cached for a minute at most. With nothing cached and a slow source (over about half a second a call) the last cities wait too long for their turn and come a minute later. When no city has one, the answer is the error of a single forecast.
+- **Limit.** Loads for the map do not count against the visitor's new-places limit. They have one of their own, shared by all visitors: 18 a minute, 54 an hour and 720 a day. A failed call costs budget too, so without it an outage of the source would let the map spend the whole day's budget. Past the limit stale data is served without a refresh, and a city new to the cache counts as one without a forecast (`budget_exhausted` when that is all of them).
+- **Hours.** A list holds 48 hours from the one the forecast was fetched in, not from now: stale data has fewer hours left. Cities are cached separately, so their lists can start at different hours: match them by `time`. The times are local, with their offset in each city's `utcOffsetSeconds` (around a clock change it can differ between cities).
 
 ## Climate normals
 

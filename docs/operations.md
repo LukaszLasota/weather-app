@@ -20,7 +20,7 @@ Logs, live counters and how the setup would grow. Back to the [README](../README
 - **`X-Request-Id`.** Every response carries this header with that `requestId`.
 - **`GET /api/status`.** It shows counters kept in memory since the process started:
   - `version`, `uptimeSeconds` and `memoryRssMb`;
-  - per kind of cache entry (`current`, `forecast`, `search`, `place`), how many requests were served `hit`, `stale` or `miss` (loaded from the source, an unknown place included), `refused` (by the budget, a 429 or the new-places limit) or `error` (the source or the database failed);
+  - per kind of cache entry (`current`, `forecast`, `search`, `place`), how many requests were served `hit`, `stale` or `miss` (loaded from the source, an unknown place included), `refused` (by the budget, a 429, the new-places limit or the map's limit) or `error` (the source or the database failed); one request for the map cities counts as 18 of `forecast`;
   - `upstream`: calls to Open-Meteo, the ones that failed, and the ones the budget stopped before they went out;
   - the budget `used` and its `limit` in each window, and `blockedUntil` after a 429.
 
@@ -38,7 +38,7 @@ The setup fits one process on shared hosting. The next steps, roughly in order, 
    Worth it as soon as traffic grows past what one process answers comfortably; the load test below handled about 770 cached forecasts a second.
 2. **Several instances, and Redis.** The cache and the budget counters already live in the database, so several instances share them. Redis, as a second implementation of the `CacheStore` interface (`get`, `set`, `deleteExpired`), would only make the cache faster. What each process keeps in memory is the real work:
    - single-flight loads and the 60 s refresh backoff;
-   - the throttler and the new-places and search quotas, whose limits multiply by the number of instances;
+   - the throttler, the new-places, search and map quotas, and the limit of calls to Open-Meteo at once, whose limits multiply by the number of instances;
    - the call costs and 429 blocks the client could not write to the database yet;
    - the `/api/status` counters.
 

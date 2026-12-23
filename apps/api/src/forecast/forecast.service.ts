@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common'
 import {
   FORECAST_DAYS,
   FORECAST_HOURS,
+  type ForecastHour,
   type ForecastResponse,
   forecastCurrentSchema,
   forecastDaySchema,
@@ -11,8 +12,8 @@ import {
   roundToGrid
 } from '@weatherhub/shared'
 import { z } from 'zod'
-import { type CachePolicy, CachedFetcher } from '../cache/cached-fetcher.js'
-import { cacheControl } from '../http/cache-headers.js'
+import { type CachePolicy, CachedFetcher, type CachedResult } from '../cache/cached-fetcher.js'
+import { cacheControl, type Freshness } from '../http/cache-headers.js'
 import { NewPlacesQuota, onceForRequest } from '../http/new-places-quota.js'
 import { currentRequest } from '../http/request-context.js'
 import { MetricsService } from '../observability/metrics.service.js'
@@ -37,6 +38,14 @@ const forecastEntrySchema = z.object({
 export interface ForecastResult {
   body: ForecastResponse
   cacheControl: string
+}
+
+/** The hourly part of a forecast, with how fresh it is. */
+export interface HourlyResult extends Freshness {
+  hourly: ForecastHour[]
+  /** Offset of the local times in `hourly`. */
+  utcOffsetSeconds: number
+  fetchedAt: Date
 }
 
 @Injectable()
@@ -72,16 +81,7 @@ export class ForecastService {
           { beforeLoad, label: 'current' }
         )
       ),
-      this.metrics.track(
-        'forecast',
-        this.fetcher.get(
-          `forecast:v1:${cell}`,
-          forecastEntrySchema,
-          FORECAST_POLICY,
-          () => this.client.forecast(gridLat, gridLon),
-          { beforeLoad, label: 'forecast' }
-        )
-      )
+      this.forecastEntry(lat, lon, beforeLoad)
     ])
 
     return {
@@ -98,5 +98,39 @@ export class ForecastService {
       },
       cacheControl: cacheControl([current, forecast], new Date())
     }
+  }
+
+  /**
+   * The next 48 hours for the grid cell holding `lat`, `lon`, from the same
+   * cache entry as `forecast`. It takes nothing from the client's quota: the
+   * caller bounds the loads with `beforeLoad`, which throws to refuse one.
+   */
+  async hourly(lat: number, lon: number, beforeLoad: () => void): Promise<HourlyResult> {
+    const { value, fetchedAt, freshUntil, stale } = await this.forecastEntry(lat, lon, beforeLoad)
+    return {
+      hourly: value.hourly,
+      utcOffsetSeconds: value.location.utcOffsetSeconds,
+      fetchedAt,
+      freshUntil,
+      stale
+    }
+  }
+
+  /** The 48-hour/16-day entry of a grid cell; `beforeLoad` may refuse a load. */
+  private forecastEntry(
+    lat: number,
+    lon: number,
+    beforeLoad: () => void
+  ): Promise<CachedResult<z.infer<typeof forecastEntrySchema>>> {
+    return this.metrics.track(
+      'forecast',
+      this.fetcher.get(
+        `forecast:v1:${gridKey(lat, lon)}`,
+        forecastEntrySchema,
+        FORECAST_POLICY,
+        () => this.client.forecast(roundToGrid(lat), roundToGrid(lon)),
+        { beforeLoad, label: 'forecast' }
+      )
+    )
   }
 }

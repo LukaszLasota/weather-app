@@ -273,7 +273,7 @@ Przepytanie z planu skillem `grilling`. Fakty o hostingu zebrał agent z dokumen
 | G3 | Planer aktywności | ustalone: na później |
 | G4 | Awaryjne pobieranie prognozy przez przeglądarkę | ustalone: na później; zostaje licznik wywołań i dane z cache z godziną pobrania |
 | G5 | Dodatki dla Polski w etapie 2 | ustalone: przeniesione do etapu 4, razem z mapą |
-| G6 | Rundy review w PR | ustalone: od 2026-12-23 stałym recenzentem jest CodeRabbit, a DeepSeek rusza tylko ręcznie, przy dużych lub ryzykownych zmianach (koszt API); po „approve” poprawiamy tylko realne błędy, resztę kwitujemy jedną odpowiedzią bez pusha; niezależne review agentem Fable przy każdej zmianie przed pushem, zawsze z `effort: medium` (od 2026-12-16; wcześniej tylko przy PR-ach o bezpieczeństwie, danych i deployu) |
+| G6 | Rundy review w PR | ustalone: od 2026-12-23 stałym recenzentem jest CodeRabbit, a DeepSeek rusza tylko ręcznie, przy dużych lub ryzykownych zmianach (koszt API); po „approve” poprawiamy tylko realne błędy, resztę kwitujemy jedną odpowiedzią bez pusha; niezależne review agentem Fable przy każdej zmianie przed pushem, z `effort: xhigh` (od 2026-12-23, wcześniej `medium`; samo review od 2026-12-16; wcześniej tylko przy PR-ach o bezpieczeństwie, danych i deployu) |
 | G7 | Archiwum klimatu od 1940 | ustalone: etap 4, razem z kolejką zadań i cronem; w etapie 3 „dziś na tle 30 lat” i odchylenia od normy |
 | G8 | Zakres mapy | ustalone: NASA GIBS i IMERG na później; radar tylko po udanym teście nad Polską |
 | G9 | Kolejność reszty etapu 0 | ustalone: teraz zadanie 6 (Nuxt), zadania 7–9 po próbie na serwerze (A5) |
@@ -378,3 +378,18 @@ Szczegóły i uzasadnienia w [plans/2026-12-20-etap-3-klimat-wydanie.md](plans/2
 | K3 | Źródło i budżet | ustalone: Open-Meteo ERA5 per oczko 0,25° na stałe, pula 4000 wywołań dziennie (1000 zawsze dla prognozy), limit na osobę, nocne wypełnianie polskich miast, zapas NASA POWER z dopiskiem „przybliżenie” |
 | K4 | Testy i audyt | ustalone: Playwright w CI, Lighthouse ręcznie, audyt WCAG 2.1 AA |
 | K5 | Stara wersja v1 | ustalone: adres już nie istnieje w DNS, nic nie robimy |
+
+# Plan etapu 4a (rozmowa, 2026-12-21)
+
+Szczegóły w [plans/2026-12-21-etap-4a-mapa.md](plans/2026-12-21-etap-4a-mapa.md), sekcja „Decyzje”.
+
+| # | Pytanie | Status |
+|---|---|---|
+| M1 | Podział etapu 4 | ustalone: 4a mapa (`v2.1.0`), 4b dane z Polski (`v2.2.0`), 4c archiwum klimatu (`v2.3.0`), przed każdą częścią rozmowa i osobny plan |
+| M2 | Radar | ustalone: na później |
+| M3 | Powiat dla ostrzeżeń | ustalone: kod TERYT najbliższej miejscowości w GeoNames (admin2), granice GUGiK tylko do rysowania obszarów |
+| M4 | Obszar i miasta | ustalone: start na Polsce, przesuwanie po świecie, 18 miast wojewódzkich |
+| M5 | Suwak | ustalone: od teraz do +48 h co godzinę, bez autostartu przy ograniczeniu ruchu |
+| M6 | Kliknięcie w punkt | ustalone: panel z najbliższą miejscowością (do 5 km) albo współrzędnymi |
+| M7 | Dostępność mapy | ustalone: znaczniki jako przyciski, tabela miast jako wersja tekstowa |
+| M8 | Biblioteka i podkład | ustalone: `maplibre-gl`, OpenFreeMap `positron` i `dark`, ładowane tylko na `/map` |
