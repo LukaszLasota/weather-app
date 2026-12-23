@@ -2,10 +2,10 @@
 // every run. Never fails the build because of DeepSeek.
 //
 // The model may read more of the repository at the pull request head through
-// read-only tools (repo-tools.mjs) for a limited number of rounds. The first
-// review of a pull request runs two independent investigations in parallel
-// and writes one review from both: a second look finds what one misses.
-// Later reviews (after fixes) run one.
+// read-only tools (repo-tools.mjs) for a limited number of rounds. With
+// two passes it runs two independent investigations in parallel and writes
+// one review from both: a second look finds what one misses. The workflow
+// asks for one pass by default, to keep the API cost down.
 //
 // Usage: node scripts/ai-review/review.mjs <pr-number> [--dry-run]
 // Env:   DEEPSEEK_API_KEY (required for a real review), DEEPSEEK_MODEL
