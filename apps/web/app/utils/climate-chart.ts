@@ -46,6 +46,14 @@ export interface YearPoint {
   tooltip: string[]
 }
 
+/** A year of the chart of two cities, in °C. */
+export interface ComparePoint {
+  year: number
+  a: number
+  b: number
+  tooltip: string[]
+}
+
 const known = (value: number | null): value is number => value !== null && Number.isFinite(value)
 
 /** A whole number for a label: -0.4 rounds to "0", not "-0". */
@@ -206,11 +214,9 @@ export function buildPastOption(bars: PastBar[], options: ClimateChartOptions): 
   }
 }
 
-export function buildYearsOption(
-  points: YearPoint[],
-  options: ClimateChartOptions
-): EChartsCoreOption {
-  const { unit, locale, colors, narrow = false } = options
+/** What the charts of years share: everything but their lines. */
+function yearsBase(points: { year: number; tooltip: string[] }[], options: ClimateChartOptions) {
+  const { locale, colors, narrow = false } = options
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 })
   const everyYears = narrow ? 20 : 10
   return {
@@ -236,17 +242,34 @@ export function buildYearsOption(
       minInterval: 1,
       splitLine: { lineStyle: { color: colors.border } },
       axisLabel: { ...axisLabel(colors), formatter: (v: number) => `${whole(number, v)}°` }
-    },
+    }
+  }
+}
+
+/** A line of yearly means; its points show under the pointer. */
+const yearsLine = (values: number[], color: string, options: ClimateChartOptions) => ({
+  type: 'line',
+  data: values.map((value) => toUnit(value, options.unit)),
+  showSymbol: false,
+  symbol: 'circle',
+  symbolSize: 9,
+  lineStyle: { color, width: 2 },
+  itemStyle: { color, borderColor: options.colors.surface, borderWidth: 2 }
+})
+
+export function buildYearsOption(
+  points: YearPoint[],
+  options: ClimateChartOptions
+): EChartsCoreOption {
+  const { unit, colors } = options
+  return {
+    ...yearsBase(points, options),
     series: [
-      {
-        type: 'line',
-        data: points.map((p) => toUnit(p.mean, unit)),
-        showSymbol: false,
-        symbol: 'circle',
-        symbolSize: 9,
-        lineStyle: { color: colors.warm, width: 2 },
-        itemStyle: { color: colors.warm, borderColor: colors.surface, borderWidth: 2 }
-      },
+      yearsLine(
+        points.map((p) => p.mean),
+        colors.warm,
+        options
+      ),
       {
         type: 'line',
         // Not rounded like the values, or a slow change would be drawn in steps.
@@ -255,6 +278,30 @@ export function buildYearsOption(
         silent: true,
         lineStyle: { color: colors.text, type: 'dashed', width: 2 }
       }
+    ]
+  }
+}
+
+/** Two cities: told apart by the dashes too, not by colour alone. */
+export function buildCompareOption(
+  points: ComparePoint[],
+  options: ClimateChartOptions
+): EChartsCoreOption {
+  const { colors } = options
+  const second = yearsLine(
+    points.map((p) => p.b),
+    colors.accent,
+    options
+  )
+  return {
+    ...yearsBase(points, options),
+    series: [
+      yearsLine(
+        points.map((p) => p.a),
+        colors.warm,
+        options
+      ),
+      { ...second, lineStyle: { ...second.lineStyle, type: 'dashed' } }
     ]
   }
 }

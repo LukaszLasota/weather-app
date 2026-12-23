@@ -33,6 +33,12 @@ function onRetry() {
     <div v-else-if="ready" class="flex flex-col gap-6">
       <ClimateYears :archive="ready" />
       <ClimateArchiveRecords :archive="ready" />
+      <NuxtLinkLocale
+        :to="{ path: '/climate/compare', query: { a: id } }"
+        class="inline-flex min-h-11 items-center self-start font-semibold text-accent no-underline"
+      >
+        {{ t('climate.compare.linkCity') }}
+      </NuxtLinkLocale>
     </div>
     <div v-else class="flex flex-col gap-6" aria-hidden="true">
       <UiSkeleton class="h-96 w-full" />

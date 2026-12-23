@@ -510,6 +510,26 @@
       "pendingTitle": "Klimat od {from} roku",
       "pending": "Archiwum tego miasta pobieramy nocami: mamy już {years} z {of} lat. Wykres i rekordy pojawią się, gdy będą wszystkie."
     },
+    "compare": {
+      "link": "Porównaj klimat dwóch miast",
+      "linkCity": "Porównaj z innym miastem",
+      "pageTitle": "{a} i {b}: klimat",
+      "intro": "Średnia temperatura, trend i rekordy od {from} roku w dwóch z 21 miast z mapy.",
+      "first": "Pierwsze miasto",
+      "second": "Drugie miasto",
+      "waiting": "{city} (pobieramy dane)",
+      "loaded": "Porównanie wczytane: {a} i {b}.",
+      "warmer": "Cieplejsze z dwóch miast w latach {from}–{to}: {city}, średnio o {value}.",
+      "same": "W latach {from}–{to} oba miasta były średnio tak samo ciepłe.",
+      "change": "Zmiana od lat {from}–{to}: {a} {changeA}, {b} {changeB}.",
+      "chart": "Wykres liniowy: średnia temperatura każdego roku od {from} do {to}, {a} i {b}. {summary} Szczegóły w tabeli pod wykresem.",
+      "numbers": "Liczby obok siebie",
+      "mean": "Średnia temperatura {from}–{to}",
+      "perDecade": "Trend na dekadę",
+      "precipitation": "Roczny opad, średnio {from}–{to}",
+      "pendingTitle": "Jeszcze nie możemy porównać tych miast",
+      "pending": "{city}: pobieramy archiwum nocami, mamy już {years} z {of} lat."
+    },
     "about": {
       "title": "Skąd te liczby",
       "text": "„Zwykle” to średnia z 30 lat ({from}–{to}) dla tego dnia, liczona z dni ±7 wokół niego. „9 na 10 lat” to przedział od 10. do 90. percentyla. Normy pochodzą z reanalizy ERA5 (Copernicus) przez Open-Meteo, a pomiary i prognoza z Open-Meteo. To dane modelowe dla oczka siatki, nie odczyty stacji.",

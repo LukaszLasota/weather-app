@@ -50,13 +50,17 @@ export function trendLine(years: readonly ClimateYear[], perDecade: number): num
   return years.map(({ year }) => mean + ((year - middle) * perDecade) / 10)
 }
 
-/** Under this (°C) the last years are "as warm as" the reference, as one decimal place shows. */
+/** Under this (°C) two means are the same, as one decimal place shows. */
 const SAME = 0.05
 
-/** How the last years compare with the reference period. */
-export function changeOf({ trend }: ReadyArchive) {
+/** The difference of two means (°C), and what the first one is in words. */
+export function differenceOf(mean: number, other: number) {
   // As exact as the API's means: 9.42 − 8.07 is 1.3499… otherwise, one decimal place lower.
-  const value = Number((trend.recent.mean - trend.reference.mean).toFixed(4))
+  const value = Number((mean - other).toFixed(4))
   const kind = Math.abs(value) < SAME ? 'same' : value > 0 ? 'warmer' : 'cooler'
   return { value, kind } as const
 }
+
+/** How the last years compare with the reference period. */
+export const changeOf = ({ trend }: ReadyArchive) =>
+  differenceOf(trend.recent.mean, trend.reference.mean)

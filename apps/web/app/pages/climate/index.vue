@@ -31,5 +31,11 @@ useHead({ title: () => `${t('climate.title')} · WeatherHub` })
     >
       {{ t('climate.empty.last', { place: last.name }) }}
     </NuxtLink>
+    <NuxtLinkLocale
+      to="/climate/compare"
+      class="inline-flex min-h-11 items-center self-start font-semibold text-accent no-underline"
+    >
+      {{ t('climate.compare.link') }}
+    </NuxtLinkLocale>
   </div>
 </template>
