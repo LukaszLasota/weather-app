@@ -11,7 +11,7 @@ import { ApiOkBody, ApiOpenSourceErrors, ApiSourceErrors } from '../docs/openapi
 import { AirService } from './air.service.js'
 
 const STATIONS =
-  'The index of a station is the Polish one, from 0 (very good) to 5 (very bad), collected about once an hour; `reading` is `null` when GIOŚ gives none or it is older than 6 hours. Source: Główny Inspektorat Ochrony Środowiska (GIOŚ), not verified.'
+  'The index of a station is the Polish one, from 0 (very good) to 5 (very bad), collected about once an hour; `reading` is `null` when GIOŚ gives none or it is older than 4 hours. Source: Główny Inspektorat Ochrony Środowiska (GIOŚ), not verified.'
 
 @ApiTags('air')
 @Controller('air')

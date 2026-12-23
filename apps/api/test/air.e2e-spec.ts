@@ -15,7 +15,14 @@ import { StorageUnavailableError } from '../src/db/storage-error.js'
 import type { GiosStation } from '../src/gios/gios.client.js'
 import { NEW_PLACES_LIMITS } from '../src/http/new-places-quota.js'
 import { SourceError } from '../src/http/source-error.js'
-import { type App, MemoryStore, createApiApp, fakeClient, fakeGios } from './api-test-app.js'
+import {
+  type App,
+  MemoryStore,
+  airHours,
+  createApiApp,
+  fakeClient,
+  fakeGios
+} from './api-test-app.js'
 
 const NOW = Date.parse('2026-12-23T12:20:00Z')
 const HOUR = 3_600_000
@@ -125,6 +132,20 @@ describe('GET /api/air', () => {
     await get('/api/air?lat=52&lon=13').expect(503)
   })
 
+  it('does not wait for the stations outside Poland, whatever GIOŚ does', async () => {
+    const response = await get('/api/air?lat=38.72&lon=-9.13')
+      .expect(200)
+      .expect('Cache-Control', 'public, max-age=2400')
+    expect(airResponseSchema.parse(response.body)).toMatchObject({ station: null })
+  })
+
+  it('takes an entry without this hour for no model', async () => {
+    client.airQuality.mockImplementation(() =>
+      Promise.resolve(airHours(Date.parse('2026-12-23T17:00:00Z')))
+    )
+    await get('/api/air?lat=38.72&lon=-9.13').expect(502)
+  })
+
   it('does not hide a bug behind a partial answer', async () => {
     vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {})
     await collect()
@@ -135,6 +156,13 @@ describe('GET /api/air', () => {
   it('has a quota of new places apart from the forecast', async () => {
     for (let i = 0; i < NEW_PLACES_LIMITS.minute; i++) await air(`/api/air?lat=${i}&lon=0`)
     await get('/api/air?lat=40&lon=0').expect(429)
+    // In Kraków there is the station still, but for this visitor's sake only.
+    await collect()
+    const response = await get().expect(200).expect('Cache-Control', 'no-store')
+    expect(airResponseSchema.parse(response.body)).toMatchObject({
+      model: null,
+      station: { id: 400 }
+    })
     await get('/api/forecast?lat=40&lon=0').expect(200)
   })
 
@@ -176,6 +204,24 @@ describe('GET /api/air/stations', () => {
     expect(body.stations.map((station) => station.reading)).toEqual([null, null])
     vi.setSystemTime(NOW + STATIONS_POLICY.freshMs + STATIONS_POLICY.staleMs)
     await stations().expect(503)
+  })
+
+  it('lets nobody keep an answer longer than its oldest index holds', async () => {
+    const old = { index: 2, measuredAt: '2026-12-23T10:30:00.000Z' }
+    gios.index.mockImplementation((id) => Promise.resolve(id === 400 ? old : reading(0)))
+    // Ten minutes before the older index is too old, forty before the next hour of the model.
+    vi.setSystemTime(Date.parse(old.measuredAt) + INDEX_MAX_AGE_MS - 600_000)
+    await collect()
+    await stations().expect(200).expect('Cache-Control', 'public, max-age=600')
+    await get().expect(200).expect('Cache-Control', 'public, max-age=600')
+    vi.setSystemTime(Date.now() + 601_000)
+    expect((await air()).station?.id).toBe(401)
+  })
+
+  it('takes an index from the future for none', async () => {
+    gios.index.mockResolvedValue({ index: 0, measuredAt: '2026-12-23T13:00:00.000Z' })
+    await collect()
+    expect((await air()).station).toBeNull()
   })
 
   it('is an error before the first collection, and without the database', async () => {
@@ -228,6 +274,53 @@ describe('AirStationsService.collect', () => {
     const body = airStationsResponseSchema.parse((await stations().expect(200)).body)
     expect(body.fetchedAt).toBe('2026-12-23T12:20:00.000Z')
     expect(body.stations.every((station) => station.reading?.index === 0)).toBe(true)
+  })
+
+  it('keeps going when some do not answer, spread over the list', async () => {
+    const stations300 = Array.from({ length: 300 }, (_, i) => ({ ...bujaka, id: i + 1 }))
+    gios.stations.mockResolvedValue(stations300)
+    gios.index.mockImplementation((id) => (id % 10 === 0 ? down() : Promise.resolve(reading(1))))
+    await collect()
+    const body = airStationsResponseSchema.parse((await stations().expect(200)).body)
+    expect(body.stations.filter((station) => station.reading)).toHaveLength(270)
+  })
+
+  it('refuses an hour almost without indexes, and keeps the last one', async () => {
+    gios.stations.mockResolvedValue(many)
+    await collect()
+    gios.index.mockImplementation((id) => Promise.resolve(id <= 10 ? reading(1) : null))
+    await expect(collect()).rejects.toThrow('GIOŚ')
+    const body = airStationsResponseSchema.parse((await stations().expect(200)).body)
+    expect(body.stations.every((station) => station.reading?.index === 0)).toBe(true)
+  })
+
+  it('does not put the stored collection over one that ended while it was read', async () => {
+    await collect()
+    await app.close()
+    await start()
+    const stored = await store.get('air-stations:v1')
+    let give!: () => void
+    vi.spyOn(store, 'get').mockImplementationOnce(
+      () => new Promise((resolve) => (give = () => resolve(stored)))
+    )
+    const service = app.get(AirStationsService)
+    const early = service.current()
+    vi.setSystemTime(NOW + HOUR)
+    await collect()
+    give()
+    expect((await early).fetchedAt).toEqual(new Date(NOW + HOUR))
+  })
+
+  it('stops asking for good once it gave up', async () => {
+    gios.stations.mockResolvedValue(
+      Array.from({ length: 289 }, (_, i) => ({ ...bujaka, id: i + 1 }))
+    )
+    gios.index.mockImplementation((id) =>
+      id <= MAX_FAILED_CALLS + 1 ? down() : Promise.resolve(reading(1))
+    )
+    await expect(collect()).rejects.toThrow('GIOŚ')
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(gios.index.mock.calls.length).toBeLessThan(50)
   })
 
   it('serves what it collected when the database does not take it', async () => {

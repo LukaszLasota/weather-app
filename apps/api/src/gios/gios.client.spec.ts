@@ -82,6 +82,14 @@ describe('GiosClient.index', () => {
     expect(await indexOf(400)).toEqual({ index: 1, measuredAt: '2026-12-23T14:00:00.000Z' })
   })
 
+  it('reads the hour as Polish time in summer too', async () => {
+    // GIOŚ: only its archive is in UTC+1 all year, the current data are in local time.
+    const time = 'Data danych źródłowych, z których policzono wartość indeksu dla wskaźnika st'
+    expect((await indexOf(400, { [time]: '2026-07-01 15:00:00' }))!.measuredAt).toBe(
+      '2026-07-01T13:00:00.000Z'
+    )
+  })
+
   it('gives null for both ways of saying there is no index', async () => {
     const without = ids.filter((id) => id !== 400)
     expect(without).toHaveLength(2)

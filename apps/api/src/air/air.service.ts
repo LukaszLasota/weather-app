@@ -2,22 +2,25 @@ import { Injectable, Logger } from '@nestjs/common'
 import {
   type AirHour,
   type AirResponse,
+  type AirStation,
   type AirStationsResponse,
   type NearestStation,
   airHourSchema,
   gridKey,
+  nearPoland,
   roundToGrid
 } from '@weatherhub/shared'
 import { z } from 'zod'
 import { type CachePolicy, CachedFetcher } from '../cache/cached-fetcher.js'
 import { distanceKm, nearestWithin } from '../geo-places/geometry.js'
-import { cacheControl, type Freshness } from '../http/cache-headers.js'
+import { cacheControl, type Freshness, NO_STORE } from '../http/cache-headers.js'
 import { isSourceFailure } from '../http/is-source-failure.js'
 import { NewPlacesQuota, TooManyNewPlacesError } from '../http/new-places-quota.js'
 import { currentRequest } from '../http/request-context.js'
 import { MetricsService } from '../observability/metrics.service.js'
-import { AIR_HOURS, OpenMeteoClient } from '../open-meteo/open-meteo.client.js'
-import { AirStationsService } from './air-stations.service.js'
+import { AIR_HOURS, OpenMeteoClient, UpstreamError } from '../open-meteo/open-meteo.client.js'
+import { readingsHoldUntil } from '../source-data/measured-at.js'
+import { AirStationsService, INDEX_MAX_AGE_MS } from './air-stations.service.js'
 
 const HOUR_MS = 3_600_000
 /**
@@ -64,6 +67,10 @@ export class AirService {
     ])
     if ('error' in model && !('value' in station && station.value)) throw model.error
 
+    // One visitor's limit is no answer for the others.
+    const limited = [model, station].some(
+      (part) => 'error' in part && part.error instanceof TooManyNewPlacesError
+    )
     const now = new Date()
     const parts = [model, station].flatMap((part) => ('error' in part ? [] : [part]))
     return {
@@ -71,7 +78,9 @@ export class AirService {
         model: 'error' in model ? null : model.value,
         station: 'error' in station ? null : station.value
       },
-      cacheControl: cacheControl(parts, now, parts.length < 2 ? PARTIAL_MAX_AGE_SECONDS : undefined)
+      cacheControl: limited
+        ? NO_STORE
+        : cacheControl(parts, now, parts.length < 2 ? PARTIAL_MAX_AGE_SECONDS : undefined)
     }
   }
 
@@ -83,11 +92,11 @@ export class AirService {
     )
     return {
       body: { fetchedAt: fetchedAt.toISOString(), stale, stations: value },
-      cacheControl: cacheControl([{ freshUntil, stale }], new Date())
+      cacheControl: cacheControl([{ freshUntil: whileHold(freshUntil, value), stale }], new Date())
     }
   }
 
-  private async model(lat: number, lon: number): Promise<Freshness & { value: AirHour | null }> {
+  private async model(lat: number, lon: number): Promise<Freshness & { value: AirHour }> {
     const { value, freshUntil, stale } = await this.metrics.track(
       'air',
       this.fetcher.get(
@@ -102,8 +111,10 @@ export class AirService {
       )
     )
     const hour = Math.floor(Date.now() / HOUR_MS) * HOUR_MS
+    const current = value.find(({ time }) => Date.parse(time) === hour)
+    if (!current) throw new UpstreamError('bad_response')
     return {
-      value: value.find(({ time }) => Date.parse(time) === hour) ?? null,
+      value: current,
       // The next hour has its own values.
       freshUntil: new Date(Math.min(freshUntil.getTime(), hour + HOUR_MS)),
       stale
@@ -114,6 +125,8 @@ export class AirService {
     lat: number,
     lon: number
   ): Promise<Freshness & { value: NearestStation | null }> {
+    // There is none to wait for: how GIOŚ does must not matter to the rest of the world.
+    if (!nearPoland(lat, lon)) return { value: null, freshUntil: new Date(8.64e15), stale: false }
     const { value, freshUntil, stale } = await this.metrics.track(
       'airStations',
       this.collected.current()
@@ -129,7 +142,7 @@ export class AirService {
         ...station,
         distanceKm: Number(distanceKm(lat, lon, station.latitude, station.longitude).toFixed(1))
       },
-      freshUntil,
+      freshUntil: whileHold(freshUntil, station ? [station] : []),
       stale
     }
   }
@@ -145,3 +158,15 @@ export class AirService {
     }
   }
 }
+
+/** `freshUntil`, or sooner: a copy of the answer must not outlive the measurements in it. */
+const whileHold = (freshUntil: Date, stations: AirStation[]) =>
+  new Date(
+    Math.min(
+      freshUntil.getTime(),
+      readingsHoldUntil(
+        stations.map(({ reading }) => reading),
+        INDEX_MAX_AGE_MS
+      )
+    )
+  )

@@ -2,7 +2,6 @@
 import type { AirResponse } from '@weatherhub/shared'
 import type { PointStatus } from '~/composables/usePointData'
 import { BAND_CLASS, POLISH_INDEX, airBand } from '~/utils/air'
-import { polishOffsetSeconds } from '~/utils/warnings'
 
 // The air at the place: the CAMS model for this hour, and next to it what
 // the nearest GIOŚ station measured. Two indexes with scales of their own,
@@ -48,8 +47,7 @@ const pollutants = computed(
 const measured = computed(() => {
   const reading = station.value?.reading
   if (!reading) return null
-  const at = reading.measuredAt
-  return { ...POLISH_INDEX[reading.index]!, time: f.placeMoment(at, polishOffsetSeconds(at)) }
+  return { ...POLISH_INDEX[reading.index]!, time: f.polishMoment(reading.measuredAt) }
 })
 </script>
 
@@ -80,7 +78,7 @@ const measured = computed(() => {
           </span>
         </p>
         <dl class="grid grid-cols-2 gap-x-4 gap-y-2">
-          <div v-for="[key, value] in pollutants" :key="key">
+          <div v-for="[key, value] in pollutants" :key="key" class="flex flex-col justify-between">
             <dt class="text-caption text-muted">{{ t(`air.pollutant.${key}`) }}</dt>
             <dd class="font-semibold">{{ f.concentration(value) }}</dd>
           </div>

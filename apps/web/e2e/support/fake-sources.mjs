@@ -267,12 +267,12 @@ function gios(url) {
       ],
       totalPages: 1
     })
-  // A good index an hour ago; none at Suwałki.
+  // From an hour ago: good in Kraków, very good at Suwałki, where every third has none.
   const id = Number(url.pathname.split('/').at(-1))
   return json({
     AqIndex: {
       'Identyfikator stacji pomiarowej': id,
-      'Wartość indeksu': id === 400 ? 1 : -1,
+      'Wartość indeksu': id === 400 ? 1 : id % 3 === 0 ? -1 : 0,
       'Data danych źródłowych, z których policzono wartość indeksu dla wskaźnika st': polishTime(-1)
     }
   })

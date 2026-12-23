@@ -119,5 +119,5 @@ export function usePointData<T>(
 
   /** There may be something newer that could not be had. */
   const stale = computed(() => data.value !== null && (failed.value || isStale(data.value)))
-  return { data, status, stale }
+  return { data, status, stale, failed }
 }

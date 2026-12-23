@@ -8,6 +8,7 @@ import { SourceError } from '../http/source-error.js'
 import type { MeasuredGauge } from '../imgw/gauges.js'
 import { ImgwClient } from '../imgw/imgw.client.js'
 import { MetricsService } from '../observability/metrics.service.js'
+import { fromFuture, isCurrent, readingsHoldUntil } from '../source-data/measured-at.js'
 import { GaugeReadingsStore } from './gauge-readings.store.js'
 
 const HOUR_MS = 3_600_000
@@ -15,8 +16,6 @@ const HOUR_MS = 3_600_000
 export const RIVERS_POLICY: CachePolicy = { freshMs: 10 * 60_000, staleMs: 3 * HOUR_MS }
 /** An older measurement says nothing about the river now. */
 export const MEASUREMENT_MAX_AGE_MS = 3 * HOUR_MS
-/** A measurement from later than this from now is from no clock we know: it is none. */
-const CLOCK_TOLERANCE_MS = 15 * 60_000
 /** A nearest gauge farther than this is of no use to the place. */
 export const NEAREST_GAUGE_KM = 20
 /** How long our own readings are kept. */
@@ -89,7 +88,7 @@ export class RiversService {
       value.flatMap(({ id, measured }) =>
         // One silent for days would come back each hour, only to be deleted.
         measured &&
-        !fromFuture(measured.at, Date.now()) &&
+        !fromFuture(measured.at.getTime(), Date.now()) &&
         Date.now() - measured.at.getTime() < READINGS_KEPT_MS
           ? [{ gaugeId: id, measuredAt: measured.at, level: measured.level }]
           : []
@@ -114,10 +113,11 @@ export class RiversService {
       body: { fetchedAt: measured.fetchedAt.toISOString(), stale: measured.stale },
       /** For an answer with the `shown` gauges: a copy must not outlive a measurement in it. */
       cacheControlFor: (shown: Gauge[]) => {
-        const oldest = Math.min(
-          ...shown.flatMap(({ reading }) => (reading ? [Date.parse(reading.measuredAt)] : []))
+        const holdUntil = readingsHoldUntil(
+          shown.map(({ reading }) => reading),
+          MEASUREMENT_MAX_AGE_MS
         )
-        const untilTooOld = Math.floor((oldest + MEASUREMENT_MAX_AGE_MS - now.getTime()) / 1000)
+        const untilTooOld = Math.floor((holdUntil - now.getTime()) / 1000)
         return cacheControl(
           [measured],
           now,
@@ -144,14 +144,8 @@ export class RiversService {
   }
 }
 
-const fromFuture = (at: Date, now: number) => at.getTime() > now + CLOCK_TOLERANCE_MS
-
 function toGauge({ measured, ...gauge }: MeasuredGauge, history: History | null, now: Date): Gauge {
-  if (
-    !measured ||
-    fromFuture(measured.at, now.getTime()) ||
-    now.getTime() - measured.at.getTime() > MEASUREMENT_MAX_AGE_MS
-  )
+  if (!measured || !isCurrent(measured.at.getTime(), now.getTime(), MEASUREMENT_MAX_AGE_MS))
     return { ...gauge, reading: null }
   const reading: GaugeReading = {
     level: measured.level,

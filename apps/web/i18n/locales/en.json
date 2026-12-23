@@ -210,7 +210,7 @@
       "no2": "Nitrogen dioxide",
       "o3": "Ozone"
     },
-    "model": "The model’s forecast for this hour.",
+    "model": "The model’s forecast.",
     "modelAt": "The model’s forecast for {time}.",
     "noModel": "The air quality forecast could not be loaded.",
     "failed": "The air quality could not be loaded.",

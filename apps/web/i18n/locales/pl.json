@@ -210,15 +210,15 @@
       "no2": "Dwutlenek azotu",
       "o3": "Ozon"
     },
-    "model": "Prognoza modelu na bieżącą godzinę.",
-    "modelAt": "Prognoza modelu na godzinę {time}.",
+    "model": "Prognoza modelu.",
+    "modelAt": "Prognoza modelu na: {time}.",
     "noModel": "Nie udało się pobrać prognozy jakości powietrza.",
     "failed": "Nie udało się pobrać jakości powietrza.",
     "stale": "Nie udało się teraz sprawdzić, czy są nowsze dane.",
     "station": {
       "title": "Pomiar w pobliżu",
       "away": "{distance} stąd",
-      "measured": "Polski indeks z godziny {time}."
+      "measured": "Polski indeks, pomiar: {time}."
     },
     "polish": {
       "veryGood": "Bardzo dobry",

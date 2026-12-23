@@ -133,7 +133,8 @@ describe('mapAir', () => {
     const body = raw()
     body.hourly.pm10![0] = -0.1
     body.hourly.ozone![0] = null
-    expect(mapAir(body, 48)[0]).toMatchObject({ pm10: 0, o3: null })
+    body.hourly.pm2_5![0] = -999
+    expect(mapAir(body, 48)[0]).toMatchObject({ pm10: 0, o3: null, pm25: null })
   })
 
   it('refuses fewer hours, a short column and local time', () => {

@@ -7,6 +7,7 @@ import { HeldValue } from '../cache/held-value.js'
 import { StorageUnavailableError } from '../db/storage-error.js'
 import { GiosClient, type GiosStation } from '../gios/gios.client.js'
 import { SourceError } from '../http/source-error.js'
+import { isCurrent } from '../source-data/measured-at.js'
 
 const HOUR_MS = 3_600_000
 /** Collected about once an hour, with a tick and the collecting itself to spare. */
@@ -14,12 +15,14 @@ export const STATIONS_POLICY: CachePolicy = { freshMs: 70 * 60_000, staleMs: 6 *
 /** Stations come and go a few times a year. */
 const LIST_POLICY: CachePolicy = { freshMs: 24 * HOUR_MS, staleMs: 7 * 24 * HOUR_MS }
 const FAILURE_PAUSE_MS = 60_000
-/** GIOŚ publishes the index of an hour within the next two; an older one says nothing of now. */
-export const INDEX_MAX_AGE_MS = 6 * HOUR_MS
+/** GIOŚ publishes the index of an hour within the next two; an older one says little of now. */
+export const INDEX_MAX_AGE_MS = 4 * HOUR_MS
 /** Each station is a call of its own: at this many at a time all take about 25 s. */
 export const CALLS_AT_A_TIME = 6
-/** Calls without an answer after which the source counts as down. */
+/** With more calls without an answer than this, and more than a third of all, the source is down. */
 export const MAX_FAILED_CALLS = 20
+/** Of the stations that answered; 208 of 289 had an index on 2026-12-23. */
+const FEWEST_WITH_INDEX = 1 / 4
 
 /** The key of the last collection in the cache; a new shape needs a new version. */
 export const STATIONS_KEY = 'air-stations:v1'
@@ -56,7 +59,11 @@ export class AirStationsService {
   async current(): Promise<CachedResult<AirStation[]>> {
     const now = Date.now()
     const outcome = this.last ? 'hit' : 'miss'
-    this.last ??= await this.stored()
+    if (!this.last) {
+      const stored = await this.stored()
+      // Unless a collection has ended meanwhile.
+      this.last ??= stored
+    }
     const age = this.last ? now - this.last.fetchedAt.getTime() : Infinity
     if (!this.last || age >= STATIONS_POLICY.freshMs + STATIONS_POLICY.staleMs)
       throw new SourceError('GIOŚ', 'unavailable')
@@ -80,21 +87,34 @@ export class AirStationsService {
     const known = new Map(last?.stations.map(({ id, reading }) => [id, reading]))
     const collected: AirStation[] = []
     let failed = 0
+    let withIndex = 0
+    let reason = ''
     const queue = stations.values()
+    let down = false
     const work = async () => {
       for (const station of queue) {
-        if (failed > MAX_FAILED_CALLS) return
+        if (down) return
         try {
-          collected.push({ ...station, reading: await this.client.index(station.id) })
+          const reading = await this.client.index(station.id)
+          if (reading) withIndex++
+          collected.push({ ...station, reading })
         } catch (error) {
           // One station's failure is not another's; it keeps its last index while that holds.
-          if (++failed > MAX_FAILED_CALLS) throw error
+          failed++
+          reason = error instanceof Error ? error.message : 'unknown'
           collected.push({ ...station, reading: known.get(station.id) ?? null })
+          down ||= failed > MAX_FAILED_CALLS && failed > collected.length / 3
+          if (down) throw error
         }
       }
     }
     await Promise.all(Array.from({ length: CALLS_AT_A_TIME }, work))
-    if (failed > 0) this.logger.warn(`${failed} stations gave no answer`)
+    if (failed > 0) this.logger.warn(`${failed} stations gave no answer, the last: ${reason}`)
+    // An hour without indexes is a fault of the source, and must not replace a good one.
+    if (withIndex < (collected.length - failed) * FEWEST_WITH_INDEX) {
+      this.logger.warn(`Refused the indexes: only ${withIndex} of ${collected.length} stations`)
+      throw new SourceError('GIOŚ', 'bad_response')
+    }
 
     const fetchedAt = new Date()
     this.last = { stations: collected.sort((a, b) => a.id - b.id), fetchedAt }
@@ -124,4 +144,4 @@ export class AirStationsService {
 }
 
 const holds = ({ reading }: AirStation, now: number) =>
-  !reading || now - Date.parse(reading.measuredAt) <= INDEX_MAX_AGE_MS
+  !reading || isCurrent(Date.parse(reading.measuredAt), now, INDEX_MAX_AGE_MS)

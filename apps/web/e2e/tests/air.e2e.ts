@@ -14,7 +14,7 @@ test('a place in Poland shows the model and the nearest station', async ({ page,
   await expect(card.getByText('Zadowalająca', { exact: true })).toBeVisible()
   await expect(card.getByText('indeks europejski: 35')).toBeVisible()
   await expect(card.getByText(/^7,8\sµg\/m³$/)).toBeVisible()
-  await expect(card.getByText(/Prognoza modelu na godzinę \d\d:00\./)).toBeVisible()
+  await expect(card.getByText(/Prognoza modelu na: \d\d:00\./)).toBeVisible()
   await expect(card.getByText('Dobry', { exact: true })).toBeVisible()
   await expect(card.getByText(/Kraków, Aleja Krasińskiego, \d,\d\skm stąd/)).toBeVisible()
 })

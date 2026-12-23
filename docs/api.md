@@ -96,9 +96,9 @@ Open-Meteo's free tier allows 600 calls a minute, 5,000 an hour, 10,000 a day an
 `/api/air` puts two different things side by side: `model`, the CAMS forecast for the 0.1° cell of the point, with the European index, and `station`, a measurement of the nearest GIOŚ station with the Polish index. The two indexes have different scales, so neither is turned into the other.
 
 - **The model** comes from Open-Meteo's air quality API and counts in the same call budget (one call for a new cell, with a per-client quota of its own). An entry holds 48 hours and the answer is the current one, so an entry can be old and still right: it is fresh for 6 hours and served for 36 more while it refreshes. A response may be cached until the next full hour.
-- **The stations** need a call each, 289 in all, about 25 seconds. No visitor waits for that: `HourlyCollector` collects them once an hour, 6 at a time, and the routes read the last collection, from memory or, after a restart, from `cache_entries`. When more than 20 calls fail, the collection is dropped and tried again in 5 minutes; a single failure leaves the station its last index.
-- **Current or nothing.** About a quarter of the stations have no index at a given time, and an index older than 6 hours counts as none: `reading: null`. `/api/air` looks for the nearest station **with** an index, 10 km away at most.
-- **A missing part** is `null` and the answer is then cached for a minute. Without the model and without a station it is an error.
+- **The stations** need a call each, 289 in all, about 25 seconds. No visitor waits for that: `HourlyCollector` collects them once an hour, 6 at a time, and the routes read the last collection, from memory or, after a restart, from `cache_entries`. A station that does not answer keeps its last index while that holds. When more than 20 calls and a third of all fail, or fewer than a quarter of the answers have an index, the collection is dropped and tried again in 5 minutes.
+- **Current or nothing.** About a quarter of the stations have no index at a given time, and an index older than 4 hours counts as none: `reading: null`. `/api/air` looks for the nearest station **with** an index, 10 km away at most.
+- **A missing part** is `null` and the answer is then cached for a minute, or not at all when the client's own limit is the reason. Without the model and without a station it is an error. A copy of an answer never outlives an index in it.
 
 ## Climate normals
 

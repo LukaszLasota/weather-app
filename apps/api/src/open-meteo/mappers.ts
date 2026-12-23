@@ -162,10 +162,10 @@ const rawAirSchema = (hours: number) =>
 /** Throws a ZodError when `raw` is not an air quality response of `hours` hours. */
 export function mapAir(raw: unknown, hours: number): AirHour[] {
   const { hourly } = rawAirSchema(hours).parse(raw)
-  // The model can go slightly under zero.
+  // The model can go slightly under zero; far under, it is no amount.
   const amount = (column: (number | null)[], i: number) => {
     const value = column[i] ?? null
-    return value === null ? null : Math.max(0, value)
+    return value === null || value < -1 ? null : Math.max(0, value)
   }
   return hourly.time.map((time, i) => ({
     time: new Date(`${time}Z`).toISOString(),

@@ -1,5 +1,8 @@
 import type { AirResponse } from '@weatherhub/shared'
 
+/** The API gives no index measured longer ago. */
+export const INDEX_MAX_AGE_MS = 4 * 3_600_000
+
 /** The bands of the European index, each up to its number; above the last one, `extreme`. */
 const BANDS = [
   [20, 'good'],

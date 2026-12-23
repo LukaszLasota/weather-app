@@ -215,7 +215,7 @@ describe('place page', () => {
     wrapper.unmount()
   })
 
-  it('keeps the river with its warnings when the forecast fails', async () => {
+  it('keeps the air and the river with its warnings when the forecast fails', async () => {
     const now = Date.now()
     forecast = () => json({ error: 'source_unavailable' }, 503)
     warnings = () => json(warningsFixture([], { now, rivers: [riseFixture({}, now)] }))
@@ -225,7 +225,8 @@ describe('place page', () => {
     await vi.waitFor(() =>
       expect(card()!.get('summary').text()).toContain('Rapidly rising water levels')
     )
-    // Nothing of the forecast is left waiting beside it.
+    await vi.waitFor(() => expect(wrapper.get('main').text()).toContain('Mielec, ul. Biernackiego'))
+    // Nothing of the forecast is left waiting beside them.
     expect(wrapper.find('main .animate-pulse, main [aria-busy="true"]').exists()).toBe(false)
     wrapper.unmount()
   })

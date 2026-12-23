@@ -37,11 +37,11 @@ describe('AirCard', () => {
       'Dwutlenek azotu7,8 µg/m³',
       'Ozon33 µg/m³'
     ])
-    expect(text).toContain('Prognoza modelu na godzinę 13:00.')
+    expect(text).toContain('Prognoza modelu na: 13:00.')
     expect(wrapper.get('h3').text()).toBe('Pomiar w pobliżu')
     expect(text).toContain('Bardzo dobry')
     expect(text).toContain('Mielec, ul. Biernackiego, 1,8 km stąd')
-    expect(text).toContain('Polski indeks z godziny 12:00.')
+    expect(text).toContain('Polski indeks, pomiar: 12:00.')
     expect(text).toContain('stacje GIOŚ')
     await expectNoAxeViolations(document.body)
     wrapper.unmount()
@@ -51,7 +51,7 @@ describe('AirCard', () => {
     const wrapper = await show({ utcOffsetSeconds: 9 * 3600, air: { model, station: null } })
     expect(textOf(wrapper)).toContain('The model’s forecast for 21:00.')
     await wrapper.setProps({ utcOffsetSeconds: undefined })
-    expect(textOf(wrapper)).toContain('The model’s forecast for this hour.')
+    expect(textOf(wrapper)).toContain('The model’s forecast.')
     wrapper.unmount()
   })
 

@@ -45,23 +45,52 @@ describe('useAir', () => {
   })
 
   const { model, station } = airFixture()
+  const measuredAt = Date.parse(station!.reading!.measuredAt)
+  const older = {
+    ...station!,
+    reading: { ...station!.reading!, measuredAt: new Date(measuredAt - 2 * HOUR).toISOString() }
+  }
   it.each<[string, AirResponse, number]>([
-    ['the hour of the model', { model, station }, Date.parse(model!.time)],
     [
-      'the measurement without the model',
-      { model: null, station },
-      Date.parse(station!.reading!.measuredAt)
-    ]
-  ])('keeps it for three hours from %s while the API is down', async (_, answer, from) => {
+      'the model, three hours from its hour',
+      { model, station },
+      Date.parse(model!.time) + 3 * HOUR
+    ],
+    ['an older measurement, four hours from it', { model, station: older }, measuredAt + 2 * HOUR]
+  ])('keeps an answer while the API is down as long as holds %s', async (_, answer, until) => {
     vi.mocked(apiGet).mockResolvedValueOnce(answer).mockRejectedValue(new ApiFailure('unavailable'))
     const { air, status, stale, wrapper } = page()
     await vi.advanceTimersByTimeAsync(0)
     expect(stale.value).toBe(false)
-    // It asks every ten minutes, so it lets go at most that long after.
-    await vi.advanceTimersByTimeAsync(from + 3 * HOUR - 60_000 - Date.now())
+    await vi.advanceTimersByTimeAsync(until - 60_000 - Date.now())
     expect([status.value, stale.value, air.value]).toEqual(['ready', true, answer])
-    await vi.advanceTimersByTimeAsync(12 * 60_000)
+    await vi.advanceTimersByTimeAsync(2 * 60_000)
     expect([status.value, air.value]).toEqual(['error', null])
+    wrapper.unmount()
+  })
+
+  it('asks again soon for the model that was missing', async () => {
+    vi.mocked(apiGet)
+      .mockResolvedValueOnce({ model: null, station })
+      .mockResolvedValue(airFixture())
+    const { air, stale, wrapper } = page()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(air.value!.model).toBeNull()
+    // The card says it has no model: no word of anything newer.
+    expect(stale.value).toBe(false)
+    await vi.advanceTimersByTimeAsync(2 * 60_000)
+    expect(air.value).toEqual(airFixture())
+    wrapper.unmount()
+  })
+
+  it('says it could not look for newer data, also without the model', async () => {
+    vi.mocked(apiGet)
+      .mockResolvedValueOnce({ model: null, station })
+      .mockRejectedValue(new ApiFailure('unavailable'))
+    const { air, stale, wrapper } = page()
+    await vi.advanceTimersByTimeAsync(2 * 60_000)
+    expect(air.value!.station).toEqual(station)
+    expect(stale.value).toBe(true)
     wrapper.unmount()
   })
 
