@@ -513,6 +513,7 @@
     "compare": {
       "link": "Porównaj klimat dwóch miast",
       "linkCity": "Porównaj z innym miastem",
+      "title": "Porównanie klimatu dwóch miast",
       "pageTitle": "{a} i {b}: klimat",
       "intro": "Średnia temperatura, trend i rekordy od {from} roku w dwóch z 21 miast z mapy.",
       "first": "Pierwsze miasto",

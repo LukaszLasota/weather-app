@@ -49,6 +49,8 @@ describe('compareArchives', () => {
       { from: 1961, to: 1990 }
     ])
     expect(sides.b.mean - sides.a.mean).toBeCloseTo(1.5, 6)
+    // Exactly the last ten years.
+    expect(sides.a.mean).toBeCloseTo(9.545, 6)
     expect(sides.a.precipitation).toBeCloseTo(612.3, 6)
     expect(sides.a.change).toBeCloseTo(sides.a.mean - 8.07, 3)
   })

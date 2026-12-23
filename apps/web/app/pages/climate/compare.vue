@@ -50,7 +50,10 @@ function onRetry() {
 }
 const loading = computed(() => [first, second].some(({ status }) => status.value === 'loading'))
 
-const title = computed(() => t('climate.compare.pageTitle', names.value))
+// The prerendered page, which is also what a preview of a link reads, names no cities.
+const title = computed(() =>
+  hydrated.value ? t('climate.compare.pageTitle', names.value) : t('climate.compare.title')
+)
 useHead({ title: () => `${title.value} · WeatherHub` })
 </script>
 
@@ -65,7 +68,9 @@ useHead({ title: () => `${title.value} · WeatherHub` })
       </NuxtLinkLocale>
     </p>
     <div class="flex flex-col gap-1.5">
-      <h1 class="font-display text-title font-bold break-words sm:text-title-lg">{{ title }}</h1>
+      <h1 class="font-display text-title font-bold sm:text-title-lg">
+        {{ t('climate.compare.title') }}
+      </h1>
       <p class="text-muted">{{ t('climate.compare.intro', { from: ARCHIVE_FROM }) }}</p>
     </div>
     <div class="grid max-w-2xl grid-cards gap-4">
@@ -90,7 +95,7 @@ useHead({ title: () => `${title.value} · WeatherHub` })
           {{ t('climate.state.retry') }}
         </UiButton>
       </UiAlert>
-      <UiAlert v-else-if="pending.length">
+      <UiAlert v-else-if="pending.length" urgent>
         <template #title>{{ t('climate.compare.pendingTitle') }}</template>
         <p v-for="city in pending" :key="city.city">
           {{ t('climate.compare.pending', { ...city }) }}

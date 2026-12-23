@@ -69,7 +69,7 @@ describe('the comparison of two cities', () => {
       page,
       'Cieplejsze z dwóch miast w latach 2016–2025: Kraków, średnio o 1,2 °C. Zmiana od lat 1961–1990:'
     )
-    expect(page.get('h1').text()).toBe('Kraków i Warszawa: klimat')
+    expect(page.get('h1').text()).toBe('Porównanie klimatu dwóch miast')
     await vi.waitFor(() => expect(document.title).toBe('Kraków i Warszawa: klimat · WeatherHub'))
     // Each city once, and no other.
     expect(asked).toEqual([KRAKOW, WARSAW])
@@ -95,6 +95,38 @@ describe('the comparison of two cities', () => {
     page.unmount()
   })
 
+  it('names the second city when that is the warmer one, each number under its own city', async () => {
+    const other = warmer(1.2)
+    answers[WARSAW] = () => json(warmer(-0.7))
+    answers[KRAKOW] = () =>
+      json({
+        ...other,
+        years: other.years.map((year) => ({ ...year, precipitation: 700 })),
+        trend: { ...other.trend, reference: { ...other.trend.reference, mean: 8.27 } },
+        records: { ...other.records, warmestYear: { year: 2019, mean: 12.4 } }
+      })
+    const page = await open(`/pl/climate/compare?a=${WARSAW}&b=${KRAKOW}`)
+    const status = page.get('main p[role="status"]')
+    expect(text(status)).toBe('Wczytujemy dane o klimacie…')
+    await shows(page, 'Liczby obok siebie')
+    expect(text(status)).toBe('Porównanie wczytane: Warszawa i Kraków.')
+    expect(text(page.get('main p.text-lead'))).toBe(
+      'Cieplejsze z dwóch miast w latach 2016–2025: Kraków, średnio o 1,9 °C. Zmiana od lat 1961–1990: Warszawa +1,5 °C, Kraków +2,5 °C.'
+    )
+    const numbers = page.findAll('main section')[1]!
+    expect(numbers.findAll('thead th').map(text)).toEqual(['Warszawa', 'Kraków'])
+    const rows = numbers
+      .findAll('tbody')
+      .map((group) => group.findAll('tr')[1]!.findAll('th, td').map(text))
+    expect([rows[0], rows[1], rows[3], rows[7]]).toEqual([
+      ['Średnia temperatura 2016–2025', '8,8 °C', '10,7 °C'],
+      ['Średnia temperatura 1961–1990', '7,4 °C', '8,3 °C'],
+      ['Roczny opad, średnio 2016–2025', '612,3 mm', '700 mm'],
+      ['Najcieplejszy rok (średnia)', '11,2 °C2024', '12,4 °C2019']
+    ])
+    page.unmount()
+  })
+
   it('says when both are as warm, in the units chosen', async () => {
     answers[KRAKOW] = () => json(warmer(0.04))
     useSettingsStore().temperatureUnit = 'f'
@@ -107,7 +139,7 @@ describe('the comparison of two cities', () => {
   it('changes a city, in the address too, and tells which wait for their data', async () => {
     const page = await open('/pl/climate/compare')
     await shows(page, 'Liczby obok siebie')
-    expect(page.get('h1').text()).toBe('Warszawa i Kraków: klimat')
+    await vi.waitFor(() => expect(document.title).toBe('Warszawa i Kraków: klimat · WeatherHub'))
     const [first, second] = page.findAll('select')
     expect((first!.element as HTMLSelectElement).value).toBe(String(WARSAW))
     // The city of the other list cannot be picked twice.
@@ -120,7 +152,9 @@ describe('the comparison of two cities', () => {
     await second!.setValue(String(LODZ))
     await shows(page, 'Łódź: pobieramy archiwum nocami, mamy już 25 z 86 lat.')
     expect(useRouter().currentRoute.value.query).toEqual({ a: String(WARSAW), b: String(LODZ) })
-    expect(page.get('h1').text()).toBe('Warszawa i Łódź: klimat')
+    await vi.waitFor(() => expect(document.title).toBe('Warszawa i Łódź: klimat · WeatherHub'))
+    // Said at once: it is the answer to a choice.
+    expect(page.get('main [role="alert"]').text()).toContain('Jeszcze nie możemy porównać')
     expect(page.find('[data-compare]').exists()).toBe(false)
     // Warsaw was there already.
     expect(asked).toEqual([WARSAW, KRAKOW, LODZ])
@@ -137,10 +171,11 @@ describe('the comparison of two cities', () => {
     answers[KRAKOW] = () => json(warmer(1.2))
     await page.get('[role="alert"] button').trigger('click')
     // The button is gone with the message; focus stays where the results come.
-    const focused = document.activeElement
+    const results = page.get('main div[tabindex="-1"]').element
+    expect(document.activeElement).toBe(results)
     await shows(page, 'The numbers side by side')
-    expect(focused?.querySelector('[data-compare]')).toBeTruthy()
-    expect(document.activeElement).toBe(focused)
+    expect(results.querySelector('[data-compare]')).toBeTruthy()
+    expect(document.activeElement).toBe(results)
     expect(asked).toEqual([WARSAW, KRAKOW, KRAKOW])
     page.unmount()
   })

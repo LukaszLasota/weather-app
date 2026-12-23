@@ -55,7 +55,7 @@ test('a city of the map has its climate since 1940, year by year', async ({ page
 test('two cities are compared: chosen on the page, kept in the address', async ({ page }) => {
   await page.goto('/pl/climate')
   await page.getByRole('link', { name: 'Porównaj klimat dwóch miast' }).click()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Warszawa i Kraków: klimat')
+  await expect(page).toHaveTitle('Warszawa i Kraków: klimat · WeatherHub')
   // Warsaw's archive is still being downloaded.
   await expect(page.getByText(/^Warszawa: pobieramy .* mamy już 25 z \d+ lat/)).toBeVisible()
   const first = page.getByLabel('Pierwsze miasto')
@@ -73,10 +73,20 @@ test('two cities are compared: chosen on the page, kept in the address', async (
     numbers.getByRole('rowgroup').filter({ hasText: 'Najwyższa temperatura' })
   ).toContainText('1994')
 
-  // The address alone is enough, also for the way back from another page.
+  // The address alone is enough, and only its cities are asked for.
+  const asked = new Set<string>()
+  page.on('request', (request) => {
+    const id = /\/api\/climate\/archive\/(\d+)$/.exec(request.url())?.[1]
+    if (id) asked.add(id)
+  })
   await page.reload()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Gdańsk i Kraków: klimat')
   await expect(numbers).toBeVisible()
+  await expect(page).toHaveTitle('Gdańsk i Kraków: klimat · WeatherHub')
+  expect([...asked].sort()).toEqual(['3094802', '3099434'])
+  await expect(page.getByRole('link', { name: 'EN, English version' })).toHaveAttribute(
+    'href',
+    '/en/climate/compare?a=3099434&b=3094802'
+  )
 
   // On the narrowest phone the numbers stay inside their card.
   await page.setViewportSize({ width: 320, height: 800 })
@@ -86,6 +96,10 @@ test('two cities are compared: chosen on the page, kept in the address', async (
       return table.getBoundingClientRect().right <= card.right
     })
   ).toBe(true)
+
+  // Another city is not another page: back is where the visitor came from.
+  await page.goBack()
+  await expect(page).toHaveURL(/\/pl\/climate$/)
 })
 
 test('the climate page without a place asks for one', async ({ page }) => {

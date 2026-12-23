@@ -513,6 +513,7 @@
     "compare": {
       "link": "Compare the climate of two cities",
       "linkCity": "Compare with another city",
+      "title": "The climate of two cities compared",
       "pageTitle": "{a} and {b}: climate",
       "intro": "Mean temperature, trend and records since {from} in two of the 21 cities of the map.",
       "first": "First city",
