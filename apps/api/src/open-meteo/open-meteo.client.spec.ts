@@ -4,7 +4,7 @@ import { fixture } from '../../test/open-meteo-fixtures.js'
 import { BudgetExhaustedError, type BudgetService } from '../budget/budget.service.js'
 import { StorageUnavailableError } from '../db/storage-error.js'
 import { MetricsService } from '../observability/metrics.service.js'
-import { CLIMATE_DAILY_FIELDS } from './mappers.js'
+import { ARCHIVE_YEAR_FIELDS, CLIMATE_DAILY_FIELDS } from './mappers.js'
 import {
   ARCHIVE_TIMEOUT_MS,
   CLIMATE_CEILINGS,
@@ -650,6 +650,27 @@ describe('OpenMeteoClient climate calls', () => {
     })
     expect(budget.reserve).toHaveBeenCalledWith(dailyCallCost(2199, 5), NOW, CLIMATE_CEILINGS)
     expect(budget.record).toHaveBeenCalledWith(78.5, NOW)
+  })
+
+  it('asks for fewer columns when told so, and refuses an answer without one of those asked for', async () => {
+    const body = climateBody('2000-01-01', 1827)
+    const daily: Partial<typeof body.daily> = { ...body.daily }
+    delete daily.snowfall_sum
+    fetchFn.mockImplementation(() => Promise.resolve(json({ ...body, daily })))
+    const series = await client.archiveDaily(
+      50,
+      20,
+      '2000-01-01',
+      '2004-12-31',
+      ARCHIVE_YEAR_FIELDS
+    )
+    expect(series[0]).toMatchObject({ temperatureMean: 0.6, precipitation: 1.2, snowfall: null })
+    expect(urlOf().searchParams.get('daily')).toBe(ARCHIVE_YEAR_FIELDS)
+    expect(budget.reserve).toHaveBeenCalledWith(dailyCallCost(1827, 4), NOW, CLIMATE_CEILINGS)
+
+    await expect(client.archiveDaily(50, 20, '2000-01-01', '2004-12-31')).rejects.toMatchObject({
+      kind: 'bad_response'
+    })
   })
 
   it('waits ARCHIVE_TIMEOUT_MS for the archive', async () => {

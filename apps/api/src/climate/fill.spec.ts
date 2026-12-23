@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { UpstreamError } from '../open-meteo/open-meteo.client.js'
-import { ClimateClosedError, type ClimatePreparer } from './climate-preparer.js'
+import type { ClimatePreparer } from './climate-preparer.js'
 import { fill, fillLine } from './fill.js'
+import { ClimateClosedError } from './patient-archive.js'
 
 const cells = Array.from({ length: 8 }, (_, i) => ({ latitude: 50 + i / 4, longitude: 20 }))
 
@@ -21,20 +22,20 @@ describe('fill', () => {
     // The first cell was done already: 8 − 3 prepared − 1 done.
     expect(result).toEqual({ status: 'done', prepared: 3, failed: 0, left: 4 })
     expect(p.prepareCell.mock.calls.map(([cell]) => cell)).toEqual(cells.slice(0, 4))
-    expect(fillLine(result)).toBe('climate-fill: prepared 3 cells, 4 left')
+    expect(fillLine(result)).toBe('prepared 3 cells, 4 left')
   })
 
   it('stops when the budget share closes', async () => {
     const p = preparer([true, new ClimateClosedError(0)])
     const result = await fill(p, cells)
     expect(result).toEqual({ status: 'closed', prepared: 1, failed: 0, left: 7 })
-    expect(fillLine(result)).toBe('climate-fill: stopped (budget) after 1 cells, 7 left')
+    expect(fillLine(result)).toBe('stopped (budget) after 1 cells, 7 left')
   })
 
   it('skips one failed cell, and gives up on the second', async () => {
     const once = await fill(preparer([new UpstreamError('unavailable')]), cells, 2)
     expect(once).toEqual({ status: 'done', prepared: 2, failed: 1, left: 6 })
-    expect(fillLine(once)).toBe('climate-fill: prepared 2 cells, 1 failed, 6 left')
+    expect(fillLine(once)).toBe('prepared 2 cells, 1 failed, 6 left')
 
     const twice = await fill(
       preparer([new UpstreamError('unavailable'), true, new UpstreamError('bad_response')]),
@@ -47,12 +48,10 @@ describe('fill', () => {
       left: 7,
       error: 'UpstreamError'
     })
-    expect(fillLine(twice)).toBe(
-      'climate-fill: failed (UpstreamError) after 1 cells, 2 failed, 7 left'
-    )
+    expect(fillLine(twice)).toBe('failed (UpstreamError) after 1 cells, 2 failed, 7 left')
   })
 
   it('has nothing to do once every cell is done', async () => {
-    expect(fillLine(await fill(preparer([]), []))).toBe('climate-fill: prepared 0 cells, 0 left')
+    expect(fillLine(await fill(preparer([]), []))).toBe('prepared 0 cells, 0 left')
   })
 })

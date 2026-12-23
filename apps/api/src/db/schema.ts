@@ -97,6 +97,23 @@ export const climateNormals = mysqlTable(
 )
 
 /**
+ * The climate archive: one row per ERA5 cell (0.25°) and full year, from
+ * 1940. `stats` is a ClimateYear from @weatherhub/shared. Filled by
+ * dist/climate-fill.js for the cities of the map; a past year never changes.
+ */
+export const climateYears = mysqlTable(
+  'climate_years',
+  {
+    /** The cell's centre. */
+    cellLat: decimal('cell_lat', { precision: 6, scale: 3, mode: 'number' }).notNull(),
+    cellLon: decimal('cell_lon', { precision: 6, scale: 3, mode: 'number' }).notNull(),
+    year: smallint('year').notNull(),
+    stats: json('stats').notNull()
+  },
+  (table) => [primaryKey({ columns: [table.cellLat, table.cellLon, table.year] })]
+)
+
+/**
  * What the IMGW river gauges showed, about once an hour, for the last three
  * days: IMGW gives only the latest measurement, and we compare it with the
  * one of a day before. The time comes first in the key, as reads and

@@ -95,7 +95,7 @@ describe('ClimatePreparer', { timeout: 20_000 }, () => {
     expect(preparer.size).toBe(1)
     await preparer.idle()
     expect(archiveDaily).toHaveBeenCalledTimes(6)
-    expect(archiveDaily.mock.calls[0]).toEqual([50, 20, '1990-12-25', '1995-12-31'])
+    expect(archiveDaily.mock.calls[0]!.slice(0, 4)).toEqual([50, 20, '1990-12-25', '1995-12-31'])
     expect(write).toHaveBeenCalledTimes(1)
     const [source, cell, normals] = write.mock.calls[0]!
     expect(source).toBe('era5')
