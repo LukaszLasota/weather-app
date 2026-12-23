@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useClimate } from '~/composables/useClimate'
 import { usePlaceForecast } from '~/composables/usePlaceForecast'
+import { usePlaceWarnings } from '~/composables/usePlaceWarnings'
 import { MAX_PLACES, usePlacesStore } from '~/stores/places'
 import { placeNow } from '~/utils/local-time'
 import { failureText } from '~/utils/failure-text'
@@ -21,6 +22,10 @@ const { place, forecast, status, failure, retry } = usePlaceForecast(slug, langu
 // "Against the normal": asked for as soon as the place's position is known.
 const climateState = useClimate(() => place.value)
 const climateLink = computed(() => climatePath(placePath(locale.value, slug.value)))
+
+// IMGW's warnings, for a place in Poland.
+const warnings = usePlaceWarnings(() => (place.value ? [place.value] : []))
+const placeWarnings = computed(() => warnings.at(place.value))
 
 // "Add to my places": only a place with an id (not "my location") can be kept.
 const places = usePlacesStore()
@@ -119,6 +124,8 @@ useHead({
           </p>
         </div>
       </div>
+      <!-- Also when the forecast fails: a warning must not go with it. -->
+      <PlaceWarnings :state="placeWarnings" />
       <UiAlert
         v-if="status === 'error'"
         :tone="failure?.kind === 'rate_limited' ? 'warning' : 'error'"

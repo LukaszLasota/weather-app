@@ -24,6 +24,9 @@
   --wh-warning-bg: #fef3c7;
   --wh-warning-border: #f2d58a;
   --wh-warning-text: #7c2d12;
+  --wh-severe-bg: #ffe0c2;
+  --wh-severe-border: #f0a15e;
+  --wh-severe-text: #7c2d12;
   --wh-error-bg: #fee2e2;
   --wh-error-border: #f5b5b5;
   --wh-error-text: #7f1d1d;
@@ -52,6 +55,9 @@
   --wh-warning-bg: #3a2a0a;
   --wh-warning-border: #6b4e12;
   --wh-warning-text: #fcd34d;
+  --wh-severe-bg: #45210a;
+  --wh-severe-border: #9a4f1a;
+  --wh-severe-text: #fdba74;
   --wh-error-bg: #3b1219;
   --wh-error-border: #7a2a35;
   --wh-error-text: #fecaca;

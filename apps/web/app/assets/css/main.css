@@ -26,6 +26,9 @@
   --color-warning-bg: var(--wh-warning-bg);
   --color-warning-border: var(--wh-warning-border);
   --color-warning-text: var(--wh-warning-text);
+  --color-severe-bg: var(--wh-severe-bg);
+  --color-severe-border: var(--wh-severe-border);
+  --color-severe-text: var(--wh-severe-text);
   --color-error-bg: var(--wh-error-bg);
   --color-error-border: var(--wh-error-border);
   --color-error-text: var(--wh-error-text);

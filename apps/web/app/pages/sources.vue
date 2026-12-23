@@ -1,7 +1,6 @@
 <script setup lang="ts">
 // Where the data comes from, under which licence and how fresh it is. Only the
-// sources the app uses today; the later ones (IMGW, GIOŚ) join in their
-// stages. NASA POWER asks for its project to be credited; ERA5 comes through
+// sources the app uses today; GIOŚ joins with the air quality. NASA POWER asks for its project to be credited; ERA5 comes through
 // Open-Meteo under CC BY 4.0.
 const { t } = useI18n()
 
@@ -13,11 +12,19 @@ const POWER = 'https://power.larc.nasa.gov/'
 const OPENFREEMAP = 'https://openfreemap.org/'
 const OPENMAPTILES = 'https://www.openmaptiles.org/'
 const OSM = 'https://www.openstreetmap.org/copyright'
+const IMGW = 'https://danepubliczne.imgw.pl/'
+const PRG = 'https://www.geoportal.gov.pl/pl/dane/panstwowy-rejestr-granic-prg/'
 const MAPLIBRE = 'https://maplibre.org/'
 // The acknowledgements both ask for, in their own words.
 const COPERNICUS_CREDIT = 'Generated using Copernicus Climate Change Service information.'
 const POWER_CREDIT =
   'These data were obtained from the NASA Langley Research Center (LaRC) POWER Project funded through the NASA Earth Science/Applied Science Program.'
+
+// IMGW requires these two, word for word, wherever its data are used.
+const IMGW_CREDIT = [
+  'Źródłem pochodzenia danych jest Instytut Meteorologii i Gospodarki Wodnej – Państwowy Instytut Badawczy.',
+  'Dane Instytutu Meteorologii i Gospodarki Wodnej – Państwowego Instytutu Badawczego zostały przetworzone.'
+]
 
 useHead({ title: () => `${t('sources.title')} · WeatherHub` })
 </script>
@@ -86,6 +93,25 @@ useHead({ title: () => `${t('sources.title')} · WeatherHub` })
           >
         </i18n-t>
         <p>{{ t('sources.climate.stored') }}</p>
+      </div>
+    </UiCard>
+
+    <UiCard>
+      <template #title>{{ t('sources.warnings.title') }}</template>
+      <div class="flex flex-col gap-3">
+        <i18n-t keypath="sources.warnings.uses" tag="p" scope="global">
+          <template #imgw
+            ><a :href="IMGW" class="underline underline-offset-2">IMGW-PIB</a></template
+          >
+        </i18n-t>
+        <p v-for="sentence in IMGW_CREDIT" :key="sentence" lang="pl">{{ sentence }}</p>
+        <i18n-t keypath="sources.warnings.counties" tag="p" scope="global">
+          <template #prg
+            ><a :href="PRG" lang="pl" class="underline underline-offset-2"
+              >Państwowy Rejestr Granic</a
+            ></template
+          >
+        </i18n-t>
       </div>
     </UiCard>
 

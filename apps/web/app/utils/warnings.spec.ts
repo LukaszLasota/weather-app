@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest'
+import { WARNINGS_NOW, warningFixture, warningsFixture } from '../../test/warnings-fixture'
+import en from '../../i18n/locales/en.json'
+import {
+  isCityCounty,
+  isInForce,
+  isWarnings,
+  polishOffsetSeconds,
+  warningEvent,
+  warningsFor
+} from './warnings'
+
+const at = (hours: number) => new Date(WARNINGS_NOW + hours * 3_600_000).toISOString()
+
+// IMGW's table of criteria (2017) and the names in its warnings of 2026.
+const NAMES = [
+  'Burze',
+  'Burze z gradem',
+  'Gęsta mgła',
+  'Intensywne opady deszczu',
+  'Intensywne opady śniegu',
+  'Mgła intensywnie osadzająca szadź',
+  'Oblodzenie',
+  'Opady marznące',
+  'Opady śniegu',
+  'Przymrozki',
+  'Roztopy',
+  'Silna mgła',
+  'Silny deszcz z burzami',
+  'Silny mróz',
+  'Silny wiatr',
+  'Upał',
+  'Zawieje/zamiecie śnieżne',
+  'Zawieje / zamiecie śnieżne'
+]
+
+describe('warningEvent', () => {
+  it.each(NAMES)('knows %s, with a translation', (name) => {
+    const key = warningEvent(name)
+    expect(key).not.toBeNull()
+    expect(Object.keys(en.warnings.event)).toContain(key)
+  })
+
+  it('has none for a name it does not know', () => {
+    expect(warningEvent('Trąba powietrzna')).toBeNull()
+    expect(warningEvent('constructor')).toBeNull()
+    expect(warningEvent('')).toBeNull()
+  })
+})
+
+describe('warningsFor', () => {
+  it('keeps those for the county that have not ended, the most serious first', () => {
+    const list = [
+      warningFixture({ id: 'later', level: 1, from: at(3) }),
+      warningFixture({ id: 'sooner', level: 1, from: at(1) }),
+      warningFixture({ id: 'ended', level: 3, to: at(0) }),
+      warningFixture({ id: 'elsewhere', level: 3, counties: ['0201'] }),
+      warningFixture({ id: 'serious', level: 3, from: at(4) })
+    ]
+    expect(warningsFor(list, '1811', WARNINGS_NOW).map((w) => w.id)).toEqual([
+      'serious',
+      'sooner',
+      'later'
+    ])
+    expect(list[0]!.id).toBe('later')
+  })
+})
+
+describe('isInForce', () => {
+  it('is true from the first moment', () => {
+    expect(isInForce(warningFixture({ from: at(0) }), WARNINGS_NOW)).toBe(true)
+    expect(isInForce(warningFixture({ from: at(1) }), WARNINGS_NOW)).toBe(false)
+  })
+})
+
+describe('isCityCounty', () => {
+  it('tells a city from a county around it', () => {
+    const county = (code: string) => ({ code, name: 'x', voivodeship: '18' as const })
+    expect(isCityCounty(county('1261'))).toBe(true)
+    expect(isCityCounty(county('1465'))).toBe(true)
+    expect(isCityCounty(county('1811'))).toBe(false)
+    expect(isCityCounty(county('1438'))).toBe(false)
+  })
+})
+
+describe('polishOffsetSeconds', () => {
+  it('follows summer time', () => {
+    expect(polishOffsetSeconds('2026-12-23T12:00:00Z')).toBe(3600)
+    expect(polishOffsetSeconds('2026-07-01T12:00:00Z')).toBe(7200)
+    expect(polishOffsetSeconds('2026-03-29T00:59:59Z')).toBe(3600)
+    expect(polishOffsetSeconds('2026-03-29T01:00:00Z')).toBe(7200)
+    expect(polishOffsetSeconds('2026-12-31T23:30:00Z')).toBe(3600)
+    expect(polishOffsetSeconds('nonsense')).toBe(0)
+  })
+})
+
+describe('isWarnings', () => {
+  it('accepts the answer, also without the weather list, and nothing else', () => {
+    expect(isWarnings(warningsFixture())).toBe(true)
+    expect(isWarnings({ meteo: null, hydro: null })).toBe(true)
+    for (const body of ['<html>', null, {}, { meteo: {} }, { meteo: 'x' }])
+      expect(isWarnings(body)).toBe(false)
+  })
+})

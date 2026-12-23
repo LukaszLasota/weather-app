@@ -1,6 +1,6 @@
 // Loaded into the API with `node --import` for the end-to-end tests: the real
-// API, database and HTTP stack, with `fetch` answering for Open-Meteo and
-// NASA POWER instead of the network. Forecasts are the recorded Kraków
+// API, database and HTTP stack, with `fetch` answering for Open-Meteo, NASA
+// POWER and IMGW instead of the network. Forecasts are the recorded Kraków
 // responses moved to today; climate series are made up but plausible (a
 // seasonal curve, the recent days a little warmer than the normal).
 import { readFileSync } from 'node:fs'
@@ -21,6 +21,8 @@ globalThis.fetch = async (input, init) => {
       return geocoding(url)
     case 'archive-api.open-meteo.com':
       return archive(url)
+    case 'danepubliczne.imgw.pl':
+      return imgw(url)
     case 'power.larc.nasa.gov':
       return power(url)
     case '127.0.0.1':
@@ -148,6 +150,41 @@ function geocoding(url) {
   return PLACES.has(id)
     ? json({ ...JSON.parse(fixture('get-place-krakow-pl')), id, ...PLACES.get(id) })
     : json({ error: true, reason: 'Location ID not found.' }, 400)
+}
+
+/** IMGW's Polish local time: "2026-12-23 14:00:00", `hours` from now. */
+function polishTime(hours) {
+  const local = Date.now() + offsetSeconds() * 1000 + hours * 3_600_000
+  return new Date(local).toISOString().slice(0, 19).replace('T', ' ')
+}
+
+/** A wind warning for Kraków and one for the Tatra county, no river ones. */
+function imgw(url) {
+  if (url.pathname.endsWith('/warningshydro'))
+    return json({ message: 'Brak ostrzeżeń hydrologicznych' })
+  const warning = {
+    id: 'Kr1',
+    nazwa_zdarzenia: 'Silny wiatr',
+    stopien: '2',
+    prawdopodobienstwo: '80',
+    obowiazuje_od: polishTime(-1),
+    obowiazuje_do: polishTime(20),
+    opublikowano: polishTime(-3),
+    tresc: 'Prognozuje się wystąpienie silnego wiatru, w porywach do 95 km/h.',
+    komentarz: 'Brak.',
+    teryt: ['1261']
+  }
+  return json([
+    warning,
+    {
+      ...warning,
+      id: 'Kr2',
+      nazwa_zdarzenia: 'Zawieje/zamiecie śnieżne',
+      stopien: '1',
+      obowiazuje_od: polishTime(2),
+      teryt: ['1217']
+    }
+  ])
 }
 
 function archive(url) {

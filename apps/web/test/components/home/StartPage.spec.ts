@@ -5,8 +5,10 @@ import { useNuxtApp } from '#imports'
 import App from '~/app.vue'
 import { clearSharedForecasts } from '~/composables/useForecast'
 import { clearAskedNames } from '~/composables/usePlaceName'
+import { clearKnownCounties } from '~/composables/usePlaceWarnings'
 import { LAST_PLACE_KEY, PLACES_KEY, usePlacesStore, type SavedPlace } from '~/stores/places'
 import { forecastFixture, krakow } from '../../forecast-fixture'
+import { KRAKOW_COUNTY, warningFixture, warningsFixture } from '../../warnings-fixture'
 import { expectNoAxeViolations } from '../../axe'
 
 const json = (body: unknown, status = 200) =>
@@ -34,11 +36,24 @@ function store(key: string, value: unknown) {
 
 let placeCalls: string[]
 let placeName: (lang: string | null) => string
+let warnings: () => Response
+let countyCalls: string[]
 
 beforeEach(() => {
   clearSharedForecasts()
   clearAskedNames()
   placeCalls = []
+  clearKnownCounties()
+  warnings = () => json(warningsFixture([], { now: Date.now() }))
+  registerEndpoint('/api/warnings', () => warnings())
+  countyCalls = []
+  // Kraków's county, and another one for the others.
+  registerEndpoint('/api/counties', (event: { path: string }) => {
+    countyCalls.push(decodeURIComponent(new URL(event.path, 'http://x').search))
+    const lats = new URL(event.path, 'http://x').searchParams.get('lat')!.split(',')
+    const other = { code: '2261', name: 'Gdańsk', voivodeship: '22' }
+    return json({ counties: lats.map((lat) => (lat === '50.06' ? KRAKOW_COUNTY : other)) })
+  })
   placeName = () => 'Kraków'
   // Gdańsk's forecast fails; the others answer, each with its own temperature.
   registerEndpoint('/api/forecast', (event: { path: string }) => {
@@ -68,6 +83,44 @@ const cards = () => [...document.querySelectorAll<HTMLElement>('main ul > li')].
 const nb = (text: string | null | undefined) => (text ?? '').replaceAll('\u00a0', ' ')
 
 describe('start page', () => {
+  it('marks a saved place with its most serious warning, asking once for all', async () => {
+    const now = Date.now()
+    warnings = () =>
+      json(
+        warningsFixture(
+          [
+            warningFixture({ id: '1', level: 1 }, now),
+            warningFixture({ id: '2', level: 3, event: 'Burze z gradem' }, now)
+          ],
+          { now }
+        )
+      )
+    store(PLACES_KEY, [GDANSK, KRAKOW, LIZBONA])
+    const wrapper = await open()
+    await vi.waitFor(() =>
+      expect(cards()[1]!.querySelector('a')!.textContent).toContain(
+        'Level 3 warning: Thunderstorms with hail'
+      )
+    )
+    expect(cards()[0]!.textContent).not.toContain('warning')
+    expect(cards()[2]!.textContent).not.toContain('warning')
+    // Lisbon is not asked about.
+    expect(countyCalls).toEqual(['?lat=54.35,50.06&lon=20,20'])
+    await expectNoAxeViolations(document.body)
+    wrapper.unmount()
+  })
+
+  it('says when the warnings could not be checked, only with a place in Poland', async () => {
+    warnings = () => json({ error: 'source_unavailable' }, 503)
+    store(PLACES_KEY, [KRAKOW])
+    const wrapper = await open()
+    const message = 'The weather warnings for your places could not be checked.'
+    await vi.waitFor(() => expect(wrapper.get('main').text()).toContain(message))
+    store(PLACES_KEY, [LIZBONA])
+    await vi.waitFor(() => expect(wrapper.get('main').text()).not.toContain(message))
+    wrapper.unmount()
+  })
+
   it('shows the first place now and a card per place; a failing card keeps to itself', async () => {
     store(PLACES_KEY, [KRAKOW, GDANSK, LIZBONA])
     const wrapper = await open()

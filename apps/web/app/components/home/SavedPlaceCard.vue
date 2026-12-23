@@ -1,15 +1,21 @@
 <script setup lang="ts">
+import type { MeteoWarning } from '@weatherhub/shared'
 import { useForecast } from '~/composables/useForecast'
 import { usePlaceName } from '~/composables/usePlaceName'
 import type { SavedPlace } from '~/stores/places'
 import { failureText } from '~/utils/failure-text'
 import { placePath } from '~/utils/place-path'
 import { placeSlug } from '~/utils/place-slug'
+import { LEVEL_CLASS } from '~/utils/warnings'
 import { weatherKind } from '~/utils/weather-code'
 
 // One saved place: its current weather as a link to its page, and a button
 // to remove it. Each card loads on its own, so one failure stays in its card.
-const { place } = defineProps<{ place: SavedPlace }>()
+const { place, warning = null } = defineProps<{
+  place: SavedPlace
+  /** The most serious warning for the place, if any. */
+  warning?: MeteoWarning | null
+}>()
 const emit = defineEmits<{ remove: [name: string] }>()
 const { t, locale } = useI18n()
 const f = useFormat()
@@ -55,6 +61,15 @@ const to = computed(() => placePath(locale.value, placeSlug({ id: place.id, name
         <UiSkeleton class="h-lh w-28 font-display text-display-sm leading-tight" />
         <UiSkeleton class="h-lh w-40 text-sm" />
       </template>
+      <!-- Without waiting for the forecast, which may fail. -->
+      <span
+        v-if="warning"
+        class="mt-1 inline-flex items-start gap-1.5 self-start rounded-lg border px-2 py-1 text-sm font-semibold"
+        :class="LEVEL_CLASS[warning.level]"
+      >
+        <WarningIcon :size="18" class="mt-px" />
+        <WarningName :level="warning.level" :event="warning.event" />
+      </span>
     </NuxtLink>
     <!-- Outside the link: a button may not sit inside one. -->
     <div v-if="status === 'error'" class="flex flex-col items-start gap-2 px-4 pb-4 text-sm">
