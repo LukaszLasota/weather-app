@@ -1,38 +1,63 @@
+import { parseArgs } from 'node:util'
 import { drizzle } from 'drizzle-orm/mysql2'
 import { createConnection } from 'mysql2/promise'
 import { BudgetService } from './budget/budget.service.js'
+import {
+  ARCHIVE_CELLS,
+  NIGHT_ARCHIVE_CALLS,
+  archiveLine,
+  fillArchive,
+  normalsAfter
+} from './climate/archive-fill.js'
 import { ClimateNormalsStore } from './climate/climate-normals.store.js'
-import { ClimatePreparer, ClimateQuota, FILL_WAITS } from './climate/climate-preparer.js'
+import { ClimatePreparer, ClimateQuota } from './climate/climate-preparer.js'
+import { ClimateYearsStore } from './climate/climate-years.store.js'
 import { NIGHT_CELLS, cellsToFill, fill, fillLine } from './climate/fill.js'
+import { FILL_WAITS, PatientArchive } from './climate/patient-archive.js'
+import { lastFullYear } from './climate/years.js'
 import { loadConfig } from './config/config.js'
 import { failureCode } from './db/migrate-command.js'
 import { withStorageTimeout } from './db/storage-timeout.js'
 import { MetricsService } from './observability/metrics.service.js'
 import { OpenMeteoClient } from './open-meteo/open-meteo.client.js'
 
-// Prepares the climate normals of the ERA5 cells of Polish places, the
+// First adds the missing years of the climate archive (the map's cities from
+// 1940 on), up to NIGHT_ARCHIVE_CALLS a run. With what is left of those calls
+// it prepares the climate normals of the ERA5 cells of Polish places, the
 // largest place first, up to NIGHT_CELLS a run:
-//   node --env-file=.env dist/climate-fill.js [--cells <n>]
+//   node --env-file=.env dist/climate-fill.js [--archive-calls <n>] [--cells <n>]
 // Cron runs it once a night (ensure-api.sh climate-fill). It shares the call
 // budget with the API through the database, and waits out a full hour.
 // Prints one line (no connection details); exit code 1 on failure.
 
 const CELLS_TIMEOUT_MS = 30_000
 
-const fail = (err: unknown) => {
+const reasonOf = (err: unknown) => {
   const code = failureCode(err)
-  console.log(
-    `climate-fill: failed (${code === 'unknown' && err instanceof Error ? err.name : code})`
-  )
+  return code === 'unknown' && err instanceof Error ? err.name : code
+}
+const fail = (err: unknown) => {
+  console.log(`climate-fill: failed (${reasonOf(err)})`)
   process.exit(1)
 }
 process.on('uncaughtException', fail)
 process.on('unhandledRejection', fail)
 
-const args = process.argv.slice(2)
-const maxCells = args.length === 0 ? NIGHT_CELLS : args[0] === '--cells' ? Number(args[1]) : NaN
-if (!(Number.isInteger(maxCells) && maxCells > 0 && args.length <= 2)) {
-  console.log('climate-fill: failed (usage: [--cells <n>])')
+/** A whole number from the command line, or `fallback` without one; null for anything else. */
+const count = (value: string | undefined, fallback: number): number | null =>
+  value === undefined ? fallback : /^\d+$/.test(value) ? Number(value) : null
+const options = { 'archive-calls': { type: 'string' }, cells: { type: 'string' } } as const
+let maxCalls: number | null = null
+let maxCells: number | null = null
+try {
+  const { values } = parseArgs({ options })
+  maxCalls = count(values['archive-calls'], NIGHT_ARCHIVE_CALLS)
+  maxCells = count(values.cells, NIGHT_CELLS)
+} catch {
+  // An option of another name: the usage below.
+}
+if (maxCalls === null || maxCells === null) {
+  console.log('climate-fill: failed (usage: [--archive-calls <n>] [--cells <n>])')
   process.exit(1)
 }
 
@@ -69,23 +94,45 @@ await withStorageTimeout(() => connection.query('SET SESSION wait_timeout = 1440
 
 const db = drizzle({ client: connection })
 const budget = new BudgetService(db)
-const preparer = new ClimatePreparer(
-  new OpenMeteoClient(budget, new MetricsService()),
-  new ClimateNormalsStore(db),
-  budget,
-  new ClimateQuota(),
-  () => Date.now(),
-  (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-  FILL_WAITS
+const client = new OpenMeteoClient(budget, new MetricsService())
+const clock = () => Date.now()
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+const archive = await fillArchive(
+  new PatientArchive(client, clock, sleep, FILL_WAITS),
+  new ClimateYearsStore(db),
+  ARCHIVE_CELLS,
+  lastFullYear(new Date()),
+  maxCalls
 )
-// Reads some 45,000 Polish places: more time than a single-row query.
-const cells = await withStorageTimeout(() => cellsToFill(db), CELLS_TIMEOUT_MS)
-if (cells === null) {
-  console.log('climate-fill: skipped (no populations; import the places first)')
-  await connection.end()
-  process.exit(0)
+
+/** Prepares the normals of `count` cells; what became of it, and the exit code. */
+async function normals(count: number): Promise<[line: string, code: number]> {
+  // Reads some 45,000 Polish places: more time than a single-row query.
+  const cells = await withStorageTimeout(() => cellsToFill(db), CELLS_TIMEOUT_MS)
+  if (cells === null) return ['normals skipped (no populations; import the places first)', 0]
+  const preparer = new ClimatePreparer(
+    client,
+    new ClimateNormalsStore(db),
+    budget,
+    new ClimateQuota(),
+    clock,
+    sleep,
+    FILL_WAITS
+  )
+  const result = await fill(preparer, cells, count)
+  return [fillLine(result), result.status === 'failed' ? 1 : 0]
 }
-const result = await fill(preparer, cells, maxCells)
-console.log(fillLine(result))
+
+// The normals share the night with the archive, which comes first.
+const cellsLeft = normalsAfter(archive, maxCells)
+// What the archive did is in the line whatever becomes of the normals.
+const [line, code] =
+  cellsLeft > 0
+    ? await normals(cellsLeft).catch(
+        (err: unknown) => [`normals failed (${reasonOf(err)})`, 1] as const
+      )
+    : (['no normals this time', archive.status === 'failed' ? 1 : 0] as const)
+console.log(`climate-fill: ${archiveLine(archive)}; ${line}`)
 await connection.end()
-process.exit(result.status === 'failed' ? 1 : 0)
+process.exit(code)

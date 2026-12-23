@@ -36,6 +36,13 @@
       "when": 1798039817843,
       "tag": "0004_gauge_readings",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1798047850246,
+      "tag": "0005_climate_years",
+      "breakpoints": true
     }
   ]
 }

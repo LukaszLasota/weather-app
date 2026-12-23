@@ -195,12 +195,18 @@ export class OpenMeteoClient {
   }
 
   /**
-   * Daily CLIMATE_DAILY_FIELDS of the ERA5 reanalysis (0.25°) for the cell
+   * Daily `fields` of the ERA5 reanalysis (0.25°) for the cell
    * centred on `lat`, `lon`, from `start` to `end` (YYYY-MM-DD, both
    * included). Counts against CLIMATE_CEILINGS. Throws an UpstreamError
    * (`bad_response`) when the days returned are not the days asked for.
    */
-  async archiveDaily(lat: number, lon: number, start: string, end: string): Promise<DailyValues[]> {
+  async archiveDaily(
+    lat: number,
+    lon: number,
+    start: string,
+    end: string,
+    fields = CLIMATE_DAILY_FIELDS
+  ): Promise<DailyValues[]> {
     const days = Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000) + 1
     const url = new URL(ARCHIVE_URL)
     url.search = new URLSearchParams({
@@ -208,16 +214,15 @@ export class OpenMeteoClient {
       longitude: String(lon),
       start_date: start,
       end_date: end,
-      daily: CLIMATE_DAILY_FIELDS,
+      daily: fields,
       models: 'era5',
       timezone: 'auto'
     }).toString()
-    const fields = CLIMATE_DAILY_FIELDS.split(',').length
     return this.call(
       url,
-      dailyCallCost(days, fields),
+      dailyCallCost(days, fields.split(',').length),
       (raw) => {
-        const series = mapClimateDaily(raw, lat, lon, days).days
+        const series = mapClimateDaily(raw, lat, lon, days, fields).days
         if (series[0]?.date !== start || series.at(-1)?.date !== end)
           throw new Error(
             `Asked for ${start}…${end}, got ${series[0]?.date}…${series.at(-1)?.date}`

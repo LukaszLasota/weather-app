@@ -141,11 +141,12 @@ export function percentile(sorted: readonly number[], p: number): number {
   return sorted[low]! + (sorted[high]! - sorted[low]!) * (rank - low)
 }
 
-const average = (values: readonly number[]) => values.reduce((a, b) => a + b, 0) / values.length
+export const average = (values: readonly number[]) =>
+  values.reduce((a, b) => a + b, 0) / values.length
 
-/** To 0.1, without -0. */
-const round = (value: number) => {
-  const r = Math.round(value * 10) / 10
+/** To 0.1 (or `digits` decimals), without -0. */
+export const round = (value: number, digits = 1) => {
+  const r = Math.round(value * 10 ** digits) / 10 ** digits
   return r === 0 ? 0 : r
 }
 
@@ -162,6 +163,6 @@ function isLeap(year: number): boolean {
   return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
 }
 
-function isoDate(time: number): string {
+export function isoDate(time: number): string {
   return new Date(time).toISOString().slice(0, 10)
 }
