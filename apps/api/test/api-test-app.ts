@@ -22,6 +22,7 @@ import type { AppConfig } from '../src/config/config.js'
 import { configureApp } from '../src/configure-app.js'
 import { DbHealth } from '../src/db/db-health.js'
 import { GeoPlacesStore } from '../src/geo-places/geo-places.store.js'
+import { ImgwClient } from '../src/imgw/imgw.client.js'
 import { mapCurrent, mapForecast, mapPlace, mapPlaces } from '../src/open-meteo/mappers.js'
 import { OpenMeteoClient, PlaceNotFoundError } from '../src/open-meteo/open-meteo.client.js'
 import { fixture } from './open-meteo-fixtures.js'
@@ -107,6 +108,14 @@ export function fakePower() {
   }
 }
 
+/** An IMGW client without any warnings; tests give it theirs. */
+export function fakeImgw() {
+  return {
+    meteoWarnings: vi.fn<ImgwClient['meteoWarnings']>(() => Promise.resolve([])),
+    hydroWarnings: vi.fn<ImgwClient['hydroWarnings']>(() => Promise.resolve([]))
+  }
+}
+
 /** A ClimateNormalsStore in memory; `failRead` makes every read throw. */
 export class MemoryNormals {
   readonly cells = new Map<string, ReadonlyMap<string, ClimateNormal>>()
@@ -159,15 +168,24 @@ const config: AppConfig = {
 /**
  * The real AppModule and app setup without a database or network: the cache
  * in memory, a fake Open-Meteo client, the budget, the place table, the
- * climate normals and the health check stubbed.
+ * climate normals, IMGW and the health check stubbed.
  */
 export async function createApiApp(
   store: MemoryStore,
   client: ReturnType<typeof fakeClient>,
-  budget: ReturnType<typeof fakeBudget> = fakeBudget(),
-  geo: ReturnType<typeof fakeGeo> = fakeGeo(),
-  normals: MemoryNormals = new MemoryNormals(),
-  power: ReturnType<typeof fakePower> = fakePower()
+  {
+    budget = fakeBudget(),
+    geo = fakeGeo(),
+    normals = new MemoryNormals(),
+    power = fakePower(),
+    imgw = fakeImgw()
+  }: {
+    budget?: ReturnType<typeof fakeBudget>
+    geo?: ReturnType<typeof fakeGeo>
+    normals?: MemoryNormals
+    power?: ReturnType<typeof fakePower>
+    imgw?: ReturnType<typeof fakeImgw>
+  } = {}
 ): Promise<{ app: INestApplication<App>; fetcher: CachedFetcher }> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] })
     .overrideProvider(CACHE_STORE)
@@ -199,6 +217,8 @@ export async function createApiApp(
           () => Promise.resolve()
         )
     })
+    .overrideProvider(ImgwClient)
+    .useValue(imgw)
     .overrideProvider(DbHealth)
     .useValue({ check: () => Promise.resolve(true) })
     .compile()

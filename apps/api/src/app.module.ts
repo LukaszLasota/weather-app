@@ -11,6 +11,8 @@ import { CLIMATE_CLOCK, ClimateService } from './climate/climate.service.js'
 import { PowerNormals } from './climate/power-normals.js'
 import { PowerClient } from './climate/power.client.js'
 import { BudgetService } from './budget/budget.service.js'
+import { CountiesController } from './counties/counties.controller.js'
+import { CountiesService } from './counties/counties.service.js'
 import { APP_CONFIG } from './config/config.js'
 import type { AppConfig } from './config/config.js'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
@@ -21,6 +23,7 @@ import { GeoPlacesStore } from './geo-places/geo-places.store.js'
 import { HealthController } from './health/health.controller.js'
 import { IpThrottlerGuard } from './http/ip-throttler.guard.js'
 import { NewPlacesQuota, SearchQuota } from './http/new-places-quota.js'
+import { ImgwClient } from './imgw/imgw.client.js'
 import { MapController } from './map/map.controller.js'
 import { MapQuota, MapService } from './map/map.service.js'
 import { ObservabilityModule } from './observability/observability.module.js'
@@ -29,6 +32,8 @@ import { OpenMeteoClient } from './open-meteo/open-meteo.client.js'
 import { OpenMeteoModule } from './open-meteo/open-meteo.module.js'
 import { PlacesController } from './places/places.controller.js'
 import { PlacesService } from './places/places.service.js'
+import { WarningsController } from './warnings/warnings.controller.js'
+import { WarningsService } from './warnings/warnings.service.js'
 
 /** Requests per client address per minute, for routes that may call the source. */
 export const REQUESTS_PER_MINUTE = 60
@@ -53,7 +58,9 @@ export class AppModule {
         ForecastController,
         PlacesController,
         ClimateController,
-        MapController
+        MapController,
+        CountiesController,
+        WarningsController
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },
@@ -92,10 +99,13 @@ export class AppModule {
           inject: [ClimateNormalsStore],
           useFactory: (store: ClimateNormalsStore) => new PowerNormals(new PowerClient(), store)
         },
+        { provide: ImgwClient, useFactory: () => new ImgwClient() },
+        CountiesService,
         ForecastService,
         MapService,
         PlacesService,
         ClimateService,
+        WarningsService,
         CacheCleanupService
       ]
     }

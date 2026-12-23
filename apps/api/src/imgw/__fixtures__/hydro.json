@@ -1,0 +1,74 @@
+[
+  {
+    "opublikowano": "2026-12-23 08:34:32",
+    "stopień": "1",
+    "data_od": "2026-12-23 08:35:26",
+    "data_do": "2026-12-23 20:00:00",
+    "prawdopodobienstwo": "90",
+    "numer": "262",
+    "biuro": "Biuro Prognoz Hydrologicznych w Krakowie, Wydział Prognoz i Opracowań Hydrologicznych w Krakowie",
+    "zdarzenie": "Gwałtowne wzrosty stanów wody",
+    "przebieg": "W związku ze spływem wód opadowych oraz ze zwiększonym odpływem ze zbiornika Goczałkowice oraz Czaniec spodziewane są wzrosty w strefie stanów wysokich, również gwałtowne, z możliwością przekroczenia stanu ostrzegawczego na Małej Wiśle w Jawiszowicach i na Sole w Oświęcimiu.",
+    "komentarz": "Zmiana dotyczy przedłużenia czasu obowiązywania. W przypadku istotnych zmian w czasie lub przebiegu zjawiska ostrzeżenie może ulec zmianie.",
+    "obszary": [
+      {
+        "wojewodztwo": "małopolskie",
+        "opis": "małopolskie, zlewnie Małej Wisły oraz Soły, gwałtowne wzrosty stanów wody",
+        "kod_zlewni": ["R_K_MP_2132", "R_K_MP_2_A"]
+      }
+    ]
+  },
+  {
+    "opublikowano": "2026-05-08 08:46:51",
+    "stopień": "-1",
+    "data_od": "2026-05-08 08:47:41",
+    "data_do": "9999-12-31 23:59:59",
+    "prawdopodobienstwo": "90",
+    "numer": "28",
+    "biuro": "Biuro Prognoz Hydrologicznych we Wrocławiu, Wydział Prognoz i Opracowań Hydrologicznych w Poznaniu",
+    "zdarzenie": "Susza hydrologiczna",
+    "przebieg": "W związku z występującymi niskimi przepływami wody, w kolejnych dniach w zlewni górnej Warty od Liswarty do Zbiornika Jeziorsko, spodziewane jest dalsze utrzymywanie się przepływów wody poniżej SNQ.",
+    "komentarz": "Ostrzeżenie wydawane jest w sytuacji, gdy aktualne lub prognozowane wartości przepływu na stacjach wodowskazowych uznanych za reprezentatywne układają się poniżej SNQ przez minimum 10 dni w obrębie jednego obszaru hydrologicznego (który obejmuje grupę zlewni monitorowanych przez PSHM).",
+    "obszary": [
+      {
+        "wojewodztwo": "łódzkie",
+        "opis": "łódzkie, Warta górna od Liswarty do Zb. Jeziorsko, susza hydrologiczna",
+        "kod_zlewni": ["R_P_LD_18_B", "R_P_LD_18_C"]
+      },
+      {
+        "wojewodztwo": "opolskie",
+        "opis": "opolskie, Warta górna od Liswarty do Zb. Jeziorsko, susza hydrologiczna",
+        "kod_zlewni": ["Z_P_OP_18"]
+      },
+      {
+        "wojewodztwo": "śląskie",
+        "opis": "śląskie, Warta górna od Liswarty do Zb. Jeziorsko, susza hydrologiczna",
+        "kod_zlewni": ["Z_P_SL_18_C"]
+      },
+      {
+        "wojewodztwo": "wielkopolskie",
+        "opis": "wielkopolskie, Warta górna od Liswarty do Zb. Jeziorsko, susza hydrologiczna",
+        "kod_zlewni": ["Z_P_WP_18_A"]
+      }
+    ]
+  },
+  {
+    "opublikowano": "2026-05-20 08:30:50",
+    "stopień": "-1",
+    "data_od": "2026-05-20 08:31:45",
+    "data_do": "9999-12-31 23:59:59",
+    "prawdopodobienstwo": "90",
+    "numer": "70",
+    "biuro": "Biuro Prognoz Hydrologicznych w Krakowie, Wydział Prognoz i Opracowań Hydrologicznych w Krakowie",
+    "zdarzenie": "Susza hydrologiczna",
+    "przebieg": "W związku z występującymi niskimi przepływami wody, w kolejnych dniach na obszarze zlewni Wieprza wraz ze zbiornikiem Nielisz spodziewane jest dalsze utrzymywanie się przepływów wody poniżej SNQ.",
+    "komentarz": "Ostrzeżenie wydawane jest w sytuacji, gdy aktualne lub prognozowane wartości przepływu na stacjach wodowskazowych uznanych za reprezentatywne układają się poniżej SNQ przez minimum 10 dni w obrębie jednego obszaru hydrologicznego (który obejmuje grupę zlewni monitorowanych przez PSHM).",
+    "obszary": [
+      {
+        "wojewodztwo": "lubelskie",
+        "opis": "lubelskie, zlewnia Wieprza wraz ze zb. Nielisz, susza hydrologiczna",
+        "kod_zlewni": ["Z_K_LU_24_A", "Z_K_LU_24174"]
+      }
+    ]
+  }
+]

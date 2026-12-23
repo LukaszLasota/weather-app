@@ -1,0 +1,54 @@
+[
+  {
+    "id": "Sk20261218091402444",
+    "nazwa_zdarzenia": "Silny wiatr",
+    "stopien": "1",
+    "prawdopodobienstwo": "80",
+    "obowiazuje_do": "2026-12-19 20:00:00",
+    "obowiazuje_od": "2026-12-18 16:00:00",
+    "opublikowano": "2026-12-18 10:14:00",
+    "tresc": "Prognozuje się wystąpienie silnego wiatru o średniej prędkości 30 km/h do 40 km/h, w porywach do 80 km/h, z południa.",
+    "komentarz": "Ostrzeżenie może być kontynuowane.",
+    "biuro": "Centralne Biuro Prognoz Meteorologicznych w Warszawie",
+    "teryt": ["1210", "1211", "1217", "1262"]
+  },
+  {
+    "id": "Sk20261218091403000",
+    "nazwa_zdarzenia": "Silny wiatr",
+    "stopien": "1",
+    "prawdopodobienstwo": "80",
+    "obowiazuje_do": "2026-12-19 20:00:00",
+    "obowiazuje_od": "2026-12-18 16:00:00",
+    "opublikowano": "2026-12-18 10:14:00",
+    "tresc": "Prognozuje się wystąpienie silnego wiatru o średniej prędkości 30 km/h do 40 km/h, w porywach do 75 km/h, z południa.",
+    "komentarz": "Ostrzeżenie może być kontynuowane.",
+    "biuro": "Centralne Biuro Prognoz Meteorologicznych w Warszawie",
+    "teryt": ["1213"]
+  },
+  {
+    "id": "Sk20261218171651906",
+    "nazwa_zdarzenia": "Silny wiatr",
+    "stopien": "1",
+    "prawdopodobienstwo": "80",
+    "obowiazuje_do": "2026-12-19 20:00:00",
+    "obowiazuje_od": "2026-12-18 18:16:00",
+    "opublikowano": "2026-12-18 18:16:00",
+    "tresc": "Prognozuje się wystąpienie silnego wiatru o średniej prędkości 30 do 40 km/h, w porywach do 75 km/h, z południa.",
+    "komentarz": "Zmiana dotyczy przedłużenia ważności ostrzeżenia. Ostrzeżenie może być nadal kontynuowane. ",
+    "biuro": "Centralne Biuro Prognoz Meteorologicznych w Warszawie",
+    "teryt": ["1805", "1205", "1802", "1813", "1801", "1821", "1861", "1807", "1817"]
+  },
+  {
+    "id": "Sk20261218171650415",
+    "nazwa_zdarzenia": "Silny wiatr",
+    "stopien": "1",
+    "prawdopodobienstwo": "80",
+    "obowiazuje_do": "2026-12-19 20:00:00",
+    "obowiazuje_od": "2026-12-18 18:16:00",
+    "opublikowano": "2026-12-18 18:16:00",
+    "tresc": "Prognozuje się wystąpienie silnego wiatru o średniej prędkości 30 km/h do 40 km/h, w porywach do 80 km/h, z południa.",
+    "komentarz": "Zmiana dotyczy obniżenia stopnia ostrzeżenia i przedłużenia jego ważności. Ostrzeżenie nadal może być kontynuowane.",
+    "biuro": "Centralne Biuro Prognoz Meteorologicznych w Warszawie",
+    "teryt": ["2402", "2403", "2461", "1215", "1218", "2417"]
+  }
+]

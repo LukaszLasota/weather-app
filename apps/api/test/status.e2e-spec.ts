@@ -16,7 +16,7 @@ let budget: ReturnType<typeof fakeBudget>
 beforeEach(async () => {
   client = fakeClient()
   budget = fakeBudget()
-  ;({ app, fetcher } = await createApiApp(new MemoryStore(), client, budget))
+  ;({ app, fetcher } = await createApiApp(new MemoryStore(), client, { budget }))
 })
 afterEach(async () => {
   await fetcher.idle()

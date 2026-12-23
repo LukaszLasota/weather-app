@@ -27,6 +27,7 @@ rm -f "$stage/web/storybook/robots.txt" "$stage/web/storybook/project.json"
 # Fail here, not on the server.
 for f in api/dist/main.js api/dist/migrate.js api/dist/geonames-import.js api/dist/climate-fill.js \
   api/drizzle/meta/_journal.json api/package.json \
+  api/node_modules/@weatherhub/shared/data/counties.topo.json \
   web/index.html web/200.html web/_nuxt/.htaccess \
   web/storybook/index.html web/storybook/iframe.html web/storybook/index.json web/storybook/.htaccess; do
   [ -f "$stage/$f" ] || {

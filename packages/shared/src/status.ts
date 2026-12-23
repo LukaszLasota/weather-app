@@ -34,7 +34,9 @@ export const statusResponseSchema = z.object({
     forecast: cacheCountsSchema,
     search: cacheCountsSchema,
     /** Place lookups by id (GET /api/places/:id). */
-    place: cacheCountsSchema
+    place: cacheCountsSchema,
+    /** The two IMGW lists of GET /api/warnings, each counted. */
+    warnings: cacheCountsSchema
   }),
   upstream: z.object({
     /** Calls sent to Open-Meteo. */

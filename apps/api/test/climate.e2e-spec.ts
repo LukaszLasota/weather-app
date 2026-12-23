@@ -13,9 +13,7 @@ import {
   MemoryStore,
   createApiApp,
   dailySeries,
-  fakeBudget,
   fakeClient,
-  fakeGeo,
   fakePower
 } from './api-test-app.js'
 
@@ -31,14 +29,7 @@ beforeEach(async () => {
   client = fakeClient()
   normals = new MemoryNormals()
   power = fakePower()
-  ;({ app, fetcher } = await createApiApp(
-    new MemoryStore(),
-    client,
-    fakeBudget(),
-    fakeGeo(),
-    normals,
-    power
-  ))
+  ;({ app, fetcher } = await createApiApp(new MemoryStore(), client, { normals, power }))
   preparer = app.get(ClimatePreparer)
 })
 afterEach(async () => {

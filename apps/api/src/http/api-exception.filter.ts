@@ -11,9 +11,10 @@ import { STATUS_CODES } from 'node:http'
 import { BudgetExhaustedError } from '../budget/budget.service.js'
 import { LoadedValueInvalidError } from '../cache/cached-fetcher.js'
 import { StorageUnavailableError } from '../db/storage-error.js'
-import { PlaceNotFoundError, UpstreamError } from '../open-meteo/open-meteo.client.js'
+import { PlaceNotFoundError } from '../open-meteo/open-meteo.client.js'
 import { NO_STORE } from './cache-headers.js'
 import { TooManyNewPlacesError } from './new-places-quota.js'
+import { SourceError } from './source-error.js'
 
 /** The bit of Express's response the filter uses. */
 interface HttpResponse {
@@ -74,9 +75,9 @@ export class ApiExceptionFilter implements ExceptionFilter {
       return ours(429, 'too_many_new_places', 'Too many new places, try later', exception.retryAt)
     if (exception instanceof PlaceNotFoundError)
       return ours(404, 'place_not_found', exception.message)
-    if (exception instanceof UpstreamError) {
+    if (exception instanceof SourceError) {
       this.logger.warn(
-        `Open-Meteo ${exception.kind}${exception.status ? ` (HTTP ${exception.status})` : ''}`
+        `${exception.source} ${exception.kind}${exception.status ? ` (HTTP ${exception.status})` : ''}`
       )
       return exception.kind === 'unavailable'
         ? ours(503, 'source_unavailable', 'The weather source is unavailable')

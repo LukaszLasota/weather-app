@@ -6,6 +6,8 @@ pnpm-lock.yaml
 **/storybook-static/
 # Written by drizzle-kit; the SQL is reviewed (and made idempotent) by hand.
 apps/api/drizzle/
+# Written by scripts/geodata/counties.mjs.
+packages/shared/data/
 # Markdown is prose (plans, skills, prompts): keep it as written.
 *.md
 # DDEV generates everything in .ddev/ except config.yaml.
