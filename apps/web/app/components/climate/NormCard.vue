@@ -152,7 +152,7 @@ const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase() + text.
       </div>
       <UiSkeleton class="h-20 w-full sm:h-15" />
       <div>
-        <UiSkeleton class="mb-2 h-lh w-64 max-w-full text-sm" />
+        <UiSkeleton class="mb-2 h-lh w-64 text-sm" />
         <div class="grid grid-day-tiles gap-2">
           <UiSkeleton v-for="day in 8" :key="day" class="h-26" />
         </div>

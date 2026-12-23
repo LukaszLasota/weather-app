@@ -86,7 +86,7 @@ function onRetry() {
           </p>
           <UiSkeleton v-else class="h-lh w-24 font-display text-title leading-tight" />
           <p v-if="current">{{ conditions }}</p>
-          <UiSkeleton v-else class="h-lh w-40 max-w-full" />
+          <UiSkeleton v-else class="h-lh w-40" />
         </div>
       </div>
       <p v-if="dataTime" class="text-caption text-muted">

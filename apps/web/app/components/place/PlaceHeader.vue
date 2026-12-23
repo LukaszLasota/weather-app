@@ -25,10 +25,10 @@ const details = computed(() => {
       <template v-else-if="!loading">{{ t('place.title') }}</template>
       <template v-else>
         <span class="sr-only">{{ t('place.title') }}</span>
-        <UiSkeleton class="h-lh w-56 max-w-full" />
+        <UiSkeleton class="h-lh w-56" />
       </template>
     </h1>
     <p v-if="details" class="text-sm text-muted sm:text-body">{{ details }}</p>
-    <UiSkeleton v-else-if="loading && !place" class="h-lh w-80 max-w-full text-sm sm:text-body" />
+    <UiSkeleton v-else-if="loading && !place" class="h-lh w-80 text-sm sm:text-body" />
   </div>
 </template>

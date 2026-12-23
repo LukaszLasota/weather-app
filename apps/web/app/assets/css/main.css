@@ -51,12 +51,12 @@
      numbers: text-display-sm (28 px, place tiles, the not-found heading),
      text-display with sm:text-display-lg (44 and 56 px, the temperature now)
      and text-now (48 px, the same on the start page). The part in vw counts
-     only for enlarged text on a phone, where "-14.2 °C" would not fit. */
+     only for text near 200% on a phone, where "-14.2" would not fit. */
   --text-lead: 1.0625rem;
   --text-section: 1.375rem;
   --text-display-sm: 1.75rem;
-  --text-display: min(2.75rem, 17vw);
-  --text-now: min(3rem, 17vw);
+  --text-display: min(2.75rem, 22.5vw);
+  --text-now: min(3rem, 22.5vw);
   --text-display-lg: 3.5rem;
   /* Corners beyond Tailwind's scale: form controls and buttons, and tiles. */
   --radius-control: 10px;

@@ -37,7 +37,7 @@ const area = computed(() => {
   >
     <h2 v-if="!nested" :id="titleId" class="sr-only">{{ t('warnings.title') }}</h2>
     <div v-if="state.status === 'loading'" class="flex min-h-warning items-center">
-      <UiSkeleton class="h-lh w-72 max-w-full text-sm" />
+      <UiSkeleton class="h-lh w-72 text-sm" />
     </div>
     <template v-else>
       <WarningDetails

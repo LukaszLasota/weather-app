@@ -92,6 +92,16 @@ for (const scheme of ['light', 'dark'] as const) {
   })
 }
 
+test('a place that is still loading fits a phone with text at 200%', async ({ page }) => {
+  test.skip(test.info().project.name !== 'phone', 'about a phone only')
+  await page.route('**/api/**', () => {
+    // Never answered: the placeholders stay.
+  })
+  await page.goto('/pl/place/3094802-krakow')
+  await expect(page.getByRole('heading', { name: 'Stan wody w pobliżu' })).toBeVisible()
+  await expectReflow(page)
+})
+
 test('the start page with a saved place, and the units menu, fit a phone with text at 200%', async ({
   page
 }) => {

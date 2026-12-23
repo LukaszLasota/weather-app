@@ -31,7 +31,7 @@ const IMGW_RIVERS = 'https://hydro.imgw.pl/'
     <div v-if="status === 'loading'" aria-busy="true" class="flex flex-col gap-3">
       <div>
         <UiSkeleton class="h-lh w-24" />
-        <UiSkeleton class="h-lh w-56 max-w-full text-sm" />
+        <UiSkeleton class="h-lh w-56 text-sm" />
       </div>
       <UiSkeleton class="h-9 w-28" />
       <UiSkeleton class="h-3 w-full" />
