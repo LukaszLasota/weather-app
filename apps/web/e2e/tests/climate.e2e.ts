@@ -22,9 +22,10 @@ test('a new place gets a first normal from NASA POWER, then its climate in a tab
   // The API fetches two POWER cells at a time, so with other tests' cells in
   // flight the first answer can be "preparing"; the page asks again after
   // CLIMATE_POLL_MS (15 s).
-  await expect(page.getByText('Wstępna norma z NASA POWER', { exact: false })).toBeVisible({
-    timeout: 20_000
-  })
+  // After "preparing" the live region says it too, so only the text on the page counts.
+  await expect(
+    page.locator('main p:not([role="status"])', { hasText: 'Wstępna norma z NASA POWER' })
+  ).toBeVisible({ timeout: 20_000 })
 
   // Every chart can be read as a table.
   const past = page.getByRole('region', { name: /^Ostatnie 30 dni/ })
