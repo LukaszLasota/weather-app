@@ -19,7 +19,7 @@ const {
   /** The place's offset, for the hour of the model; without it the hour is left out. */
   utcOffsetSeconds?: number
 }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const f = useFormat()
 const titleId = useId()
 
@@ -59,9 +59,12 @@ const measured = computed(() => {
   >
     <h2 :id="titleId" class="font-display text-lg font-bold">{{ t('air.title') }}</h2>
     <div v-if="status === 'loading'" aria-busy="true" class="flex flex-col gap-3">
-      <UiSkeleton class="h-8 w-36" />
+      <UiSkeleton class="h-8 w-48" />
+      <UiSkeleton class="h-23 w-full" />
       <UiSkeleton class="h-lh w-48 text-sm" />
-      <UiSkeleton class="h-24 w-full" />
+      <!-- The station: on the Polish page, where most places are in Poland. -->
+      <UiSkeleton v-if="locale === 'pl'" class="h-32 w-full" />
+      <UiSkeleton class="h-15 w-full" />
     </div>
     <p v-else-if="status === 'error'" class="text-sm">{{ t('air.failed') }}</p>
     <template v-else>

@@ -141,11 +141,23 @@ const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase() + text.
       </div>
     </template>
     <p v-else-if="ready" class="text-muted">{{ t('climate.card.noToday') }}</p>
-    <div v-else-if="waiting" class="flex flex-col gap-2.5">
-      <UiSkeleton class="h-6 w-7/10" />
-      <UiSkeleton class="h-4 w-full" />
-      <UiSkeleton class="h-14 w-full" />
-    </div>
+    <!-- The same parts as above, so little moves when they come. -->
+    <template v-else-if="waiting">
+      <div class="flex flex-wrap items-end gap-x-8 gap-y-4">
+        <div>
+          <UiSkeleton class="h-lh w-32 text-sm" />
+          <UiSkeleton class="h-lh w-32 text-4xl leading-tight" />
+        </div>
+        <UiSkeleton class="h-19 min-w-0 grow basis-80 sm:h-13" />
+      </div>
+      <UiSkeleton class="h-20 w-full sm:h-15" />
+      <div>
+        <UiSkeleton class="mb-2 h-lh w-64 max-w-full text-sm" />
+        <div class="grid grid-day-tiles gap-2">
+          <UiSkeleton v-for="day in 8" :key="day" class="h-26" />
+        </div>
+      </div>
+    </template>
 
     <ClimateNotice
       :climate="climate"

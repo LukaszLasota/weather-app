@@ -27,6 +27,12 @@ export const WARNINGS_LOADING: PlaceWarnings = {
   warnings: [],
   county: null
 }
+export const RIVER_WARNINGS_LOADING: RiverWarnings = {
+  ...OFF,
+  status: 'loading',
+  warnings: [],
+  voivodeship: null
+}
 
 const keyOf = ({ latitude, longitude }: Coordinates) => `${latitude},${longitude}`
 const isNear = ({ latitude, longitude }: Coordinates) => nearPoland(latitude, longitude)

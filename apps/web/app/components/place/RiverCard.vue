@@ -29,10 +29,15 @@ const IMGW_RIVERS = 'https://hydro.imgw.pl/'
   >
     <h2 :id="titleId" class="font-display text-lg font-bold">{{ t('river.title') }}</h2>
     <div v-if="status === 'loading'" aria-busy="true" class="flex flex-col gap-3">
-      <UiSkeleton class="h-lh w-40" />
+      <div>
+        <UiSkeleton class="h-lh w-24" />
+        <UiSkeleton class="h-lh w-56 max-w-full text-sm" />
+      </div>
       <UiSkeleton class="h-9 w-28" />
       <UiSkeleton class="h-3 w-full" />
       <UiSkeleton class="h-lh w-48 text-sm" />
+      <UiSkeleton class="h-11 w-full" />
+      <UiSkeleton class="h-15 w-full" />
     </div>
     <p v-else-if="status === 'error'" class="text-sm">{{ t('river.failed') }}</p>
     <p v-else-if="!gauge" class="text-sm text-muted">{{ t('river.none') }}</p>

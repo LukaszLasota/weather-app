@@ -44,7 +44,7 @@ const details = computed<Detail[]>(() => [
     :aria-labelledby="titleId"
     class="@container flex flex-wrap items-center gap-6 rounded-2xl border border-border bg-surface p-5 sm:p-6"
   >
-    <div class="flex grow basis-64 flex-wrap items-center gap-4">
+    <div class="flex grow basis-64 items-center gap-4 @max-details:flex-wrap">
       <WeatherIcon v-if="current" :kind="kind" :size="72" />
       <UiSkeleton v-else round class="size-18" />
       <div class="flex min-w-0 flex-col">
@@ -53,7 +53,7 @@ const details = computed<Detail[]>(() => [
           <span v-if="current && dataTime" class="text-muted">
             · {{ t('place.dataFrom', { time: dataTime }) }}
           </span>
-          <UiSkeleton v-else-if="!current" class="h-lh w-24" />
+          <UiSkeleton v-else-if="!current" class="h-lh w-24 self-start" />
         </div>
         <p
           v-if="current"

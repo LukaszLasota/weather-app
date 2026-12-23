@@ -92,6 +92,35 @@ for (const scheme of ['light', 'dark'] as const) {
   })
 }
 
+test('the start page with a saved place, and the units menu, fit a phone with text at 200%', async ({
+  page
+}) => {
+  test.skip(test.info().project.name !== 'phone', 'about a phone only')
+  await page.addInitScript(() => {
+    const place = {
+      id: 3094802,
+      names: { pl: 'Kraków', en: 'Krakow' },
+      admin1: 'Małopolskie',
+      country: 'Polska',
+      latitude: 50.06143,
+      longitude: 19.93658
+    }
+    localStorage.setItem('weatherhub:places:v1', JSON.stringify([place]))
+  })
+  await page.goto('/pl/')
+  // The place's card and the weather now in it.
+  await expect(page.locator('main').getByText('Kraków').first()).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await expectReflow(page)
+  await page.getByRole('button', { name: /^Jednostki/ }).click()
+  const menu = page.getByRole('dialog')
+  await expect(menu).toBeVisible()
+  const { x, width } = (await menu.boundingBox())!
+  expect(x).toBeGreaterThanOrEqual(0)
+  expect(x + width).toBeLessThanOrEqual(390)
+  expect(await menu.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+})
+
 test('the check itself fails on a violation', async ({ page }) => {
   await page.goto('/pl/sources')
   // After hydration, which would otherwise patch the extra image away.

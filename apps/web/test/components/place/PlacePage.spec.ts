@@ -154,18 +154,35 @@ describe('place page', () => {
     other.unmount()
   })
 
-  it('holds the room for warnings on the Polish page until the place is known', async () => {
+  it('holds the room for the cards of Poland on the Polish page until the place is known', async () => {
     let answer!: (response: Response) => void
     const later = new Promise<Response>((resolve) => (answer = resolve))
     registerEndpoint('/api/places/3094802', () => later)
     await useNuxtApp().$i18n.setLocale('pl')
     const wrapper = await open('/pl/place/3094802-krakow')
     const headings = () => wrapper.findAll('main h2').map((h) => h.text())
-    expect(headings()).toContain('Ostrzeżenia meteorologiczne')
+    const polish = ['Ostrzeżenia meteorologiczne', 'Stan wody w pobliżu']
+    expect(headings()).toEqual(expect.arrayContaining([...polish, 'Jakość powietrza']))
+    expect(wrapper.text()).not.toContain('Brak ostrzeżeń')
     expect(countyCalls).toEqual([])
+    expect(river).not.toHaveBeenCalled()
     answer(json({ ...krakow, name: 'Lizbona', latitude: 38.72, longitude: -9.13 }))
     await vi.waitFor(() => expect(wrapper.get('h1').text()).toBe('Lizbona'))
-    expect(headings()).not.toContain('Ostrzeżenia meteorologiczne')
+    for (const heading of polish) expect(headings()).not.toContain(heading)
+    expect(headings()).toContain('Jakość powietrza')
+    wrapper.unmount()
+  })
+
+  it('holds only the room of what every place has on the English page', async () => {
+    let answer!: (response: Response) => void
+    const later = new Promise<Response>((resolve) => (answer = resolve))
+    registerEndpoint('/api/places/3094802', () => later)
+    const wrapper = await open('/en/place/3094802-krakow')
+    const headings = () => wrapper.findAll('main h2').map((h) => h.text())
+    expect(headings()).toContain('Air quality')
+    expect(headings()).not.toContain('Water level nearby')
+    answer(json(krakow))
+    await vi.waitFor(() => expect(headings()).toContain('Water level nearby'))
     wrapper.unmount()
   })
 

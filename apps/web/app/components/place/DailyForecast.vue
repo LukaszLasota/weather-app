@@ -108,9 +108,11 @@ const COLUMNS =
           class="min-h-11.5 items-center border-b border-border last:border-b-0 @max-daily-narrow:py-1"
         >
           <span class="sr-only">{{ row.sentence }}</span>
-          <span aria-hidden="true" class="font-semibold @max-daily-narrow:col-span-2">{{
-            row.label
-          }}</span>
+          <span
+            aria-hidden="true"
+            class="font-semibold @max-daily-narrow:col-span-2 @max-daily-narrow:whitespace-nowrap"
+            >{{ row.label }}</span
+          >
           <span aria-hidden="true" class="flex"><WeatherIcon :kind="row.kind" /></span>
           <span aria-hidden="true" class="text-right text-muted @max-daily-narrow:text-left">{{
             row.min
@@ -139,7 +141,7 @@ const COLUMNS =
           v-for="n in FORECAST_DAYS"
           :key="n"
           aria-hidden="true"
-          class="flex min-h-11.5 items-center border-b border-border last:border-b-0"
+          class="flex min-h-11.5 items-center border-b border-border last:border-b-0 @max-daily-narrow:min-h-15.25"
         >
           <UiSkeleton class="h-5 w-full" />
         </li>
