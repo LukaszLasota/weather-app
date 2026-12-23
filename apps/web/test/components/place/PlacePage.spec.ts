@@ -178,6 +178,27 @@ describe('place page', () => {
     wrapper.unmount()
   })
 
+  it('keeps the warnings of a known place when the place itself cannot be loaded', async () => {
+    store(PLACES_KEY, [
+      {
+        id: 3094802,
+        names: { en: 'Kraków' },
+        admin1: null,
+        country: null,
+        latitude: 50.06143,
+        longitude: 19.93658
+      }
+    ])
+    place = () => json({ error: 'source_unavailable' }, 503)
+    warnings = () => json(warningsFixture([warningFixture({}, Date.now())], { now: Date.now() }))
+    const wrapper = await open('/en/place/3094802')
+    await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
+    await vi.waitFor(() =>
+      expect(wrapper.get('main summary').text()).toContain('Level 2 warning: Strong wind')
+    )
+    wrapper.unmount()
+  })
+
   it('has no warnings section, and asks for none, outside Poland', async () => {
     place = () => json({ ...krakow, name: 'Lisbon', latitude: 38.72, longitude: -9.13 })
     const wrapper = await open('/en/place/3094802')

@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils'
+import { MAX_COUNTY_POINTS } from '@weatherhub/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, shallowRef } from 'vue'
 import {
@@ -9,10 +10,12 @@ import {
   warningsFixture
 } from '../../test/warnings-fixture'
 import { ApiFailure, apiGet } from '../utils/api'
+import { MAX_PLACES } from '../stores/places'
 import {
   EARLY_WARNINGS_RETRIES,
   WARNINGS_REFRESH_MS,
   WARNINGS_RETRY_MS,
+  WARNINGS_TICK_MS,
   clearKnownCounties,
   usePlaceWarnings
 } from './usePlaceWarnings'
@@ -48,6 +51,14 @@ const flush = async () => {
   for (let i = 0; i < 8; i++) await Promise.resolve()
   await nextTick()
 }
+/** Lets `ms` pass, and the page see it. */
+const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms + WARNINGS_TICK_MS)
+/** An answer that comes when the test says so; like the real one, it fails when aborted. */
+function held() {
+  let give!: (body: unknown) => void
+  const answer = new Promise((resolve) => (give = resolve))
+  return { answer, give }
+}
 const calls = (path: string) => vi.mocked(apiGet).mock.calls.filter(([p]) => p === path)
 
 beforeEach(() => {
@@ -65,6 +76,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
   vi.mocked(apiGet).mockReset()
 })
 
@@ -78,7 +90,8 @@ describe('usePlaceWarnings', () => {
       status: 'ready',
       county: KRAKOW_COUNTY,
       warnings: [warningFixture()],
-      staleSince: null
+      staleSince: null,
+      now: WARNINGS_NOW
     })
     expect(at(MIELEC).county).toEqual(MIELEC_COUNTY)
     expect(at(OSTRAVA).status).toBe('off')
@@ -105,7 +118,7 @@ describe('usePlaceWarnings', () => {
     const { at, wrapper } = page(KRAKOW)
     await flush()
     warnings = () => warningsFixture([], { now: Date.now() })
-    await vi.advanceTimersByTimeAsync(WARNINGS_REFRESH_MS + 2_000)
+    await pass(WARNINGS_REFRESH_MS)
     expect(calls('/api/warnings')).toHaveLength(2)
     expect(calls('/api/counties')).toHaveLength(1)
     expect(at(KRAKOW)).toMatchObject({ status: 'ready', warnings: [] })
@@ -119,16 +132,14 @@ describe('usePlaceWarnings', () => {
     warnings = () => warningsFixture([], { now: WARNINGS_NOW - 7 * 60_000 })
     const { wrapper } = page(KRAKOW)
     await flush()
-    await vi.advanceTimersByTimeAsync(3 * 60_000 + 1_000)
+    await vi.advanceTimersByTimeAsync(3 * 60_000)
     expect(calls('/api/warnings')).toHaveLength(1)
-    await vi.advanceTimersByTimeAsync(1_000)
-    expect(calls('/api/warnings')).toHaveLength(2)
-    // A list from the future (a wrong clock here) does not stop it, nor an old one hurry it.
+    // A list from the future (a wrong clock here) does not stop it.
     warnings = () => warningsFixture([], { now: Date.now() + 3_600_000 })
-    await vi.advanceTimersByTimeAsync(WARNINGS_RETRY_MS)
-    const before = calls('/api/warnings').length
-    await vi.advanceTimersByTimeAsync(WARNINGS_REFRESH_MS + 2_000)
-    expect(calls('/api/warnings').length).toBeGreaterThan(before)
+    await vi.advanceTimersByTimeAsync(WARNINGS_TICK_MS)
+    expect(calls('/api/warnings')).toHaveLength(2)
+    await pass(WARNINGS_REFRESH_MS)
+    expect(calls('/api/warnings')).toHaveLength(3)
     wrapper.unmount()
   })
 
@@ -137,9 +148,9 @@ describe('usePlaceWarnings', () => {
     const { at, wrapper } = page(KRAKOW)
     await flush()
     expect(at(KRAKOW)).toMatchObject({ status: 'ready', staleSince: '2026-12-23T11:00:00.000Z' })
-    await vi.advanceTimersByTimeAsync(WARNINGS_RETRY_MS * EARLY_WARNINGS_RETRIES)
+    for (let i = 0; i < EARLY_WARNINGS_RETRIES; i++) await pass(WARNINGS_RETRY_MS)
     expect(calls('/api/warnings')).toHaveLength(1 + EARLY_WARNINGS_RETRIES)
-    await vi.advanceTimersByTimeAsync(WARNINGS_RETRY_MS * 3)
+    await pass(WARNINGS_RETRY_MS * 3)
     expect(calls('/api/warnings')).toHaveLength(1 + EARLY_WARNINGS_RETRIES)
     wrapper.unmount()
   })
@@ -154,7 +165,7 @@ describe('usePlaceWarnings', () => {
     await flush()
     expect(at(KRAKOW)).toMatchObject({ status: 'error', warnings: [] })
     warnings = () => warningsFixture()
-    await vi.advanceTimersByTimeAsync(WARNINGS_RETRY_MS)
+    await pass(WARNINGS_RETRY_MS)
     expect(at(KRAKOW)).toMatchObject({ status: 'ready', warnings: [{ id: 'Sk1' }] })
     wrapper.unmount()
   })
@@ -172,10 +183,120 @@ describe('usePlaceWarnings', () => {
     const { at, wrapper } = page(KRAKOW)
     await flush()
     warnings = () => Promise.reject(new ApiFailure('network'))
-    await vi.advanceTimersByTimeAsync(WARNINGS_REFRESH_MS + 2_000)
+    await pass(WARNINGS_REFRESH_MS)
     expect(at(KRAKOW)).toMatchObject({ status: 'error', warnings: [{ id: 'Sk1' }] })
-    await vi.advanceTimersByTimeAsync(5 * 3_600_000)
+    // An answer without the weather list does not empty it either.
+    warnings = () => ({ ...warningsFixture(), meteo: null })
+    await pass(WARNINGS_RETRY_MS)
+    expect(at(KRAKOW)).toMatchObject({ status: 'error', warnings: [{ id: 'Sk1' }] })
+    await pass(5 * 3_600_000)
     expect(at(KRAKOW)).toMatchObject({ status: 'error', warnings: [] })
     wrapper.unmount()
+  })
+
+  it('drops a warning when it ends, without asking', async () => {
+    const soon = new Date(WARNINGS_NOW + 60_000).toISOString()
+    warnings = () => warningsFixture([warningFixture({ to: soon })])
+    const { at, wrapper } = page(KRAKOW)
+    await flush()
+    expect(at(KRAKOW).warnings).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(at(KRAKOW)).toMatchObject({ warnings: [], now: WARNINGS_NOW + 60_000 })
+    expect(calls('/api/warnings')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('goes by the time of the list when the clock of this computer is wrong', async () => {
+    // Six hours ahead, the warning would have ended; behind, it would not have begun.
+    for (const ahead of [6, -6]) {
+      vi.setSystemTime(WARNINGS_NOW + ahead * 3_600_000)
+      const { at, wrapper } = page(KRAKOW)
+      await flush()
+      expect(at(KRAKOW)).toMatchObject({ warnings: [{ id: 'Sk1' }], now: WARNINGS_NOW })
+      await vi.advanceTimersByTimeAsync(WARNINGS_TICK_MS)
+      expect(at(KRAKOW).now).toBe(WARNINGS_NOW + WARNINGS_TICK_MS)
+      wrapper.unmount()
+    }
+  })
+
+  it('asks for nothing while hidden, and at once when seen again after a while', async () => {
+    const { at, wrapper } = page(KRAKOW)
+    await flush()
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    await pass(8 * 3_600_000)
+    expect(calls('/api/warnings')).toHaveLength(1)
+    hidden.mockReturnValue(false)
+    warnings = () =>
+      warningsFixture([warningFixture({ id: 'new' }, Date.now())], { now: Date.now() })
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flush()
+    expect(at(KRAKOW).warnings.map(({ id }) => id)).toEqual(['new'])
+    // Seen again soon after, it has nothing to ask for.
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flush()
+    expect(calls('/api/warnings')).toHaveLength(2)
+    wrapper.unmount()
+    vi.setSystemTime(Date.now() + 8 * 3_600_000)
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(calls('/api/warnings')).toHaveLength(2)
+  })
+
+  it('knows a place abroad before the warnings come', async () => {
+    const list = held()
+    warnings = () => list.answer
+    const { at, wrapper } = page(OSTRAVA)
+    expect(at(OSTRAVA).status).toBe('loading')
+    await flush()
+    expect(at(OSTRAVA).status).toBe('off')
+    wrapper.unmount()
+  })
+
+  it('drops the answers for a place left meanwhile, and for a page left', async () => {
+    const [first, second] = [held(), held()]
+    warnings = () => first.answer
+    const { at, points, wrapper } = page(KRAKOW)
+    await flush()
+    warnings = () => second.answer
+    points.value = [MIELEC]
+    await flush()
+    const signals = () => vi.mocked(apiGet).mock.calls.map(([, , signal]) => signal!.aborted)
+    expect(signals()).toEqual([true, true, false, false])
+    first.give(warningsFixture([warningFixture({ id: 'late' })]))
+    await flush()
+    expect(at(MIELEC)).toMatchObject({ status: 'loading', warnings: [] })
+    second.give(warningsFixture())
+    await flush()
+    expect(at(MIELEC)).toMatchObject({ status: 'ready', warnings: [{ id: 'Sk1' }] })
+
+    const last = held()
+    warnings = () => last.answer
+    points.value = [KRAKOW]
+    await flush()
+    wrapper.unmount()
+    expect(signals().at(-1)).toBe(true)
+  })
+
+  it('is loading, not failed, for the next place after a failure', async () => {
+    warnings = () => Promise.reject(new ApiFailure('network'))
+    const { at, points, wrapper } = page(KRAKOW)
+    await flush()
+    const next = held()
+    warnings = () => next.answer
+    points.value = [MIELEC]
+    await flush()
+    expect(at(MIELEC).status).toBe('loading')
+    wrapper.unmount()
+  })
+
+  it('takes no counties it did not ask for', async () => {
+    counties = () => ({ counties: [KRAKOW_COUNTY] })
+    const { at, wrapper } = page(KRAKOW, MIELEC)
+    await flush()
+    expect(at(KRAKOW)).toMatchObject({ status: 'error', county: null })
+    wrapper.unmount()
+  })
+
+  it('can ask for every saved place at once', () => {
+    expect(MAX_PLACES).toBeLessThanOrEqual(MAX_COUNTY_POINTS)
   })
 })

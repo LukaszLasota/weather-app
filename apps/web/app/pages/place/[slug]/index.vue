@@ -23,12 +23,17 @@ const { place, forecast, status, failure, retry } = usePlaceForecast(slug, langu
 const climateState = useClimate(() => place.value)
 const climateLink = computed(() => climatePath(placePath(locale.value, slug.value)))
 
-// IMGW's warnings, for a place in Poland. A position is in its address, so
-// it need not wait for its name.
+const places = usePlacesStore()
+
+// IMGW's warnings, for a place in Poland. A position is in its address and
+// this browser knows where its own places are, so these need not wait for
+// the place, nor go missing when it cannot be loaded.
 const point = computed(() => {
   if (place.value) return place.value
   const target = parsePlaceSlug(slug.value)
-  return target?.kind === 'coords' ? { latitude: target.lat, longitude: target.lon } : null
+  if (!target) return null
+  if (target.kind === 'coords') return { latitude: target.lat, longitude: target.lon }
+  return [...places.places, places.lastPlace].find((known) => known?.id === target.id) ?? null
 })
 const warnings = usePlaceWarnings(() => (point.value ? [point.value] : []))
 /**
@@ -42,7 +47,6 @@ const placeWarnings = computed(() =>
 )
 
 // "Add to my places": only a place with an id (not "my location") can be kept.
-const places = usePlacesStore()
 const savable = computed(() => (place.value?.id ?? null) !== null)
 const saved = computed(() => savable.value && places.has(place.value!.id!))
 /** A place address (not "my location") will get the button: hold its room while loading. */

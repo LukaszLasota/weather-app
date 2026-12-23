@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Where the data comes from, under which licence and how fresh it is. Only the
-// sources the app uses today; GIOŚ joins with the air quality. NASA POWER asks for its project to be credited; ERA5 comes through
-// Open-Meteo under CC BY 4.0.
+// sources the app uses today; GIOŚ joins with the air quality. NASA POWER asks
+// for its project to be credited; ERA5 comes through Open-Meteo under CC BY 4.0.
 const { t } = useI18n()
 
 const OPEN_METEO = 'https://open-meteo.com/'

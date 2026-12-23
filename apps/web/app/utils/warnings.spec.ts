@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { WARNINGS_NOW, warningFixture, warningsFixture } from '../../test/warnings-fixture'
 import en from '../../i18n/locales/en.json'
 import {
+  clockSkew,
   isCityCounty,
   isInForce,
   isWarnings,
@@ -73,6 +74,21 @@ describe('isInForce', () => {
   })
 })
 
+describe('clockSkew', () => {
+  const skew = (minutes: number, stale = false) =>
+    clockSkew({ fetchedAt: at(0), stale }, WARNINGS_NOW + minutes * 60_000) / 60_000 + 0
+
+  it('is none for a list as old as the API gives them', () => {
+    expect([-1, 0, 11].map((age) => skew(age))).toEqual([0, 0, 0])
+    expect([12, 191].map((age) => skew(age, true))).toEqual([0, 0])
+  })
+
+  it('takes a wrong clock back to the time of the list', () => {
+    expect([-120, 12].map((age) => skew(age))).toEqual([120, -12])
+    expect(skew(192, true)).toBe(-192)
+  })
+})
+
 describe('isCityCounty', () => {
   it('tells a city from a county around it', () => {
     const county = (code: string) => ({ code, name: 'x', voivodeship: '18' as const })
@@ -90,6 +106,7 @@ describe('polishOffsetSeconds', () => {
     expect(polishOffsetSeconds('2026-03-29T00:59:59Z')).toBe(3600)
     expect(polishOffsetSeconds('2026-03-29T01:00:00Z')).toBe(7200)
     expect(polishOffsetSeconds('2026-12-31T23:30:00Z')).toBe(3600)
+    expect(polishOffsetSeconds('2026-12-23T11:04:00.734Z')).toBe(3600)
     expect(polishOffsetSeconds('nonsense')).toBe(0)
   })
 })

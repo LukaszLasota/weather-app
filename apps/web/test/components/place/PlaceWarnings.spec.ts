@@ -11,6 +11,7 @@ const state = (change: Partial<State> = {}): State => ({
   county: MIELEC_COUNTY,
   warnings: [warningFixture()],
   staleSince: null,
+  now: WARNINGS_NOW,
   ...change
 })
 const show = (change?: Partial<State>) =>
@@ -36,7 +37,7 @@ describe('PlaceWarnings', () => {
     const text = wrapper.get('details').text().replaceAll('\u00a0', ' ')
     expect(text).toContain('powiat mielecki')
     expect(text).toContain('prawdopodobieństwo 80%')
-    expect(text).toContain('wydane 10:00')
+    expect(text).toContain('wydane: 10:00')
     expect(text).toContain('IMGW-PIB')
     await expectNoAxeViolations(document.body)
     wrapper.unmount()
@@ -63,6 +64,14 @@ describe('PlaceWarnings', () => {
     const stale = await show({ warnings: [], county: KRAKOW_COUNTY, staleSince: at(-1) })
     expect(stale.text()).toContain('No weather warnings from IMGW (city of Kraków) as of 12:00.')
     stale.unmount()
+  })
+
+  it('says from when the warnings are while IMGW does not answer', async () => {
+    const wrapper = await show({ staleSince: at(-1) })
+    expect(wrapper.findAll('summary')).toHaveLength(1)
+    expect(wrapper.text()).toContain('Warnings as of 12:00. IMGW is not answering')
+    await expectNoAxeViolations(document.body)
+    wrapper.unmount()
   })
 
   it('never says "none" when they could not be checked, and keeps the known ones', async () => {

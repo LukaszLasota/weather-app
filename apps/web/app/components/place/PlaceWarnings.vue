@@ -25,7 +25,7 @@ const area = computed(() => {
 const moment = (iso: string) => f.placeMoment(iso, polishOffsetSeconds(iso))
 
 const hours = (warning: MeteoWarning) =>
-  isInForce(warning, Date.now())
+  isInForce(warning, state.now)
     ? t('warnings.until', { to: moment(warning.to) })
     : t('warnings.fromTo', { from: moment(warning.from), to: moment(warning.to) })
 </script>
@@ -89,6 +89,9 @@ const hours = (warning: MeteoWarning) =>
           }}</a>
         </p>
       </div>
+      <p v-else-if="state.staleSince && state.warnings.length > 0" class="text-sm text-muted">
+        {{ t('warnings.stale', { time: moment(state.staleSince) }) }}
+      </p>
       <p
         v-else-if="state.warnings.length === 0"
         class="flex min-h-warning items-center text-sm text-muted"

@@ -110,6 +110,16 @@ describe('start page', () => {
     wrapper.unmount()
   })
 
+  it('says from when the warnings are while IMGW does not answer', async () => {
+    warnings = () => json(warningsFixture([], { stale: true, now: Date.now() }))
+    store(PLACES_KEY, [KRAKOW])
+    const wrapper = await open()
+    await vi.waitFor(() =>
+      expect(wrapper.get('main').text()).toMatch(/Warnings as of .+ IMGW is not answering/)
+    )
+    wrapper.unmount()
+  })
+
   it('says when the warnings could not be checked, only with a place in Poland', async () => {
     warnings = () => json({ error: 'source_unavailable' }, 503)
     store(PLACES_KEY, [KRAKOW])

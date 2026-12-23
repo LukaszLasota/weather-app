@@ -62,6 +62,22 @@ export function warningsFor(
     .sort((a, b) => b.level - a.level || Date.parse(a.from) - Date.parse(b.from))
 }
 
+const MINUTE_MS = 60_000
+/** The oldest a list from the API can be, with a minute for the way: see docs/api.md, Warnings. */
+const OLDEST_MS = { fresh: 11 * MINUTE_MS, stale: 191 * MINUTE_MS }
+
+/**
+ * What to add to this computer's time (ms) to pick warnings by. 0, unless a
+ * list just received would come from the future or be older than the API
+ * gives any: then this computer's clock is wrong, and with it a warning in
+ * force could pass for one that ended. The time of the list is right enough.
+ */
+export function clockSkew(list: { fetchedAt: string; stale: boolean }, now: number): number {
+  const age = now - Date.parse(list.fetchedAt)
+  const oldest = list.stale ? OLDEST_MS.stale : OLDEST_MS.fresh
+  return age < -MINUTE_MS || age > oldest ? -age : 0
+}
+
 /** A city with the rights of a county: their numbers in TERYT start at 61. */
 export const isCityCounty = (county: County) => Number(county.code.slice(2)) > 60
 
@@ -78,11 +94,12 @@ const parts = new Intl.DateTimeFormat('en-GB', {
 
 /** Poland's offset from UTC at an instant, in seconds: 3600, or 7200 in summer. */
 export function polishOffsetSeconds(iso: string): number {
-  const at = new Date(iso)
+  // Whole seconds, as the parts below have no smaller ones.
+  const at = new Date(Math.floor(Date.parse(iso) / 1000) * 1000)
   if (Number.isNaN(at.getTime())) return 0
   const get = Object.fromEntries(parts.formatToParts(at).map((p) => [p.type, Number(p.value)]))
   const local = Date.UTC(get.year!, get.month! - 1, get.day, get.hour, get.minute, get.second)
-  return Math.round((local - at.getTime()) / 1000)
+  return (local - at.getTime()) / 1000
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>

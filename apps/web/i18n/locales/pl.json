@@ -129,11 +129,12 @@
     "city": "miasto {name}",
     "none": "Brak ostrzeżeń meteorologicznych IMGW ({area}).",
     "noneAsOf": "Brak ostrzeżeń meteorologicznych IMGW ({area}), dane z {time}.",
+    "stale": "Ostrzeżenia z {time}. IMGW chwilowo nie odpowiada, więc mogą być już nowsze.",
     "failed": "Nie udało się sprawdzić ostrzeżeń meteorologicznych.",
     "failedLink": "Zobacz je w serwisie IMGW",
     "failedPlaces": "Nie udało się sprawdzić ostrzeżeń meteorologicznych dla Twoich miejsc.",
     "probability": "prawdopodobieństwo {value}",
-    "published": "wydane {time}",
+    "published": "wydane: {time}",
     "credit": "Źródło: IMGW-PIB; dane zostały przetworzone.",
     "event": {
       "wind": "Silny wiatr",
@@ -231,7 +232,7 @@
   "footer": {
     "links": "Linki w stopce",
     "sources": "Źródła danych",
-    "attribution": "Dane pogodowe: Open-Meteo (CC BY 4.0). Nazwy miejsc: GeoNames (CC BY 4.0).",
+    "attribution": "Dane pogodowe: Open-Meteo (CC BY 4.0). Ostrzeżenia: IMGW-PIB. Nazwy miejsc: GeoNames (CC BY 4.0).",
     "privacy": "Prywatność"
   },
   "sources": {
@@ -258,7 +259,7 @@
     "warnings": {
       "title": "Ostrzeżenia meteorologiczne",
       "uses": "Ostrzeżenia dla Polski wydaje {imgw}. Sprawdzamy je co 10 minut. Gdy IMGW nie odpowiada, pokazujemy ostatnią listę (najwyżej sprzed około trzech godzin) albo piszemy, że ostrzeżeń nie udało się sprawdzić.",
-      "counties": "IMGW ostrzega powiatami. Powiat miejsca ustalamy z granic, które udostępnia GUGiK ({prg}); uprościliśmy je, więc tuż przy granicy powiatów może to być sąsiedni."
+      "counties": "IMGW wydaje ostrzeżenia dla powiatów. Powiat miejsca ustalamy z granic, które udostępnia GUGiK ({prg}); uprościliśmy je, więc tuż przy granicy powiatów może to być sąsiedni."
     },
     "map": {
       "title": "Podkład mapy",
