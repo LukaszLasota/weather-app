@@ -62,7 +62,7 @@ describe('ClimateArchive', () => {
       '-17,2 °C',
       '612,3 mm'
     ])
-    await expectNoAxeViolations(document.body)
+    await expectNoAxeViolations(document.body, { isolated: true })
     wrapper.unmount()
   })
 
@@ -107,7 +107,7 @@ describe('ClimateArchive', () => {
     await vi.waitFor(() => expect(text(wrapper)).toContain('25 of 86 years are here'))
     expect(wrapper.find('[role="status"]').exists()).toBe(true)
     expect(wrapper.find('[data-years]').exists()).toBe(false)
-    await expectNoAxeViolations(document.body)
+    await expectNoAxeViolations(document.body, { isolated: true })
     wrapper.unmount()
   })
 

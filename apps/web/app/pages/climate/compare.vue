@@ -4,6 +4,7 @@ import { useClimateArchive } from '~/composables/useClimateArchive'
 import { useWaitingArchives } from '~/composables/useWaitingArchives'
 import { cityOf, parsePair } from '~/utils/climate-compare'
 import { failureText } from '~/utils/failure-text'
+import { focusPage } from '~/utils/focus'
 
 // The climate of two cities of the map since 1940, side by side. The address
 // says which: /<locale>/climate/compare?a=756135&b=3094802.
@@ -42,6 +43,10 @@ const pending = computed(() =>
   )
 )
 const failed = computed(() => [first, second].filter(({ status }) => status.value === 'error'))
+function onRetry() {
+  for (const { retry } of failed.value) retry()
+  focusPage()
+}
 const loading = computed(() => [first, second].some(({ status }) => status.value === 'loading'))
 
 const title = computed(() => t('climate.compare.pageTitle', names.value))
@@ -79,7 +84,7 @@ useHead({ title: () => `${title.value} · WeatherHub` })
     <UiAlert v-if="failed.length" tone="error" class="flex flex-col items-start gap-3">
       <template #title>{{ t('climate.archive.errorTitle') }}</template>
       <p>{{ failureText(failed[0]!.failure.value, t) }}</p>
-      <UiButton variant="primary" @click="failed.forEach(({ retry }) => retry())">
+      <UiButton variant="primary" @click="onRetry">
         {{ t('climate.state.retry') }}
       </UiButton>
     </UiAlert>
