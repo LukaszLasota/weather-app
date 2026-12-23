@@ -3,7 +3,8 @@ import { usePlacesStore } from '~/stores/places'
 import { climatePath, placePath } from '~/utils/place-path'
 
 // Start, "Forecast" for the place viewed last once there is one, "Climate"
-// (of that place, or a page to pick one), the map, and Data sources.
+// (of that place, or a page to pick one), the map, and Data sources, which on
+// phones is only in the footer.
 const { t, locale } = useI18n()
 const places = usePlacesStore()
 const forecast = computed(() =>
@@ -20,7 +21,8 @@ const LINK =
 
 <template>
   <!-- A row of its own on phones: "Forecast" appears once a place has been
-       viewed, and must not push the header onto another line when it does. -->
+       viewed, and must not push the header onto another line when it does.
+       Without Data sources there is room for it from 360 px. -->
   <nav :aria-label="t('nav.label')" class="flex flex-auto flex-wrap gap-1 max-sm:basis-full">
     <NuxtLinkLocale to="/" :class="LINK">{{ t('nav.start') }}</NuxtLinkLocale>
     <!-- Every place page counts as "Forecast", not only the one linked. -->
@@ -42,6 +44,8 @@ const LINK =
     </NuxtLink>
     <NuxtLinkLocale v-else to="/climate" :class="LINK">{{ t('nav.climate') }}</NuxtLinkLocale>
     <NuxtLinkLocale to="/map" :class="LINK">{{ t('nav.map') }}</NuxtLinkLocale>
-    <NuxtLinkLocale to="/sources" :class="LINK">{{ t('nav.sources') }}</NuxtLinkLocale>
+    <NuxtLinkLocale to="/sources" :class="LINK" class="max-sm:hidden">{{
+      t('nav.sources')
+    }}</NuxtLinkLocale>
   </nav>
 </template>
