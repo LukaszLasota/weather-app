@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/LukaszLasota/weather-app/actions/workflows/ci.yml/badge.svg)](https://github.com/LukaszLasota/weather-app/actions/workflows/ci.yml)
 
-Weather and climate from open public data, in Polish and English: forecasts for anywhere in the world, and how the last days compare with the 1991–2020 normal. A full-stack portfolio project with the emphasis on the front end.
+Weather and climate from open public data, in Polish and English: forecasts for anywhere in the world, and how the last days compare with the 1991–2020 normal, and a weather map of Poland. A full-stack portfolio project with the emphasis on the front end.
 
 **Live:** [weatherhub.darqha.vot.pl](https://weatherhub.darqha.vot.pl/pl/) · [Storybook](https://weatherhub.darqha.vot.pl/storybook/)
 
@@ -13,13 +13,14 @@ Weather and climate from open public data, in Polish and English: forecasts for 
 ![MariaDB](https://img.shields.io/badge/MariaDB-10.6-003545?logo=mariadb&logoColor=white)
 ![Drizzle](https://img.shields.io/badge/Drizzle-ORM-C5F74F?logo=drizzle&logoColor=black)
 ![ECharts](https://img.shields.io/badge/ECharts-6-AA344D?logo=apacheecharts&logoColor=white)
+![MapLibre](https://img.shields.io/badge/MapLibre-6-396CB2?logo=maplibre&logoColor=white)
 ![Zod](https://img.shields.io/badge/Zod-4-3E67B1?logo=zod&logoColor=white)
 ![Reka UI](https://img.shields.io/badge/Reka_UI-2-10B981)
 ![Playwright](https://img.shields.io/badge/Playwright-1.66-2EAD33)
 
-- **Front end:** Nuxt 4 (Vue 3, Composition API, TypeScript) generated as static pages, Pinia, `@nuxtjs/i18n`, Tailwind CSS 4 with its own tokens, Reka UI primitives, ECharts.
+- **Front end:** Nuxt 4 (Vue 3, Composition API, TypeScript) generated as static pages, Pinia, `@nuxtjs/i18n`, Tailwind CSS 4 with its own tokens, Reka UI primitives, ECharts, MapLibre GL.
 - **API:** NestJS on Express, Drizzle with MariaDB, Zod schemas shared with the front end and turned into OpenAPI.
-- **Data:** Open-Meteo (forecasts, search, ERA5 archive), NASA POWER, GeoNames. None of them needs an API key.
+- **Data:** Open-Meteo (forecasts, search, ERA5 archive), NASA POWER, GeoNames, OpenFreeMap (the map's background). None of them needs an API key.
 - **Repo:** a pnpm workspace: `apps/web`, `apps/api`, `packages/shared`.
 
 ## What it does
@@ -27,6 +28,7 @@ Weather and climate from open public data, in Polish and English: forecasts for 
 - **Forecast** for any place: now, the next 48 hours as a chart, 16 days, sunrise and sunset; search in Polish or English.
 - **My location**, rounded to about 1 km and named after the nearest town or village (about 270,000 places from GeoNames).
 - **Climate:** today and the last 30 days against the 1991–2020 normal of each calendar day, with records and totals. Normals come from 30 years of ERA5 reanalysis, with NASA POWER standing in while a place is being prepared.
+- **Map:** temperature and precipitation in 21 Polish cities hour by hour for two days, with a slider that can play; a click anywhere shows the weather there now. The same numbers are in a table beside the map, which also works without WebGL.
 - **No account:** saved places, units and the light or dark theme live in the browser.
 - **Accessible:** WCAG 2.1 AA as the target: keyboard use everywhere, visible focus, live regions for loading and errors; every chart can be read as a table, and whole pages are checked with axe in tests.
 
@@ -35,6 +37,7 @@ Weather and climate from open public data, in Polish and English: forecasts for 
 ```mermaid
 flowchart LR
   B[Browser] --> W[Web server<br/>static Nuxt pages]
+  B -->|map page only| OF[OpenFreeMap]
   W -->|"/api proxy, same origin"| A[NestJS API<br/>one Node process]
   A --> D[(MariaDB<br/>cache, budget,<br/>normals, places)]
   A -->|keyless, cached| OM[Open-Meteo]
@@ -48,7 +51,7 @@ flowchart LR
   GN[GeoNames dumps] -->|import on first deploy| D
 ```
 
-The front end only talks to our own API, at `/api` on the same address: no CORS, no keys in the browser. The API answers from a cache in the database and calls a source only when it has to, within half of Open-Meteo's free limits.
+The front end gets all its data from our own API, at `/api` on the same address, and only the map page loads its background from OpenFreeMap: no CORS, no keys in the browser. The API answers from a cache in the database and calls a source only when it has to, within half of Open-Meteo's free limits.
 
 ## Decisions
 
@@ -75,9 +78,9 @@ Checks: `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build`. Storybook: `p
 
 ## Quality
 
-Every pull request runs lint, type-check, about 800 Vitest tests with coverage (shared code, API and front end, axe included, API integration tests against MariaDB 10.6), the build, the Storybook build, a dependency audit, and Playwright end-to-end tests on the static build: search and save a place, My location, the climate page, the language switch, and axe on every page in both themes, on a desktop and a phone viewport. A separate workflow, started by hand for larger changes, adds an advisory AI review. A merge to `main` that changes the app deploys, runs a smoke test against the live site and rolls back if it fails.
+Every pull request runs lint, type-check, about 950 Vitest tests with coverage (shared code, API and front end, axe included, API integration tests against MariaDB 10.6), the build, the Storybook build, a dependency audit, and Playwright end-to-end tests on the static build: search and save a place, My location, the climate page, the map, the language switch, and axe on every page in both themes, on a desktop and a phone viewport. A separate workflow, started by hand for larger changes, adds an advisory AI review. A merge to `main` that changes the app deploys, runs a smoke test against the live site and rolls back if it fails.
 
-Lighthouse on the live site (2026-12-21; start, place and climate pages): accessibility, best practices and SEO 100 everywhere; performance 88–96 on a phone and 100 on a desktop. The pre-release audit (keyboard, reflow at 320 px, text at 200%, the accessibility tree) is in [docs/accessibility.md](docs/accessibility.md).
+Lighthouse on the live site (start, place and climate pages 2026-12-21, the map 2026-12-23): accessibility, best practices and SEO 100 everywhere; performance 88–100 on a phone and 99–100 on a desktop. The pre-release audit (keyboard, reflow at 320 px, text at 200%, the accessibility tree) is in [docs/accessibility.md](docs/accessibility.md).
 
 ## Documentation
 
@@ -93,4 +96,4 @@ The first version (a Vue 3 SPA with Firebase and OpenWeatherMap, 2023) is kept u
 
 ## Data sources
 
-Weather data by [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Climate normals generated using Copernicus Climate Change Service information (ERA5). Stand-in normals obtained from the NASA Langley Research Center (LaRC) POWER Project funded through the NASA Earth Science/Applied Science Program. Place names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
+Weather data by [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Climate normals generated using Copernicus Climate Change Service information (ERA5). Stand-in normals obtained from the NASA Langley Research Center (LaRC) POWER Project funded through the NASA Earth Science/Applied Science Program. Place names from [GeoNames](https://www.geonames.org/) (CC BY 4.0). Map background by [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://www.openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright).
