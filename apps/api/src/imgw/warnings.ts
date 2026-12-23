@@ -8,6 +8,7 @@ import {
   voivodeshipByName
 } from '@weatherhub/shared'
 import { z } from 'zod'
+import { type ParsedList, parseList } from './parse-list.js'
 import { warsawToUtc } from './warsaw-time.js'
 
 // The warnings of https://danepubliczne.imgw.pl/api/data/{warningsmeteo,warningshydro},
@@ -115,47 +116,26 @@ function areaName(text: string, voivodeship: VoivodeshipCode | null, event: stri
   return parts.join(', ')
 }
 
-export interface ParsedWarnings<T> {
-  warnings: T[]
-  /** Entries left out, as their shape was not the one we know. */
-  skipped: number
-  /** The fields that were wrong in them, for the log. */
-  wrongFields: string[]
-}
-
 /** The weather warnings of an answer; null when the answer is not a list. */
-export function parseMeteoWarnings(raw: unknown): ParsedWarnings<MeteoWarning> | null {
-  return parseList(raw, meteoSchema)
+export function parseMeteoWarnings(raw: unknown): ParsedList<MeteoWarning> | null {
+  return parseWarnings(raw, meteoSchema)
 }
 
 /** The river warnings of an answer; null when the answer is not a list. */
-export function parseHydroWarnings(raw: unknown): ParsedWarnings<HydroWarning> | null {
-  return parseList(raw, hydroSchema)
+export function parseHydroWarnings(raw: unknown): ParsedList<HydroWarning> | null {
+  return parseWarnings(raw, hydroSchema, ({ areas }) =>
+    // No place gets a warning for an area we cannot put on the map.
+    areas.some(({ voivodeship }) => voivodeship === null) ? 'obszary' : null
+  )
 }
 
-/**
- * One entry we cannot read must not hide the others. Without warnings IMGW
- * sends `{"message": "Brak ostrzeżeń meteorologicznych"}` instead of a list.
- */
-function parseList<T extends { id: string }>(
+/** Without warnings IMGW sends `{"message": "Brak ostrzeżeń meteorologicznych"}` instead of a list. */
+function parseWarnings<T extends { id: string }>(
   raw: unknown,
-  schema: z.ZodType<T>
-): ParsedWarnings<T> | null {
-  if (!Array.isArray(raw)) {
-    const none = z.object({ message: z.string().regex(/^brak ostrze/i) }).safeParse(raw)
-    return none.success ? { warnings: [], skipped: 0, wrongFields: [] } : null
-  }
-  const parsed: T[] = []
-  const wrongFields = new Set<string>()
-  for (const entry of raw) {
-    const { success, data, error } = schema.safeParse(entry)
-    if (success) parsed.push(data)
-    else for (const { path } of error.issues) wrongFields.add(String(path[0] ?? 'entry'))
-  }
-  return {
-    // The same warning twice would be shown twice.
-    warnings: [...new Map(parsed.map((warning) => [warning.id, warning])).values()],
-    skipped: raw.length - parsed.length,
-    wrongFields: [...wrongFields]
-  }
+  schema: z.ZodType<T>,
+  missingIn?: (entry: T) => string | null
+): ParsedList<T> | null {
+  if (Array.isArray(raw)) return parseList(raw, schema, missingIn)
+  const none = z.object({ message: z.string().regex(/^brak ostrze/i) }).safeParse(raw)
+  return none.success ? { entries: [], skipped: 0, partial: 0, wrongFields: [] } : null
 }

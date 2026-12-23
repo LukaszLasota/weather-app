@@ -12,7 +12,14 @@ import type { CachedFetcher } from '../src/cache/cached-fetcher.js'
 import { StorageUnavailableError } from '../src/db/storage-error.js'
 import { SourceError } from '../src/http/source-error.js'
 import { FAILURE_PAUSE_MS, WARNINGS_POLICY } from '../src/warnings/warnings.service.js'
-import { type App, MemoryStore, createApiApp, fakeClient, fakeImgw } from './api-test-app.js'
+import {
+  type App,
+  MemoryStore,
+  createApiApp,
+  fakeClient,
+  fakeImgw,
+  warningList
+} from './api-test-app.js'
 
 let app: INestApplication<App>
 let fetcher: CachedFetcher
@@ -67,12 +74,12 @@ const read = async () => warningsResponseSchema.parse((await get().expect(200)).
 
 describe('GET /api/warnings', () => {
   it('serves both lists, fetched once, for ten minutes', async () => {
-    imgw.meteoWarnings.mockResolvedValue([wind()])
-    imgw.hydroWarnings.mockResolvedValue([drought])
+    imgw.meteoWarnings.mockResolvedValue(warningList([wind()]))
+    imgw.hydroWarnings.mockResolvedValue(warningList([drought]))
     const response = await get().expect(200).expect('Cache-Control', 'public, max-age=600')
     expect(warningsResponseSchema.parse(response.body)).toEqual({
-      meteo: { fetchedAt: at(0), stale: false, warnings: [wind()] },
-      hydro: { fetchedAt: at(0), stale: false, warnings: [drought] }
+      meteo: { fetchedAt: at(0), stale: false, complete: true, warnings: [wind()] },
+      hydro: { fetchedAt: at(0), stale: false, complete: true, warnings: [drought] }
     })
     await get().expect(200)
     expect(imgw.meteoWarnings).toHaveBeenCalledTimes(1)
@@ -81,11 +88,13 @@ describe('GET /api/warnings', () => {
 
   it('leaves out warnings past their end, also those that end while cached', async () => {
     const soon = new Date(NOW + 60_000).toISOString()
-    imgw.meteoWarnings.mockResolvedValue([
-      wind({ id: 'past', to: at(0) }),
-      wind({ id: 'ending', to: soon }),
-      wind({ id: 'later', from: at(3), to: at(9) })
-    ])
+    imgw.meteoWarnings.mockResolvedValue(
+      warningList([
+        wind({ id: 'past', to: at(0) }),
+        wind({ id: 'ending', to: soon }),
+        wind({ id: 'later', from: at(3), to: at(9) })
+      ])
+    )
     expect((await read()).meteo!.warnings.map((w) => w.id)).toEqual(['ending', 'later'])
     vi.setSystemTime(NOW + 60_000)
     expect((await read()).meteo!.warnings.map((w) => w.id)).toEqual(['later'])
@@ -94,15 +103,22 @@ describe('GET /api/warnings', () => {
 
   it('says a list is missing instead of showing it empty', async () => {
     imgw.meteoWarnings.mockImplementation(down)
-    imgw.hydroWarnings.mockResolvedValue([drought])
+    imgw.hydroWarnings.mockResolvedValue(warningList([drought]))
     const response = await get().expect(200).expect('Cache-Control', 'public, max-age=60')
     const body = warningsResponseSchema.parse(response.body)
     expect(body.meteo).toBeNull()
     expect(body.hydro!.warnings).toHaveLength(1)
   })
 
+  it('says that a list is not complete', async () => {
+    imgw.meteoWarnings.mockResolvedValue(warningList([], false))
+    const { meteo, hydro } = await read()
+    expect(meteo).toMatchObject({ complete: false, warnings: [] })
+    expect(hydro!.complete).toBe(true)
+  })
+
   it('does so for the river list too', async () => {
-    imgw.meteoWarnings.mockResolvedValue([wind()])
+    imgw.meteoWarnings.mockResolvedValue(warningList([wind()]))
     imgw.hydroWarnings.mockImplementation(down)
     const { meteo, hydro } = await read()
     expect(meteo!.warnings).toHaveLength(1)
@@ -117,17 +133,20 @@ describe('GET /api/warnings', () => {
     await get().expect(503)
     expect(imgw.meteoWarnings).toHaveBeenCalledTimes(1)
     vi.setSystemTime(NOW + FAILURE_PAUSE_MS)
-    imgw.meteoWarnings.mockResolvedValue([])
+    imgw.meteoWarnings.mockResolvedValue(warningList([]))
     expect((await read()).meteo!.warnings).toEqual([])
   })
 
   it('fetches a new list once ten minutes have passed, before it answers', async () => {
-    imgw.meteoWarnings.mockResolvedValueOnce([]).mockResolvedValue([wind({ level: 3 })])
+    imgw.meteoWarnings
+      .mockResolvedValueOnce(warningList([]))
+      .mockResolvedValue(warningList([wind({ level: 3 })]))
     expect((await read()).meteo!.warnings).toEqual([])
     vi.setSystemTime(NOW + WARNINGS_POLICY.freshMs)
     expect((await read()).meteo).toEqual({
       fetchedAt: new Date(NOW + WARNINGS_POLICY.freshMs).toISOString(),
       stale: false,
+      complete: true,
       warnings: [wind({ level: 3 })]
     })
   })
@@ -140,11 +159,11 @@ describe('GET /api/warnings', () => {
         return value
       }
     }
-    imgw.hydroWarnings.mockImplementation(slowly([drought], NOW + 400))
+    imgw.hydroWarnings.mockImplementation(slowly(warningList([drought]), NOW + 400))
     await read()
     const again = NOW + WARNINGS_POLICY.freshMs
     vi.setSystemTime(again)
-    imgw.meteoWarnings.mockImplementation(slowly([wind()], again + 600))
+    imgw.meteoWarnings.mockImplementation(slowly(warningList([wind()]), again + 600))
     const response = await get().expect(200).expect('Cache-Control', 'public, max-age=0')
     const { hydro } = warningsResponseSchema.parse(response.body)
     expect(hydro).toMatchObject({ stale: false, fetchedAt: new Date(NOW + 400).toISOString() })
@@ -152,7 +171,7 @@ describe('GET /api/warnings', () => {
   })
 
   it('serves an older list as stale while the source is down, for three hours at most', async () => {
-    imgw.meteoWarnings.mockResolvedValueOnce([wind()]).mockImplementation(down)
+    imgw.meteoWarnings.mockResolvedValueOnce(warningList([wind()])).mockImplementation(down)
     await read()
     vi.setSystemTime(NOW + WARNINGS_POLICY.freshMs)
     await get().expect(200).expect('Cache-Control', 'no-cache')
@@ -173,7 +192,7 @@ describe('GET /api/warnings', () => {
 
   it('works without the database', async () => {
     store.failGet = new StorageUnavailableError(new Error('down'))
-    imgw.meteoWarnings.mockResolvedValue([wind()])
+    imgw.meteoWarnings.mockResolvedValue(warningList([wind()]))
     expect((await read()).meteo!.warnings).toHaveLength(1)
   })
 

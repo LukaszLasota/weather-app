@@ -29,6 +29,13 @@
       "when": 1797797684241,
       "tag": "0003_climate_power_population",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1798039817843,
+      "tag": "0004_gauge_readings",
+      "breakpoints": true
     }
   ]
 }

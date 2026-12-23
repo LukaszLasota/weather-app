@@ -159,10 +159,48 @@ function polishTime(hours) {
   return new Date(local).toISOString().slice(0, 19).replace('T', ' ')
 }
 
-/** A wind warning for Kraków and one for the Tatra county, no river ones. */
+/** The Vistula in Kraków; the time is in UTC, unlike in the warnings. */
+const gauge = (change = {}) => ({
+  id_stacji: '150190340',
+  stacja: 'Kraków - Bielany',
+  rzeka: 'Wisła',
+  lat: '50.0436',
+  lon: '19.8406',
+  stan_ostrzegawczy: '370',
+  stan_alarmowy: '520',
+  stan_wody: '196',
+  stan_wody_data_pomiaru: new Date().toISOString().slice(0, 19).replace('T', ' '),
+  ...change
+})
+/** With as many others, in the north, as make a list the API believes. */
+const gauges = () => [
+  gauge(),
+  ...Array.from({ length: 320 }, (_, i) =>
+    gauge({ id_stacji: String(i), stacja: `Łeba ${i}`, rzeka: 'Łeba', lat: '54.55', lon: '17.6' })
+  )
+]
+
+/** A wind warning for Kraków and one for the Tatra county, a drought on the Soła, the gauges. */
 function imgw(url) {
+  if (url.pathname.endsWith('/hydro')) return json(gauges())
   if (url.pathname.endsWith('/warningshydro'))
-    return json({ message: 'Brak ostrzeżeń hydrologicznych' })
+    return json([
+      {
+        numer: '7',
+        biuro: 'Biuro Prognoz Hydrologicznych w Krakowie',
+        zdarzenie: 'Susza hydrologiczna',
+        stopień: '-1',
+        prawdopodobienstwo: '',
+        data_od: polishTime(-240),
+        data_do: '9999-12-31 23:59:59',
+        opublikowano: polishTime(-240),
+        przebieg: 'Spodziewane jest dalsze utrzymywanie się niskich przepływów wody.',
+        komentarz: 'Brak.',
+        obszary: [
+          { wojewodztwo: 'małopolskie', opis: 'małopolskie, zlewnia Soły, susza hydrologiczna' }
+        ]
+      }
+    ])
   const warning = {
     id: 'Kr1',
     nazwa_zdarzenia: 'Silny wiatr',

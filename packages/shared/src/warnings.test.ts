@@ -32,7 +32,12 @@ describe('warnings', () => {
   })
 
   it('a list that could not be fetched is null, not empty', () => {
-    const meteoPart = { fetchedAt: '2026-12-23T14:00:00.000Z', stale: false, warnings: [meteo] }
+    const meteoPart = {
+      fetchedAt: '2026-12-23T14:00:00.000Z',
+      stale: false,
+      complete: true,
+      warnings: [meteo]
+    }
     expect(warningsResponseSchema.safeParse({ meteo: meteoPart, hydro: null }).success).toBe(true)
     expect(warningsResponseSchema.safeParse({ meteo: meteoPart }).success).toBe(false)
   })

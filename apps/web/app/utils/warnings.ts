@@ -1,7 +1,14 @@
-import type { County, MeteoWarning, WarningLevel, WarningsResponse } from '@weatherhub/shared'
+import type {
+  County,
+  HydroWarning,
+  MeteoWarning,
+  VoivodeshipCode,
+  WarningLevel,
+  WarningsResponse
+} from '@weatherhub/shared'
 
 /**
- * IMGW's names of what it warns about, from its table of criteria, to the
+ * IMGW's names of what it warns about, from its tables of criteria, to the
  * keys of their translations (`warnings.event.*`). The Polish page shows
  * IMGW's own name; a name that is not here stays Polish on the English page.
  */
@@ -23,7 +30,11 @@ const EVENTS = {
   upał: 'heat',
   'silny mróz': 'severeCold',
   przymrozki: 'frost',
-  roztopy: 'thaw'
+  roztopy: 'thaw',
+  'gwałtowne wzrosty stanów wody': 'rise',
+  'wezbranie z przekroczeniem stanów ostrzegawczych': 'overWarning',
+  'wezbranie z przekroczeniem stanów alarmowych': 'overAlarm',
+  'susza hydrologiczna': 'drought'
 } as const
 
 export type WarningEvent = (typeof EVENTS)[keyof typeof EVENTS]
@@ -47,8 +58,27 @@ export const LEVEL_CLASS: Record<WarningLevel, string> = {
   3: 'border-error-border bg-error-bg text-error-text'
 }
 
+/** What to say of a list besides its warnings. */
+export function warningsNotes(list: {
+  status: string
+  complete: boolean
+  warnings: readonly unknown[]
+  staleSince: string | null
+}) {
+  const doubt = list.status === 'error' ? 'failed' : list.complete ? null : 'incomplete'
+  const empty = list.warnings.length === 0
+  return {
+    /** Why a warning may be missing. */
+    doubt,
+    /** That what is shown is from an old list. */
+    old: list.staleSince !== null && doubt !== 'failed' && !(empty && doubt === null),
+    /** That there are none: only when nothing is in doubt. */
+    none: empty && doubt === null
+  } as const
+}
+
 /** In force at `now` (ms), not only announced. */
-export const isInForce = (warning: MeteoWarning, now: number) => Date.parse(warning.from) <= now
+export const isInForce = (warning: { from: string }, now: number) => Date.parse(warning.from) <= now
 
 /**
  * The warnings for a county that have not ended by `now` (ms), the most
@@ -62,6 +92,24 @@ export function warningsFor(
   return warnings
     .filter((w) => w.counties.includes(countyCode) && Date.parse(w.to) > now)
     .sort((a, b) => b.level - a.level || Date.parse(a.from) - Date.parse(b.from))
+}
+
+/**
+ * The warnings about rivers in a voivodeship that have not ended by `now`
+ * (ms), the most serious first and droughts, which have no level, last.
+ */
+export function riverWarningsFor(
+  warnings: readonly HydroWarning[],
+  voivodeship: VoivodeshipCode,
+  now: number
+): HydroWarning[] {
+  return warnings
+    .filter(
+      (w) =>
+        w.areas.some((area) => area.voivodeship === voivodeship) &&
+        (w.to === null || Date.parse(w.to) > now)
+    )
+    .sort((a, b) => (b.level ?? 0) - (a.level ?? 0) || Date.parse(a.from) - Date.parse(b.from))
 }
 
 const MINUTE_MS = 60_000
@@ -107,8 +155,8 @@ export function polishOffsetSeconds(iso: string): number {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
 
+const isPart = (part: unknown) => part === null || (isObject(part) && Array.isArray(part.warnings))
+
 /** Whether an answer has the shape the page reads (not, say, an HTML page from a misrouted /api). */
 export const isWarnings = (body: unknown): body is WarningsResponse =>
-  isObject(body) &&
-  'meteo' in body &&
-  (body.meteo === null || (isObject(body.meteo) && Array.isArray(body.meteo.warnings)))
+  isObject(body) && isPart(body.meteo) && isPart(body.hydro)

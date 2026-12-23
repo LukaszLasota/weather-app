@@ -2,7 +2,7 @@
 import { useHydrated } from '~/composables/useHydrated'
 import { usePlaceWarnings } from '~/composables/usePlaceWarnings'
 import { MAX_PLACES, usePlacesStore } from '~/stores/places'
-import { polishOffsetSeconds } from '~/utils/warnings'
+import { warningsNotes } from '~/utils/warnings'
 
 // "Your places": a card per saved place, in the order added. The list lives
 // in this browser; until the page has read it, the section shows only its title.
@@ -20,11 +20,11 @@ const warnings = usePlaceWarnings(() => places.places)
 /** Without a sign on a card must not pass for "no warning" when that is not known. */
 const warningsNote = computed(() => {
   const states = places.places.map((place) => warnings.at(place))
-  if (states.some(({ status }) => status === 'error')) return t('warnings.failedPlaces')
+  const doubts = states.map((state) => warningsNotes(state).doubt)
+  if (doubts.includes('failed')) return t('warnings.failedPlaces')
+  if (doubts.includes('incomplete')) return t('warnings.incomplete')
   const since = states.find(({ staleSince }) => staleSince)?.staleSince
-  return since
-    ? t('warnings.stale', { time: f.placeMoment(since, polishOffsetSeconds(since)) })
-    : null
+  return since ? t('warnings.stale', { time: f.polishMoment(since) }) : null
 })
 
 function remove(id: number, name: string) {

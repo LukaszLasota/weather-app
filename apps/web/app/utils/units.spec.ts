@@ -3,6 +3,9 @@ import {
   compassPoint,
   formatCoordinates,
   formatDegrees,
+  formatDistance,
+  formatLevel,
+  formatLevelChange,
   formatPercent,
   formatPrecipitation,
   formatPressure,
@@ -125,6 +128,33 @@ describe('formatTemperatureDelta', () => {
 
   it('shows a dash for a missing value', () => {
     expect(formatTemperatureDelta(null, 'c', 'pl')).toBe('—')
+  })
+})
+
+describe('formatLevel', () => {
+  it('shows whole centimetres, without grouping', () => {
+    expect(formatLevel(232, 'pl')).toBe(nb('232 cm'))
+    expect(formatLevel(1200, 'en')).toBe(nb('1200 cm'))
+    // The zero of a gauge is a mark of its own.
+    expect(formatLevel(-12, 'en')).toBe(nb('-12 cm'))
+    expect(formatLevel(null, 'pl')).toBe('—')
+  })
+
+  it('gives a change its sign', () => {
+    expect([18, -18, 0, null].map((cm) => formatLevelChange(cm, 'en'))).toEqual([
+      nb('+18 cm'),
+      nb('-18 cm'),
+      nb('0 cm'),
+      '—'
+    ])
+  })
+})
+
+describe('formatDistance', () => {
+  it('has a decimal place up to 10 km', () => {
+    expect(formatDistance(1.24, 'pl')).toBe(nb('1,2 km'))
+    expect(formatDistance(12.6, 'en')).toBe(nb('13 km'))
+    expect(formatDistance(null, 'pl')).toBe('—')
   })
 })
 

@@ -55,6 +55,8 @@ function part<T extends z.ZodType>(warnings: T) {
       fetchedAt: z.iso.datetime(),
       /** True when the list is past its time and IMGW does not answer: it may have newer ones. */
       stale: z.boolean(),
+      /** False when some of what IMGW sent could not be read: a warning may be missing here. */
+      complete: z.boolean(),
       warnings: z.array(warnings)
     })
     .nullable()

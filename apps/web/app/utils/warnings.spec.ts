@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { WARNINGS_NOW, warningFixture, warningsFixture } from '../../test/warnings-fixture'
+import {
+  WARNINGS_NOW,
+  droughtFixture,
+  riseFixture,
+  warningFixture,
+  warningsFixture
+} from '../../test/warnings-fixture'
 import en from '../../i18n/locales/en.json'
 import {
   clockSkew,
@@ -7,8 +13,10 @@ import {
   isInForce,
   isWarnings,
   polishOffsetSeconds,
+  riverWarningsFor,
   warningEvent,
-  warningsFor
+  warningsFor,
+  warningsNotes
 } from './warnings'
 
 const at = (hours: number) => new Date(WARNINGS_NOW + hours * 3_600_000).toISOString()
@@ -32,7 +40,12 @@ const NAMES = [
   'Silny wiatr',
   'Upał',
   'Zawieje/zamiecie śnieżne',
-  'Zawieje / zamiecie śnieżne'
+  'Zawieje / zamiecie śnieżne',
+  // The ones about rivers.
+  'Gwałtowne wzrosty stanów wody',
+  'Wezbranie z przekroczeniem stanów ostrzegawczych',
+  'Wezbranie z przekroczeniem stanów alarmowych',
+  'Susza hydrologiczna'
 ]
 
 describe('warningEvent', () => {
@@ -64,6 +77,45 @@ describe('warningsFor', () => {
       'later'
     ])
     expect(list[0]!.id).toBe('later')
+  })
+})
+
+describe('riverWarningsFor', () => {
+  it('keeps those in the voivodeship that have not ended, droughts last', () => {
+    const list = [
+      droughtFixture({ id: 'drought' }),
+      riseFixture({ id: 'ended', to: at(0) }),
+      riseFixture({ id: 'later', from: at(2) }),
+      riseFixture({ id: 'sooner' }),
+      riseFixture({ id: 'high', level: 3, from: at(4) }),
+      riseFixture({ id: 'unknown', areas: [{ voivodeship: null, description: 'zlewnia X' }] })
+    ]
+    const ids = (code: '12' | '24' | '02') =>
+      riverWarningsFor(list, code, WARNINGS_NOW).map((w) => w.id)
+    expect(ids('12')).toEqual(['high', 'sooner', 'later', 'drought'])
+    expect(ids('24')).toEqual(['high', 'sooner', 'later'])
+    expect(ids('02')).toEqual([])
+  })
+})
+
+describe('warningsNotes', () => {
+  const notes = (change: Partial<Parameters<typeof warningsNotes>[0]> = {}) =>
+    warningsNotes({ status: 'ready', complete: true, warnings: [], staleSince: null, ...change })
+  const old = { staleSince: '2026-12-23T11:00:00.000Z' }
+  const some = { warnings: [warningFixture()] }
+
+  it('says there are none only of a whole list', () => {
+    expect(notes()).toEqual({ doubt: null, old: false, none: true })
+    expect(notes(some)).toEqual({ doubt: null, old: false, none: false })
+    expect(notes({ complete: false })).toEqual({ doubt: 'incomplete', old: false, none: false })
+    expect(notes({ status: 'error' })).toEqual({ doubt: 'failed', old: false, none: false })
+  })
+
+  it('names the age of an old list, unless "none" or the failure already tells it', () => {
+    expect(notes({ ...old, ...some })).toEqual({ doubt: null, old: true, none: false })
+    expect(notes(old)).toEqual({ doubt: null, old: false, none: true })
+    expect(notes({ ...old, complete: false }).old).toBe(true)
+    expect(notes({ ...old, ...some, status: 'error' }).old).toBe(false)
   })
 })
 
@@ -115,7 +167,7 @@ describe('isWarnings', () => {
   it('accepts the answer, also without the weather list, and nothing else', () => {
     expect(isWarnings(warningsFixture())).toBe(true)
     expect(isWarnings({ meteo: null, hydro: null })).toBe(true)
-    for (const body of ['<html>', null, {}, { meteo: {} }, { meteo: 'x' }])
+    for (const body of ['<html>', null, {}, { meteo: null }, { meteo: {}, hydro: null }])
       expect(isWarnings(body)).toBe(false)
   })
 })

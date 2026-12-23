@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SourceError } from '../http/source-error.js'
-import { ImgwClient } from './imgw.client.js'
+import { FEWEST_GAUGES, ImgwClient } from './imgw.client.js'
 
 const answer = (body: string, status = 200) =>
   vi.fn<typeof fetch>(() => Promise.resolve(new Response(body, { status })))
@@ -14,8 +14,8 @@ describe('ImgwClient', () => {
   it('asks each list at its own address', async () => {
     const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(Response.json([])))
     const client = new ImgwClient(fetchFn)
-    expect(await client.meteoWarnings()).toEqual([])
-    expect(await client.hydroWarnings()).toEqual([])
+    expect(await client.meteoWarnings()).toEqual({ warnings: [], complete: true })
+    expect(await client.hydroWarnings()).toEqual({ warnings: [], complete: true })
     expect(fetchFn.mock.calls.map(([url]) => url)).toEqual([
       'https://danepubliczne.imgw.pl/api/data/warningsmeteo',
       'https://danepubliczne.imgw.pl/api/data/warningshydro'
@@ -63,14 +63,65 @@ describe('ImgwClient', () => {
     }
     const wrong = { ...good, stopień: '7' }
     const client = new ImgwClient(answer(JSON.stringify([good, wrong])))
-    expect(await client.hydroWarnings()).toHaveLength(1)
+    expect(await client.hydroWarnings()).toMatchObject({ warnings: [{}], complete: false })
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('Left out 1 entries of warningshydro, wrong in: stopień')
+      expect.stringContaining(
+        'Of warningshydro left out 1 entries, 0 read only in part, wrong in: stopień'
+      )
     )
     warn.mockClear()
     await expect(
       new ImgwClient(answer(JSON.stringify([wrong, wrong]))).hydroWarnings()
     ).rejects.toMatchObject({ kind: 'bad_response' })
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('wrong in: stopień'))
+    warn.mockClear()
+    // Kept, but no place can be shown it.
+    const nowhere = { ...good, obszary: [...good.obszary, { wojewodztwo: 'morze', opis: 'X' }] }
+    expect(await new ImgwClient(answer(JSON.stringify([nowhere]))).hydroWarnings()).toMatchObject({
+      warnings: [{}],
+      complete: false
+    })
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('wrong in: obszary'))
+  })
+})
+
+describe('ImgwClient.gauges', () => {
+  const gauges = (count: number, change: (i: number) => object = () => ({})) =>
+    Array.from({ length: count }, (_, i) => ({
+      id_stacji: String(i),
+      stacja: 'Mielec 2',
+      rzeka: 'Wisłoka',
+      lat: '50.29',
+      lon: '21.41',
+      stan_ostrzegawczy: '480',
+      stan_alarmowy: '650',
+      stan_wody: '232',
+      stan_wody_data_pomiaru: '2026-12-23 11:40:00',
+      ...change(i)
+    }))
+  const read = (list: object[]) => new ImgwClient(answer(JSON.stringify(list))).gauges()
+
+  beforeEach(() => void vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {}))
+
+  it('gives the gauges, also when some are silent or unreadable', async () => {
+    expect(await read(gauges(FEWEST_GAUGES))).toHaveLength(FEWEST_GAUGES)
+    const half = gauges(600, (i) => (i < 300 ? { stan_wody: 'b/d' } : {}))
+    expect(await read(half)).toHaveLength(600)
+    const silent = gauges(600, () => ({ stan_wody: null, stan_wody_data_pomiaru: null }))
+    expect(await read(silent)).toHaveLength(600)
+  })
+
+  it('refuses a list that is empty, cut or in another shape', async () => {
+    const lists = [
+      [],
+      gauges(FEWEST_GAUGES - 1),
+      // Without these two a gauge counts as one that has no levels.
+      gauges(600, () => ({ stan_ostrzegawczy: undefined })),
+      gauges(600, (i) => (i < 301 ? { stan_wody: 'b/d' } : {})),
+      // Those left would do, but the nearest one of many places would be gone.
+      gauges(600, (i) => (i < 250 ? { lat: 'x' } : {}))
+    ]
+    for (const list of lists)
+      await expect(read(list)).rejects.toMatchObject({ kind: 'bad_response' })
   })
 })

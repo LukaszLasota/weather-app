@@ -6,6 +6,8 @@ import {
   KRAKOW_COUNTY,
   MIELEC_COUNTY,
   WARNINGS_NOW,
+  droughtFixture,
+  riseFixture,
   warningFixture,
   warningsFixture
 } from '../../test/warnings-fixture'
@@ -44,7 +46,7 @@ function page(...start: { latitude: number; longitude: number }[]) {
       }
     })
   )
-  return { at: state.at, points, wrapper }
+  return { at: state.at, riversAt: state.riversAt, points, wrapper }
 }
 
 const flush = async () => {
@@ -88,6 +90,7 @@ describe('usePlaceWarnings', () => {
     await flush()
     expect(at(KRAKOW)).toEqual({
       status: 'ready',
+      complete: true,
       county: KRAKOW_COUNTY,
       warnings: [warningFixture()],
       staleSince: null,
@@ -198,6 +201,61 @@ describe('usePlaceWarnings', () => {
     wrapper.unmount()
   })
 
+  it('waits for the county of a new place, whatever became of the last ones', async () => {
+    counties = () => Promise.reject(new ApiFailure('network'))
+    const { points, at, wrapper } = page(KRAKOW)
+    await flush()
+    expect(at(KRAKOW).status).toBe('error')
+    const slow = held()
+    counties = () => slow.answer
+    points.value = [MIELEC]
+    await flush()
+    expect(at(MIELEC).status).toBe('loading')
+    slow.give({ counties: [MIELEC_COUNTY] })
+    await flush()
+    expect(at(MIELEC).status).toBe('ready')
+    wrapper.unmount()
+  })
+
+  it('looks again when the list gets old, also when a county cannot be had', async () => {
+    const { points, at, wrapper } = page(KRAKOW)
+    await flush()
+    counties = () => Promise.reject(new ApiFailure('unavailable'))
+    points.value = [KRAKOW, MIELEC]
+    await flush()
+    for (let i = 0; i < EARLY_WARNINGS_RETRIES; i++) await pass(WARNINGS_RETRY_MS)
+    const storm = warningFixture({ id: 'new' })
+    warnings = () => warningsFixture([storm], { now: Date.now() })
+    // The list in hand is as old as the page.
+    await pass(WARNINGS_NOW + WARNINGS_REFRESH_MS - Date.now())
+    expect(at(KRAKOW)).toMatchObject({ status: 'ready', warnings: [storm] })
+    wrapper.unmount()
+  })
+
+  it('keeps saying there are none while it looks again in time', async () => {
+    warnings = () => warningsFixture([])
+    const { at, wrapper } = page(KRAKOW)
+    await flush()
+    const slow = held()
+    warnings = () => slow.answer
+    await pass(WARNINGS_REFRESH_MS)
+    expect(calls('/api/warnings')).toHaveLength(2)
+    expect(at(KRAKOW)).toMatchObject({ status: 'ready', warnings: [] })
+    wrapper.unmount()
+  })
+
+  it('knows when some of the list could not be read', async () => {
+    warnings = () => {
+      const { meteo, hydro } = warningsFixture([])
+      return { meteo: { ...meteo!, complete: false }, hydro }
+    }
+    const { at, riversAt, wrapper } = page(KRAKOW)
+    await flush()
+    expect(at(KRAKOW)).toMatchObject({ status: 'ready', complete: false })
+    expect(riversAt(KRAKOW)).toMatchObject({ status: 'ready', complete: true })
+    wrapper.unmount()
+  })
+
   it('does not say there are none by a list from before a long sleep', async () => {
     warnings = () => warningsFixture([])
     const { at, wrapper } = page(KRAKOW)
@@ -221,7 +279,7 @@ describe('usePlaceWarnings', () => {
     await pass(WARNINGS_REFRESH_MS)
     expect(at(KRAKOW)).toMatchObject({ status: 'error', warnings: [{ id: 'Sk1' }] })
     // An answer without the weather list does not empty it either.
-    warnings = () => ({ ...warningsFixture(), meteo: null })
+    warnings = () => ({ ...warningsFixture([], { now: Date.now() }), meteo: null })
     await pass(WARNINGS_RETRY_MS)
     expect(at(KRAKOW)).toMatchObject({ status: 'error', warnings: [{ id: 'Sk1' }] })
     await pass(5 * 3_600_000)
@@ -376,6 +434,38 @@ describe('usePlaceWarnings', () => {
     const { at, wrapper } = page(KRAKOW, MIELEC)
     await flush()
     expect(at(KRAKOW)).toMatchObject({ status: 'error', county: null })
+    wrapper.unmount()
+  })
+
+  it('gives the river warnings of the voivodeship, from the same answer', async () => {
+    warnings = () => warningsFixture([], { rivers: [droughtFixture(), riseFixture()] })
+    const { riversAt, wrapper } = page(KRAKOW, MIELEC, OSTRAVA)
+    expect(riversAt(KRAKOW).status).toBe('loading')
+    await flush()
+    expect(riversAt(KRAKOW)).toMatchObject({
+      status: 'ready',
+      voivodeship: '12',
+      now: WARNINGS_NOW
+    })
+    expect(riversAt(KRAKOW).warnings.map(({ id }) => id)).toEqual(['Krakowie-7', 'Krakowie-3'])
+    expect(riversAt(MIELEC)).toMatchObject({ status: 'ready', voivodeship: '18', warnings: [] })
+    expect(riversAt(OSTRAVA).status).toBe('off')
+    expect(riversAt(null).status).toBe('off')
+    expect(calls('/api/warnings')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('keeps the two lists apart: one missing is an error only for its own', async () => {
+    warnings = () => ({ ...warningsFixture(), hydro: null })
+    const { at, riversAt, wrapper } = page(KRAKOW)
+    await flush()
+    expect(at(KRAKOW)).toMatchObject({ status: 'ready', warnings: [{ id: 'Sk1' }] })
+    expect(riversAt(KRAKOW)).toMatchObject({ status: 'error', warnings: [] })
+    // It looks again soon for the missing one, and keeps what it knows of the other.
+    warnings = () => ({ ...warningsFixture([], { rivers: [riseFixture()] }), meteo: null })
+    await pass(WARNINGS_RETRY_MS)
+    expect(at(KRAKOW)).toMatchObject({ status: 'error', warnings: [{ id: 'Sk1' }] })
+    expect(riversAt(KRAKOW)).toMatchObject({ status: 'ready', warnings: [{ id: 'Krakowie-7' }] })
     wrapper.unmount()
   })
 

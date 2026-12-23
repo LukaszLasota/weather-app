@@ -123,14 +123,18 @@
   "warnings": {
     "title": "Weather warnings",
     "name": "Level {level} warning: {event}",
+    "nameOnly": "{event}",
     "until": "until {to}",
     "fromTo": "from {from} to {to}",
+    "untilNotice": "until further notice",
+    "fromUntilNotice": "from {from} until further notice",
     "county": "{name} county",
     "city": "city of {name}",
     "none": "No weather warnings from IMGW ({area}).",
     "noneAsOf": "No weather warnings from IMGW ({area}), data from {time}.",
     "stale": "Warnings as of {time}. IMGW is not answering at the moment, so there may be newer ones.",
     "failed": "The weather warnings could not be checked.",
+    "incomplete": "Not all of IMGW’s weather warnings could be read, so one may be missing here.",
     "failedLink": "See them at IMGW",
     "failedPlaces": "The weather warnings for your places could not be checked.",
     "probability": "probability {value}",
@@ -152,7 +156,41 @@
       "heat": "Heat",
       "severeCold": "Severe cold",
       "frost": "Frost",
-      "thaw": "Thaw"
+      "thaw": "Thaw",
+      "rise": "Rapidly rising water levels",
+      "overWarning": "High water above warning levels",
+      "overAlarm": "High water above alarm levels",
+      "drought": "Hydrological drought"
+    }
+  },
+  "river": {
+    "title": "Water level nearby",
+    "gauge": "gauge {name}, {distance} away",
+    "state": {
+      "normal": "below the warning level",
+      "warning": "warning level reached",
+      "alarm": "alarm level reached"
+    },
+    "rising": "{change} higher than a day ago",
+    "falling": "{change} lower than a day ago",
+    "steady": "About the same as a day ago ({change})",
+    "measured": "Measured: {time}",
+    "warningLevel": "Warning level",
+    "alarmLevel": "Alarm level",
+    "noReading": "The gauge has given no current measurement.",
+    "stale": "We could not check for a newer measurement just now.",
+    "none": "Within 20 km there is no gauge with a warning and an alarm level from IMGW.",
+    "failed": "The water level could not be loaded.",
+    "note": "This is a reading on the gauge’s own scale, not the depth of the water.",
+    "credit": "Source: IMGW-PIB, the Polish weather service; the data have been processed.",
+    "link": "More at IMGW",
+    "warnings": {
+      "title": "River warnings",
+      "none": "No river warnings from IMGW ({name}).",
+      "noneAsOf": "No river warnings from IMGW ({name}), data from {time}.",
+      "incomplete": "Not all of IMGW’s river warnings could be read, so one may be missing here.",
+      "failed": "The river warnings could not be checked.",
+      "areas": "areas: {count}"
     }
   },
   "search": {
@@ -260,6 +298,11 @@
       "title": "Weather warnings",
       "uses": "The warnings for Poland are issued by {imgw}, the Polish weather service. We check them every 10 minutes. When IMGW does not answer, we show the last list (about three hours old at most) or say that the warnings could not be checked.",
       "counties": "IMGW issues its warnings by county. We find a place’s county in the borders published by GUGiK, the Polish office of geodesy ({prg}); we have simplified them, so right by a border it can be the neighbouring one."
+    },
+    "rivers": {
+      "title": "Rivers",
+      "levels": "The water levels come from the river gauges of {imgw}. We show the nearest one within 20 km, out of those with a warning level and an alarm level. We refresh the readings every 10 minutes and compare them with the ones from a day before.",
+      "warnings": "IMGW issues its river warnings by catchment; we show all those in the voivodeship the place is in."
     },
     "map": {
       "title": "Map background",

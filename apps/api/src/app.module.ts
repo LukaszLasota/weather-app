@@ -11,6 +11,7 @@ import { CLIMATE_CLOCK, ClimateService } from './climate/climate.service.js'
 import { PowerNormals } from './climate/power-normals.js'
 import { PowerClient } from './climate/power.client.js'
 import { BudgetService } from './budget/budget.service.js'
+import { HOURLY_TASKS, HourlyCollector, type HourlyTask } from './collector/hourly-collector.js'
 import { CountiesController } from './counties/counties.controller.js'
 import { CountiesService } from './counties/counties.service.js'
 import { APP_CONFIG } from './config/config.js'
@@ -32,6 +33,9 @@ import { OpenMeteoClient } from './open-meteo/open-meteo.client.js'
 import { OpenMeteoModule } from './open-meteo/open-meteo.module.js'
 import { PlacesController } from './places/places.controller.js'
 import { PlacesService } from './places/places.service.js'
+import { GaugeReadingsStore } from './rivers/gauge-readings.store.js'
+import { RiversController } from './rivers/rivers.controller.js'
+import { RiversService } from './rivers/rivers.service.js'
 import { WarningsController } from './warnings/warnings.controller.js'
 import { WarningsService } from './warnings/warnings.service.js'
 
@@ -59,6 +63,7 @@ export class AppModule {
         PlacesController,
         ClimateController,
         MapController,
+        RiversController,
         CountiesController,
         WarningsController
       ],
@@ -100,6 +105,20 @@ export class AppModule {
           useFactory: (store: ClimateNormalsStore) => new PowerNormals(new PowerClient(), store)
         },
         { provide: ImgwClient, useFactory: () => new ImgwClient() },
+        {
+          provide: GaugeReadingsStore,
+          inject: [DRIZZLE],
+          useFactory: (db: MySql2Database) => new GaugeReadingsStore(db)
+        },
+        {
+          provide: HOURLY_TASKS,
+          inject: [RiversService],
+          useFactory: (rivers: RiversService): HourlyTask[] => [
+            { name: 'river levels', run: () => rivers.collect() }
+          ]
+        },
+        HourlyCollector,
+        RiversService,
         CountiesService,
         ForecastService,
         MapService,

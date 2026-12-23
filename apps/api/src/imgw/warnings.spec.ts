@@ -13,7 +13,7 @@ const fixture = (name: string) =>
 
 describe('parseMeteoWarnings', () => {
   it('reads real warnings: times in UTC, no comment for "Brak."', () => {
-    const { warnings, skipped } = parseMeteoWarnings(fixture('meteo'))!
+    const { entries: warnings, skipped } = parseMeteoWarnings(fixture('meteo'))!
     expect(skipped).toBe(0)
     expect(warnings).toHaveLength(4)
     for (const warning of warnings) expect(meteoWarningSchema.parse(warning)).toEqual(warning)
@@ -29,24 +29,24 @@ describe('parseMeteoWarnings', () => {
       counties: ['1210', '1211', '1217', '1262']
     })
     const [entry] = fixture('meteo')
-    expect(parseMeteoWarnings([{ ...entry, komentarz: 'Brak.' }])!.warnings[0]!.comment).toBeNull()
+    expect(parseMeteoWarnings([{ ...entry, komentarz: 'Brak.' }])!.entries[0]!.comment).toBeNull()
   })
 
   it('names counties the border file knows', () => {
     const known = new Set(readCounties().map(({ code }) => code))
-    const codes = parseMeteoWarnings(fixture('meteo'))!.warnings.flatMap((w) => w.counties)
+    const codes = parseMeteoWarnings(fixture('meteo'))!.entries.flatMap((w) => w.counties)
     expect(codes.filter((code) => !known.has(code))).toEqual([])
   })
 
   it('reads the message IMGW sends without warnings as an empty list', () => {
-    expect(parseMeteoWarnings(fixture('meteo-none'))).toMatchObject({ warnings: [], skipped: 0 })
-    expect(parseMeteoWarnings([])).toMatchObject({ warnings: [], skipped: 0 })
+    expect(parseMeteoWarnings(fixture('meteo-none'))).toMatchObject({ entries: [], skipped: 0 })
+    expect(parseMeteoWarnings([])).toMatchObject({ entries: [], skipped: 0 })
   })
 
   it('takes any other answer for a failure, never for "no warnings"', () => {
     for (const raw of [null, {}, 'x', { message: 'Internal error' }])
       expect(parseMeteoWarnings(raw)).toBeNull()
-    const { warnings, skipped, wrongFields } = parseMeteoWarnings([null, { id: 'x' }])!
+    const { entries: warnings, skipped, wrongFields } = parseMeteoWarnings([null, { id: 'x' }])!
     expect([warnings, skipped]).toEqual([[], 2])
     expect(wrongFields).toEqual(expect.arrayContaining(['entry', 'stopien', 'teryt']))
   })
@@ -60,10 +60,11 @@ describe('parseMeteoWarnings', () => {
     ['no text', { tresc: ' ' }]
   ])('leaves out one with %s and keeps the others', (_, change) => {
     const [first, ...others] = fixture('meteo')
-    const { warnings, skipped, wrongFields } = parseMeteoWarnings([
-      { ...first, ...change },
-      ...others
-    ])!
+    const {
+      entries: warnings,
+      skipped,
+      wrongFields
+    } = parseMeteoWarnings([{ ...first, ...change }, ...others])!
     expect(skipped).toBe(1)
     expect(wrongFields).toEqual(Object.keys(change))
     expect(warnings).toHaveLength(3)
@@ -74,13 +75,16 @@ describe('parseMeteoWarnings', () => {
     const bare = { ...entry }
     delete bare.komentarz
     delete bare.prawdopodobienstwo
-    expect(parseMeteoWarnings([bare])!.warnings[0]).toMatchObject({
+    expect(parseMeteoWarnings([bare])!.entries[0]).toMatchObject({
       probability: null,
       comment: null
     })
-    const { warnings } = parseMeteoWarnings([{ ...entry, prawdopodobienstwo: null }, entry])!
+    const { entries: warnings } = parseMeteoWarnings([
+      { ...entry, prawdopodobienstwo: null },
+      entry
+    ])!
     expect(warnings).toHaveLength(1)
-    expect(parseMeteoWarnings([{ ...entry, prawdopodobienstwo: '' }])!.warnings[0]).toMatchObject({
+    expect(parseMeteoWarnings([{ ...entry, prawdopodobienstwo: '' }])!.entries[0]).toMatchObject({
       probability: null
     })
   })
@@ -88,7 +92,7 @@ describe('parseMeteoWarnings', () => {
 
 describe('parseHydroWarnings', () => {
   it('reads a flood warning and droughts, which have no level and no end', () => {
-    const { warnings, skipped } = parseHydroWarnings(fixture('hydro'))!
+    const { entries: warnings, skipped } = parseHydroWarnings(fixture('hydro'))!
     expect(skipped).toBe(0)
     for (const warning of warnings) expect(hydroWarningSchema.parse(warning)).toEqual(warning)
     expect(warnings.map(({ level, to }) => [level, to === null])).toEqual([
@@ -106,13 +110,13 @@ describe('parseHydroWarnings', () => {
 
   it('takes only a real date of the year 9999 for "until further notice"', () => {
     const end = (data_do: string) => parseHydroWarnings([{ ...fixture('hydro')[0], data_do }])!
-    expect(end(' 9999-12-31 23:59:59 ').warnings[0]!.to).toBeNull()
-    expect(end('9999-not-a-date')).toMatchObject({ warnings: [], wrongFields: ['data_do'] })
+    expect(end(' 9999-12-31 23:59:59 ').entries[0]!.to).toBeNull()
+    expect(end('9999-not-a-date')).toMatchObject({ entries: [], wrongFields: ['data_do'] })
   })
 
   it('keeps a warning for a voivodeship it does not know', () => {
     const [entry] = fixture('hydro')
-    const { warnings } = parseHydroWarnings([
+    const { entries: warnings } = parseHydroWarnings([
       { ...entry, obszary: [{ wojewodztwo: '-', opis: 'Bałtyk' }] }
     ])!
     expect(warnings[0]!.areas).toEqual([{ voivodeship: null, description: 'Bałtyk' }])

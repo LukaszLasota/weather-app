@@ -22,7 +22,8 @@ import type { AppConfig } from '../src/config/config.js'
 import { configureApp } from '../src/configure-app.js'
 import { DbHealth } from '../src/db/db-health.js'
 import { GeoPlacesStore } from '../src/geo-places/geo-places.store.js'
-import { ImgwClient } from '../src/imgw/imgw.client.js'
+import { ImgwClient, type WarningList } from '../src/imgw/imgw.client.js'
+import { GaugeReadingsStore, type StoredReading } from '../src/rivers/gauge-readings.store.js'
 import { mapCurrent, mapForecast, mapPlace, mapPlaces } from '../src/open-meteo/mappers.js'
 import { OpenMeteoClient, PlaceNotFoundError } from '../src/open-meteo/open-meteo.client.js'
 import { fixture } from './open-meteo-fixtures.js'
@@ -108,11 +109,18 @@ export function fakePower() {
   }
 }
 
-/** An IMGW client without any warnings; tests give it theirs. */
+/** A list as the IMGW client gives it, nothing in it unreadable. */
+export const warningList = <T>(warnings: T[], complete = true): WarningList<T> => ({
+  warnings,
+  complete
+})
+
+/** An IMGW client without any warnings and gauges; tests give it theirs. */
 export function fakeImgw() {
   return {
-    meteoWarnings: vi.fn<ImgwClient['meteoWarnings']>(() => Promise.resolve([])),
-    hydroWarnings: vi.fn<ImgwClient['hydroWarnings']>(() => Promise.resolve([]))
+    meteoWarnings: vi.fn<ImgwClient['meteoWarnings']>(() => Promise.resolve(warningList([]))),
+    hydroWarnings: vi.fn<ImgwClient['hydroWarnings']>(() => Promise.resolve(warningList([]))),
+    gauges: vi.fn<ImgwClient['gauges']>(() => Promise.resolve([]))
   }
 }
 
@@ -128,6 +136,28 @@ export class MemoryNormals {
   write(source: ClimateSource, cell: ClimateCell, normals: ReadonlyMap<string, ClimateNormal>) {
     this.cells.set(`${source}:${cell.latitude}:${cell.longitude}`, normals)
     return Promise.resolve()
+  }
+}
+
+/** A GaugeReadingsStore in memory; `fail` makes every call reject. */
+export class MemoryReadings {
+  rows: StoredReading[] = []
+  fail: Error | undefined
+  save(readings: readonly StoredReading[]) {
+    return this.unlessDown(() => void this.rows.push(...readings))
+  }
+  between(from: Date, to: Date) {
+    return this.unlessDown(() =>
+      this.rows.filter(({ measuredAt }) => measuredAt >= from && measuredAt <= to)
+    )
+  }
+  deleteBefore(time: Date) {
+    return this.unlessDown(() => {
+      this.rows = this.rows.filter(({ measuredAt }) => measuredAt >= time)
+    })
+  }
+  private unlessDown<T>(result: () => T): Promise<T> {
+    return this.fail ? Promise.reject(this.fail) : Promise.resolve(result())
   }
 }
 
@@ -168,7 +198,7 @@ const config: AppConfig = {
 /**
  * The real AppModule and app setup without a database or network: the cache
  * in memory, a fake Open-Meteo client, the budget, the place table, the
- * climate normals, IMGW and the health check stubbed.
+ * climate normals, IMGW, the gauge readings and the health check stubbed.
  */
 export async function createApiApp(
   store: MemoryStore,
@@ -178,13 +208,15 @@ export async function createApiApp(
     geo = fakeGeo(),
     normals = new MemoryNormals(),
     power = fakePower(),
-    imgw = fakeImgw()
+    imgw = fakeImgw(),
+    readings = new MemoryReadings()
   }: {
     budget?: ReturnType<typeof fakeBudget>
     geo?: ReturnType<typeof fakeGeo>
     normals?: MemoryNormals
     power?: ReturnType<typeof fakePower>
     imgw?: ReturnType<typeof fakeImgw>
+    readings?: MemoryReadings
   } = {}
 ): Promise<{ app: INestApplication<App>; fetcher: CachedFetcher }> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] })
@@ -219,6 +251,8 @@ export async function createApiApp(
     })
     .overrideProvider(ImgwClient)
     .useValue(imgw)
+    .overrideProvider(GaugeReadingsStore)
+    .useValue(readings)
     .overrideProvider(DbHealth)
     .useValue({ check: () => Promise.resolve(true) })
     .compile()

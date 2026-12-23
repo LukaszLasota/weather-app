@@ -2,9 +2,13 @@ import type { ForecastCurrent } from '@weatherhub/shared'
 import { computed } from 'vue'
 import { useSettingsStore } from '~/stores/settings'
 import { formatLocalDay, formatLocalTime, placeNow } from '~/utils/local-time'
+import { polishOffsetSeconds } from '~/utils/warnings'
 import {
   compassPoint,
   formatDegrees,
+  formatDistance,
+  formatLevel,
+  formatLevelChange,
   formatPercent,
   formatPrecipitation,
   formatPressure,
@@ -25,14 +29,22 @@ export function useFormat() {
   const tag = computed(() => localeProperties.value.language ?? locale.value)
 
   /** A UTC instant (ISO 8601) as the place's local time; the day too when it is not today. */
-  function placeMoment(iso: string, utcOffsetSeconds: number): string {
+  function placeMoment(
+    iso: string,
+    utcOffsetSeconds: number,
+    offsetSecondsNow = utcOffsetSeconds
+  ): string {
     const at = new Date(iso)
     if (Number.isNaN(at.getTime())) return '—'
     const local = placeNow(utcOffsetSeconds, at)
     const time = formatLocalTime(local, tag.value)
-    if (local.slice(0, 10) === placeNow(utcOffsetSeconds).slice(0, 10)) return time
+    if (local.slice(0, 10) === placeNow(offsetSecondsNow).slice(0, 10)) return time
     return `${formatLocalDay(local, tag.value, 'short')}, ${time}`
   }
+
+  /** The same in Polish time, for what IMGW says; its offset may have changed since. */
+  const polishMoment = (iso: string) =>
+    placeMoment(iso, polishOffsetSeconds(iso), polishOffsetSeconds(new Date().toISOString()))
 
   const wind = (kmh: number | null) => formatWind(kmh, settings.windUnit, tag.value)
 
@@ -55,6 +67,9 @@ export function useFormat() {
     temperatureDifference: (celsius: number | null) =>
       formatTemperatureDelta(celsius, settings.temperatureUnit, tag.value, false),
     snow: (cm: number | null) => formatSnow(cm, tag.value),
+    level: (cm: number | null) => formatLevel(cm, tag.value),
+    levelChange: (cm: number | null) => formatLevelChange(cm, tag.value),
+    distance: (km: number | null) => formatDistance(km, tag.value),
     wind,
     windFrom,
     precipitation: (mm: number | null) => formatPrecipitation(mm, tag.value),
@@ -62,6 +77,7 @@ export function useFormat() {
     percent: (value: number | null) => formatPercent(value, tag.value),
     time: (local: string | null) => (local ? formatLocalTime(local, tag.value) : '—'),
     day: (local: string, style: 'short' | 'long') => formatLocalDay(local, tag.value, style),
-    placeMoment
+    placeMoment,
+    polishMoment
   }
 }

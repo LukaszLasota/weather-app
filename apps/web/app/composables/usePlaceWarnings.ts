@@ -3,12 +3,14 @@ import {
   nearPoland,
   type CountiesResponse,
   type County,
+  type HydroWarning,
   type MeteoWarning,
+  type VoivodeshipCode,
   type WarningsResponse
 } from '@weatherhub/shared'
 import { computed, onMounted, onScopeDispose, ref, shallowReactive, shallowRef, watch } from 'vue'
 import { ApiFailure, apiGet } from '~/utils/api'
-import { clockSkew, isWarnings, warningsFor } from '~/utils/warnings'
+import { clockSkew, isWarnings, riverWarningsFor, warningsFor } from '~/utils/warnings'
 import type { Coordinates } from './useForecast'
 
 /** How old a list gets before a page left open looks again: as old as the API lets it. */
@@ -25,23 +27,36 @@ export const EARLY_WARNINGS_RETRIES = 3
  */
 export const WARNINGS_TICK_MS = 30_000
 
-/**
- * What is known about warnings at a place. `off`: not in Poland, so IMGW has
- * none for it. After an `error` the warnings are the last known ones: an
- * empty list then does not mean there are none.
- */
-export interface PlaceWarnings {
-  status: 'off' | 'loading' | 'ready' | 'error'
-  county: County | null
-  warnings: MeteoWarning[]
+type Status = 'loading' | 'ready' | 'error'
+
+/** What is known about the warnings of one kind at a place. */
+interface Known<Warning> {
+  /**
+   * `off`: not in Poland, so IMGW has none for it. After an `error` the
+   * warnings are the last known ones: an empty list then does not mean there
+   * are none.
+   */
+  status: 'off' | Status
+  warnings: Warning[]
   /** When the list was fetched, if IMGW has not answered since it got old. */
   staleSince: string | null
+  /** False when some of IMGW's list could not be read: a warning may be missing. */
+  complete: boolean
   /** The time they were picked for (ms). */
   now: number
 }
+/** The weather warnings for a place's county. */
+export type PlaceWarnings = Known<MeteoWarning> & { county: County | null }
+/** The warnings about rivers in a place's voivodeship. */
+export type RiverWarnings = Known<HydroWarning> & { voivodeship: VoivodeshipCode | null }
 
-const OFF: PlaceWarnings = { status: 'off', county: null, warnings: [], staleSince: null, now: 0 }
-export const WARNINGS_LOADING: PlaceWarnings = { ...OFF, status: 'loading' }
+const OFF = { status: 'off', warnings: [], staleSince: null, complete: true, now: 0 } as const
+export const WARNINGS_LOADING: PlaceWarnings = {
+  ...OFF,
+  status: 'loading',
+  warnings: [],
+  county: null
+}
 
 const keyOf = ({ latitude, longitude }: Coordinates) => `${latitude},${longitude}`
 const isNear = ({ latitude, longitude }: Coordinates) => nearPoland(latitude, longitude)
@@ -73,16 +88,20 @@ async function learnCounties(points: Coordinates[], signal: AbortSignal): Promis
 }
 
 /**
- * IMGW's weather warnings for some places, with one request for the
- * country's list and one for the places' counties; none when no place is
- * near Poland. Asks after the component is mounted, when the places change
- * and when the list is ten minutes old; sooner after an old list or a
- * failure. A hidden page does not look again until it is seen.
+ * IMGW's warnings for some places, with one request for the country's lists
+ * and one for the places' counties; none when no place is near Poland. Asks
+ * after the component is mounted, when the places change and when a list is
+ * ten minutes old; sooner after an old list or a failure. A hidden page does
+ * not look again until it is seen.
  */
 export function usePlaceWarnings(points: () => Coordinates[]) {
-  /** The last weather list, kept when a later look fails. */
-  const list = shallowRef<WarningsResponse['meteo']>(null)
-  const status = ref<'loading' | 'ready' | 'error'>('loading')
+  /** The last lists, each kept when a later look fails. */
+  const meteo = shallowRef<WarningsResponse['meteo']>(null)
+  const hydro = shallowRef<WarningsResponse['hydro']>(null)
+  const status = shallowRef<{ meteo: Status; hydro: Status }>({
+    meteo: 'loading',
+    hydro: 'loading'
+  })
   /** The last look learnt no counties: it says nothing of the places still without one. */
   const noCounties = ref(false)
   /** Looking again long after it was due, as on a computer that slept. */
@@ -95,11 +114,12 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
   let lookAt: number | null = null
   let earlyRetries = 0
 
-  /** Plans the next look: `fetchedAt` is that of a current list, null when something is missing. */
-  function lookAgain(fetchedAt: string | null) {
-    const soon = fetchedAt === null && earlyRetries < EARLY_WARNINGS_RETRIES
+  /** Plans the next look: soon, a few times, unless all is there; else when a `current` list gets old. */
+  function lookAgain(all: boolean, current: { fetchedAt: string }[]) {
+    const soon = !all && earlyRetries < EARLY_WARNINGS_RETRIES
     earlyRetries = soon ? earlyRetries + 1 : 0
-    const age = fetchedAt ? Math.max(0, Date.now() + skew - Date.parse(fetchedAt)) : 0
+    const ages = current.map((list) => Date.now() + skew - Date.parse(list.fetchedAt))
+    const age = Math.max(0, ...ages)
     const rest = Math.max(WARNINGS_REFRESH_MS - age, 0) + REFRESH_MARGIN_MS
     lookAt = Date.now() + (soon || rest < WARNINGS_RETRY_MS ? WARNINGS_RETRY_MS : rest)
   }
@@ -118,19 +138,25 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
     ])
     if (current.signal.aborted) return
     const body = listed.status === 'fulfilled' && isWarnings(listed.value) ? listed.value : null
-    const meteo = body?.meteo ?? null
-    // Without the weather list the last one stays, marked as not checked.
-    if (meteo) {
-      list.value = meteo
-      const found = clockSkew(meteo, Date.now())
-      // An old list cannot show that the clock is right: what a current one showed holds.
-      if (found !== 0 || !meteo.stale) skew = found
+    // In place of a list that is missing the last one stays, marked as not checked.
+    meteo.value = body?.meteo ?? meteo.value
+    hydro.value = body?.hydro ?? hydro.value
+    status.value = {
+      meteo: body?.meteo ? 'ready' : 'error',
+      hydro: body?.hydro ? 'ready' : 'error'
     }
-    status.value = meteo ? 'ready' : 'error'
+    const lists = body ? [body.meteo, body.hydro].filter((list) => list !== null) : []
+    const fresh = lists.filter((list) => !list.stale)
+    const telling = fresh[0] ?? lists[0]
+    if (telling) {
+      const found = clockSkew(telling, Date.now())
+      // An old list cannot show that the clock is right: what a current one showed holds.
+      if (found !== 0 || !telling.stale) skew = found
+    }
     noCounties.value = learnt.status === 'rejected'
     overdue.value = false
     now.value = Date.now() + skew
-    lookAgain(meteo && !meteo.stale && !noCounties.value ? meteo.fetchedAt : null)
+    lookAgain(fresh.length === 2 && !noCounties.value, fresh)
   }
 
   function tick() {
@@ -145,22 +171,48 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
     } else now.value = Date.now() + skew
   }
 
-  /** What is known for one of the places. */
-  function at(point: Coordinates | null): PlaceWarnings {
-    if (!point || !isNear(point)) return OFF
-    const county = counties.get(keyOf(point))
-    if (county === null) return OFF
-    if (county === undefined) {
-      return { ...OFF, status: status.value === 'error' || noCounties.value ? 'error' : 'loading' }
-    }
-    const warnings = list.value ? warningsFor(list.value.warnings, county.code, now.value) : []
+  /** The county of a place; null abroad, undefined while it is not known. */
+  const countyOf = (point: Coordinates | null) =>
+    point && isNear(point) ? counties.get(keyOf(point)) : null
+  function statusAt(county: County | undefined, listed: Status, warnings: unknown[]): Status {
+    // A list says nothing of a place before its county is known.
+    if (!county) return listed === 'error' || noCounties.value ? 'error' : 'loading'
     // An empty list from before a long sleep does not mean there are none now.
-    const unsure = overdue.value && status.value === 'ready' && warnings.length === 0
+    const unsure = overdue.value && listed === 'ready' && warnings.length === 0
+    return unsure ? 'loading' : listed
+  }
+  const trust = (list: WarningsResponse['meteo'] | WarningsResponse['hydro']) => ({
+    staleSince: list?.stale ? list.fetchedAt : null,
+    complete: list?.complete !== false
+  })
+
+  /** The weather warnings for one of the places. */
+  function at(point: Coordinates | null): PlaceWarnings {
+    const county = countyOf(point)
+    if (county === null) return { ...OFF, warnings: [], county }
+    const list = meteo.value
+    const warnings = county && list ? warningsFor(list.warnings, county.code, now.value) : []
     return {
-      status: unsure ? 'loading' : status.value,
-      county,
+      status: statusAt(county, status.value.meteo, warnings),
+      county: county ?? null,
       warnings,
-      staleSince: list.value?.stale ? list.value.fetchedAt : null,
+      ...trust(list),
+      now: now.value
+    }
+  }
+
+  /** The warnings about rivers for one of the places. */
+  function riversAt(point: Coordinates | null): RiverWarnings {
+    const county = countyOf(point)
+    if (county === null) return { ...OFF, warnings: [], voivodeship: null }
+    const list = hydro.value
+    const warnings =
+      county && list ? riverWarningsFor(list.warnings, county.voivodeship, now.value) : []
+    return {
+      status: statusAt(county, status.value.hydro, warnings),
+      voivodeship: county?.voivodeship ?? null,
+      warnings,
+      ...trust(list),
       now: now.value
     }
   }
@@ -172,7 +224,10 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
     document.addEventListener('visibilitychange', tick)
     watch(key, () => {
       earlyRetries = 0
-      if (!list.value) status.value = 'loading'
+      status.value = {
+        meteo: meteo.value ? status.value.meteo : 'loading',
+        hydro: hydro.value ? status.value.hydro : 'loading'
+      }
       noCounties.value = false
       void ask()
     })
@@ -183,5 +238,5 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
     if (import.meta.client) document.removeEventListener('visibilitychange', tick)
   })
 
-  return { at }
+  return { at, riversAt }
 }

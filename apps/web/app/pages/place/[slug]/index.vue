@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useClimate } from '~/composables/useClimate'
+import { useNearestGauge } from '~/composables/useNearestGauge'
 import { usePlaceForecast } from '~/composables/usePlaceForecast'
 import { WARNINGS_LOADING, usePlaceWarnings } from '~/composables/usePlaceWarnings'
 import { MAX_PLACES, usePlacesStore } from '~/stores/places'
@@ -44,6 +45,13 @@ const placeWarnings = computed(() =>
   !point.value && status.value === 'loading' && locale.value === 'pl'
     ? WARNINGS_LOADING
     : warnings.at(point.value)
+)
+
+// The nearest river gauge, for a place in Poland only.
+const river = useNearestGauge(() => point.value)
+const riverWarnings = computed(() => warnings.riversAt(point.value))
+const riverStatus = computed(() =>
+  riverWarnings.value.status === 'off' ? 'off' : river.status.value
 )
 
 // "Add to my places": only a place with an id (not "my location") can be kept.
@@ -155,12 +163,8 @@ useHead({
         <UiButton variant="primary" @click="onRetry">{{ t('place.error.retry') }}</UiButton>
       </UiAlert>
       <StaleNotice v-if="forecast" :forecast="forecast" />
-      <div
-        v-if="status !== 'error'"
-        :aria-busy="status === 'loading'"
-        class="flex flex-wrap items-start gap-6"
-      >
-        <div class="flex min-w-0 grow-999 basis-140 flex-col gap-6">
+      <div :aria-busy="status === 'loading'" class="flex flex-wrap items-start gap-6">
+        <div v-if="status !== 'error'" class="flex min-w-0 grow-999 basis-140 flex-col gap-6">
           <CurrentConditions :current="forecast?.current ?? null" :data-time="dataTime" />
           <NormCard
             :climate="climateState.climate.value"
@@ -178,8 +182,12 @@ useHead({
           <DailyForecast :days="forecast?.daily ?? null" :today="today" />
         </div>
         <div class="flex min-w-0 grow basis-80 flex-col gap-4">
-          <SunCard :day="todayForecast" />
-          <DataNote :timezone="forecast?.location.timezone ?? null" />
+          <SunCard v-if="status !== 'error'" :day="todayForecast" />
+          <!-- With its warnings, also when the forecast fails. -->
+          <RiverCard :gauge="river.gauge.value" :status="riverStatus" :stale="river.stale.value">
+            <RiverWarnings :state="riverWarnings" />
+          </RiverCard>
+          <DataNote v-if="status !== 'error'" :timezone="forecast?.location.timezone ?? null" />
         </div>
       </div>
     </div>
