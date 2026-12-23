@@ -124,10 +124,6 @@ function onRetry() {
   retry()
   focusPage()
 }
-function onRetryClimate() {
-  climateState.retry()
-  focusPage()
-}
 
 useHead({
   title: () => {
@@ -179,7 +175,7 @@ useHead({
             :failure="climateState.failure.value"
             :stalled="climateState.stalled.value"
             :climate-link="climateLink"
-            @retry="onRetryClimate"
+            @retry="climateState.retry"
           />
           <HourlySection
             :hours="forecast?.hourly ?? null"

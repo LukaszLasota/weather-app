@@ -192,8 +192,12 @@ describe('climate page', () => {
     await vi.waitFor(() => expect(wrapper.find('[data-week]').exists()).toBe(true))
     archive = () => json(archiveFixture())
     await wrapper.get('[role="alert"] button').trigger('click')
-    expect(document.activeElement?.id).toBe('main')
-    await vi.waitFor(() => expect(wrapper.find('[data-years]').exists()).toBe(true))
+    // Focus stays at the archive: the page above it has not changed.
+    const focused = document.activeElement
+    expect(focused?.id).toBe('')
+    expect(focused?.tagName).toBe('DIV')
+    await vi.waitFor(() => expect(focused?.querySelector('[data-years]')).toBeTruthy())
+    expect(document.activeElement).toBe(focused)
     wrapper.unmount()
   })
 

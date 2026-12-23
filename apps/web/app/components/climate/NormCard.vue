@@ -26,6 +26,13 @@ const { t } = useI18n()
 const f = useFormat()
 const titleId = useId()
 
+const card = useTemplateRef<HTMLElement>('card')
+function onRetry() {
+  emit('retry')
+  // The button goes away with the message: focus stays on the card.
+  card.value?.focus({ preventScroll: true })
+}
+
 const TONE = { warm: 'text-warm', cool: 'text-accent', neutral: 'text-muted' } as const
 
 const normals = computed(() => climate?.normals ?? null)
@@ -69,9 +76,11 @@ const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase() + text.
 
 <template>
   <section
+    ref="card"
+    tabindex="-1"
     :aria-labelledby="titleId"
     :aria-busy="waiting"
-    class="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4 sm:p-6"
+    class="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4 focus:outline-none sm:p-6"
   >
     <div class="flex flex-wrap items-baseline justify-between gap-2">
       <h2 :id="titleId" class="font-display flex items-center gap-2 text-xl font-bold">
@@ -142,7 +151,7 @@ const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase() + text.
       :climate="climate"
       :failure="status === 'error' ? failure : null"
       :stalled="stalled"
-      @retry="emit('retry')"
+      @retry="onRetry"
     />
 
     <NuxtLink
