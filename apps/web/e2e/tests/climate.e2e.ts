@@ -52,6 +52,31 @@ test('a city of the map has its climate since 1940, year by year', async ({ page
   await expect(page.getByText(/mamy już 25 z \d+ lat/)).toBeVisible()
 })
 
+test('two cities are compared: chosen on the page, kept in the address', async ({ page }) => {
+  await page.goto('/pl/climate')
+  await page.getByRole('link', { name: 'Porównaj klimat dwóch miast' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Warszawa i Kraków: klimat')
+  // Warsaw's archive is still being downloaded.
+  await expect(page.getByText(/^Warszawa: pobieramy .* mamy już 25 z \d+ lat/)).toBeVisible()
+  const first = page.getByLabel('Pierwsze miasto')
+  await expect(first.getByRole('option', { name: 'Warszawa (pobieramy dane)' })).toBeAttached()
+  await first.focus()
+  await first.selectOption({ label: 'Gdańsk' })
+  await expect(page).toHaveURL(/\/pl\/climate\/compare\?a=3099434&b=3094802$/)
+  await expect(first).toBeFocused()
+  await expect(
+    page.getByText(/^Cieplejsze z dwóch miast w latach .*: Gdańsk, średnio o 0,9 °C\./)
+  ).toBeVisible()
+  await expect(page.getByRole('img', { name: /^Wykres liniowy: .* Gdańsk i Kraków/ })).toBeVisible()
+  const numbers = page.getByRole('table', { name: 'Liczby obok siebie' })
+  await expect(numbers.getByRole('row', { name: /^Najwyższa temperatura/ })).toContainText('1994')
+
+  // The address alone is enough, also for the way back from another page.
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Gdańsk i Kraków: klimat')
+  await expect(numbers).toBeVisible()
+})
+
 test('the climate page without a place asks for one', async ({ page }) => {
   await page.goto('/pl/climate')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()

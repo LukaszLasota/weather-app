@@ -43,6 +43,8 @@ describe('ClimateArchive', () => {
     )
     expect(text(wrapper)).toContain('Lata 40. i 50. opierają się na mniejszej liczbie pomiarów')
     expect(wrapper.get('[data-years]').attributes('data-count')).toBe('86')
+    const compare = wrapper.findAll('a').find((a) => a.text() === 'Porównaj z innym miastem')
+    expect(compare?.attributes('href')).toBe('/pl/climate/compare?a=3094802')
     expect(
       wrapper.get('[data-years]').attributes('data-description')!.replaceAll('\u00a0', ' ')
     ).toContain('Najcieplejszy rok: 2024 (11,2 °C), najchłodniejszy: 1940 (5,6 °C)')

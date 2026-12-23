@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildPastOption,
   buildWeekOption,
+  buildCompareOption,
   buildYearsOption,
   deltaToUnit,
   toUnit,
@@ -119,6 +120,26 @@ describe('buildPastOption', () => {
     expect(week.yAxis.axisLabel.formatter(-0.4)).toBe('0°')
     const [, , , value] = series(buildWeekOption(points, options()))
     expect(value!.label!.formatter({ value: -0.3 })).toBe('0°')
+  })
+})
+
+describe('buildCompareOption', () => {
+  it('draws two cities, told apart by colour and dashes, in the chosen unit', () => {
+    const points = [
+      { year: 1940, a: 7, b: 6, tooltip: ['1940'] },
+      { year: 1941, a: 8, b: 6.5, tooltip: ['1941'] }
+    ]
+    const [a, b] = series(buildCompareOption(points, options({ unit: 'f' }))) as unknown as {
+      data: number[]
+      lineStyle: { color: string; type?: string }
+    }[]
+    expect([a!.data, b!.data]).toEqual([
+      [44.6, 46.4],
+      [42.8, 43.7]
+    ])
+    expect(a!.lineStyle).toMatchObject({ color: colors.warm })
+    expect(a!.lineStyle.type).toBeUndefined()
+    expect(b!.lineStyle).toMatchObject({ color: colors.accent, type: 'dashed' })
   })
 })
 
