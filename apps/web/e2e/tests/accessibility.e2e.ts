@@ -62,7 +62,11 @@ for (const scheme of ['light', 'dark'] as const) {
           ).toBeVisible()
           await expect(page.getByRole('img', { name: 'The chosen place' })).toBeVisible()
         }
-        if (path.includes('/map')) {
+        if (path.includes('?layer=')) {
+          // The layer's own list or table, with something in it.
+          await expect(page.getByRole('list', { name: /Legenda|Legend/ })).toBeVisible()
+          await expect(page.locator('main tbody button, main summary').first()).toBeVisible()
+        } else if (path.includes('/map')) {
           await expect(page.getByRole('table')).toBeVisible()
           await expect(page.getByRole('slider')).toBeVisible()
           await expect(page.getByRole('button', { name: /Warszawa|Warsaw/ })).toBeVisible()
