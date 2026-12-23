@@ -4,6 +4,7 @@ import { MAP_CITIES } from '@weatherhub/shared'
 import { usePlaceForecast } from '~/composables/usePlaceForecast'
 import { pastOf, pastTotals, todayOf } from '~/utils/climate'
 import { failureText } from '~/utils/failure-text'
+import { focusPage } from '~/utils/focus'
 import { placePath } from '~/utils/place-path'
 import { parsePlaceSlug } from '~/utils/place-slug'
 import { formatCoordinates } from '~/utils/units'
@@ -47,6 +48,11 @@ const subtitle = computed(() => {
   })
 })
 
+function onRetry(again: () => void) {
+  again()
+  focusPage()
+}
+
 const statusText = computed(() => {
   if (placeStatus.value === 'not_found') return t('place.notFound.title')
   if (status.value === 'loading') return t('climate.loading')
@@ -88,7 +94,7 @@ useHead({
       <UiAlert v-if="placeFailed" tone="error" urgent class="flex flex-col items-start gap-3">
         <template #title>{{ t('climate.state.errorTitle') }}</template>
         <p>{{ failureText(placeState.failure.value, t) }}</p>
-        <UiButton variant="primary" @click="placeState.retry">
+        <UiButton variant="primary" @click="onRetry(placeState.retry)">
           {{ t('climate.state.retry') }}
         </UiButton>
       </UiAlert>
@@ -97,7 +103,7 @@ useHead({
           :climate="climate"
           :failure="status === 'error' ? failure : null"
           :stalled="stalled"
-          @retry="retry"
+          @retry="onRetry(retry)"
         />
         <div v-if="climate && ready" class="rounded-2xl bg-accent-soft px-4 py-4 sm:px-6 sm:py-5">
           <ClimateSummary :climate="climate" />

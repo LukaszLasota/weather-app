@@ -27,6 +27,7 @@ mockComponent('ClimateYearsChart', {
 })
 
 let climate: () => Response
+let archive: () => Response
 /** Ids of the cities whose archive was asked for. */
 let archives: string[]
 
@@ -36,10 +37,11 @@ beforeEach(() => {
   climate = () => json(climateFixture())
   registerEndpoint('/api/climate', () => climate())
   archives = []
+  archive = () => json(archiveFixture())
   for (const id of ['3094802', '1'])
     registerEndpoint(`/api/climate/archive/${id}`, () => {
       archives.push(id)
-      return json(archiveFixture())
+      return archive()
     })
 })
 
@@ -175,7 +177,23 @@ describe('climate page', () => {
     )
     climate = () => json(climateFixture())
     await wrapper.get('[role="alert"] button').trigger('click')
+    // The button is gone with the message; focus must not go with it.
+    expect(document.activeElement?.id).toBe('main')
     await vi.waitFor(() => expect(wrapper.find('[data-week]').exists()).toBe(true))
+    wrapper.unmount()
+  })
+
+  it('offers a retry when only the archive fails', async () => {
+    archive = () => json({ error: 'source_unavailable' }, 503)
+    const wrapper = await open('/en/place/3094802/climate')
+    await vi.waitFor(() =>
+      expect(wrapper.get('[role="alert"]').text()).toContain('The climate archive could not be')
+    )
+    await vi.waitFor(() => expect(wrapper.find('[data-week]').exists()).toBe(true))
+    archive = () => json(archiveFixture())
+    await wrapper.get('[role="alert"] button').trigger('click')
+    expect(document.activeElement?.id).toBe('main')
+    await vi.waitFor(() => expect(wrapper.find('[data-years]').exists()).toBe(true))
     wrapper.unmount()
   })
 

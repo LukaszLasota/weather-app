@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ARCHIVE_FROM } from '@weatherhub/shared'
 import { failureText } from '~/utils/failure-text'
+import { focusPage } from '~/utils/focus'
 
 // The climate of a city of the map since 1940. It has a source and states of
 // its own: the normals above may fail or wait without it, and the other way
@@ -10,13 +11,17 @@ const { t } = useI18n()
 const { archive, status, failure, retry } = useClimateArchive(() => id)
 const ready = computed(() => (archive.value?.status === 'ready' ? archive.value : null))
 const pending = computed(() => (archive.value?.status === 'pending' ? archive.value : null))
+function onRetry() {
+  retry()
+  focusPage()
+}
 </script>
 
 <template>
   <UiAlert v-if="status === 'error'" tone="error" class="flex flex-col items-start gap-3">
     <template #title>{{ t('climate.archive.errorTitle') }}</template>
     <p>{{ failureText(failure, t) }}</p>
-    <UiButton @click="retry">{{ t('climate.state.retry') }}</UiButton>
+    <UiButton @click="onRetry">{{ t('climate.state.retry') }}</UiButton>
   </UiAlert>
   <UiAlert v-else-if="pending">
     <template #title>{{ t('climate.archive.pendingTitle', { from: ARCHIVE_FROM }) }}</template>
