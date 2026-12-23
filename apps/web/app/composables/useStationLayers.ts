@@ -16,15 +16,18 @@ import { READING_MAX_AGE_MS } from '~/utils/rivers'
 import { useFormat } from './useFormat'
 import { useApiData } from './useApiData'
 
-/** Without newer data, the measurements on the map are soon not those of now. */
-const holdsUntil = ({ fetchedAt }: { fetchedAt: string }) => Date.parse(fetchedAt) + 2 * 3_600_000
+interface Measured {
+  reading: { measuredAt: string } | null
+}
+
+/** Until when the newest reading is one the API would still give; not at all without any. */
+const lastHolds = (stations: readonly Measured[], maxAgeMs: number) =>
+  Math.max(
+    ...stations.map(({ reading }) => (reading ? Date.parse(reading.measuredAt) : -Infinity))
+  ) + maxAgeMs
 
 /** The stations, with only the readings the API would still give. */
-const withCurrent = <S extends { reading: { measuredAt: string } | null }>(
-  stations: S[],
-  now: number,
-  maxAgeMs: number
-): S[] =>
+const withCurrent = <S extends Measured>(stations: S[], now: number, maxAgeMs: number): S[] =>
   stations.map((station) =>
     station.reading && now - Date.parse(station.reading.measuredAt) > maxAgeMs
       ? { ...station, reading: null }
@@ -47,7 +50,7 @@ export function useAirLayer(shown: () => boolean, chosen: () => string | null) {
   const { data, status, stale, failure, retry } = useApiData(() => ({}), {
     path: '/api/air/stations',
     isAnswer: isAirStations,
-    holdsUntil,
+    holdsUntil: ({ stations }) => lastHolds(stations, INDEX_MAX_AGE_MS),
     isStale: (answer) => answer.stale,
     prune: (answer, now) => ({
       ...answer,
@@ -91,7 +94,7 @@ export function useRiversLayer(shown: () => boolean, chosen: () => string | null
   const { data, status, stale, failure, retry } = useApiData(() => ({}), {
     path: '/api/rivers',
     isAnswer: isRivers,
-    holdsUntil,
+    holdsUntil: ({ gauges }) => lastHolds(gauges, READING_MAX_AGE_MS),
     isStale: (answer) => answer.stale,
     prune: (answer, now) => ({
       ...answer,

@@ -64,6 +64,23 @@ describe('the layers of stations', () => {
     expect(Object.fromEntries(values())[first!]).toBe('none')
     expect(Object.fromEntries(values())[second!]).not.toBe('none')
     expect(layer.staleSince.value).toBe(answer.fetchedAt)
+    // With the last reading the layer goes: nothing on it is of now.
+    await vi.advanceTimersByTimeAsync(20 * MINUTE)
+    expect([layer.status.value, values()]).toEqual(['error', []])
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['air', useAirLayer, airStationsFixture],
+    ['rivers', useRiversLayer, riversFixture]
+  ] as const)('stay as long as their readings hold, not less: %s', async (_, use, fixture) => {
+    vi.mocked(apiGet).mockResolvedValueOnce(fixture(NOW))
+    vi.mocked(apiGet).mockRejectedValue(new ApiFailure('network'))
+    const { wrapper, layer, values } = await shown(use)
+    const before = values()
+    await vi.advanceTimersByTimeAsync(130 * MINUTE)
+    expect(values()).toEqual(before)
+    expect(layer.status.value).toBe('ready')
     wrapper.unmount()
   })
 })
