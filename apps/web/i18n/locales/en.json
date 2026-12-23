@@ -190,7 +190,9 @@
       "noneAsOf": "No river warnings from IMGW ({name}), data from {time}.",
       "incomplete": "Not all of IMGW’s river warnings could be read, so one may be missing here.",
       "failed": "The river warnings could not be checked.",
-      "areas": "areas: {count}"
+      "areas": "areas: {count}",
+      "noneAnywhere": "No river warnings from IMGW anywhere in Poland.",
+      "noneAnywhereAsOf": "No river warnings from IMGW anywhere in Poland, data from {time}."
     }
   },
   "air": {
@@ -521,7 +523,7 @@
   },
   "map": {
     "title": "Weather map",
-    "description": "Temperature and precipitation in selected Polish cities, hour by hour for the next two days, as a map and a table. The weather now at any point of the map.",
+    "description": "Temperature and precipitation in selected Polish cities hour by hour for two days, IMGW warnings, air quality and river levels: on a map, in tables and lists.",
     "intro": "Temperature and precipitation in selected Polish cities, hour by hour for the next two days.",
     "loading": "Loading the weather in the cities…",
     "loaded": "Weather in the cities loaded.",
@@ -539,7 +541,7 @@
     },
     "more": "Zoom in to see more cities. All of them are in the table.",
     "unsupported": "This browser cannot show the map (it needs WebGL 2). The weather in every city is in the table.",
-    "noBackground": "The map’s background did not load. The weather in the cities works without it.",
+    "noBackground": "The map’s background did not load. The data on the map work without it.",
     "outdated": "There is no current forecast for the cities right now. Try again in a few minutes.",
     "time": {
       "label": "Forecast hour",
@@ -568,6 +570,79 @@
       "forecast": "Forecast for this place",
       "forecastFor": "Forecast for this place: {place}",
       "conditions": "{weather}, wind {wind}"
+    },
+    "layer": {
+      "label": "On the map:",
+      "weather": "Weather",
+      "warnings": "Warnings",
+      "air": "Air",
+      "rivers": "Rivers"
+    },
+    "legend": "Legend",
+    "stations": {
+      "filter": "Voivodeship",
+      "everywhere": "All of Poland",
+      "shown": "{shown} of {all} shown, the worst first",
+      "all": "Show all ({count})",
+      "forecast": "Forecast for this place",
+      "loading": "Loading the measurements…",
+      "loaded": "Measurements loaded.",
+      "stale": "Data from {time}. We could not get newer ones just now.",
+      "unsupported": "This browser cannot show the map (it needs WebGL 2). Everything on it is in the table or the list too."
+    },
+    "warnings": {
+      "intro": "The warnings of IMGW, in force and announced. A county has the colour of its most serious warning. Click a county to see its warnings.",
+      "level": "Level {level}",
+      "counties": "counties: {count}",
+      "none": "No weather warnings from IMGW anywhere in Poland.",
+      "noAreas": "The county borders could not be loaded. The warnings are in the list.",
+      "loading": "Loading the warnings…",
+      "loaded": "Warnings loaded.",
+      "noneAsOf": "No weather warnings from IMGW anywhere in Poland, data from {time}.",
+      "unknown": "We do not know now whether and where there are any. No colours on the map does not mean no warnings."
+    },
+    "air": {
+      "intro": "Measurements from the GIOŚ stations and the Polish air quality index. Click a station for details.",
+      "caption": "GIOŚ stations",
+      "column": {
+        "name": "Station",
+        "value": "Index",
+        "extra": "Measured"
+      },
+      "none": "no index",
+      "noIndex": "The station has no current index.",
+      "credit": "Source: GIOŚ, the Polish environmental inspectorate. The data are not verified as they come.",
+      "tone": {
+        "calm": "very good or good",
+        "warning": "moderate",
+        "severe": "sufficient",
+        "bad": "bad or very bad",
+        "none": "no index"
+      },
+      "failed": "The air measurements could not be loaded"
+    },
+    "rivers": {
+      "intro": "Water levels at the IMGW gauges that have a warning and an alarm level. Click a gauge for details.",
+      "caption": "IMGW river gauges",
+      "column": {
+        "name": "River, gauge",
+        "value": "Level",
+        "extra": "In a day"
+      },
+      "none": "no measurement",
+      "gauge": "gauge {name}",
+      "credit": "Source: IMGW-PIB; the data have been processed.",
+      "tone": {
+        "calm": "below the warning level",
+        "severe": "warning level",
+        "bad": "alarm level",
+        "none": "no measurement"
+      },
+      "word": {
+        "warning": "warning",
+        "alarm": "alarm"
+      },
+      "failed": "The water levels could not be loaded"
     }
   },
   "privacy": {

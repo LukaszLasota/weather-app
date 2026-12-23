@@ -7,6 +7,7 @@ import { useSettingsStore } from '~/stores/settings'
 import { cityValues } from '~/utils/map'
 import { expectNoAxeViolations } from '../../axe'
 import { MAP_START, mapFixture, markerName } from '../../map-fixture'
+import { AREAS } from '../../map-layers-fixture'
 
 // MapLibre draws with WebGL, which happy-dom does not have: a stand-in keeps
 // what the component asks of it. The real map is checked in the browser.
@@ -22,7 +23,10 @@ const gl = vi.hoisted(() => {
     jumps: { center: [number, number] }[] = []
     /** Pixels per degree. */
     scale = 100
-    styles: (string | null)[] = []
+    styles: (string | { layers: { id: string }[] } | null)[] = []
+    transform: ((before: unknown, style: unknown) => unknown) | undefined
+    found: unknown[] = []
+    asked: [number, number][][] = []
     flights: { center: [number, number]; zoom: number }[] = []
     touchZoomRotate = { disableRotation: () => {} }
     keyboard = { disableRotation: () => {} }
@@ -30,16 +34,29 @@ const gl = vi.hoisted(() => {
       if (FakeMap.failure) throw FakeMap.failure
       FakeMap.last = this
     }
-    on(event: string, handler: Handler) {
-      ;(this.handlers[event] ??= []).push(handler)
+    on(event: string, ...rest: [Handler] | [string, Handler]) {
+      const name = rest.length === 2 ? `${event} ${rest[0]}` : event
+      ;(this.handlers[name] ??= []).push(rest.at(-1) as Handler)
     }
     fire(type: string, event?: unknown) {
       for (const handler of this.handlers[type] ?? []) handler(event)
     }
-    setStyle(url: string | null) {
-      this.styles.push(url)
+    setStyle(
+      style: (typeof this.styles)[number],
+      options?: { transformStyle?: typeof this.transform }
+    ) {
+      this.styles.push(style)
+      this.transform = options?.transformStyle ?? this.transform
     }
-    project({ lng, lat }: { lng: number; lat: number }) {
+    getLayer(id: string) {
+      return { id }
+    }
+    queryRenderedFeatures(box: [number, number][]) {
+      this.asked.push(box)
+      return this.found
+    }
+    project(at: { lng: number; lat: number } | [number, number]) {
+      const { lng, lat } = Array.isArray(at) ? { lng: at[0], lat: at[1] } : at
       return { x: lng * this.scale, y: -lat * this.scale }
     }
     /** The view: Poland. */
@@ -90,6 +107,7 @@ const gl = vi.hoisted(() => {
 vi.mock('maplibre-gl', () => gl)
 
 const LIGHT = 'https://tiles.openfreemap.org/styles/positron'
+const DARK = 'https://tiles.openfreemap.org/styles/dark'
 const time = '2026-12-23T15:00'
 const cities = cityValues(mapFixture().cities, MAP_START)
 
@@ -175,6 +193,219 @@ describe('WeatherMap', () => {
     wrapper.unmount()
     vi.advanceTimersByTime(1000)
     expect(picks).toHaveLength(1)
+  })
+
+  describe('with another layer', () => {
+    const points = {
+      kind: 'points' as const,
+      items: [
+        { id: 'near', tone: 'calm' as const, latitude: 50, longitude: 20 },
+        { id: 'far', tone: 'bad' as const, latitude: 50.1, longitude: 20.1 }
+      ]
+    }
+    const areas = {
+      kind: 'areas' as const,
+      items: AREAS.map(({ code, polygons }) => ({
+        id: code,
+        polygons,
+        tone: 'none' as const,
+        chosen: false
+      }))
+    }
+    const feature = (id: string, coordinates?: [number, number]) => ({
+      geometry: coordinates ? { type: 'Point', coordinates } : { type: 'MultiPolygon' },
+      properties: { id }
+    })
+    const ids = (style: unknown) =>
+      (style as { layers: { id: string }[] } | null)?.layers.map((layer) => layer.id)
+
+    it('reports the nearest point within reach, and never a bare spot', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const wrapper = await mountSuspended(WeatherMap, {
+        props: { cities: [], time: '', overlay: points },
+        attachTo: document.body
+      })
+      await vi.waitFor(() => expect(gl.setWorkerUrl).toHaveBeenCalled())
+      await nextTick()
+      const map = gl.Map.last
+      const click = (x: number, y: number) =>
+        map.fire('click', {
+          lngLat: { wrap: () => ({ lat: 50, lng: 20 }) },
+          point: { x, y },
+          originalEvent: { target: map.canvas }
+        })
+      map.found = [feature('near', [20, 50]), feature('far', [20.1, 50.1])]
+      click(2008, -5008)
+      expect(map.asked).toEqual([
+        [
+          [1996, -5020],
+          [2020, -4996]
+        ]
+      ])
+      vi.advanceTimersByTime(1000)
+      expect(wrapper.emitted('item')).toEqual([['far']])
+      map.found = []
+      click(100, 100)
+      vi.advanceTimersByTime(1000)
+      expect(wrapper.emitted('item')).toHaveLength(1)
+      expect(wrapper.emitted('pick')).toBeUndefined()
+      // An area is found at the very point.
+      await wrapper.setProps({ overlay: areas })
+      map.found = [feature('1811')]
+      click(7, 9)
+      expect(map.asked.at(-1)).toEqual([
+        [7, 9],
+        [7, 9]
+      ])
+      vi.advanceTimersByTime(1000)
+      expect(wrapper.emitted('item')).toEqual([['far'], ['1811']])
+      wrapper.unmount()
+    })
+
+    it('dresses the background it has again, without loading it', async () => {
+      useSettingsStore().theme = 'light'
+      const wrapper = await mounted()
+      const map = gl.Map.last
+      const background = { version: 8, sources: {}, layers: [{ id: 'land', type: 'background' }] }
+      expect(ids(map.transform!(undefined, background))).toEqual(['land'])
+      await wrapper.setProps({ cities: [], overlay: points })
+      await nextTick()
+      expect(ids(map.styles.at(-1))).toEqual(['land', 'wh-overlay'])
+      expect(map.styles.filter((style) => style === LIGHT)).toHaveLength(1)
+      await wrapper.setProps({ cities, overlay: null })
+      await nextTick()
+      expect(ids(map.styles.at(-1))).toEqual(['land'])
+      wrapper.unmount()
+    })
+
+    it('shows itself also when the background is missing', async () => {
+      useSettingsStore().theme = 'light'
+      const wrapper = await mounted({ cities: [], time: '', overlay: points })
+      const map = gl.Map.last
+      map.fire('error', { error: { url: LIGHT } })
+      await nextTick()
+      expect(ids(map.styles.at(-1))).toEqual(['wh-overlay'])
+      expect(wrapper.get('[role="alert"]').text()).toContain('background')
+      wrapper.unmount()
+    })
+
+    it('does not ask for a missing background again for other data, only when told', async () => {
+      useSettingsStore().theme = 'light'
+      const wrapper = await mounted({ cities: [], time: '', overlay: points })
+      const map = gl.Map.last
+      map.fire('error', { error: { url: LIGHT } })
+      await wrapper.setProps({ overlay: areas })
+      await nextTick()
+      expect(ids(map.styles.at(-1))).toEqual(['wh-overlay', 'wh-overlay-line'])
+      // The weather has no layer of its own: only markers.
+      await wrapper.setProps({ cities, time, overlay: null })
+      await nextTick()
+      expect(ids(map.styles.at(-1))).toEqual([])
+      expect(map.styles.filter((style) => style === LIGHT)).toHaveLength(1)
+      expect(wrapper.get('[role="alert"]').text()).toContain('background')
+      await wrapper.get('[role="alert"] button').trigger('click')
+      expect(map.styles.slice(-2)).toEqual([null, LIGHT])
+      wrapper.unmount()
+    })
+
+    it('asks for a background on its way once, and dresses it with the latest data', async () => {
+      useSettingsStore().theme = 'light'
+      const wrapper = await mounted({ cities: [], time: '', overlay: points })
+      const map = gl.Map.last
+      await wrapper.setProps({ overlay: areas })
+      await nextTick()
+      expect(map.styles).toEqual([LIGHT])
+      const background = { version: 8, sources: {}, layers: [{ id: 'land', type: 'background' }] }
+      expect(ids(map.transform!(undefined, background))).toEqual([
+        'land',
+        'wh-overlay',
+        'wh-overlay-line'
+      ])
+      wrapper.unmount()
+    })
+
+    it('leaves no points behind while the cities of the weather load', async () => {
+      useSettingsStore().theme = 'light'
+      const wrapper = await mounted({ cities: [], time: '', overlay: points })
+      const map = gl.Map.last
+      map.transform!(undefined, { version: 8, sources: {}, layers: [] })
+      await wrapper.setProps({ overlay: null, waiting: true })
+      await nextTick()
+      expect(ids(map.styles.at(-1))).toEqual([])
+      wrapper.unmount()
+    })
+
+    it('is drawn on the background of the other theme too', async () => {
+      useSettingsStore().theme = 'light'
+      const wrapper = await mounted({ cities: [], time: '', overlay: points })
+      const map = gl.Map.last
+      const background = { version: 8, sources: {}, layers: [{ id: 'land', type: 'background' }] }
+      map.transform!(undefined, background)
+      useSettingsStore().theme = 'dark'
+      await nextTick()
+      expect(map.styles).toEqual([LIGHT, DARK])
+      expect(ids(map.transform!(undefined, background))).toEqual(['land', 'wh-overlay'])
+      wrapper.unmount()
+    })
+
+    it('asks once for the background of a theme changed while the first is on its way', async () => {
+      useSettingsStore().theme = 'light'
+      const wrapper = await mounted({ cities: [], time: '', overlay: points })
+      const map = gl.Map.last
+      const light = map.transform!
+      const background = { version: 8, sources: {}, layers: [{ id: 'land', type: 'background' }] }
+      useSettingsStore().theme = 'dark'
+      await nextTick()
+      // The answer of the other theme comes late: the dark one is still on its way.
+      light(undefined, background)
+      await wrapper.setProps({ overlay: areas })
+      await nextTick()
+      expect(map.styles).toEqual([LIGHT, DARK])
+      wrapper.unmount()
+    })
+
+    it('tries a missing background again with the theme, and after a late answer', async () => {
+      useSettingsStore().theme = 'light'
+      const wrapper = await mounted({ cities: [], time: '', overlay: points })
+      const map = gl.Map.last
+      map.fire('error', { error: { url: LIGHT } })
+      await nextTick()
+      useSettingsStore().theme = 'dark'
+      await nextTick()
+      expect(map.styles.slice(-2)).toEqual([null, DARK])
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+      const dark = map.transform!
+      // Its tiles fail before the style itself is there.
+      map.fire('error', { error: new Error('x'), sourceId: 'openmaptiles' })
+      await nextTick()
+      dark(undefined, { version: 8, sources: {}, layers: [] })
+      await wrapper.get('[role="alert"] button').trigger('click')
+      expect(map.styles.slice(-2)).toEqual([null, DARK])
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('tries a missing background again also while the cities load', async () => {
+      useSettingsStore().theme = 'light'
+      const wrapper = await mounted({ cities: [], time: '', overlay: points })
+      const map = gl.Map.last
+      map.fire('error', { error: { url: LIGHT } })
+      await wrapper.setProps({ overlay: null, waiting: true })
+      await nextTick()
+      await wrapper.get('[role="alert"] button').trigger('click')
+      expect(map.styles.slice(-2)).toEqual([null, LIGHT])
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('takes no trouble with its own data for a missing background', async () => {
+      useSettingsStore().theme = 'light'
+      const wrapper = await mounted({ cities: [], time: '', overlay: points })
+      gl.Map.last.fire('error', { error: new TypeError('x'), sourceId: 'wh-overlay' })
+      await nextTick()
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+      wrapper.unmount()
+    })
   })
 
   it('forgets a click on the map when a city is chosen or the panel closed right after', async () => {
@@ -298,12 +529,12 @@ describe('WeatherMap', () => {
 
   it('takes cities that come later, and changes the background with the theme', async () => {
     useSettingsStore().theme = 'light'
-    const wrapper = await mounted({ cities: [], time: '' })
+    const wrapper = await mounted({ cities: [], time: '', waiting: true })
     const map = gl.Map.last
     expect(markers()).toEqual([])
     // The background waits for the cities, to leave their labels out.
     expect(map.styles).toEqual([])
-    await wrapper.setProps({ cities, time })
+    await wrapper.setProps({ cities, time, waiting: false })
     await nextTick()
     expect(markers()).toHaveLength(3)
     useSettingsStore().theme = 'dark'

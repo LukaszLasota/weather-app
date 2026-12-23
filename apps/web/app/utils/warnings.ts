@@ -81,32 +81,35 @@ export function warningsNotes(list: {
 export const isInForce = (warning: { from: string }, now: number) => Date.parse(warning.from) <= now
 
 /**
- * The warnings for a county that have not ended by `now` (ms), the most
- * serious first; of the same level, the one that starts first.
+ * The warnings for a county, or with null for all of them, that have not
+ * ended by `now` (ms), the most serious first; of the same level, the one
+ * that starts first.
  */
 export function warningsFor(
   warnings: readonly MeteoWarning[],
-  countyCode: string,
+  countyCode: string | null,
   now: number
 ): MeteoWarning[] {
   return warnings
-    .filter((w) => w.counties.includes(countyCode) && Date.parse(w.to) > now)
+    .filter(
+      (w) => (countyCode === null || w.counties.includes(countyCode)) && Date.parse(w.to) > now
+    )
     .sort((a, b) => b.level - a.level || Date.parse(a.from) - Date.parse(b.from))
 }
 
 /**
- * The warnings about rivers in a voivodeship that have not ended by `now`
- * (ms), the most serious first and droughts, which have no level, last.
+ * The warnings about rivers in a voivodeship, or with null in the country,
+ * that have not ended by `now` (ms), the most serious first and droughts, which have no level, last.
  */
 export function riverWarningsFor(
   warnings: readonly HydroWarning[],
-  voivodeship: VoivodeshipCode,
+  voivodeship: VoivodeshipCode | null,
   now: number
 ): HydroWarning[] {
   return warnings
     .filter(
       (w) =>
-        w.areas.some((area) => area.voivodeship === voivodeship) &&
+        (voivodeship === null || w.areas.some((area) => area.voivodeship === voivodeship)) &&
         (w.to === null || Date.parse(w.to) > now)
     )
     .sort((a, b) => (b.level ?? 0) - (a.level ?? 0) || Date.parse(a.from) - Date.parse(b.from))

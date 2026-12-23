@@ -99,16 +99,16 @@ Rozstrzygnięcia Claude'a (do korekty):
 - [x] **Krok 1:** `OpenMeteoClient.airQuality` (wspólny budżet), cache na oczko 0,1°: 6 h świeży i jeszcze 36 h przy awarii, bo wpis trzyma 48 godzin prognozy (mniej wywołań niż przy 1 h, a godzina i tak się zgadza); `GiosClient` (lista 24 h, indeksy co godzinę w `HourlyCollector`, 6 naraz; lista krótsza niż 150 stacji albo w dużej części nieczytelna jest odrzucana, zostaje poprzednia).
 - [x] **Krok 2:** `GET /api/air?lat&lon` → `{ model | null, station | null }` (stacja z indeksem do 10 km) i `GET /api/air/stations`.
 - [x] **Krok 3:** `AirCard`: wartość i słowo europejskiego indeksu, PM2,5, PM10, NO₂, O₃; obok pomiar stacji z odległością i godziną; podpis, co jest modelem, a co pomiarem; Storybook, axe.
-- [ ] **Krok 4:** „Źródła danych” (GIOŚ, CAMS), dokumentacja, gate, Fable, PR, merge, produkcja.
+- [x] **Krok 4:** „Źródła danych” (GIOŚ, CAMS), dokumentacja, gate, Fable, PR, merge, produkcja (PR #68, 2026-12-23).
 
 ## Zadanie 5: Warstwy mapy
 
 **Gałąź:** `feat/map-layers`.
 
-- [ ] **Krok 1:** `MapLayerSwitch` (grupa przycisków radiowych) i `?layer=warnings|air|rivers`; suwak, znaczniki miast i tabela miast tylko przy Pogodzie.
-- [ ] **Krok 2:** ostrzeżenia: powiaty jako warstwa MapLibre pod etykietami, granice ładowane tylko przy tej warstwie; `WarningList` pod mapą (meteo i hydro, obszary, godziny).
-- [ ] **Krok 3:** powietrze i rzeki: punkty jako warstwa `circle` (289 i 587 przycisków HTML byłoby za ciężkie), legenda, kliknięcie otwiera panel stacji; `MapStationTable` z wyborem województwa jako wersja tekstowa i droga z klawiatury (nazwa otwiera panel).
-- [ ] **Krok 4:** stany ładowania i błędu każdej warstwy, zmiana motywu i języka; gate, przeglądarka, Fable, PR, merge, produkcja.
+- [x] **Krok 1:** `MapLayerSwitch` (grupa przycisków radiowych) i `?layer=warnings|air|rivers`; suwak, znaczniki miast i tabela miast tylko przy Pogodzie.
+- [x] **Krok 2:** ostrzeżenia: powiaty jako warstwa MapLibre pod etykietami, granice ładowane tylko przy tej warstwie; `WarningList` pod mapą (meteo i hydro, obszary, godziny).
+- [x] **Krok 3:** powietrze i rzeki: punkty jako warstwa `circle` (289 i 587 przycisków HTML byłoby za ciężkie), legenda, kliknięcie otwiera panel stacji; `MapStationTable` z wyborem województwa jako wersja tekstowa i droga z klawiatury (nazwa otwiera panel).
+- [x] **Krok 4:** stany ładowania i błędu każdej warstwy, zmiana motywu i języka; gate, przeglądarka, Fable, PR, merge, produkcja.
 
 ## Zadanie 6: Testy e2e, audyt i wydanie `v2.2.0`
 

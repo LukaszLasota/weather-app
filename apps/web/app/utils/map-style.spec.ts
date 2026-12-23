@@ -1,6 +1,7 @@
 import type { StyleSpecification } from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
-import { adaptMapStyle, mapStyleUrl } from './map-style'
+import { AREAS } from '../../test/map-layers-fixture'
+import { type MapOverlay, OVERLAY, adaptMapStyle, mapStyleUrl, withOverlay } from './map-style'
 
 const NAME = ['coalesce', ['get', 'name_en'], ['get', 'name']]
 const CITY = ['==', ['get', 'class'], 'city']
@@ -79,6 +80,80 @@ describe('adaptMapStyle', () => {
         ['!', ['in', ['get', 'class'], ['literal', ['city', 'town']]]],
         ['!', ['within', { type: 'MultiPolygon', coordinates: [[ring]] }]]
       ]
+    ])
+  })
+})
+
+describe('withOverlay', () => {
+  const colors = {
+    outline: 'outline',
+    border: 'border',
+    accent: 'accent',
+    none: 'none',
+    calm: 'calm',
+    warning: 'warning',
+    severe: 'severe',
+    bad: 'bad'
+  }
+  const ids = (result: StyleSpecification) => result.layers.map((l) => l.id)
+  const features = (overlay: MapOverlay) => {
+    const source = withOverlay(style, overlay, colors).sources[OVERLAY] as unknown as {
+      data: { features: { geometry: unknown; properties: Record<string, unknown> }[] }
+    }
+    return source.data.features
+  }
+
+  it('leaves the style alone without a layer', () => {
+    expect(withOverlay(style, null, colors)).toBe(style)
+  })
+
+  it('draws areas under the labels, the chosen one last', () => {
+    const [krakow, mielec, warsaw] = AREAS.map(({ code, polygons }) => ({ id: code, polygons }))
+    const overlay: MapOverlay = {
+      kind: 'areas',
+      items: [
+        { ...krakow!, tone: 'severe', chosen: true },
+        { ...mielec!, tone: 'warning', chosen: false },
+        { ...warsaw!, tone: 'none', chosen: false }
+      ]
+    }
+    const result = withOverlay(style, overlay, colors)
+    expect(ids(result)).toEqual(['background', OVERLAY, `${OVERLAY}-line`, 'city', 'road-number'])
+    // The background's own style is used again for the next layer.
+    expect(ids(style)).toEqual(['background', 'city', 'road-number'])
+    expect(style.sources).toEqual({})
+    expect(features(overlay).map((f) => f.properties)).toEqual([
+      { id: '1811', fill: 'warning', opacity: 0.6, line: 'outline', width: 0.75 },
+      // Without a warning it is only an outline, but a click finds it.
+      { id: '1465', fill: 'none', opacity: 0, line: 'border', width: 0.75 },
+      { id: '1261', fill: 'severe', opacity: 0.6, line: 'accent', width: 3 }
+    ])
+    expect(features(overlay)[0]!.geometry).toEqual({
+      type: 'MultiPolygon',
+      coordinates: mielec!.polygons
+    })
+  })
+
+  it('draws points over everything, a worse one bigger', () => {
+    const overlay: MapOverlay = {
+      kind: 'points',
+      items: [
+        { id: 'a', tone: 'calm', latitude: 50, longitude: 20 },
+        { id: 'b', tone: 'bad', latitude: 51, longitude: 21 }
+      ]
+    }
+    expect(ids(withOverlay(style, overlay, colors)).at(-1)).toBe(OVERLAY)
+    const [calm, bad] = features(overlay)
+    expect(calm!.geometry).toEqual({ type: 'Point', coordinates: [20, 50] })
+    expect(calm!.properties).toMatchObject({ id: 'a', fill: 'calm', line: 'outline' })
+    expect(Number(bad!.properties.radius)).toBeGreaterThan(Number(calm!.properties.radius))
+  })
+
+  it('needs no labels in the background', () => {
+    const empty: StyleSpecification = { version: 8, sources: {}, layers: [] }
+    expect(ids(withOverlay(empty, { kind: 'areas', items: [] }, colors))).toEqual([
+      OVERLAY,
+      `${OVERLAY}-line`
     ])
   })
 })

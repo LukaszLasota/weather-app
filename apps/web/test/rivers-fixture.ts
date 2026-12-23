@@ -13,6 +13,7 @@ export function gaugeFixture(
     river: 'Wisłoka',
     latitude: 50.2903,
     longitude: 21.4075,
+    voivodeship: '18',
     warningLevel: 480,
     alarmLevel: 650,
     distanceKm: 1.2,

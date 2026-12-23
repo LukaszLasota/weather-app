@@ -50,6 +50,16 @@ export default defineNuxtConfig({
       fallbackLocale: 'en'
     }
   },
+  hooks: {
+    // 268 KB of county borders, for one layer of the map: no visitor should
+    // load them ahead (the map page would have a <link rel="prefetch">).
+    'build:manifest'(manifest) {
+      for (const chunk of Object.values(manifest)) {
+        const { assets } = chunk
+        if (assets) chunk.assets = assets.filter((file) => !file.includes('counties.topo'))
+      }
+    }
+  },
   vite: {
     plugins: [tailwindcss()],
     // Dev server only: DDEV serves it at weatherhub.ddev.site, which Vite's

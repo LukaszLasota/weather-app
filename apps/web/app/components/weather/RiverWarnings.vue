@@ -1,36 +1,40 @@
 <script setup lang="ts">
 import { type HydroWarning, VOIVODESHIPS } from '@weatherhub/shared'
 import type { RiverWarnings } from '~/composables/usePlaceWarnings'
-import { LEVEL_CLASS, isInForce, warningsNotes } from '~/utils/warnings'
+import { useWarningTimes } from '~/composables/useWarningTimes'
+import { LEVEL_CLASS, warningsNotes } from '~/utils/warnings'
 
-// IMGW's warnings about rivers in the place's voivodeship, on the river card.
+// IMGW's warnings about rivers in a voivodeship, on a place's river card, or
+// in the whole country, on the map.
 // IMGW issues them for catchments, so each names its own; droughts, which
 // last for months and come one for each catchment, share a line.
-const { state } = defineProps<{ state: RiverWarnings }>()
+const { state, heading = 'h3' } = defineProps<{
+  state: RiverWarnings
+  /** `h2` where it is a section of the page, not a part of a card. */
+  heading?: 'h2' | 'h3'
+}>()
 const { t, locale } = useI18n()
-const f = useFormat()
+const { moment, hours } = useWarningTimes()
 
-const notes = computed(() => warningsNotes(state))
 const voivodeship = computed(() =>
   state.voivodeship ? VOIVODESHIPS[state.voivodeship][locale.value === 'pl' ? 'pl' : 'en'] : ''
 )
-const moment = f.polishMoment
-
-function hours(warning: HydroWarning): string {
-  const from = isInForce(warning, state.now) ? null : moment(warning.from)
-  if (warning.to === null) {
-    return from ? t('warnings.fromUntilNotice', { from }) : t('warnings.untilNotice')
-  }
-  const to = moment(warning.to)
-  return from ? t('warnings.fromTo', { from, to }) : t('warnings.until', { to })
-}
-
-/** The warning's catchments in this voivodeship, each once. */
+const notes = computed(() => warningsNotes(state))
+const none = computed(() => {
+  const where = voivodeship.value ? 'none' : 'noneAnywhere'
+  return state.staleSince
+    ? t(`river.warnings.${where}AsOf`, {
+        name: voivodeship.value,
+        time: moment(state.staleSince)
+      })
+    : t(`river.warnings.${where}`, { name: voivodeship.value })
+})
+/** The warning's catchments in the voivodeship, or all of them, each once. */
 const catchments = (warning: HydroWarning) =>
   [
     ...new Set(
       warning.areas
-        .filter((area) => area.voivodeship === state.voivodeship)
+        .filter(({ voivodeship: code }) => !state.voivodeship || code === state.voivodeship)
         .map((area) => area.description)
     )
   ].join('; ')
@@ -50,8 +54,13 @@ const rows = computed(() => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-2 border-t border-border pt-3">
-    <h3 class="text-sm font-semibold">{{ t('river.warnings.title') }}</h3>
+  <div class="flex flex-col gap-2" :class="{ 'border-t border-border pt-3': heading === 'h3' }">
+    <component
+      :is="heading"
+      :class="heading === 'h2' ? 'font-display text-lg font-bold' : 'text-sm font-semibold'"
+    >
+      {{ t('river.warnings.title') }}
+    </component>
     <UiSkeleton v-if="state.status === 'loading'" class="h-lh w-48 text-sm" />
     <template v-else>
       <WarningDetails
@@ -61,14 +70,14 @@ const rows = computed(() => {
       >
         <WarningName :level="first.level" :event="first.event" class="font-semibold" />
         <template v-if="warnings.length === 1">
-          <span>{{ hours(first) }}</span>
+          <span>{{ hours(first, state.now) }}</span>
           <span lang="pl" class="w-full text-sm">{{ catchments(first) }}</span>
         </template>
         <span v-else>{{ t('river.warnings.areas', { count: warnings.length }) }}</span>
         <template #more>
           <div v-for="warning in warnings" :key="warning.id" class="flex flex-col gap-1">
             <p v-if="warnings.length > 1" class="font-semibold">
-              <span lang="pl">{{ catchments(warning) }}</span>, {{ hours(warning) }}
+              <span lang="pl">{{ catchments(warning) }}</span>, {{ hours(warning, state.now) }}
             </p>
             <p lang="pl">{{ warning.text }}</p>
             <p class="text-sm">
@@ -83,11 +92,7 @@ const rows = computed(() => {
         {{ t('warnings.stale', { time: moment(state.staleSince!) }) }}
       </p>
       <p v-if="notes.none" class="text-sm text-muted">
-        {{
-          state.staleSince
-            ? t('river.warnings.noneAsOf', { name: voivodeship, time: moment(state.staleSince) })
-            : t('river.warnings.none', { name: voivodeship })
-        }}
+        {{ none }}
       </p>
     </template>
   </div>

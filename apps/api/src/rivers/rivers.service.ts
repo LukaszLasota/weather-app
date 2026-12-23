@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common'
 import type { Gauge, GaugeReading, NearestGaugeResponse, RiversResponse } from '@weatherhub/shared'
 import type { CachePolicy } from '../cache/cached-fetcher.js'
 import { HeldValue } from '../cache/held-value.js'
+import { CountiesService } from '../counties/counties.service.js'
 import { distanceKm, nearestWithin } from '../geo-places/geometry.js'
 import { cacheControl } from '../http/cache-headers.js'
 import { SourceError } from '../http/source-error.js'
@@ -31,6 +32,7 @@ const DAY_MS = 24 * HOUR_MS
 /** How far from a day ago a reading may be to compare with. */
 const DAY_TOLERANCE_MS = 4 * HOUR_MS
 
+type PlacedGauge = MeasuredGauge & Pick<Gauge, 'voivodeship'>
 type History = ReadonlyMap<string, readonly { at: number; level: number }[]>
 
 export interface RiversResult<T> {
@@ -41,15 +43,21 @@ export interface RiversResult<T> {
 @Injectable()
 export class RiversService {
   private readonly logger = new Logger(RiversService.name)
-  private readonly gauges: HeldValue<MeasuredGauge[]>
+  private readonly gauges: HeldValue<PlacedGauge[]>
   private readonly history: HeldValue<History>
 
   constructor(
     client: ImgwClient,
+    counties: CountiesService,
     private readonly readings: GaugeReadingsStore,
     private readonly metrics: MetricsService
   ) {
-    this.gauges = new HeldValue(() => client.gauges(), RIVERS_POLICY, FAILURE_PAUSE_MS)
+    const fetchGauges = async () =>
+      (await client.gauges()).map((gauge) => ({
+        ...gauge,
+        voivodeship: counties.at(gauge.latitude, gauge.longitude)?.voivodeship ?? null
+      }))
+    this.gauges = new HeldValue(fetchGauges, RIVERS_POLICY, FAILURE_PAUSE_MS)
     this.history = new HeldValue(() => this.readHistory(), HISTORY_POLICY, FAILURE_PAUSE_MS)
   }
 
@@ -144,7 +152,7 @@ export class RiversService {
   }
 }
 
-function toGauge({ measured, ...gauge }: MeasuredGauge, history: History | null, now: Date): Gauge {
+function toGauge({ measured, ...gauge }: PlacedGauge, history: History | null, now: Date): Gauge {
   if (!measured || !isCurrent(measured.at.getTime(), now.getTime(), MEASUREMENT_MAX_AGE_MS))
     return { ...gauge, reading: null }
   const reading: GaugeReading = {

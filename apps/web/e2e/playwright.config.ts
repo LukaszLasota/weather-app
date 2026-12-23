@@ -37,7 +37,9 @@ export default defineConfig({
         'node ../api/dist/migrate.js && node e2e/support/prepare-db.mjs && node --import ./e2e/support/fake-sources.mjs ../api/dist/main.js',
       cwd: '..',
       env: { DATABASE_URL, PORT: String(API_PORT) },
-      url: `http://127.0.0.1:${API_PORT}/api/health`,
+      // A 503 until the hourly task has collected the stations, 15 s after the
+      // start: the tests of the air read them.
+      url: `http://127.0.0.1:${API_PORT}/api/air/stations`,
       reuseExistingServer: false,
       stdout: 'ignore',
       stderr: 'pipe'

@@ -80,6 +80,7 @@ describe('GET /api/rivers', () => {
       gauges: [
         {
           ...gauge,
+          voivodeship: '18',
           reading: {
             level: 232,
             measuredAt: measured!.at.toISOString(),
@@ -91,6 +92,11 @@ describe('GET /api/rivers', () => {
     })
     await get().expect(200)
     expect(imgw.gauges).toHaveBeenCalledTimes(1)
+  })
+
+  it('puts a gauge in no voivodeship when it stands abroad', async () => {
+    imgw.gauges.mockResolvedValue([mielec(), mielec({ id: '2', latitude: 49.6, longitude: 18.3 })])
+    expect((await read()).gauges.map((gauge) => gauge.voivodeship)).toEqual(['18', null])
   })
 
   it('compares the level with the gauge’s own two', async () => {

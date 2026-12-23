@@ -1,4 +1,5 @@
-import type { StyleSpecification } from 'maplibre-gl'
+import type { GeoJSONSourceSpecification, StyleSpecification } from 'maplibre-gl'
+import type { StationTone } from './map-layers'
 
 type Layer = StyleSpecification['layers'][number]
 
@@ -33,6 +34,95 @@ export function adaptMapStyle(
   return {
     ...style,
     layers: style.layers.map((layer) => withoutCovered(translated(layer, language), marked))
+  }
+}
+
+/** What our own layer draws: areas or points, each in the colour of its tone. */
+export type MapOverlay =
+  | {
+      kind: 'areas'
+      items: { id: string; tone: StationTone; polygons: [number, number][][][]; chosen: boolean }[]
+    }
+  | { kind: 'points'; items: (Point & { id: string; tone: StationTone })[] }
+
+export type OverlayColors = Record<'outline' | 'border' | 'accent' | StationTone, string>
+
+/** A worse value is also a bigger point: the colour is not the only sign. */
+const RADIUS: Record<StationTone, number> = { none: 4, calm: 5, warning: 6.5, severe: 8, bad: 9.5 }
+
+/** The layer whose features a click looks for. */
+export const OVERLAY = 'wh-overlay'
+
+/** A style with our layer: areas under the background's labels, points over everything. */
+export function withOverlay(
+  style: StyleSpecification,
+  overlay: MapOverlay | null,
+  colors: OverlayColors
+): StyleSpecification {
+  if (!overlay) return style
+  const source = { type: 'geojson', data: geojson(overlay, colors) } as const
+  const sources = { ...style.sources, [OVERLAY]: source }
+  if (overlay.kind === 'points') {
+    const points: Layer = {
+      id: OVERLAY,
+      type: 'circle',
+      source: OVERLAY,
+      paint: {
+        'circle-color': ['get', 'fill'],
+        'circle-radius': ['get', 'radius'],
+        'circle-stroke-color': ['get', 'line'],
+        'circle-stroke-width': 1
+      }
+    }
+    return { ...style, sources, layers: [...style.layers, points] }
+  }
+  const areas: Layer[] = [
+    {
+      id: OVERLAY,
+      type: 'fill',
+      source: OVERLAY,
+      paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': ['get', 'opacity'] }
+    },
+    {
+      id: `${OVERLAY}-line`,
+      type: 'line',
+      source: OVERLAY,
+      paint: { 'line-color': ['get', 'line'], 'line-width': ['get', 'width'] }
+    }
+  ]
+  const labels = style.layers.findIndex((layer) => layer.type === 'symbol')
+  const at = labels === -1 ? style.layers.length : labels
+  return { ...style, sources, layers: style.layers.toSpliced(at, 0, ...areas) }
+}
+
+function geojson(overlay: MapOverlay, colors: OverlayColors): GeoJSONSourceSpecification['data'] {
+  if (overlay.kind === 'points') {
+    return {
+      type: 'FeatureCollection',
+      features: overlay.items.map(({ id, tone, latitude, longitude }) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [longitude, latitude] },
+        properties: { id, fill: colors[tone], line: colors.outline, radius: RADIUS[tone] }
+      }))
+    }
+  }
+  return {
+    type: 'FeatureCollection',
+    features: overlay.items
+      // The chosen one last: its outline goes over its neighbours'.
+      .toSorted((a, b) => Number(a.chosen) - Number(b.chosen))
+      .map(({ id, tone, polygons, chosen }) => ({
+        type: 'Feature',
+        geometry: { type: 'MultiPolygon', coordinates: polygons },
+        properties: {
+          id,
+          fill: colors[tone],
+          // Clear, but there: a click finds a county without a warning too.
+          opacity: tone === 'none' ? 0 : 0.6,
+          line: chosen ? colors.accent : tone === 'none' ? colors.border : colors.outline,
+          width: chosen ? 3 : 0.75
+        }
+      }))
   }
 }
 
