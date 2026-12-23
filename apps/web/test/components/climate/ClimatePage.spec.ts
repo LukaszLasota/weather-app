@@ -27,16 +27,18 @@ mockComponent('ClimateYearsChart', {
 })
 
 let climate: () => Response
+let place: () => Response
 let archive: () => Response
 /** Ids of the cities whose archive was asked for. */
 let archives: string[]
 
 beforeEach(() => {
-  registerEndpoint('/api/places/3094802', () => json(krakow))
+  registerEndpoint('/api/places/3094802', () => place())
   registerEndpoint('/api/forecast', () => json(forecastFixture()))
   climate = () => json(climateFixture())
   registerEndpoint('/api/climate', () => climate())
   archives = []
+  place = () => json(krakow)
   archive = () => json(archiveFixture())
   for (const id of ['3094802', '1'])
     registerEndpoint(`/api/climate/archive/${id}`, () => {
@@ -198,6 +200,17 @@ describe('climate page', () => {
     expect(focused?.tagName).toBe('DIV')
     await vi.waitFor(() => expect(focused?.querySelector('[data-years]')).toBeTruthy())
     expect(document.activeElement).toBe(focused)
+    wrapper.unmount()
+  })
+
+  it('keeps the archive when the place could not be had', async () => {
+    place = () => json({ error: 'source_unavailable' }, 503)
+    const wrapper = await open('/en/place/3094802/climate')
+    await vi.waitFor(() =>
+      expect(wrapper.get('[role="alert"]').text()).toContain('The climate data could not be loaded')
+    )
+    await vi.waitFor(() => expect(wrapper.find('[data-years]').exists()).toBe(true))
+    expect(wrapper.find('[data-week]').exists()).toBe(false)
     wrapper.unmount()
   })
 

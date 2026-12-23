@@ -1,4 +1,4 @@
-import { type ClimateYear, MAP_CITIES } from '@weatherhub/shared'
+import { type ClimateYear, MAP_CITIES, climateYearSchema } from '@weatherhub/shared'
 import { ARCHIVE_YEAR_FIELDS } from '../open-meteo/mappers.js'
 import { dailyCallCost } from '../open-meteo/open-meteo.client.js'
 import type { ClimateCell } from './climate-normals.store.js'
@@ -113,12 +113,16 @@ export async function fillArchive(
   return result('done')
 }
 
-/** The years that have enough values; the others stay missing. */
+/**
+ * The years that have enough values; the others stay missing, as does one that
+ * would not parse when read back: a row of the table always counts as its year.
+ */
 function summariseYears(from: number, to: number, days: readonly DailyValues[]): ClimateYear[] {
   const years: ClimateYear[] = []
   for (let year = from; year <= to; year++) {
     try {
-      years.push(summariseYear(year, days))
+      const { success, data } = climateYearSchema.safeParse(summariseYear(year, days))
+      if (success) years.push(data)
     } catch (err) {
       if (!(err instanceof IncompleteSeriesError)) throw err
     }

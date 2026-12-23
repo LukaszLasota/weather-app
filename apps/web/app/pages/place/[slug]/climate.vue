@@ -134,12 +134,14 @@ useHead({
           <UiSkeleton class="h-72 w-full" />
           <UiSkeleton class="h-64 w-full" />
         </div>
-        <ClimateArchive v-if="archiveId !== null" :id="archiveId" />
-        <ClimateAbout
-          :period="ready?.period ?? { from: 1991, to: 2020 }"
-          :source="ready?.source ?? 'era5'"
-        />
       </template>
+      <!-- It goes by the address, so it is there also when the place could not be had. -->
+      <ClimateArchive v-if="archiveId !== null" :id="archiveId" />
+      <ClimateAbout
+        v-if="!placeFailed"
+        :period="ready?.period ?? { from: 1991, to: 2020 }"
+        :source="ready?.source ?? 'era5'"
+      />
     </div>
   </div>
 </template>

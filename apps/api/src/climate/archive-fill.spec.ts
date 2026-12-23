@@ -93,6 +93,22 @@ describe('fillArchive', () => {
     expect(archiveDaily).not.toHaveBeenCalled()
   })
 
+  it('keeps no year that would not parse when read back', async () => {
+    archiveDaily.mockImplementationOnce((_lat, _lon, start, end) =>
+      Promise.resolve(
+        days(start, end).map((day) =>
+          day.date === '1941-07-10' ? { ...day, date: '1941-13-10', temperatureMax: 40 } : day
+        )
+      )
+    )
+    expect(await run([warsaw])).toMatchObject({ ready: 0, added: 11, incomplete: 1 })
+    expect((await store.years(warsaw)).map(({ year }) => year)).not.toContain(1941)
+    // The next night asks for it alone.
+    archiveDaily.mockClear()
+    expect(await run([warsaw])).toMatchObject({ ready: 1, added: 1, incomplete: 0 })
+    expect(archiveDaily.mock.calls.map((call) => call[2])).toEqual(['1941-01-01'])
+  })
+
   it('stops at the calls of a night, and goes on from there the next one', async () => {
     // A call of five years is 52.2, so two fit.
     const first = await run([warsaw, krakow], 1951, 110)
