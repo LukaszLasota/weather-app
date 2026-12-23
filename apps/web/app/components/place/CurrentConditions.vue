@@ -44,7 +44,9 @@ const details = computed<Detail[]>(() => [
     :aria-labelledby="titleId"
     class="@container flex flex-wrap items-center gap-6 rounded-2xl border border-border bg-surface p-5 sm:p-6"
   >
-    <div class="flex min-w-0 grow basis-64 items-center gap-4 @max-icon-beside:flex-wrap">
+    <div
+      class="flex grow basis-64 items-center gap-4 @max-icon-beside:min-w-0 @max-icon-beside:flex-wrap"
+    >
       <WeatherIcon v-if="current" :kind="kind" :size="72" />
       <UiSkeleton v-else round class="size-18" />
       <div class="flex min-w-0 flex-col">
@@ -57,7 +59,7 @@ const details = computed<Detail[]>(() => [
         </div>
         <p
           v-if="current"
-          class="font-display text-display leading-none font-bold sm:text-display-lg"
+          class="font-display text-display leading-none font-bold whitespace-nowrap @max-icon-beside:whitespace-normal sm:text-display-lg"
         >
           {{ f.largeTemperature(current.temperature) }}
         </p>

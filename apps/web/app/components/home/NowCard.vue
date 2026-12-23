@@ -70,7 +70,10 @@ const details = computed(() => {
         <WeatherIcon v-if="current" :kind="kind" :size="64" />
         <UiSkeleton v-else round class="size-16" />
         <div class="flex min-w-0 flex-col">
-          <p v-if="current" class="font-display text-now leading-none font-bold">
+          <p
+            v-if="current"
+            class="font-display text-now leading-none font-bold whitespace-nowrap @max-icon-beside:whitespace-normal"
+          >
             {{ f.largeTemperature(current.temperature) }}
           </p>
           <UiSkeleton v-else class="h-lh w-32 font-display text-now leading-none" />

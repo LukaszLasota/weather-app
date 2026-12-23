@@ -92,6 +92,28 @@ for (const scheme of ['light', 'dark'] as const) {
   })
 }
 
+test('a long temperature stays on one line at the normal text size', async ({ page }) => {
+  test.skip(test.info().project.name !== 'desktop', 'sets its own widths')
+  await page.route('**/api/forecast?*', async (route) => {
+    const response = await route.fetch()
+    const forecast = await response.json()
+    forecast.current.temperature = -24.6
+    await route.fulfill({ response, json: forecast })
+  })
+  await page.goto('/pl/place/3094802-krakow')
+  const temperature = page.getByText('-24,6 °C', { exact: true })
+  await expect(temperature).toBeVisible()
+  // The card's narrowest, and the widths where the details stand beside it.
+  for (const width of [320, 768, 1080]) {
+    await page.setViewportSize({ width, height: 800 })
+    const lines = () =>
+      temperature.evaluate((element) =>
+        Math.round(element.clientHeight / parseFloat(getComputedStyle(element).lineHeight))
+      )
+    await expect.poll(lines, `${width} px`).toBe(1)
+  }
+})
+
 test('a place that is still loading fits a phone with text at 200%', async ({ page }) => {
   test.skip(test.info().project.name !== 'phone', 'about a phone only')
   await page.route('**/api/**', () => {
