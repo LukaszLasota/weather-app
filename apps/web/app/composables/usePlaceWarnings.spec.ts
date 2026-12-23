@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { MAX_COUNTY_POINTS } from '@weatherhub/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, nextTick, shallowRef } from 'vue'
+import { computed, defineComponent, h, nextTick, shallowRef } from 'vue'
 import {
   KRAKOW_COUNTY,
   MIELEC_COUNTY,
@@ -219,6 +219,47 @@ describe('usePlaceWarnings', () => {
     }
   })
 
+  it('keeps what it found about the clock when an old list comes', async () => {
+    // Two hours ahead: an old list alone would look right, and the warning ended.
+    vi.setSystemTime(WARNINGS_NOW + 2 * 3_600_000)
+    const ends = new Date(WARNINGS_NOW + 3_600_000).toISOString()
+    warnings = () => warningsFixture([warningFixture({ to: ends })])
+    const { at, wrapper } = page(KRAKOW)
+    await flush()
+    warnings = () => {
+      const { meteo, hydro } = warningsFixture([warningFixture({ to: ends })])
+      return { meteo: { ...meteo!, stale: true }, hydro }
+    }
+    await pass(WARNINGS_REFRESH_MS)
+    expect(calls('/api/warnings')).toHaveLength(2)
+    expect(at(KRAKOW)).toMatchObject({ warnings: [{ id: 'Sk1' }] })
+    expect(at(KRAKOW).staleSince).not.toBeNull()
+    wrapper.unmount()
+  })
+
+  it('looks again when the clock is set back', async () => {
+    vi.setSystemTime(WARNINGS_NOW + 6 * 3_600_000)
+    const { at, wrapper } = page(KRAKOW)
+    await flush()
+    vi.setSystemTime(WARNINGS_NOW)
+    await vi.advanceTimersByTimeAsync(WARNINGS_TICK_MS)
+    expect(calls('/api/warnings')).toHaveLength(2)
+    expect(at(KRAKOW).now).toBe(WARNINGS_NOW + WARNINGS_TICK_MS)
+    wrapper.unmount()
+  })
+
+  it('does not ask again while an answer is on its way', async () => {
+    const { wrapper } = page(KRAKOW)
+    await flush()
+    const slow = held()
+    warnings = () => slow.answer
+    await pass(WARNINGS_REFRESH_MS)
+    expect(calls('/api/warnings')).toHaveLength(2)
+    await pass(3 * WARNINGS_TICK_MS)
+    expect(calls('/api/warnings')).toHaveLength(2)
+    wrapper.unmount()
+  })
+
   it('asks for nothing while hidden, and at once when seen again after a while', async () => {
     const { at, wrapper } = page(KRAKOW)
     await flush()
@@ -229,6 +270,8 @@ describe('usePlaceWarnings', () => {
     warnings = () =>
       warningsFixture([warningFixture({ id: 'new' }, Date.now())], { now: Date.now() })
     document.dispatchEvent(new Event('visibilitychange'))
+    // Until the answer, the old warning stays: not "none" by a list eight hours old.
+    expect(at(KRAKOW).warnings.map(({ id }) => id)).toEqual(['Sk1'])
     await flush()
     expect(at(KRAKOW).warnings.map(({ id }) => id)).toEqual(['new'])
     // Seen again soon after, it has nothing to ask for.
@@ -245,9 +288,11 @@ describe('usePlaceWarnings', () => {
     const list = held()
     warnings = () => list.answer
     const { at, wrapper } = page(OSTRAVA)
-    expect(at(OSTRAVA).status).toBe('loading')
+    // As a page reads it: it must hear of the county.
+    const status = computed(() => at(OSTRAVA).status)
+    expect(status.value).toBe('loading')
     await flush()
-    expect(at(OSTRAVA).status).toBe('off')
+    expect(status.value).toBe('off')
     wrapper.unmount()
   })
 

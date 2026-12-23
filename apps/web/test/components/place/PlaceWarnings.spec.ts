@@ -66,6 +66,13 @@ describe('PlaceWarnings', () => {
     stale.unmount()
   })
 
+  it('goes by the time in its state, not by the clock of this computer', async () => {
+    vi.setSystemTime(WARNINGS_NOW - 6 * 3_600_000)
+    const wrapper = await show()
+    expect(wrapper.get('summary').text()).toMatch(/until 18:00$/)
+    wrapper.unmount()
+  })
+
   it('says from when the warnings are while IMGW does not answer', async () => {
     const wrapper = await show({ staleSince: at(-1) })
     expect(wrapper.findAll('summary')).toHaveLength(1)

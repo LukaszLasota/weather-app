@@ -87,7 +87,8 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
   let controller: AbortController | undefined
   let timer: ReturnType<typeof setInterval> | undefined
   let skew = 0
-  let lookAt = Infinity
+  /** When to look again, by this computer's clock; null while asking or with nothing to ask for. */
+  let lookAt: number | null = null
   let earlyRetries = 0
 
   /** Plans the next look: `fetchedAt` is that of a current list, null without one. */
@@ -101,7 +102,7 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
 
   async function ask() {
     controller?.abort()
-    lookAt = Infinity
+    lookAt = null
     const near = points().filter(isNear)
     if (near.length === 0) return
     const current = new AbortController()
@@ -117,7 +118,9 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
       // Without the weather list the last one stays, marked as not checked.
       if (body.meteo) {
         list.value = body.meteo
-        skew = clockSkew(body.meteo, Date.now())
+        const found = clockSkew(body.meteo, Date.now())
+        // An old list cannot show that the clock is right: what a current one showed holds.
+        if (found !== 0 || !body.meteo.stale) skew = found
         if (!body.meteo.stale) fresh = body.meteo.fetchedAt
       }
       status.value = body.meteo ? 'ready' : 'error'
@@ -131,8 +134,12 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
 
   function tick() {
     if (document.hidden) return
-    now.value = Date.now() + skew
-    if (Date.now() >= lookAt) void ask()
+    const wait = lookAt === null ? null : lookAt - Date.now()
+    // Longer than ever planned: the clock was set back meanwhile.
+    if (wait !== null && (wait <= 0 || wait > WARNINGS_REFRESH_MS + REFRESH_MARGIN_MS)) {
+      // `now` waits for the answer: by an old list alone, a place could seem to have no warnings.
+      void ask()
+    } else now.value = Date.now() + skew
   }
 
   /** What is known for one of the places. */

@@ -178,17 +178,12 @@ describe('place page', () => {
     wrapper.unmount()
   })
 
-  it('keeps the warnings of a known place when the place itself cannot be loaded', async () => {
-    store(PLACES_KEY, [
-      {
-        id: 3094802,
-        names: { en: 'Kraków' },
-        admin1: null,
-        country: null,
-        latitude: 50.06143,
-        longitude: 19.93658
-      }
-    ])
+  const KNOWN = { id: 3094802, names: { en: 'Kraków' }, latitude: 50.06143, longitude: 19.93658 }
+  it.each([
+    ['saved', PLACES_KEY, [{ ...KNOWN, admin1: null, country: null }]],
+    ['last viewed', LAST_PLACE_KEY, { ...KNOWN, slug: '3094802-krakow' }]
+  ])('keeps the warnings of a %s place that cannot be loaded', async (_, key, value) => {
+    store(key, value)
     place = () => json({ error: 'source_unavailable' }, 503)
     warnings = () => json(warningsFixture([warningFixture({}, Date.now())], { now: Date.now() }))
     const wrapper = await open('/en/place/3094802')
