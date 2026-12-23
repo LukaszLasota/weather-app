@@ -21,7 +21,7 @@ export const INDEX_MAX_AGE_MS = 4 * HOUR_MS
 export const CALLS_AT_A_TIME = 6
 /** With more calls without an answer than this, and more than a third of all, the source is down. */
 export const MAX_FAILED_CALLS = 20
-/** With an index of now, of the stations that answered; 208 of 289 had one on 2026-12-23. */
+/** With a current index, of the stations that answered; some 210 of 289 had an index on 2026-12-23. */
 const FEWEST_WITH_INDEX = 1 / 4
 
 /** The key of the last collection in the cache; a new shape needs a new version. */
@@ -71,7 +71,7 @@ export class AirStationsService {
     const stale = age >= STATIONS_POLICY.freshMs
     return {
       value: stations.map((station) =>
-        holds(station, now) ? station : { ...station, reading: null }
+        hasCurrent(station, now) ? station : { ...station, reading: null }
       ),
       fetchedAt,
       freshUntil: new Date(fetchedAt.getTime() + STATIONS_POLICY.freshMs),
@@ -80,7 +80,11 @@ export class AirStationsService {
     }
   }
 
-  /** Asks GIOŚ for every station's index and keeps them. */
+  /**
+   * Asks GIOŚ for every station's index and keeps them. Throws a SourceError
+   * when it is worth asking again soon: always when it kept nothing, but also
+   * after a collection with few indexes, kept because the last one is no better.
+   */
   async collect(): Promise<void> {
     const { value: stations } = await this.list.get()
     const last = this.last ?? (await this.stored().catch(() => undefined))
@@ -98,7 +102,7 @@ export class AirStationsService {
           const reading = await this.client.index(station.id)
           const answered = { ...station, reading }
           // An index too old to show is as good as none.
-          if (reading && holds(answered, Date.now())) withIndex++
+          if (hasCurrent(answered, Date.now())) withIndex++
           collected.push(answered)
         } catch (error) {
           // One station's failure is not another's; it keeps its last index while that holds.
@@ -112,13 +116,18 @@ export class AirStationsService {
     }
     await Promise.all(Array.from({ length: CALLS_AT_A_TIME }, work))
     if (failed > 0) this.logger.warn(`${failed} stations gave no answer, the last: ${reason}`)
-    // An hour without indexes is a fault of the source, and must not replace a good one.
-    if (withIndex < (collected.length - failed) * FEWEST_WITH_INDEX) {
-      this.logger.warn(`Refused the indexes: only ${withIndex} of ${collected.length} stations`)
-      throw new SourceError('GIOŚ', 'bad_response')
+    const answers = collected.length - failed
+    const few = withIndex < answers * FEWEST_WITH_INDEX
+    const fetchedAt = new Date()
+    if (few) {
+      this.logger.warn(`Only ${withIndex} of ${answers} answers have a current index`)
+      // An hour without indexes is a fault of the source, and must not replace a better one.
+      const current = (stations: AirStation[]) =>
+        stations.filter((station) => hasCurrent(station, fetchedAt.getTime())).length
+      if (withIndex === 0 || current(collected) < current(last?.stations ?? []))
+        throw new SourceError('GIOŚ', 'bad_response')
     }
 
-    const fetchedAt = new Date()
     this.last = { stations: collected.sort((a, b) => a.id - b.id), fetchedAt }
     const freshUntil = new Date(fetchedAt.getTime() + STATIONS_POLICY.freshMs)
     const staleUntil = new Date(freshUntil.getTime() + STATIONS_POLICY.staleMs)
@@ -134,6 +143,7 @@ export class AirStationsService {
       // Served from memory all the same; only a restart would miss it.
       this.logger.warn('Could not store the air quality stations')
     }
+    if (few) throw new SourceError('GIOŚ', 'bad_response')
   }
 
   private async stored(): Promise<Collection | undefined> {
@@ -145,5 +155,5 @@ export class AirStationsService {
   }
 }
 
-const holds = ({ reading }: AirStation, now: number) =>
-  !reading || isCurrent(Date.parse(reading.measuredAt), now, INDEX_MAX_AGE_MS)
+const hasCurrent = ({ reading }: AirStation, now: number) =>
+  reading !== null && isCurrent(Date.parse(reading.measuredAt), now, INDEX_MAX_AGE_MS)

@@ -308,6 +308,42 @@ describe('AirStationsService.collect', () => {
     expect(body.stations.every((station) => station.reading?.index === 3)).toBe(true)
   })
 
+  it('takes a quarter with a current index for enough, whatever the others have', async () => {
+    gios.stations.mockResolvedValue(many)
+    await collect()
+    vi.setSystemTime(NOW + HOUR)
+    const old = { index: 4, measuredAt: '2026-12-23T07:00:00.000Z' }
+    let current = 14
+    gios.index.mockImplementation((id) => Promise.resolve(id <= current ? reading(1) : old))
+    await expect(collect()).rejects.toThrow('GIOŚ')
+    expect((await stations().expect(200)).body).toMatchObject({
+      fetchedAt: '2026-12-23T12:20:00.000Z'
+    })
+    current = 15
+    await collect()
+    const body = airStationsResponseSchema.parse((await stations().expect(200)).body)
+    expect(body.stations.filter((station) => station.reading)).toHaveLength(15)
+  })
+
+  it('keeps the few indexes of a source coming back, and still asks again soon', async () => {
+    gios.stations.mockResolvedValue(many)
+    await collect()
+    // Five hours later none of the last indexes is current.
+    vi.setSystemTime(NOW + 5 * HOUR)
+    const back = { index: 3, measuredAt: '2026-12-23T16:00:00.000Z' }
+    gios.index.mockImplementation((id) => Promise.resolve(id <= 10 ? back : null))
+    await expect(collect()).rejects.toThrow('GIOŚ')
+    const body = airStationsResponseSchema.parse((await stations().expect(200)).body)
+    expect(body.stale).toBe(false)
+    expect(body.stations.filter((station) => station.reading?.index === 3)).toHaveLength(10)
+    // As many as before, only newer.
+    const next = { index: 1, measuredAt: '2026-12-23T17:00:00.000Z' }
+    gios.index.mockImplementation((id) => Promise.resolve(id <= 10 ? next : null))
+    await expect(collect()).rejects.toThrow('GIOŚ')
+    const after = airStationsResponseSchema.parse((await stations().expect(200)).body)
+    expect(after.stations.filter((station) => station.reading?.index === 1)).toHaveLength(10)
+  })
+
   it('drops an index that got too old while the database was read', async () => {
     await collect()
     await app.close()
