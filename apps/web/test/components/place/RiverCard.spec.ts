@@ -36,7 +36,7 @@ describe('RiverCard', () => {
     expect(text).toContain('wodowskaz Mielec 2, 1,2 km stąd')
     expect(text).toContain('232 cm')
     expect(text).toContain('poniżej stanu ostrzegawczego')
-    expect(text).toContain('Opada: o 18 cm mniej niż dobę temu')
+    expect(text).toContain('O 18 cm niżej niż dobę temu')
     expect(wrapper.findAll('dl > div').map((e) => e.text().replaceAll('\u00a0', ' '))).toEqual([
       'Stan ostrzegawczy480 cm',
       'Stan alarmowy650 cm'
@@ -50,10 +50,10 @@ describe('RiverCard', () => {
   })
 
   it.each([
-    [12, 'Rising: 12 cm higher than a day ago'],
-    [3, 'Little change since yesterday (+3 cm)'],
-    [0, 'Little change since yesterday (0 cm)'],
-    [-5, 'Little change since yesterday (-5 cm)']
+    [12, '12 cm higher than a day ago'],
+    [3, 'About the same as a day ago (+3 cm)'],
+    [0, 'About the same as a day ago (0 cm)'],
+    [-5, '5 cm lower than a day ago']
   ])('puts a change of %i cm into words', async (change24h, words) => {
     const wrapper = await show(reading({ change24h }))
     expect(textOf(wrapper)).toContain(words)
@@ -62,15 +62,15 @@ describe('RiverCard', () => {
 
   it('says nothing of the change when it is not known', async () => {
     const wrapper = await show(reading({ change24h: null }))
-    expect(textOf(wrapper)).not.toMatch(/Rising|Falling|Little change/)
+    expect(textOf(wrapper)).not.toMatch(/a day ago/)
     expect(textOf(wrapper)).toContain('232 cm')
     wrapper.unmount()
   })
 
   it('names the state in words, not only by colour', async () => {
     for (const [state, words] of [
-      ['warning', 'at the warning level'],
-      ['alarm', 'at the alarm level']
+      ['warning', 'warning level reached'],
+      ['alarm', 'alarm level reached']
     ] as const) {
       const wrapper = await show(reading({ state, level: 700 }))
       expect(textOf(wrapper)).toContain(words)
@@ -92,6 +92,21 @@ describe('RiverCard', () => {
       expect(textOf(wrapper)).not.toContain('232')
       wrapper.unmount()
     }
+  })
+
+  it('goes by the name of the gauge where IMGW names no river', async () => {
+    const wrapper = await show({ gauge: gaugeFixture({ name: 'Gdańsk', river: null }) })
+    expect(wrapper.get('h2 + p > span').text()).toBe('Gdańsk')
+    wrapper.unmount()
+  })
+
+  it('says when it could not look for a newer measurement', async () => {
+    const wrapper = await show({ stale: true })
+    expect(textOf(wrapper)).toContain('232 cm')
+    expect(textOf(wrapper)).toContain(
+      'Measured: 12:40. We could not check for a newer measurement just now.'
+    )
+    wrapper.unmount()
   })
 
   it('is absent where there is nothing to ask for', async () => {

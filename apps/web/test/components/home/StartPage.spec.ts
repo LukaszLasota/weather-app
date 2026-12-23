@@ -120,6 +120,16 @@ describe('start page', () => {
     wrapper.unmount()
   })
 
+  it('says that a warning may be missing when some of the list could not be read', async () => {
+    warnings = () => json(warningsFixture([], { complete: false, now: Date.now() }))
+    store(PLACES_KEY, [KRAKOW])
+    const wrapper = await open()
+    await vi.waitFor(() =>
+      expect(wrapper.get('main').text()).toContain('Not all of IMGW’s weather warnings')
+    )
+    wrapper.unmount()
+  })
+
   it('says when the warnings could not be checked, only with a place in Poland', async () => {
     warnings = () => json({ error: 'source_unavailable' }, 503)
     store(PLACES_KEY, [KRAKOW])

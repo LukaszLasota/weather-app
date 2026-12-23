@@ -1,13 +1,22 @@
 <script setup lang="ts">
 import type { NearestGauge } from '@weatherhub/shared'
-import type { GaugeStatus } from '~/composables/useNearestGauge'
+import type { PointStatus } from '~/composables/usePointData'
 import { riverTrend } from '~/utils/rivers'
 import { polishOffsetSeconds } from '~/utils/warnings'
 
 // The river gauge nearest to the place: its level against the warning and
 // alarm levels, and which way it went in a day. IMGW's warnings about rivers
 // go in the slot.
-const { gauge, status } = defineProps<{ gauge: NearestGauge | null; status: GaugeStatus }>()
+const {
+  gauge,
+  status,
+  stale = false
+} = defineProps<{
+  gauge: NearestGauge | null
+  status: PointStatus
+  /** There may be a newer measurement that could not be had. */
+  stale?: boolean
+}>()
 const { t } = useI18n()
 const f = useFormat()
 const titleId = useId()
@@ -47,21 +56,20 @@ const measured = computed(() => {
   <section
     v-if="status !== 'off'"
     :aria-labelledby="titleId"
-    :aria-busy="status === 'loading'"
     class="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 sm:p-5"
   >
     <h2 :id="titleId" class="font-display text-lg font-bold">{{ t('river.title') }}</h2>
-    <template v-if="status === 'loading'">
+    <div v-if="status === 'loading'" aria-busy="true" class="flex flex-col gap-3">
       <UiSkeleton class="h-lh w-40" />
       <UiSkeleton class="h-9 w-28" />
       <UiSkeleton class="h-3 w-full" />
       <UiSkeleton class="h-lh w-48 text-sm" />
-    </template>
+    </div>
     <p v-else-if="status === 'error'" class="text-sm">{{ t('river.failed') }}</p>
     <p v-else-if="!gauge" class="text-sm text-muted">{{ t('river.none') }}</p>
     <template v-else>
       <p>
-        <span class="block font-semibold">{{ gauge.river }}</span>
+        <span class="block font-semibold">{{ gauge.river ?? gauge.name }}</span>
         <span class="text-sm text-muted">
           {{ t('river.gauge', { name: gauge.name, distance: f.distance(gauge.distanceKm) }) }}
         </span>
@@ -110,7 +118,9 @@ const measured = computed(() => {
         </div>
       </dl>
       <p class="text-sm text-muted">
-        <template v-if="measured">{{ measured }}. </template>{{ t('river.note') }}
+        <template v-if="measured">{{ measured }}. </template>
+        <template v-if="stale">{{ t('river.stale') }} </template>
+        {{ t('river.note') }}
       </p>
     </template>
     <slot />

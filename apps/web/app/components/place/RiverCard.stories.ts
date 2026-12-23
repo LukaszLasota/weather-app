@@ -24,6 +24,7 @@ const meta = {
           droughtFixture({ id: '2' }, now)
         ],
         staleSince: null,
+        complete: true,
         now
       }
     }),
@@ -48,6 +49,10 @@ export const AlarmLevel: Story = {
   args: {
     gauge: gaugeFixture({ reading: { ...reading, level: 731, state: 'alarm', change24h: 2 } }, now)
   }
+}
+/** By the sea IMGW names no river; it has not answered for a while either. */
+export const NoRiver: Story = {
+  args: { gauge: gaugeFixture({ name: 'Gdańsk', river: null }, now), stale: true }
 }
 export const Silent: Story = { args: { gauge: gaugeFixture({ reading: null }, now) } }
 export const NoGaugeNear: Story = { args: { gauge: null } }

@@ -2,13 +2,15 @@ import type { Gauge, GaugeReading, NearestGaugeResponse } from '@weatherhub/shar
 
 export type RiverTrend = 'rising' | 'falling' | 'steady'
 
-/** A change up to this many cm in a day is no rise or fall: gauges sway by a few. */
-export const STEADY_CM = 5
+/** Fewer cm than this in a day are no rise or fall: gauges sway by a few. */
+export const MOVING_CM = 5
+/** The API gives no measurement older than this. */
+export const READING_MAX_AGE_MS = 3 * 3_600_000
 
 /** Which way the water goes; null when the change is not known. */
 export function riverTrend({ change24h }: GaugeReading): RiverTrend | null {
   if (change24h === null) return null
-  if (Math.abs(change24h) <= STEADY_CM) return 'steady'
+  if (Math.abs(change24h) < MOVING_CM) return 'steady'
   return change24h > 0 ? 'rising' : 'falling'
 }
 

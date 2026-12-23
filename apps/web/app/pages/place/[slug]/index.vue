@@ -187,7 +187,7 @@ useHead({
         </div>
         <div class="flex min-w-0 grow basis-80 flex-col gap-4">
           <SunCard :day="todayForecast" />
-          <RiverCard :gauge="river.gauge.value" :status="riverStatus">
+          <RiverCard :gauge="river.gauge.value" :status="riverStatus" :stale="river.stale.value">
             <RiverWarnings :state="riverWarnings" />
           </RiverCard>
           <DataNote :timezone="forecast?.location.timezone ?? null" />

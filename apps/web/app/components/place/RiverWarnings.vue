@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { type HydroWarning, VOIVODESHIPS } from '@weatherhub/shared'
 import type { RiverWarnings } from '~/composables/usePlaceWarnings'
-import { LEVEL_CLASS, isInForce, polishOffsetSeconds } from '~/utils/warnings'
+import { LEVEL_CLASS, isInForce, polishOffsetSeconds, warningsNotes } from '~/utils/warnings'
 
 // IMGW's warnings about rivers in the place's voivodeship, on the river card.
 // IMGW issues them for catchments, so each names its own; droughts, which
@@ -10,6 +10,7 @@ const { state } = defineProps<{ state: RiverWarnings }>()
 const { t, locale } = useI18n()
 const f = useFormat()
 
+const notes = computed(() => warningsNotes(state))
 const voivodeship = computed(() =>
   state.voivodeship ? VOIVODESHIPS[state.voivodeship][locale.value === 'pl' ? 'pl' : 'en'] : ''
 )
@@ -77,12 +78,16 @@ const rows = computed(() => {
           <p v-for="comment in comments" :key="comment" lang="pl" class="text-sm">{{ comment }}</p>
         </template>
       </WarningDetails>
-      <p v-if="state.status === 'error'" class="text-sm">{{ t('river.warnings.failed') }}</p>
-      <p v-else-if="state.staleSince" class="text-sm text-muted">
-        {{ t('warnings.stale', { time: moment(state.staleSince) }) }}
+      <p v-if="notes.doubt" class="text-sm">{{ t(`river.warnings.${notes.doubt}`) }}</p>
+      <p v-if="notes.old" class="text-sm text-muted">
+        {{ t('warnings.stale', { time: moment(state.staleSince!) }) }}
       </p>
-      <p v-else-if="state.warnings.length === 0" class="text-sm text-muted">
-        {{ t('river.warnings.none', { name: voivodeship }) }}
+      <p v-if="notes.none" class="text-sm text-muted">
+        {{
+          state.staleSince
+            ? t('river.warnings.noneAsOf', { name: voivodeship, time: moment(state.staleSince) })
+            : t('river.warnings.none', { name: voivodeship })
+        }}
       </p>
     </template>
   </div>

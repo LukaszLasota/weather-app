@@ -5,8 +5,8 @@ import { isNearestGauge, riverScale, riverTrend } from './rivers'
 const trend = (change24h: number | null) => riverTrend({ ...gaugeFixture().reading!, change24h })
 
 describe('riverTrend', () => {
-  it('needs more than 5 cm a day for a rise or a fall', () => {
-    expect([6, 5, 0, -5, -6].map(trend)).toEqual([
+  it('needs 5 cm a day for a rise or a fall', () => {
+    expect([5, 4, 0, -4, -5].map(trend)).toEqual([
       'rising',
       'steady',
       'steady',

@@ -58,6 +58,25 @@ export const LEVEL_CLASS: Record<WarningLevel, string> = {
   3: 'border-error-border bg-error-bg text-error-text'
 }
 
+/** What to say of a list besides its warnings. */
+export function warningsNotes(list: {
+  status: string
+  complete: boolean
+  warnings: readonly unknown[]
+  staleSince: string | null
+}) {
+  const doubt = list.status === 'error' ? 'failed' : list.complete ? null : 'incomplete'
+  const empty = list.warnings.length === 0
+  return {
+    /** Why a warning may be missing. */
+    doubt,
+    /** That what is shown is from an old list. */
+    old: list.staleSince !== null && doubt !== 'failed' && !(empty && doubt === null),
+    /** That there are none: only when nothing is in doubt. */
+    none: empty && doubt === null
+  } as const
+}
+
 /** In force at `now` (ms), not only announced. */
 export const isInForce = (warning: { from: string }, now: number) => Date.parse(warning.from) <= now
 

@@ -4,7 +4,7 @@
 
 **Cel:** ostrzeżenia IMGW, stan rzek (IMGW) i jakość powietrza (model CAMS z Open-Meteo i stacje GIOŚ) na stronie miejsca i jako warstwy mapy. Wydanie `v2.2.0`.
 
-**Architektura:** nowe moduły API `warnings`, `rivers`, `air` i `counties`. Ostrzeżenia (mała odpowiedź) trzyma w pamięci `HeldValue`: po 10 minutach odwiedzający czeka na nową listę. Pomiary, których jedno pobranie jest duże (913 wodowskazów) albo wymaga wielu zapytań (289 stacji GIOŚ, ok. 23 s), zbiera co godzinę zadanie w procesie API (wzór: `CacheCleanupService`), a trasy tylko czytają gotowy wynik z bazy. Powiat dla punktu liczy API z uproszczonych granic PRG, tych samych, które rysuje mapa.
+**Architektura:** nowe moduły API `warnings`, `rivers`, `air` i `counties`. Ostrzeżenia i stany wody (po jednym zapytaniu do IMGW) trzyma w pamięci `HeldValue`: po 10 minutach odwiedzający czeka na nową listę. Zadanie w procesie API (`HourlyCollector`) co godzinę zapisuje w bazie stany wody, żeby było z czym porównać za dobę, i zbiera pomiary, które wymagają wielu zapytań (289 stacji GIOŚ, ok. 23 s). Powiat dla punktu liczy API z uproszczonych granic PRG, tych samych, które rysuje mapa.
 
 **Stos:** bez nowych zależności. Granice przygotowuje jednorazowo `npx mapshaper` (przypięta wersja, poza `package.json`), wynik jest w repo.
 
@@ -18,7 +18,7 @@
 - Zgoda Łukasza z 2026-12-23: commity, pushe, PR-y, merge i wydania w 4b i 4c bez pytania, z informacją; każde zadanie z pełnym gate'em, review Fable (`xhigh`) i CodeRabbita oraz sprawdzeniem produkcji.
 - Tylko źródła bez klucza i konta, wyłącznie z backendu. Bez nieudokumentowanych API (`hydro-back.imgw.pl`, `meteo.imgw.pl`).
 - IMGW: żadnych reklam i dwa obowiązkowe zdania, słowo w słowo: „Źródłem pochodzenia danych jest Instytut Meteorologii i Gospodarki Wodnej – Państwowy Instytut Badawczy” oraz „Dane Instytutu Meteorologii i Gospodarki Wodnej – Państwowego Instytutu Badawczego zostały przetworzone”. Są na stronie „Źródła danych” i krótko przy danych.
-- Cache: ostrzeżenia 10 min, pomiary IMGW i GIOŚ 1 h, lista stacji GIOŚ 24 h, model powietrza 1 h, granice powiatów na stałe.
+- Cache: ostrzeżenia i stany wody 10 min, pomiary GIOŚ 1 h, lista stacji GIOŚ 24 h, model powietrza 1 h, granice powiatów na stałe.
 - Bez dodatkowej linii crona na serwerze: zbieranie co godzinę działa w procesie API.
 - Powierzchnia dla ludzi: PL i EN, oba motywy, WCAG 2.1 AA, od 320 px; mapa nie może być jedyną drogą do danych; kolor nigdy sam (zawsze słowo albo liczba).
 - `maplibre-gl` i granice powiatów tylko na `/map`; Lighthouse pozostałych stron bez zmian.
@@ -28,7 +28,7 @@
 - **Q1 Warstwy:** jedna naraz, przełącznik nad mapą: Pogoda, Ostrzeżenia, Powietrze, Rzeki; suwak godzin tylko przy Pogodzie.
 - **Q2 Ostrzeżenia meteo:** na mapie kolor całych powiatów (żółty, pomarańczowy, czerwony według stopnia) i lista pod mapą.
 - **Q3 Ostrzeżenia hydrologiczne:** tylko lista, bez rysowania.
-- **Q4 Rzeki:** tylko wodowskazy ze stanem ostrzegawczym i alarmowym (587 z 913), kolor według stanu.
+- **Q4 Rzeki:** tylko wodowskazy ze stanem ostrzegawczym i alarmowym (600 z 913), kolor według stanu.
 - **Q5 Strona miejsca:** powietrze z modelu dla każdego miejsca na świecie, obok pomiar najbliższej stacji GIOŚ do 10 km; rzeka z najbliższego wodowskazu do 20 km z odległością i strzałką „rośnie / opada” z ostatniej doby (pomiary co godzinę zapisywane u nas).
 - **Q6 Ostrzeżenia poza mapą:** na górze strony miejsca i mały znak przy zapisanych miejscach na starcie.
 - **Q7 Język:** po angielsku tłumaczymy nazwę zjawiska, stopień i godziny; opis zostaje po polsku z `lang="pl"`.
@@ -38,8 +38,8 @@
 Rozstrzygnięcia Claude'a (do korekty):
 - **Powiat z granic zamiast z GeoNames (zmiana M3 z etapu 4a).** Skoro granice i tak są potrzebne na mapę, punkt w wielokącie jest dokładniejszy i nie wymaga zmian w bazie: na 6000 losowych miejscowości 99,1% zgodności z GeoNames, a w większości różnic to GeoNames nie ma kodu; dla miejscowości od 5 tys. mieszkańców 767 z 768 (Sulęcin ma w GeoNames pusty kod). Punkt poza wszystkimi powiatami, ale do 500 m od granicy, dostaje najbliższy (wybrzeże).
 - **Ostrzeżenia hydrologiczne na stronie miejsca** według województwa (IMGW podaje obszar jako województwo i opis zlewni, a granic zlewni nie mamy), w karcie rzeki, z opisem obszaru. Znak na starcie tylko z ostrzeżeń meteo.
-- **Trend rzeki:** różnica względem pomiaru sprzed ok. doby (najbliższy w oknie 20–28 h); od 5 cm „rośnie”/„opada”, mniej „bez większych zmian”; brak pomiaru w oknie: bez strzałki.
-- **Stare pomiary:** wodowskaz bez pomiaru z ostatnich 6 h i stacja bez indeksu są szare, „brak aktualnego pomiaru”, nigdy „stan zwykły” albo „bardzo dobry”.
+- **Trend rzeki:** różnica względem pomiaru sprzed ok. doby (najbliższy w oknie 20–28 h); od 5 cm strzałka w górę albo w dół z tekstem „O 12 cm wyżej/niżej niż dobę temu” (bez „rośnie”: porównujemy dwa pomiary, a woda mogła już zawrócić), mniej „prawie tyle samo”; brak pomiaru w oknie: bez strzałki.
+- **Stare pomiary:** wodowskaz bez pomiaru z ostatnich 3 h i stacja bez indeksu są szare, „brak aktualnego pomiaru”, nigdy „stan zwykły” albo „bardzo dobry”.
 
 ## Fakty ze źródeł (sprawdzone 2026-12-23)
 
@@ -80,16 +80,16 @@ Rozstrzygnięcia Claude'a (do korekty):
 - [x] **Krok 1:** `usePlaceWarnings` (jedna lista i jedno pytanie o powiaty na stronę, tylko dla punktów przy Polsce; ponownie po 10 min i po powrocie do karty, ukryta karta nie pyta; źle ustawiony zegar komputera poprawiany według czasu listy), `utils/warnings.ts`: ostrzeżenia dla powiatu, „obowiązuje teraz / od …”, kolejność (stopień, początek), nazwy zjawisk EN z powrotem do polskiej z `lang="pl"`; testy.
 - [x] **Krok 2:** `PlaceWarnings` na górze strony miejsca: stopień słowem i kolorem, zjawisko, godziny w czasie miejsca, opis w rozwinięciu; błąd źródła i stara lista jako krótki komunikat; brak ostrzeżeń to też jedna linia („Brak ostrzeżeń… (powiat)”, zmiana wobec pierwszego planu: bez niej nie widać różnicy między „brak” a „nie sprawdzono”, a strona skacze). Zapisane miejsce ma ostrzeżenia także wtedy, gdy nie uda się pobrać samego miejsca. Bez przeskoku układu (CLS). Storybook, axe.
 - [x] **Krok 3:** znak na `SavedPlaceCard` (ikona i tekst „Ostrzeżenie 2. stopnia: burze”), jedno zapytanie o wszystkie powiaty; nad kartami linia, gdy ostrzeżeń nie udało się sprawdzić albo lista jest stara.
-- [ ] **Krok 4:** strona „Źródła danych”: IMGW (oba zdania), GUGiK PRG; gate, przeglądarka, Fable, PR, merge, produkcja.
+- [x] **Krok 4:** strona „Źródła danych”: IMGW (oba zdania), GUGiK PRG; gate, przeglądarka, Fable, PR, merge, produkcja (PR #66, 2026-12-23).
 
 ## Zadanie 3: Rzeki
 
 **Gałąź:** `feat/rivers`.
 
 - [x] **Krok 1:** migracja: tabela `gauge_readings` (`gauge_id`, `measured_at`, `level_cm`; klucz główny z obu), pomiary starsze niż 3 dni usuwane.
-- [x] **Krok 2:** `ImgwClient.gauges()`, `HourlyCollector` (tyka co 5 min, zbiera, gdy ostatnie udane zbieranie było ponad 58 min temu; błąd: kolejna próba przy następnym tyknięciu), `RiversService`: stan `normal | warning | alarm`, `change24h`; pomiar starszy niż 3 h to brak pomiaru (`reading: null`).
+- [x] **Krok 2:** `ImgwClient.gauges()`, `HourlyCollector` (tyka co 5 min, zbiera, gdy ostatnie udane zbieranie było ponad 58 min temu; błąd: kolejna próba przy następnym tyknięciu), `RiversService`: stan `normal | warning | alarm`, `change24h`; pomiar starszy niż 3 h to brak pomiaru (`reading: null`); lista krótsza niż 300 wodowskazów albo w dużej części nieczytelna to błąd źródła, nie nowa lista. Listy ostrzeżeń mają `complete`: gdy czegoś nie dało się odczytać, strona nie pisze „brak ostrzeżeń”.
 - [x] **Krok 3:** `GET /api/rivers` (600 z oboma stanami) i `GET /api/rivers/nearest?lat&lon` (do 20 km, `gauge: null`, gdy nic bliżej).
-- [x] **Krok 4:** `RiverCard` na stronie miejsca: rzeka, wodowskaz, odległość, stan w cm, progi, strzałka z tekstem, dopisek, że to podziałka wodowskazu, a nie głębokość; ostrzeżenia hydrologiczne województwa; Storybook, axe.
+- [x] **Krok 4:** `RiverCard` na stronie miejsca: rzeka, wodowskaz, odległość, stan w cm, progi, strzałka z tekstem, dopisek, że to podziałka wodowskazu, a nie głębokość; ostrzeżenia hydrologiczne województwa; otwarta strona pyta ponownie co 10 min (`usePointData`, wspólne z powietrzem); Storybook, axe.
 - [ ] **Krok 5:** dokumentacja, gate, Fable, PR, merge, produkcja (po dobie sprawdzić strzałki).
 
 ## Zadanie 4: Powietrze

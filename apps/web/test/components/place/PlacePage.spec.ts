@@ -42,7 +42,7 @@ beforeEach(() => {
   clearKnownCounties()
   warnings = () => json(warningsFixture([], { now: Date.now() }))
   registerEndpoint('/api/warnings', () => warnings())
-  river = () => json(nearestGaugeFixture(gaugeFixture({}, Date.now()), { now: Date.now() }))
+  river = vi.fn(() => json(nearestGaugeFixture(gaugeFixture({}, Date.now()), { now: Date.now() })))
   registerEndpoint('/api/rivers/nearest', () => river())
   countyCalls = []
   registerEndpoint('/api/counties', (event: { path: string }) => {
@@ -217,6 +217,7 @@ describe('place page', () => {
     await vi.waitFor(() => expect(wrapper.findAll('[data-bar]')).toHaveLength(16))
     expect(wrapper.get('main').text()).not.toMatch(/warning|water level/i)
     expect(countyCalls).toEqual([])
+    expect(river).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 

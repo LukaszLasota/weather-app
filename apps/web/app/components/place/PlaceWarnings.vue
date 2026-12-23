@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import type { MeteoWarning } from '@weatherhub/shared'
 import type { PlaceWarnings } from '~/composables/usePlaceWarnings'
-import { LEVEL_CLASS, isCityCounty, isInForce, polishOffsetSeconds } from '~/utils/warnings'
+import {
+  LEVEL_CLASS,
+  isCityCounty,
+  isInForce,
+  polishOffsetSeconds,
+  warningsNotes
+} from '~/utils/warnings'
 
 // IMGW's weather warnings for the place's county, at the top of its page: a
 // line each, with the description inside. In Poland the section is always
@@ -15,6 +21,7 @@ const titleId = useId()
 
 const IMGW_WARNINGS = 'https://meteo.imgw.pl/'
 
+const notes = computed(() => warningsNotes(state))
 const area = computed(() => {
   const { county } = state
   if (!county) return ''
@@ -57,21 +64,18 @@ const hours = (warning: MeteoWarning) =>
           <p class="text-sm">{{ t('warnings.credit') }}</p>
         </template>
       </WarningDetails>
-      <div v-if="state.status === 'error'" class="flex min-h-warning items-center text-sm">
+      <div v-if="notes.doubt" class="flex min-h-warning items-center text-sm">
         <p>
-          {{ t('warnings.failed') }}
+          {{ t(`warnings.${notes.doubt}`) }}
           <a :href="IMGW_WARNINGS" class="underline underline-offset-2">{{
             t('warnings.failedLink')
           }}</a>
         </p>
       </div>
-      <p v-else-if="state.staleSince && state.warnings.length > 0" class="text-sm text-muted">
-        {{ t('warnings.stale', { time: moment(state.staleSince) }) }}
+      <p v-if="notes.old" class="text-sm text-muted">
+        {{ t('warnings.stale', { time: moment(state.staleSince!) }) }}
       </p>
-      <p
-        v-else-if="state.warnings.length === 0"
-        class="flex min-h-warning items-center text-sm text-muted"
-      >
+      <p v-if="notes.none" class="flex min-h-warning items-center text-sm text-muted">
         {{
           state.staleSince
             ? t('warnings.noneAsOf', { area, time: moment(state.staleSince) })

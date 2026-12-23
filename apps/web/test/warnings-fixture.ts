@@ -73,10 +73,12 @@ export function warningsFixture(
   warnings: MeteoWarning[] = [warningFixture()],
   {
     stale = false,
+    complete = true,
     now = WARNINGS_NOW,
     rivers = []
-  }: { stale?: boolean; now?: number; rivers?: HydroWarning[] } = {}
+  }: { stale?: boolean; complete?: boolean; now?: number; rivers?: HydroWarning[] } = {}
 ): WarningsResponse {
   const fetchedAt = hours(stale ? -1 : 0, now)
-  return { meteo: { fetchedAt, stale, warnings }, hydro: { fetchedAt, stale, warnings: rivers } }
+  const list = { fetchedAt, stale, complete }
+  return { meteo: { ...list, warnings }, hydro: { ...list, warnings: rivers } }
 }

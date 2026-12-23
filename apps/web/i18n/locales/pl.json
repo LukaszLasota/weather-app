@@ -134,6 +134,7 @@
     "noneAsOf": "Brak ostrzeżeń meteorologicznych IMGW ({area}), dane z {time}.",
     "stale": "Ostrzeżenia z {time}. IMGW chwilowo nie odpowiada, więc mogą być już nowsze.",
     "failed": "Nie udało się sprawdzić ostrzeżeń meteorologicznych.",
+    "incomplete": "Nie wszystkie ostrzeżenia meteorologiczne IMGW udało się odczytać, więc może ich tu brakować.",
     "failedLink": "Zobacz je w serwisie IMGW",
     "failedPlaces": "Nie udało się sprawdzić ostrzeżeń meteorologicznych dla Twoich miejsc.",
     "probability": "prawdopodobieństwo {value}",
@@ -167,16 +168,17 @@
     "gauge": "wodowskaz {name}, {distance} stąd",
     "state": {
       "normal": "poniżej stanu ostrzegawczego",
-      "warning": "stan ostrzegawczy",
-      "alarm": "stan alarmowy"
+      "warning": "osiągnięty stan ostrzegawczy",
+      "alarm": "osiągnięty stan alarmowy"
     },
-    "rising": "Rośnie: o {change} więcej niż dobę temu",
-    "falling": "Opada: o {change} mniej niż dobę temu",
-    "steady": "Bez większych zmian od wczoraj ({change})",
+    "rising": "O {change} wyżej niż dobę temu",
+    "falling": "O {change} niżej niż dobę temu",
+    "steady": "Prawie tyle samo co dobę temu ({change})",
     "measured": "Pomiar: {time}",
     "warningLevel": "Stan ostrzegawczy",
     "alarmLevel": "Stan alarmowy",
     "noReading": "Wodowskaz nie podał aktualnego pomiaru.",
+    "stale": "Nie udało się teraz sprawdzić, czy jest nowszy pomiar.",
     "none": "W promieniu 20 km nie ma wodowskazu, dla którego IMGW podaje stan ostrzegawczy i alarmowy.",
     "failed": "Nie udało się pobrać stanu wody.",
     "note": "To odczyt z podziałki wodowskazu, a nie głębokość wody.",
@@ -185,6 +187,8 @@
     "warnings": {
       "title": "Ostrzeżenia hydrologiczne",
       "none": "Brak ostrzeżeń hydrologicznych IMGW (województwo {name}).",
+      "noneAsOf": "Brak ostrzeżeń hydrologicznych IMGW (województwo {name}), dane z {time}.",
+      "incomplete": "Nie wszystkie ostrzeżenia hydrologiczne IMGW udało się odczytać, więc może ich tu brakować.",
       "failed": "Nie udało się sprawdzić ostrzeżeń hydrologicznych.",
       "areas": "obszary: {count}"
     }
@@ -297,7 +301,7 @@
     },
     "rivers": {
       "title": "Rzeki",
-      "levels": "Stany wody pochodzą z wodowskazów {imgw}. Pokazujemy najbliższy w promieniu 20 km spośród tych, które mają stan ostrzegawczy i alarmowy. Pomiary pobieramy co godzinę, a zmianę liczymy względem odczytu sprzed doby.",
+      "levels": "Stany wody pochodzą z wodowskazów {imgw}. Pokazujemy najbliższy w promieniu 20 km spośród tych, które mają stan ostrzegawczy i alarmowy. Pomiary odświeżamy co 10 minut, a zmianę liczymy względem odczytu sprzed doby.",
       "warnings": "Ostrzeżenia hydrologiczne IMGW wydaje dla zlewni, a my pokazujemy wszystkie z województwa, w którym leży miejsce."
     },
     "map": {

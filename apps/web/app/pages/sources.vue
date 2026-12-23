@@ -124,6 +124,7 @@ useHead({ title: () => `${t('sources.title')} · WeatherHub` })
           >
         </i18n-t>
         <p>{{ t('sources.rivers.warnings') }}</p>
+        <p v-for="sentence in IMGW_CREDIT" :key="sentence" lang="pl">{{ sentence }}</p>
       </div>
     </UiCard>
 

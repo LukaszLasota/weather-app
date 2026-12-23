@@ -11,6 +11,7 @@ const state = (change: Partial<State> = {}): State => ({
   county: MIELEC_COUNTY,
   warnings: [warningFixture()],
   staleSince: null,
+  complete: true,
   now: WARNINGS_NOW,
   ...change
 })
@@ -94,6 +95,21 @@ describe('PlaceWarnings', () => {
     expect(kept.findAll('summary')).toHaveLength(1)
     expect(kept.text()).toContain('could not be checked')
     kept.unmount()
+  })
+
+  it('says that one may be missing when some of the list could not be read', async () => {
+    const missing = 'Not all of IMGW’s weather warnings could be read'
+    const none = await show({ warnings: [], complete: false })
+    expect(none.text()).toContain(missing)
+    expect(none.text()).not.toContain('No weather warnings')
+    expect(none.get('a').attributes('href')).toBe('https://meteo.imgw.pl/')
+    await expectNoAxeViolations(document.body)
+    none.unmount()
+    const old = await show({ complete: false, staleSince: at(-1) })
+    expect(old.findAll('summary')).toHaveLength(1)
+    expect(old.text()).toContain(missing)
+    expect(old.text()).toContain('Warnings as of 12:00.')
+    old.unmount()
   })
 
   it('holds the room while loading, and is absent outside Poland', async () => {

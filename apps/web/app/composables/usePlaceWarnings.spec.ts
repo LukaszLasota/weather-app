@@ -90,6 +90,7 @@ describe('usePlaceWarnings', () => {
     await flush()
     expect(at(KRAKOW)).toEqual({
       status: 'ready',
+      complete: true,
       county: KRAKOW_COUNTY,
       warnings: [warningFixture()],
       staleSince: null,
@@ -197,6 +198,61 @@ describe('usePlaceWarnings', () => {
     counties = () => ({ counties: [MIELEC_COUNTY] })
     await pass(WARNINGS_RETRY_MS)
     expect(at(MIELEC)).toMatchObject({ status: 'ready', county: MIELEC_COUNTY })
+    wrapper.unmount()
+  })
+
+  it('waits for the county of a new place, whatever became of the last ones', async () => {
+    counties = () => Promise.reject(new ApiFailure('network'))
+    const { points, at, wrapper } = page(KRAKOW)
+    await flush()
+    expect(at(KRAKOW).status).toBe('error')
+    const slow = held()
+    counties = () => slow.answer
+    points.value = [MIELEC]
+    await flush()
+    expect(at(MIELEC).status).toBe('loading')
+    slow.give({ counties: [MIELEC_COUNTY] })
+    await flush()
+    expect(at(MIELEC).status).toBe('ready')
+    wrapper.unmount()
+  })
+
+  it('looks again when the list gets old, also when a county cannot be had', async () => {
+    const { points, at, wrapper } = page(KRAKOW)
+    await flush()
+    counties = () => Promise.reject(new ApiFailure('unavailable'))
+    points.value = [KRAKOW, MIELEC]
+    await flush()
+    for (let i = 0; i < EARLY_WARNINGS_RETRIES; i++) await pass(WARNINGS_RETRY_MS)
+    const storm = warningFixture({ id: 'new' })
+    warnings = () => warningsFixture([storm], { now: Date.now() })
+    // The list in hand is as old as the page.
+    await pass(WARNINGS_NOW + WARNINGS_REFRESH_MS - Date.now())
+    expect(at(KRAKOW)).toMatchObject({ status: 'ready', warnings: [storm] })
+    wrapper.unmount()
+  })
+
+  it('keeps saying there are none while it looks again in time', async () => {
+    warnings = () => warningsFixture([])
+    const { at, wrapper } = page(KRAKOW)
+    await flush()
+    const slow = held()
+    warnings = () => slow.answer
+    await pass(WARNINGS_REFRESH_MS)
+    expect(calls('/api/warnings')).toHaveLength(2)
+    expect(at(KRAKOW)).toMatchObject({ status: 'ready', warnings: [] })
+    wrapper.unmount()
+  })
+
+  it('knows when some of the list could not be read', async () => {
+    warnings = () => {
+      const { meteo, hydro } = warningsFixture([])
+      return { meteo: { ...meteo!, complete: false }, hydro }
+    }
+    const { at, riversAt, wrapper } = page(KRAKOW)
+    await flush()
+    expect(at(KRAKOW)).toMatchObject({ status: 'ready', complete: false })
+    expect(riversAt(KRAKOW)).toMatchObject({ status: 'ready', complete: true })
     wrapper.unmount()
   })
 

@@ -15,7 +15,8 @@ import {
   polishOffsetSeconds,
   riverWarningsFor,
   warningEvent,
-  warningsFor
+  warningsFor,
+  warningsNotes
 } from './warnings'
 
 const at = (hours: number) => new Date(WARNINGS_NOW + hours * 3_600_000).toISOString()
@@ -94,6 +95,27 @@ describe('riverWarningsFor', () => {
     expect(ids('12')).toEqual(['high', 'sooner', 'later', 'drought'])
     expect(ids('24')).toEqual(['high', 'sooner', 'later'])
     expect(ids('02')).toEqual([])
+  })
+})
+
+describe('warningsNotes', () => {
+  const notes = (change: Partial<Parameters<typeof warningsNotes>[0]> = {}) =>
+    warningsNotes({ status: 'ready', complete: true, warnings: [], staleSince: null, ...change })
+  const old = { staleSince: '2026-12-23T11:00:00.000Z' }
+  const some = { warnings: [warningFixture()] }
+
+  it('says there are none only of a whole list', () => {
+    expect(notes()).toEqual({ doubt: null, old: false, none: true })
+    expect(notes(some)).toEqual({ doubt: null, old: false, none: false })
+    expect(notes({ complete: false })).toEqual({ doubt: 'incomplete', old: false, none: false })
+    expect(notes({ status: 'error' })).toEqual({ doubt: 'failed', old: false, none: false })
+  })
+
+  it('names the age of an old list, unless "none" or the failure already tells it', () => {
+    expect(notes({ ...old, ...some })).toEqual({ doubt: null, old: true, none: false })
+    expect(notes(old)).toEqual({ doubt: null, old: false, none: true })
+    expect(notes({ ...old, complete: false }).old).toBe(true)
+    expect(notes({ ...old, ...some, status: 'error' }).old).toBe(false)
   })
 })
 

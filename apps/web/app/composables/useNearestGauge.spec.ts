@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, shallowRef } from 'vue'
-import { gaugeFixture, nearestGaugeFixture } from '../../test/rivers-fixture'
+import { RIVERS_NOW, gaugeFixture, nearestGaugeFixture } from '../../test/rivers-fixture'
 import { ApiFailure, apiGet } from '../utils/api'
 import type { Coordinates } from './useForecast'
 import { useNearestGauge } from './useNearestGauge'
@@ -83,6 +83,32 @@ describe('useNearestGauge', () => {
     await flush()
     expect(gauge.value!.name).toBe('Bielany')
     wrapper.unmount()
+  })
+
+  it('says when IMGW does not answer', async () => {
+    const { stale, wrapper } = page(MIELEC)
+    await flush()
+    expect(stale.value).toBe(false)
+    wrapper.unmount()
+    vi.mocked(apiGet).mockResolvedValue(nearestGaugeFixture(gaugeFixture(), { stale: true }))
+    const old = page(MIELEC)
+    await flush()
+    expect(old.stale.value).toBe(true)
+    old.wrapper.unmount()
+  })
+
+  it('does not show a measurement from over three hours ago when the API is down', async () => {
+    vi.useFakeTimers({ now: RIVERS_NOW })
+    const { gauge, status, wrapper } = page(MIELEC)
+    await flush()
+    vi.mocked(apiGet).mockRejectedValue(new ApiFailure('unavailable'))
+    // Measured 20 minutes before it came.
+    await vi.advanceTimersByTimeAsync(2.6 * 3_600_000)
+    expect([status.value, gauge.value?.id]).toEqual(['ready', '150210120'])
+    await vi.advanceTimersByTimeAsync(0.3 * 3_600_000)
+    expect([status.value, gauge.value]).toEqual(['error', null])
+    wrapper.unmount()
+    vi.useRealTimers()
   })
 
   it.each([

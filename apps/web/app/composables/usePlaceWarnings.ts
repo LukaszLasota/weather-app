@@ -40,6 +40,8 @@ interface Known<Warning> {
   warnings: Warning[]
   /** When the list was fetched, if IMGW has not answered since it got old. */
   staleSince: string | null
+  /** False when some of IMGW's list could not be read: a warning may be missing. */
+  complete: boolean
   /** The time they were picked for (ms). */
   now: number
 }
@@ -48,7 +50,7 @@ export type PlaceWarnings = Known<MeteoWarning> & { county: County | null }
 /** The warnings about rivers in a place's voivodeship. */
 export type RiverWarnings = Known<HydroWarning> & { voivodeship: VoivodeshipCode | null }
 
-const OFF = { status: 'off', warnings: [], staleSince: null, now: 0 } as const
+const OFF = { status: 'off', warnings: [], staleSince: null, complete: true, now: 0 } as const
 export const WARNINGS_LOADING: PlaceWarnings = {
   ...OFF,
   status: 'loading',
@@ -112,11 +114,12 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
   let lookAt: number | null = null
   let earlyRetries = 0
 
-  /** Plans the next look: `fetchedAt` is that of the older list, null when something is missing. */
-  function lookAgain(fetchedAt: number | null) {
-    const soon = fetchedAt === null && earlyRetries < EARLY_WARNINGS_RETRIES
+  /** Plans the next look: soon, a few times, unless all is there; else when a `current` list gets old. */
+  function lookAgain(all: boolean, current: { fetchedAt: string }[]) {
+    const soon = !all && earlyRetries < EARLY_WARNINGS_RETRIES
     earlyRetries = soon ? earlyRetries + 1 : 0
-    const age = fetchedAt ? Math.max(0, Date.now() + skew - fetchedAt) : 0
+    const ages = current.map((list) => Date.now() + skew - Date.parse(list.fetchedAt))
+    const age = Math.max(0, ...ages)
     const rest = Math.max(WARNINGS_REFRESH_MS - age, 0) + REFRESH_MARGIN_MS
     lookAt = Date.now() + (soon || rest < WARNINGS_RETRY_MS ? WARNINGS_RETRY_MS : rest)
   }
@@ -143,7 +146,8 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
       hydro: body?.hydro ? 'ready' : 'error'
     }
     const lists = body ? [body.meteo, body.hydro].filter((list) => list !== null) : []
-    const telling = lists.find((list) => !list.stale) ?? lists[0]
+    const fresh = lists.filter((list) => !list.stale)
+    const telling = fresh[0] ?? lists[0]
     if (telling) {
       const found = clockSkew(telling, Date.now())
       // An old list cannot show that the clock is right: what a current one showed holds.
@@ -152,8 +156,7 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
     noCounties.value = learnt.status === 'rejected'
     overdue.value = false
     now.value = Date.now() + skew
-    const whole = lists.length === 2 && !lists.some((list) => list.stale) && !noCounties.value
-    lookAgain(whole ? Math.min(...lists.map((list) => Date.parse(list.fetchedAt))) : null)
+    lookAgain(fresh.length === 2 && !noCounties.value, fresh)
   }
 
   function tick() {
@@ -178,8 +181,10 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
     const unsure = overdue.value && listed === 'ready' && warnings.length === 0
     return unsure ? 'loading' : listed
   }
-  const oldSince = (list: { stale: boolean; fetchedAt: string } | null) =>
-    list?.stale ? list.fetchedAt : null
+  const trust = (list: WarningsResponse['meteo'] | WarningsResponse['hydro']) => ({
+    staleSince: list?.stale ? list.fetchedAt : null,
+    complete: list?.complete !== false
+  })
 
   /** The weather warnings for one of the places. */
   function at(point: Coordinates | null): PlaceWarnings {
@@ -191,7 +196,7 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
       status: statusAt(county, status.value.meteo, warnings),
       county: county ?? null,
       warnings,
-      staleSince: oldSince(list),
+      ...trust(list),
       now: now.value
     }
   }
@@ -207,7 +212,7 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
       status: statusAt(county, status.value.hydro, warnings),
       voivodeship: county?.voivodeship ?? null,
       warnings,
-      staleSince: oldSince(list),
+      ...trust(list),
       now: now.value
     }
   }

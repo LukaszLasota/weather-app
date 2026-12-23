@@ -14,6 +14,7 @@ const show = (change: Partial<State> = {}) =>
         voivodeship: '12',
         warnings: [riseFixture()],
         staleSince: null,
+        complete: true,
         now: WARNINGS_NOW,
         ...change
       }
@@ -91,9 +92,17 @@ describe('RiverWarnings', () => {
     kept.unmount()
 
     const stale = await show({ warnings: [], staleSince: at(-1) })
-    expect(stale.text()).toContain('Warnings as of 12:00.')
-    expect(stale.text()).not.toContain('No river warnings')
+    expect(stale.text()).toContain('No river warnings from IMGW (Lesser Poland), data from 12:00.')
     stale.unmount()
+
+    const old = await show({ staleSince: at(-1) })
+    expect(old.text()).toContain('Warnings as of 12:00.')
+    old.unmount()
+
+    const incomplete = await show({ warnings: [], complete: false })
+    expect(incomplete.text()).toContain('Not all of IMGW’s river warnings could be read')
+    expect(incomplete.text()).not.toContain('No river warnings')
+    incomplete.unmount()
 
     const loading = await show({ status: 'loading', warnings: [] })
     expect(loading.find('.animate-pulse').exists()).toBe(true)

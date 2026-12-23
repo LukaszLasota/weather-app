@@ -10,7 +10,7 @@ test('a place in Poland shows the nearest river gauge, its change and the river 
   await expect(card.getByText(/^196\scm$/)).toBeVisible()
   await expect(card.getByText('poniżej stanu ostrzegawczego')).toBeVisible()
   // The database holds a reading of 184 cm from a day ago (prepare-db.mjs).
-  await expect(card.getByText(/Rośnie: o 12\scm więcej niż dobę temu/)).toBeVisible()
+  await expect(card.getByText(/O 12\scm wyżej niż dobę temu/)).toBeVisible()
 
   const drought = card.getByText('Spodziewane jest dalsze utrzymywanie się niskich przepływów')
   await expect(drought).toBeHidden()
@@ -19,8 +19,9 @@ test('a place in Poland shows the nearest river gauge, its change and the river 
 })
 
 test('a place abroad has no river card', async ({ page }) => {
-  // A position in Berlin; the forecast has come once the hours are there.
-  await page.goto('/en/place/@52.52,13.41')
+  // A position in Ostrava, so close that only the county tells it is abroad;
+  // the forecast has come once the hours are there.
+  await page.goto('/en/place/@49.82,18.26')
   await expect(page.getByRole('heading', { name: 'Next 48 hours' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Water level nearby' })).toHaveCount(0)
 })
