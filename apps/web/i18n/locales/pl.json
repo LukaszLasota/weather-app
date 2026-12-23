@@ -105,7 +105,7 @@
       "zone": "Godziny podajemy w czasie miejsca: {zone}.",
       "sources": "Więcej o źródłach danych"
     },
-    "stale": "Pokazujemy dane z {time}. Źródło chwilowo nie odpowiada, więc spróbujemy je odświeżyć przy następnym wejściu.",
+    "stale": "Pokazujemy dane z {time}. Nowszych nie udało się teraz pobrać, więc spróbujemy przy następnym wejściu.",
     "error": {
       "title": "Nie udało się pobrać prognozy",
       "unavailable": "Źródło danych chwilowo nie odpowiada. Spróbuj ponownie za kilka minut.",

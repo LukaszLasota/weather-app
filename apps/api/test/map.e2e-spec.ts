@@ -165,6 +165,23 @@ describe('GET /api/map/cities', () => {
     expect(response.headers['cache-control']).toBe('no-cache')
   })
 
+  it('does not wait for the newer forecast of a city, unlike the page of a place', async () => {
+    const start = Date.parse('2026-12-23T12:00:10Z')
+    vi.useFakeTimers({ toFake: ['Date'], now: start })
+    try {
+      await get().expect(200)
+      store.entries.get('forecast:v1:50.1:19.9')!.freshUntil = new Date(start + 1000)
+      // The next minute, with a quota of its own.
+      vi.setSystemTime(start + 60_000)
+      const response = await get().expect(200)
+      expect(mapCitiesResponseSchema.parse(response.body).meta.stale).toBe(true)
+      await fetcher.idle()
+      expect(client.forecast).toHaveBeenCalledTimes(MAP_CITIES.length + 1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('says stale when cities expire while another one is loading', async () => {
     const start = Date.parse('2026-12-23T12:00:10Z')
     vi.useFakeTimers({ toFake: ['Date'], now: start })

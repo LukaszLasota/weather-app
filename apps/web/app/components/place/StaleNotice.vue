@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { ForecastResponse } from '@weatherhub/shared'
 
-// Shown when the API served data past its freshness time (the source did
-// not answer). The time is the older of the two parts, in the place's time.
+// Shown when the API served data past its freshness time (it could not get
+// newer ones in time). The time is the older of the two parts, in the place's time.
 const { forecast } = defineProps<{ forecast: ForecastResponse }>()
 const { t } = useI18n()
 const f = useFormat()

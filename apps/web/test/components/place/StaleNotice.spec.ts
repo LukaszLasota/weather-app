@@ -20,7 +20,7 @@ describe('StaleNotice', () => {
     })
     const wrapper = await mountSuspended(StaleNotice, { props: { forecast } })
     expect(wrapper.get('[role="status"]').text()).toBe(
-      'Showing data from 14:05. The source is not responding right now, so we will try to refresh it on your next visit.'
+      'Showing data from 14:05. Newer data could not be loaded just now, so we will try again on your next visit.'
     )
   })
 
