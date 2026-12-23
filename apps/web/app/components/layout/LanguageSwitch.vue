@@ -8,13 +8,9 @@ const switchLocalePath = useSwitchLocalePath()
 const localePath = useLocalePath()
 
 const other = computed(() => locales.value.find((l) => l.code !== locale.value)!)
-// The prerendered page has no query, and hydration does not correct an
-// attribute: the query comes after it, or a copied link would lack it.
-const hydrated = useHydrated()
-const target = computed(() => {
-  const path = switchLocalePath(other.value.code) || localePath('/', other.value.code)
-  return hydrated.value ? path : path.split(/[?#]/)[0]!
-})
+const target = computed(
+  () => switchLocalePath(other.value.code) || localePath('/', other.value.code)
+)
 </script>
 
 <template>

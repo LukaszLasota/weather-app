@@ -83,7 +83,7 @@ test('two cities are compared: chosen on the page, kept in the address', async (
   await expect(numbers).toBeVisible()
   await expect(page).toHaveTitle('Gdańsk i Kraków: klimat · WeatherHub')
   expect([...asked].sort()).toEqual(['3094802', '3099434'])
-  await expect(page.getByRole('link', { name: 'EN, English version' })).toHaveAttribute(
+  await expect(page.locator('header a[hreflang]')).toHaveAttribute(
     'href',
     '/en/climate/compare?a=3099434&b=3094802'
   )
@@ -96,6 +96,10 @@ test('two cities are compared: chosen on the page, kept in the address', async (
       return table.getBoundingClientRect().right <= card.right
     })
   ).toBe(true)
+
+  // A preview of a link reads the page as it was built, which knows no cities.
+  const built = await (await page.request.get(page.url())).text()
+  expect(built).toContain('<title>Porównanie klimatu dwóch miast · WeatherHub</title>')
 
   // Another city is not another page: back is where the visitor came from.
   await page.goBack()
