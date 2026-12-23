@@ -56,6 +56,7 @@ describe('parseMeteoWarnings', () => {
     ['no counties', { teryt: [] }],
     ['a broken time', { obowiazuje_do: '2026-13-01 00:00:00' }],
     ['a time before the year 0', { obowiazuje_od: '0000-01-01 00:00:00' }],
+    ['a year far out of range', { obowiazuje_od: '-271821-04-20 00:00:00' }],
     ['no text', { tresc: ' ' }]
   ])('leaves out one with %s and keeps the others', (_, change) => {
     const [first, ...others] = fixture('meteo')
