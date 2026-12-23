@@ -264,6 +264,14 @@ describe('AirStationsService.collect', () => {
     expect(body.stations.map((station) => station.reading?.index)).toEqual([2, 4])
   })
 
+  it('believes a station without an index in a good hour', async () => {
+    await collect()
+    gios.index.mockImplementation((id) => Promise.resolve(id === 400 ? null : reading(4)))
+    await collect()
+    const body = airStationsResponseSchema.parse((await stations().expect(200)).body)
+    expect(body.stations.map((station) => station.reading?.index)).toEqual([undefined, 4])
+  })
+
   it('gives up when many do not answer, and keeps the last collection', async () => {
     gios.stations.mockResolvedValue(many)
     await collect()
@@ -301,6 +309,10 @@ describe('AirStationsService.collect', () => {
     const newer = body.stations.map((station) => station.reading?.index === 1)
     expect(newer).toEqual(many.map(({ id }) => id <= 10))
     expect(body.stations.every((station) => station.reading)).toBe(true)
+    // Nor do the few look like a whole collection after a restart.
+    await app.close()
+    await start()
+    expect((await stations().expect(200)).body).toMatchObject({ stale: true })
   })
 
   it('refuses an hour of old indexes, so that it asks again soon', async () => {
