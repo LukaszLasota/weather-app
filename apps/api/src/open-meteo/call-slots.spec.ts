@@ -29,12 +29,17 @@ describe('CallSlots', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(started).toEqual(['a', 'b'])
     await end('b')
+    // The slot of b went to c, so a call that comes now has to wait as well.
+    results.push(slots.run(call('e')))
+    await vi.advanceTimersByTimeAsync(0)
     expect(started).toEqual(['a', 'b', 'c'])
     await end('a')
     expect(started).toEqual(['a', 'b', 'c', 'd'])
     await end('d')
+    expect(started).toEqual(['a', 'b', 'c', 'd', 'e'])
     await end('c')
-    expect(await Promise.all(results)).toEqual(['a', 'b', 'c', 'd'])
+    await end('e')
+    expect(await Promise.all(results)).toEqual(['a', 'b', 'c', 'd', 'e'])
     expect(vi.getTimerCount()).toBe(0)
   })
 
@@ -49,15 +54,20 @@ describe('CallSlots', () => {
     await vi.advanceTimersByTimeAsync(499)
     await vi.advanceTimersByTimeAsync(1)
     expect(await late).toBeInstanceOf(NoSlotError)
-    // The slot goes past the one that gave up, to the one still waiting.
+    // Giving up frees nothing: the first call still runs.
+    const newer = slots.run(call('newer'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(started).toEqual(['first'])
+    // The slot goes past the one that gave up, to the ones still waiting.
     await end('first')
     expect(started).toEqual(['first', 'next'])
     await end('next')
-    expect(await Promise.all([first, next])).toEqual(['first', 'next'])
+    await end('newer')
+    expect(await Promise.all([first, next, newer])).toEqual(['first', 'next', 'newer'])
     // And it is free again.
     void slots.run(call('last'))
     await vi.advanceTimersByTimeAsync(0)
-    expect(started).toEqual(['first', 'next', 'last'])
+    expect(started).toEqual(['first', 'next', 'newer', 'last'])
   })
 
   it('frees the slot of a call that fails, and passes its error on', async () => {

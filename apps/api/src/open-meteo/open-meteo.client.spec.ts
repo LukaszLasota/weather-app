@@ -549,7 +549,7 @@ describe('OpenMeteoClient with many calls at once', () => {
     await outcomes
   })
 
-  it('fails a call that waited 4 s for its turn as unavailable, unsent and without cost', async () => {
+  it('fails a call that waited 3 s for its turn as unavailable, unsent and without cost', async () => {
     vi.useFakeTimers()
     silentSource()
     const running = Array.from({ length: MAX_CONCURRENT_CALLS }, () => client.current(50.1, 19.9))

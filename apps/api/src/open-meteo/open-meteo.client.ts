@@ -62,16 +62,18 @@ export const UPSTREAM_TIMEOUT_MS = 5000
  * Calls sent to one server of the source at a time. The free API answers one
  * request at a time per address and lets four more wait; the next one gets a
  * 429 "Too many concurrent requests". Two places stay free, since other
- * accounts on the host call from the same address.
+ * accounts on the host call from the same address. Counted per server, since
+ * each keeps the count in its own memory, and forecast, archive and geocoding
+ * are three machines (by their addresses on 2026-12-23).
  * https://github.com/open-meteo/open-meteo/blob/main/docs/api-rate-limiting.md
  */
 export const MAX_CONCURRENT_CALLS = 3
 /**
- * How long a call may wait for its turn. With UPSTREAM_TIMEOUT_MS that is 9 s
+ * How long a call may wait for its turn. With UPSTREAM_TIMEOUT_MS that is 8 s
  * at most, plus the budget check in the database: the front end gives up on us
  * after 10.
  */
-export const MAX_WAIT_MS = 4000
+export const MAX_WAIT_MS = 3000
 
 /** An archive call of years of days: about 1 s measured for 5 years; bounded all the same. */
 export const ARCHIVE_TIMEOUT_MS = 20_000
