@@ -13,7 +13,7 @@ The front end only talks to our API, at `/api` on the same address. Every reques
 | `GET /api/places/:id?lang=pl\|en` | one place by its GeoNames id, e.g. for a page address that holds the id |
 | `GET /api/places/nearest?lat=&lon=&lang=pl\|en` | the town or village nearest to a point, within 5 km (404 `place_not_found` beyond), answered like `/api/places/:id`; the front end names "my location" and a point picked on the map after it; on a 404 it shows "My location" for the visitor's own position and the coordinates for any other |
 | `GET /api/climate?lat=&lon=` | the last 30 days, today and the next 7 at a point, each with the 1991–2020 normal of its calendar day (see [Climate normals](#climate-normals)) |
-| `GET /api/map/cities?lang=pl\|en` | temperature, precipitation and weather code by the hour (48 hours) at the 18 voivodeship capitals of Poland, for the map (see [Map cities](#map-cities)) |
+| `GET /api/map/cities?lang=pl\|en` | temperature, precipitation and weather code by the hour (48 hours) at the map's 21 Polish cities (the 18 voivodeship capitals, Mielec, Dębica and Radomyśl Wielki), for the map (see [Map cities](#map-cities)) |
 | `GET /api/health` | `ok` or `degraded` (database down, 503), for the watchdog and the deploy check |
 | `GET /api/status` | counters of the running process (see [Operations](operations.md#observability)) |
 
@@ -58,10 +58,10 @@ Open-Meteo's free tier allows 600 calls a minute, 5,000 an hour, 10,000 a day an
 
 ## Map cities
 
-`/api/map/cities` reads the same `forecast:v1` entries as the pages of those cities, so either one fills the cache for the other. A forecast costs about 1.6 calls, so the 18 cities cost about 29 an hour, and only while someone uses the map.
+`/api/map/cities` reads the same `forecast:v1` entries as the pages of those cities, so either one fills the cache for the other. A forecast costs about 1.6 calls, so the 21 cities cost about 34 an hour, and only while someone uses the map.
 
 - **A city without a forecast** has `forecast: null`, and the answer may then be cached for a minute at most. With nothing cached and a slow source (over about half a second a call) the last cities wait too long for their turn and come a minute later. When no city has one, the answer is the error of a single forecast.
-- **Limit.** Loads for the map do not count against the visitor's new-places limit. They have one of their own, shared by all visitors: 18 a minute, 54 an hour and 720 a day. A failed call costs budget too, so without it an outage of the source would let the map spend the whole day's budget. Past the limit stale data is served without a refresh, and a city new to the cache counts as one without a forecast (`budget_exhausted` when that is all of them).
+- **Limit.** Loads for the map do not count against the visitor's new-places limit. They have one of their own, shared by all visitors: one round of the list a minute, 3 an hour and 40 a day (21, 63 and 840 loads). A failed call costs budget too, so without it an outage of the source would let the map spend the whole day's budget. Past the limit stale data is served without a refresh, and a city new to the cache counts as one without a forecast (`budget_exhausted` when that is all of them).
 - **Hours.** A list holds 48 hours from the one the forecast was fetched in, not from now: stale data has fewer hours left. Cities are cached separately, so their lists can start at different hours: match them by `time`. The times are local, with their offset in each city's `utcOffsetSeconds` (around a clock change it can differ between cities).
 
 ## Climate normals

@@ -3,10 +3,10 @@ import { gridKey } from './grid.js'
 import { MAP_CITIES, mapCitiesQuerySchema } from './map.js'
 
 describe('MAP_CITIES', () => {
-  it('has the 18 voivodeship capitals, each once', () => {
-    expect(MAP_CITIES).toHaveLength(18)
-    expect(new Set(MAP_CITIES.map((c) => c.id)).size).toBe(18)
-    expect(new Set(MAP_CITIES.map((c) => c.name.pl)).size).toBe(18)
+  it('has the 18 voivodeship capitals and three more towns, each once', () => {
+    expect(MAP_CITIES).toHaveLength(21)
+    expect(new Set(MAP_CITIES.map((c) => c.id)).size).toBe(21)
+    expect(new Set(MAP_CITIES.map((c) => c.name.pl)).size).toBe(21)
   })
 
   it('places every city in Poland, in a forecast cell of its own', () => {
@@ -16,7 +16,7 @@ describe('MAP_CITIES', () => {
       expect(longitude, name.pl).toBeGreaterThan(14.1)
       expect(longitude, name.pl).toBeLessThan(24.2)
     }
-    expect(new Set(MAP_CITIES.map((c) => gridKey(c.latitude, c.longitude))).size).toBe(18)
+    expect(new Set(MAP_CITIES.map((c) => gridKey(c.latitude, c.longitude))).size).toBe(21)
   })
 })
 

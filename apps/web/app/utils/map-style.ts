@@ -14,7 +14,7 @@ interface Point {
 /**
  * Half a side of the square around a marked city that holds its own label's
  * point: in the tiles those are up to 0.017° away, and the nearest other city
- * (Siemianowice Śląskie, next to Katowice) 0.045°.
+ * or town (Siemianowice Śląskie, next to Katowice) 0.045°.
  */
 const CITY_DEGREES = 0.03
 
@@ -53,7 +53,8 @@ function withoutCovered(layer: Layer, marked: readonly Point[]): Layer {
   if (layer.filter) filters.unshift(layer.filter)
   if (marked.length > 0) {
     const area = { type: 'MultiPolygon', coordinates: marked.map((point) => [square(point)]) }
-    filters.push(['any', ['!=', ['get', 'class'], 'city'], ['!', ['within', area]]])
+    const isTown = ['in', ['get', 'class'], ['literal', ['city', 'town']]]
+    filters.push(['any', ['!', isTown], ['!', ['within', area]]])
   }
   return { ...layer, filter: ['all', ...filters] } as Layer
 }

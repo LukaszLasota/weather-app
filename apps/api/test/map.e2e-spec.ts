@@ -51,7 +51,7 @@ const isKrakow = (lat: number, lon: number) =>
   lat === roundToGrid(krakow.latitude) && lon === roundToGrid(krakow.longitude)
 
 describe('GET /api/map/cities', () => {
-  it('serves 48 hours for the 18 cities in one request of a new visitor', async () => {
+  it('serves 48 hours for every city in one request of a new visitor', async () => {
     const response = await get('/api/map/cities?lang=pl').expect(200)
     const body = mapCitiesResponseSchema.parse(response.body)
     expect(body.cities.map((c) => c.name)).toEqual(MAP_CITIES.map((c) => c.name.pl))
@@ -79,14 +79,14 @@ describe('GET /api/map/cities', () => {
   it('calls the source for the hourly forecast only, once per city', async () => {
     await get().expect(200)
     await get().expect(200)
-    expect(client.forecast).toHaveBeenCalledTimes(18)
+    expect(client.forecast).toHaveBeenCalledTimes(MAP_CITIES.length)
     expect(client.current).not.toHaveBeenCalled()
   })
 
   it('shares its cache with the forecast of a city, and leaves the quota of new places alone', async () => {
     await get().expect(200)
     await get(`/api/forecast?lat=${krakow.latitude}&lon=${krakow.longitude}`).expect(200)
-    expect(client.forecast).toHaveBeenCalledTimes(18)
+    expect(client.forecast).toHaveBeenCalledTimes(MAP_CITIES.length)
     // Kraków's current conditions took one of the 10 new places a minute.
     for (let i = 0; i < 9; i++) await get(`/api/forecast?lat=${10 + i}&lon=20`).expect(200)
     await get('/api/forecast?lat=30&lon=20').expect(429)
@@ -145,7 +145,7 @@ describe('GET /api/map/cities', () => {
     const { cities } = mapCitiesResponseSchema.parse(response.body)
     expect(cities.filter((c) => c.forecast === null).map((c) => c.id)).toEqual([krakow.id])
     expect(response.headers['cache-control']).toBe(`public, max-age=${PARTIAL_MAX_AGE_SECONDS}`)
-    expect(warn).toHaveBeenCalledWith('Map without 1 of 18 cities: UpstreamError')
+    expect(warn).toHaveBeenCalledWith('Map without 1 of 21 cities: UpstreamError')
   })
 
   it('serves stale forecasts with the oldest fetch time when the source fails', async () => {
@@ -197,7 +197,7 @@ describe('GET /api/map/cities', () => {
       expect(apiErrorSchema.parse(refused.body).error).toBe('budget_exhausted')
       expect(refused.headers['retry-after']).toBe('50')
       expect(client.forecast).toHaveBeenCalledTimes(MAP_LIMITS.minute)
-      expect(warn).toHaveBeenCalledWith('Map without 18 of 18 cities: BudgetExhaustedError')
+      expect(warn).toHaveBeenCalledWith('Map without 21 of 21 cities: BudgetExhaustedError')
     } finally {
       vi.useRealTimers()
     }
@@ -209,7 +209,7 @@ describe('GET /api/map/cities', () => {
     const loads = (hour: number, wanted: number) => {
       let taken = 0
       for (let minute = 0; minute < 60; minute++)
-        for (let i = 0; i < 18 && taken < wanted; i++) {
+        for (let i = 0; i < MAP_CITIES.length && taken < wanted; i++) {
           now = Date.UTC(2026, 11, 23, hour, minute)
           try {
             quota.take('map')
@@ -221,7 +221,8 @@ describe('GET /api/map/cities', () => {
       return taken
     }
     for (let hour = 0; hour < 8; hour++) expect(loads(hour, Infinity)).toBe(MAP_LIMITS.hour)
-    for (let hour = 8; hour < 24; hour++) expect(loads(hour, 18)).toBe(18)
+    for (let hour = 8; hour < 24; hour++)
+      expect(loads(hour, MAP_CITIES.length)).toBe(MAP_CITIES.length)
   })
 
   it('answers with the error when no city has a forecast', async () => {

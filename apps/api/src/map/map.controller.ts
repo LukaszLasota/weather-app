@@ -18,7 +18,7 @@ export class MapController {
   @Get('cities')
   @ApiOperation({
     operationId: 'getMapCities',
-    summary: 'The hourly forecast at the 18 voivodeship capitals of Poland',
+    summary: 'The hourly forecast at the map’s Polish cities',
     description:
       'Temperature, precipitation and weather code by the hour, from the same cache as `GET /api/forecast`. A city without a forecast now has `forecast: null`; when no city has one, the answer is an error. A list holds 48 local hours from the one it was fetched in, so lists can start at different hours: match them by `time` and `utcOffsetSeconds`. `Cache-Control` is `public, max-age=<seconds until the first forecast expires>` (a minute at most when a city is missing), or `no-cache` while stale data is served.'
   })
