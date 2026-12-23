@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { type ParsedList, parseList } from './parse-list.js'
+import { utcTime } from './warsaw-time.js'
 
 // The river gauges of https://danepubliczne.imgw.pl/api/data/hydro, every
 // value a string or null. Unlike in the warnings, the times are in UTC.
@@ -23,11 +24,7 @@ const number = text.transform(Number).pipe(z.number())
 /** The rivers here stay between 0 and some 10 m: far outside that, it is no level. */
 const cm = number.pipe(z.number().min(-1000).max(3000)).transform(Math.round)
 /** "2026-12-23 13:50:00" */
-const utc = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
-  .transform((value) => new Date(`${value.replace(' ', 'T')}Z`))
-  .pipe(z.date())
+const utc = z.string().transform(utcTime).pipe(z.date())
 
 /** A gauge can be silent; a measurement we cannot read is none. */
 const measured = z
@@ -60,18 +57,23 @@ const gaugeSchema = z
     measured: measured.safeParse(raw).data ?? null
   }))
 
-/** A third of the gauges have no levels to compare with: nothing is wrong with them. */
-const hasLevels = z.object({ stan_ostrzegawczy: z.string(), stan_alarmowy: z.string() })
+/** Whether an entry has something under `key`, readable or not. */
+const says = (entry: unknown, key: string) => {
+  const value: unknown =
+    typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>)[key] : null
+  return value !== undefined && value !== null && value !== ''
+}
 
-/** Whether a gauge came with a measurement, readable or not. */
-const saysLevel = (entry: unknown) => z.object({ stan_wody: text }).safeParse(entry).success
+/** A third of the gauges have no levels to compare with: nothing is wrong with them. */
+const lacksLevels = (entry: unknown) =>
+  says(entry, 'id_stacji') && !(says(entry, 'stan_ostrzegawczy') && says(entry, 'stan_alarmowy'))
 
 /** The gauges with both levels; null when the answer is not a list. */
 export function parseGauges(raw: unknown): ParsedList<MeasuredGauge> | null {
   if (!Array.isArray(raw)) return null
   return parseList(
-    raw.filter((entry) => hasLevels.safeParse(entry).success),
+    raw.filter((entry) => !lacksLevels(entry)),
     gaugeSchema,
-    ({ measured }, entry) => (measured === null && saysLevel(entry) ? 'stan_wody' : null)
+    ({ measured }, entry) => (measured === null && says(entry, 'stan_wody') ? 'stan_wody' : null)
   )
 }

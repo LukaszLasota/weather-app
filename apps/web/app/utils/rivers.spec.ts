@@ -26,6 +26,11 @@ describe('riverScale', () => {
     expect(riverScale(gauge, 1200)).toEqual({ level: 100, warning: 38.3, alarm: 50 })
     expect(riverScale(gauge, -30).level).toBe(0)
   })
+  it('has levels below the zero on the bar too', () => {
+    const low = gaugeFixture({ warningLevel: -200, alarmLevel: -100 })
+    expect(riverScale(low, 50)).toEqual({ level: 100, warning: 0, alarm: 40 })
+    expect(riverScale(low, -250)).toEqual({ level: 0, warning: 29, alarm: 87 })
+  })
 })
 
 describe('isNearestGauge', () => {

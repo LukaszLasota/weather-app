@@ -105,6 +105,28 @@ describe('usePointData', () => {
     wrapper.unmount()
   })
 
+  it('asks again as soon as what it shows stops holding', async () => {
+    vi.mocked(apiGet).mockImplementationOnce(async () => answer(1, NOW + 5 * 60_000))
+    vi.mocked(apiGet).mockImplementation(async () => answer(2))
+    const { shown, wrapper } = page()
+    await flush()
+    await vi.advanceTimersByTimeAsync(5 * 60_000 - POINT_TICK_MS)
+    expect(apiGet).toHaveBeenCalledTimes(1)
+    await pass(0)
+    expect(shown()).toEqual(['ready', 2])
+    wrapper.unmount()
+  })
+
+  it('does not hurry for an answer too old by its own clock', async () => {
+    vi.mocked(apiGet).mockImplementation(async () => answer(1, NOW - HOUR))
+    const { shown, wrapper } = page()
+    await flush()
+    expect(shown()).toEqual(['ready', 1])
+    await vi.advanceTimersByTimeAsync(POINT_REFRESH_MS - POINT_TICK_MS)
+    expect(apiGet).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
   it('tries again soon after a failure, but not for ever', async () => {
     vi.mocked(apiGet).mockImplementation(fails)
     const { shown, wrapper } = page()

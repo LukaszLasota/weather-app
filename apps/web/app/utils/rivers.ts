@@ -16,10 +16,10 @@ export function riverTrend({ change24h }: GaugeReading): RiverTrend | null {
 
 /** Where the level and the gauge's two marks are on a line of 100%, for the bar on the card. */
 export function riverScale(gauge: Gauge, level: number) {
-  // The zero of a gauge is a mark of its own, so the water can be below it.
-  const from = Math.min(0, level)
+  // The zero of a gauge is a mark of its own, so the water, and the levels, can be below it.
+  const from = Math.min(0, level, gauge.warningLevel)
   // Room above the alarm level, so that its mark is not the end of the bar.
-  const to = Math.max(gauge.alarmLevel * 1.15, level)
+  const to = Math.max(gauge.alarmLevel + (gauge.alarmLevel - from) * 0.15, level)
   const at = (cm: number) => Math.round(((cm - from) / (to - from)) * 1000) / 10
   return { level: at(level), warning: at(gauge.warningLevel), alarm: at(gauge.alarmLevel) }
 }

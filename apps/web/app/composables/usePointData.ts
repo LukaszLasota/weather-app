@@ -86,7 +86,10 @@ export function usePointData<T>(
       }
     }
     const soon = misses > 0 && misses <= POINT_RETRIES
-    askAt = Date.now() + (soon ? POINT_RETRY_MS : POINT_REFRESH_MS)
+    const next = Date.now() + (soon ? POINT_RETRY_MS : POINT_REFRESH_MS)
+    // Sooner when what is shown stops holding before that.
+    const until = data.value === null ? next : holdsUntil(data.value)
+    askAt = until > Date.now() ? Math.min(next, until) : next
   }
 
   function tick() {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { type HydroWarning, VOIVODESHIPS } from '@weatherhub/shared'
 import type { RiverWarnings } from '~/composables/usePlaceWarnings'
-import { LEVEL_CLASS, isInForce, polishOffsetSeconds, warningsNotes } from '~/utils/warnings'
+import { LEVEL_CLASS, isInForce, warningsNotes } from '~/utils/warnings'
 
 // IMGW's warnings about rivers in the place's voivodeship, on the river card.
 // IMGW issues them for catchments, so each names its own; droughts, which
@@ -14,7 +14,7 @@ const notes = computed(() => warningsNotes(state))
 const voivodeship = computed(() =>
   state.voivodeship ? VOIVODESHIPS[state.voivodeship][locale.value === 'pl' ? 'pl' : 'en'] : ''
 )
-const moment = (iso: string) => f.placeMoment(iso, polishOffsetSeconds(iso))
+const moment = f.polishMoment
 
 function hours(warning: HydroWarning): string {
   const from = isInForce(warning, state.now) ? null : moment(warning.from)

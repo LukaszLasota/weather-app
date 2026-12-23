@@ -112,6 +112,22 @@ describe('GET /api/rivers', () => {
     expect(current).toEqual([true, false, false])
   })
 
+  it('takes a measurement from the future for none, but for a few minutes of clock', async () => {
+    imgw.gauges.mockResolvedValue([
+      mielec({ measured: { level: 232, at: ago(-0.2) } }),
+      mielec({ id: '1', measured: { level: 232, at: ago(-1) } })
+    ])
+    expect((await read()).gauges.map(({ reading }) => reading?.level ?? null)).toEqual([232, null])
+  })
+
+  it('may be cached only until its oldest measurement is too old', async () => {
+    imgw.gauges.mockResolvedValue([
+      mielec(),
+      mielec({ id: '1', measured: { level: 300, at: new Date(NOW - 3 * HOUR + 90_000) } })
+    ])
+    await get().expect(200).expect('Cache-Control', 'public, max-age=90')
+  })
+
   it('serves older measurements as stale while the source is down, for three hours at most', async () => {
     imgw.gauges.mockResolvedValueOnce([mielec()]).mockImplementation(down)
     await read()

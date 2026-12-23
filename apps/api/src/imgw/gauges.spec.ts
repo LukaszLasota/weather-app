@@ -38,14 +38,17 @@ describe('parseGauges', () => {
     const silent = parse({ stan_wody: null, stan_wody_data_pomiaru: null }, { stan_wody: '' })
     const unreadable = parse(
       { stan_wody: 'b/d' },
-      { stan_wody_data_pomiaru: '2026-13-01 10:00:00' }
+      // A number, where it was always text: the format changed.
+      { stan_wody: 232 },
+      { stan_wody_data_pomiaru: '2026-13-01 10:00:00' },
+      { stan_wody_data_pomiaru: '2026-02-29 10:00:00' }
     )
     for (const { entries, skipped } of [silent, unreadable]) {
-      expect(entries.map(({ measured }) => measured)).toEqual([null, null])
+      expect(new Set(entries.map(({ measured }) => measured))).toEqual(new Set([null]))
       expect(skipped).toBe(0)
     }
     expect(silent).toMatchObject({ partial: 0, wrongFields: [] })
-    expect(unreadable).toMatchObject({ partial: 2, wrongFields: ['stan_wody'] })
+    expect(unreadable).toMatchObject({ partial: 4, wrongFields: ['stan_wody'] })
   })
 
   it('takes a level no river here can have for none', () => {
@@ -79,6 +82,18 @@ describe('parseGauges', () => {
     expect(entries.map(({ id }) => id)).toEqual(['0'])
     expect(skipped).toBe(4)
     expect(wrongFields).toEqual(['lat', 'lon', 'stan_alarmowy', 'stacja'])
+  })
+
+  it('counts levels it cannot read, unlike none', () => {
+    const { entries, skipped, wrongFields } = parse(
+      { stan_ostrzegawczy: null, stan_alarmowy: null },
+      { stan_ostrzegawczy: '480', stan_alarmowy: '' },
+      { stan_ostrzegawczy: 480, stan_alarmowy: 650 }
+    )
+    expect(entries).toEqual([])
+    expect(skipped).toBe(1)
+    expect(wrongFields).toEqual(['stan_ostrzegawczy', 'stan_alarmowy'])
+    expect(parseGauges(['x', null, {}])).toMatchObject({ entries: [], skipped: 3 })
   })
 
   it('is null for anything but a list', () => {

@@ -1,5 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
 import RiverWarnings from '~/components/place/RiverWarnings.vue'
 import type { RiverWarnings as State } from '~/composables/usePlaceWarnings'
@@ -23,12 +23,27 @@ const show = (change: Partial<State> = {}) =>
   })
 const at = (hours: number) => new Date(WARNINGS_NOW + hours * 3_600_000).toISOString()
 
+// The times below are of this day, which they show without its name.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: WARNINGS_NOW })
+})
 afterEach(async () => {
+  vi.useRealTimers()
   document.body.innerHTML = ''
   await useNuxtApp().$i18n.setLocale('en')
 })
 
 describe('RiverWarnings', () => {
+  it('names the day of yesterday across the night the clocks change', async () => {
+    // 00:30 on 30 March in Poland, in the summer time that began the night before.
+    vi.setSystemTime('2026-03-29T22:30:00Z')
+    const wrapper = await show({
+      warnings: [riseFixture({ publishedAt: '2026-03-29T00:00:00Z' })],
+      now: Date.now()
+    })
+    expect(wrapper.get('details').text()).toContain('issued: Sun 29, 01:00')
+  })
+
   it('names the level, the event, the hours and the catchment in the voivodeship', async () => {
     await useNuxtApp().$i18n.setLocale('pl')
     const wrapper = await show()

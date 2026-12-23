@@ -1,13 +1,7 @@
 <script setup lang="ts">
 import type { MeteoWarning } from '@weatherhub/shared'
 import type { PlaceWarnings } from '~/composables/usePlaceWarnings'
-import {
-  LEVEL_CLASS,
-  isCityCounty,
-  isInForce,
-  polishOffsetSeconds,
-  warningsNotes
-} from '~/utils/warnings'
+import { LEVEL_CLASS, isCityCounty, isInForce, warningsNotes } from '~/utils/warnings'
 
 // IMGW's weather warnings for the place's county, at the top of its page: a
 // line each, with the description inside. In Poland the section is always
@@ -29,7 +23,7 @@ const area = computed(() => {
 })
 
 /** Poland's time, as the warned place is in Poland; the day too when it is not today. */
-const moment = (iso: string) => f.placeMoment(iso, polishOffsetSeconds(iso))
+const moment = f.polishMoment
 
 const hours = (warning: MeteoWarning) =>
   isInForce(warning, state.now)

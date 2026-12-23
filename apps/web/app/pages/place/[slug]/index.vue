@@ -163,12 +163,8 @@ useHead({
         <UiButton variant="primary" @click="onRetry">{{ t('place.error.retry') }}</UiButton>
       </UiAlert>
       <StaleNotice v-if="forecast" :forecast="forecast" />
-      <div
-        v-if="status !== 'error'"
-        :aria-busy="status === 'loading'"
-        class="flex flex-wrap items-start gap-6"
-      >
-        <div class="flex min-w-0 grow-999 basis-140 flex-col gap-6">
+      <div :aria-busy="status === 'loading'" class="flex flex-wrap items-start gap-6">
+        <div v-if="status !== 'error'" class="flex min-w-0 grow-999 basis-140 flex-col gap-6">
           <CurrentConditions :current="forecast?.current ?? null" :data-time="dataTime" />
           <NormCard
             :climate="climateState.climate.value"
@@ -186,11 +182,12 @@ useHead({
           <DailyForecast :days="forecast?.daily ?? null" :today="today" />
         </div>
         <div class="flex min-w-0 grow basis-80 flex-col gap-4">
-          <SunCard :day="todayForecast" />
+          <SunCard v-if="status !== 'error'" :day="todayForecast" />
+          <!-- With its warnings, also when the forecast fails. -->
           <RiverCard :gauge="river.gauge.value" :status="riverStatus" :stale="river.stale.value">
             <RiverWarnings :state="riverWarnings" />
           </RiverCard>
-          <DataNote :timezone="forecast?.location.timezone ?? null" />
+          <DataNote v-if="status !== 'error'" :timezone="forecast?.location.timezone ?? null" />
         </div>
       </div>
     </div>

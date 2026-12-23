@@ -2,7 +2,6 @@
 import type { NearestGauge } from '@weatherhub/shared'
 import type { PointStatus } from '~/composables/usePointData'
 import { riverTrend } from '~/utils/rivers'
-import { polishOffsetSeconds } from '~/utils/warnings'
 
 // The river gauge nearest to the place: its level against the warning and
 // alarm levels, and which way it went in a day. IMGW's warnings about rivers
@@ -48,7 +47,7 @@ const trend = computed(() => {
 })
 const measured = computed(() => {
   const at = reading.value?.measuredAt
-  return at ? t('river.measured', { time: f.placeMoment(at, polishOffsetSeconds(at)) }) : ''
+  return at ? t('river.measured', { time: f.polishMoment(at) }) : ''
 })
 </script>
 

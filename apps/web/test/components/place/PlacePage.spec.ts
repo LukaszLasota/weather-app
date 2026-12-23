@@ -211,6 +211,21 @@ describe('place page', () => {
     wrapper.unmount()
   })
 
+  it('keeps the river with its warnings when the forecast fails', async () => {
+    const now = Date.now()
+    forecast = () => json({ error: 'source_unavailable' }, 503)
+    warnings = () => json(warningsFixture([], { now, rivers: [riseFixture({}, now)] }))
+    const wrapper = await open('/en/place/3094802')
+    await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
+    const card = () => wrapper.findAll('section').find((s) => s.text().includes('Wisłoka'))
+    await vi.waitFor(() =>
+      expect(card()!.get('summary').text()).toContain('Rapidly rising water levels')
+    )
+    // Nothing of the forecast is left waiting beside it.
+    expect(wrapper.find('main .animate-pulse, main [aria-busy="true"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('has no warnings section, and asks for none, outside Poland', async () => {
     place = () => json({ ...krakow, name: 'Lisbon', latitude: 38.72, longitude: -9.13 })
     const wrapper = await open('/en/place/3094802')
