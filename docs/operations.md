@@ -41,7 +41,7 @@ The setup fits one process on shared hosting. The next steps, roughly in order, 
    - the throttler, the new-places, search and map quotas, and the limit of calls to Open-Meteo at once, whose limits multiply by the number of instances;
    - the call costs and 429 blocks the client could not write to the database yet;
    - the `/api/status` counters;
-   - the hourly collection of river levels and air quality stations, which every instance would do (harmless: the same readings, only more calls to the sources).
+   - the hourly collection of river levels and air quality stations, which every instance would do: more calls to the sources, and of the stations each would serve its own last collection, while the one stored last wins after a restart.
 
    The gap between checking and spending the budget also grows with instances. Moving these to Redis, or to the database with locks, pays off at the second instance, not before.
 3. **Refreshing from a queue.** Today an entry refreshes only when someone asks for it. A cron-driven queue (a database table, planned for stage 4) can refresh popular places before they expire, so users never see stale data. Worth it once a few hundred places make up most of the traffic.
