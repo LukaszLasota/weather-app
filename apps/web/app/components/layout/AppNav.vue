@@ -3,7 +3,7 @@ import { usePlacesStore } from '~/stores/places'
 import { climatePath, placePath } from '~/utils/place-path'
 
 // Start, "Forecast" for the place viewed last once there is one, "Climate"
-// (of that place, or a page to pick one), and Data sources.
+// (of that place, or a page to pick one), the map, and Data sources.
 const { t, locale } = useI18n()
 const places = usePlacesStore()
 const forecast = computed(() =>
@@ -41,6 +41,7 @@ const LINK =
       {{ t('nav.climate') }}
     </NuxtLink>
     <NuxtLinkLocale v-else to="/climate" :class="LINK">{{ t('nav.climate') }}</NuxtLinkLocale>
+    <NuxtLinkLocale to="/map" :class="LINK">{{ t('nav.map') }}</NuxtLinkLocale>
     <NuxtLinkLocale to="/sources" :class="LINK">{{ t('nav.sources') }}</NuxtLinkLocale>
   </nav>
 </template>

@@ -165,6 +165,25 @@ describe('GET /api/map/cities', () => {
     expect(response.headers['cache-control']).toBe('no-cache')
   })
 
+  it('says stale when cities expire while another one is loading', async () => {
+    const start = Date.parse('2026-12-23T12:00:10Z')
+    vi.useFakeTimers({ toFake: ['Date'], now: start })
+    try {
+      client.forecast.mockImplementation(async (lat, lon) => {
+        if (isKrakow(lat, lon)) {
+          await new Promise((resolve) => setTimeout(resolve, 50))
+          vi.setSystemTime(start + FORECAST_POLICY.freshMs)
+        }
+        return recorded(lat, lon)
+      })
+      const response = await get().expect(200)
+      expect(mapCitiesResponseSchema.parse(response.body).meta.stale).toBe(true)
+      expect(response.headers['cache-control']).toBe('no-cache')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('stops asking a source that keeps failing, whoever the visitors are', async () => {
     client.forecast.mockRejectedValue(new UpstreamError('unavailable'))
     const from = (n: number) =>

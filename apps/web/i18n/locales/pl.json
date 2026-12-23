@@ -10,7 +10,8 @@
       "label": "English version"
     },
     "forecast": "Prognoza",
-    "climate": "Klimat"
+    "climate": "Klimat",
+    "map": "Mapa"
   },
   "home": {
     "title": "Pogoda i klimat z otwartych danych publicznych",
@@ -219,6 +220,11 @@
       "era5": "Normy z lat 1991–2020 liczymy z reanalizy ERA5 ({copernicus}), którą udostępnia archiwum {source}, na licencji {licence}: {credit}",
       "power": "Zanim norma z ERA5 będzie gotowa, pokazujemy wstępną, z danych {power} (dopisek „przybliżenie”): {credit}",
       "stored": "Normy liczymy raz dla każdego oczka siatki i zachowujemy na stałe; ostatnie 30 dni i najbliższy tydzień pochodzą z prognozy Open-Meteo."
+    },
+    "map": {
+      "title": "Podkład mapy",
+      "text": "Podkład na stronie Mapa pochodzi z {openfreemap}, © {openmaptiles}. Dane: © współtwórcy {osm}, licencja ODbL. Mapę rysuje biblioteka {maplibre}.",
+      "weather": "Pogoda na mapie to prognoza Open-Meteo, odświeżana co godzinę."
     }
   },
   "climate": {
@@ -356,6 +362,43 @@
       "last": "Ostatnio oglądane: {place}"
     }
   },
+  "map": {
+    "title": "Mapa pogody",
+    "description": "Temperatura i opad w 18 miastach Polski godzina po godzinie, na dwie doby naprzód: mapa i tabela.",
+    "intro": "Temperatura i opad w 18 miastach wojewódzkich, godzina po godzinie na dwie doby naprzód.",
+    "loading": "Wczytujemy pogodę w miastach…",
+    "loaded": "Pogoda w miastach wczytana.",
+    "canvas": "Mapa pogody. Strzałki przesuwają mapę, plus i minus zmieniają powiększenie.",
+    "attribution": "Pokaż lub ukryj źródła mapy",
+    "zoomIn": "Przybliż",
+    "zoomOut": "Oddal",
+    "locate": "Pokaż moją lokalizację",
+    "here": "Twoja lokalizacja",
+    "located": "Mapa pokazuje twoją okolicę.",
+    "marker": {
+      "wet": "opadu, {time}",
+      "dry": "bez opadu, {time}",
+      "noData": "brak danych"
+    },
+    "more": "Po przybliżeniu mapy widać więcej miast. Wszystkie są w tabeli.",
+    "unsupported": "Ta przeglądarka nie może pokazać mapy (potrzebny jest WebGL 2). Pogoda we wszystkich miastach jest w tabeli.",
+    "noBackground": "Podkład mapy się nie wczytał. Pogoda w miastach działa bez niego.",
+    "outdated": "Nie ma teraz aktualnej prognozy dla miast. Spróbuj ponownie za kilka minut.",
+    "time": {
+      "label": "Godzina prognozy",
+      "now": "Teraz",
+      "ahead": "+{n} h",
+      "play": "Odtwórz kolejne godziny",
+      "pause": "Zatrzymaj"
+    },
+    "table": {
+      "caption": "Miasta: {day}, {time}",
+      "city": "Miasto",
+      "temperature": "Temperatura",
+      "precipitation": "Opad",
+      "noData": "brak danych"
+    }
+  },
   "privacy": {
     "title": "Prywatność",
     "intro": "WeatherHub to projekt portfolio, bez kont, reklam i analityki. Tu piszemy dokładnie, co dzieje się z danymi, gdy z niego korzystasz.",
@@ -381,6 +424,7 @@
       "title": "Co trafia do innych serwisów",
       "openMeteo": "Open-Meteo dostaje współrzędne miejsca zaokrąglone do siatki (prognoza, dane z ostatnich dni i archiwum do normy), identyfikator miejsca, język oraz tekst wpisany w wyszukiwarkę. Pyta nasz serwer, nie twoja przeglądarka, więc Open-Meteo nie widzi twojego adresu IP.",
       "power": "NASA POWER dostaje współrzędne oczka siatki (ok. 55 × 45 km), gdy dla miejsca liczymy wstępną normę. Również tylko z naszego serwera.",
+      "map": "Podkład na stronie Mapa przeglądarka pobiera wprost z OpenFreeMap (tiles.openfreemap.org), więc ten serwis widzi twój adres IP, adres naszej strony i oglądany obszar mapy. „Pokaż moją lokalizację” na mapie tylko przesuwa widok: pozycja nie trafia na nasz serwer, ale OpenFreeMap widzi, o którą okolicę pyta przeglądarka. Na innych stronach nic się stamtąd nie ładuje.",
       "location": "„Moja lokalizacja” działa tylko po twojej zgodzie w przeglądarce. Pozycję zaokrąglamy do ok. 1 km. Trafia do adresu strony i do zapytań do naszego API (prognoza, nazwa najbliższej miejscowości, klimat), a przeglądarka zapamiętuje ją jako miejsce oglądane ostatnio. Serwer nie zapisuje jej razem z niczym, co cię identyfikuje.",
       "github": "Link do GitHuba w stopce prowadzi do zewnętrznego serwisu z jego własnymi zasadami."
     },

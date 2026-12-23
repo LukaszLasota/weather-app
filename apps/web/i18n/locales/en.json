@@ -10,7 +10,8 @@
       "label": "Wersja polska"
     },
     "forecast": "Forecast",
-    "climate": "Climate"
+    "climate": "Climate",
+    "map": "Map"
   },
   "home": {
     "title": "Weather and climate from open public data",
@@ -219,6 +220,11 @@
       "era5": "The 1991–2020 normals are worked out from the ERA5 reanalysis ({copernicus}), served by the {source} archive under {licence}: {credit}",
       "power": "Until the ERA5 normal is ready, a first one comes from {power} (marked \"approximate\"): {credit}",
       "stored": "Normals are worked out once for each grid cell and kept; the last 30 days and the week ahead come from the Open-Meteo forecast."
+    },
+    "map": {
+      "title": "Map background",
+      "text": "The background of the Map page comes from {openfreemap}, © {openmaptiles}. Data: © {osm} contributors, under the ODbL. {maplibre} draws the map.",
+      "weather": "The weather on the map is the Open-Meteo forecast, refreshed every hour."
     }
   },
   "climate": {
@@ -356,6 +362,43 @@
       "last": "Last viewed: {place}"
     }
   },
+  "map": {
+    "title": "Weather map",
+    "description": "Temperature and precipitation in 18 Polish cities, hour by hour for the next two days, as a map and a table.",
+    "intro": "Temperature and precipitation in the 18 regional capitals of Poland, hour by hour for the next two days.",
+    "loading": "Loading the weather in the cities…",
+    "loaded": "Weather in the cities loaded.",
+    "canvas": "Weather map. Arrow keys move the map, plus and minus zoom.",
+    "attribution": "Show or hide the map’s credits",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "locate": "Show my location",
+    "here": "Your location",
+    "located": "The map shows your area.",
+    "marker": {
+      "wet": "of precipitation, {time}",
+      "dry": "no precipitation, {time}",
+      "noData": "no data"
+    },
+    "more": "Zoom in to see more cities. All of them are in the table.",
+    "unsupported": "This browser cannot show the map (it needs WebGL 2). The weather in every city is in the table.",
+    "noBackground": "The map’s background did not load. The weather in the cities works without it.",
+    "outdated": "There is no current forecast for the cities right now. Try again in a few minutes.",
+    "time": {
+      "label": "Forecast hour",
+      "now": "Now",
+      "ahead": "+{n} h",
+      "play": "Play the next hours",
+      "pause": "Pause"
+    },
+    "table": {
+      "caption": "Cities: {day}, {time}",
+      "city": "City",
+      "temperature": "Temperature",
+      "precipitation": "Precipitation",
+      "noData": "no data"
+    }
+  },
   "privacy": {
     "title": "Privacy",
     "intro": "WeatherHub is a portfolio project with no accounts, ads or analytics. This page says exactly what happens to data when you use it.",
@@ -381,6 +424,7 @@
       "title": "What other services receive",
       "openMeteo": "Open-Meteo receives a place’s coordinates rounded to its grid (forecast, recent days and the archive for the normals), the place’s id, the language and the text typed into the search. Our server asks, not your browser, so Open-Meteo does not see your IP address.",
       "power": "NASA POWER receives the coordinates of a grid cell (about 55 × 45 km) when a first normal is worked out for a place. Also from our server only.",
+      "map": "On the Map page your browser loads the background straight from OpenFreeMap (tiles.openfreemap.org), so that service sees your IP address, our site’s address and the area you look at. \"Show my location\" on the map only moves the view: the position does not go to our server, but OpenFreeMap sees which area the browser asks for. No other page loads anything from there.",
       "location": "\"My location\" works only after you allow it in the browser. The position is rounded to about 1 km. It goes into the page address and into our API’s requests (forecast, nearest place name, climate), and this browser keeps it as the place viewed last. The server does not store it with anything that identifies you.",
       "github": "The GitHub link in the footer leads to an outside service with its own rules."
     },

@@ -1,0 +1,282 @@
+<script setup lang="ts">
+import {
+  type AJAXError,
+  type ErrorEvent,
+  GPUInitializationError,
+  Map as MapLibre,
+  Marker,
+  setWorkerUrl
+} from 'maplibre-gl'
+import 'maplibre-gl/dist/maplibre-gl.css'
+// MapLibre looks for its worker next to its own file, which the bundle renames.
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
+import { useGeolocation } from '~/composables/useGeolocation'
+import { useSettingsStore } from '~/stores/settings'
+import { markersWithRoom, type MapCityValue } from '~/utils/map'
+import { adaptMapStyle, mapStyleUrl } from '~/utils/map-style'
+
+// The map (MapLibre on OpenFreeMap tiles), loaded only by the map page. The
+// markers are our own buttons, put into MapLibre's marker elements; those
+// without room at the current zoom wait until it is closer (the table under
+// the map has every city). `unsupported`: the browser has no WebGL 2.
+const { cities, time } = defineProps<{ cities: MapCityValue[]; time: string }>()
+const emit = defineEmits<{ select: [id: number]; unsupported: [] }>()
+const { t, locale } = useI18n()
+const settings = useSettingsStore()
+
+const POLAND: [[number, number], [number, number]] = [
+  [14.1, 49],
+  [24.2, 54.9]
+]
+/** How close "my location" brings the map. */
+const LOCATION_ZOOM = 9
+/** Half a marker's first line: the point on the map is its middle. */
+const MARKER_TOP = 12
+
+const container = useTemplateRef<HTMLElement>('container')
+let map: MapLibre | undefined
+
+const language = computed(() => (locale.value === 'pl' ? 'pl' : 'en'))
+/** The background did not load; the markers work without it. */
+const noBackground = ref(false)
+
+/** Waits for the cities, whose own labels the background leaves out. */
+function setBackground() {
+  if (!map || cities.length === 0) return
+  // MapLibre compares a new style with the last one, or waits for it to load:
+  // after a failure it has to start from nothing.
+  if (noBackground.value) map.setStyle(null)
+  noBackground.value = false
+  const marked = [...cities]
+  map.setStyle(mapStyleUrl(settings.isDark), {
+    transformStyle: (_, style) => adaptMapStyle(style, language.value, marked)
+  })
+}
+
+/**
+ * Whether the background is missing: its style or the description of its
+ * tiles did not load. A single tile or the icons are no reason for a message.
+ */
+function onMapError(event: ErrorEvent & { tile?: unknown; sourceId?: string }) {
+  if (event.tile) return
+  const error: unknown = event.error
+  const { url } = error as Partial<AJAXError>
+  // Either theme's: it can change while the first style is still on its way.
+  const isStyle = url === mapStyleUrl(true) || url === mapStyleUrl(false)
+  // An answer cut short: these errors come without an address.
+  const isCut = error instanceof SyntaxError || error instanceof TypeError
+  if (event.sourceId || isStyle || isCut) noBackground.value = true
+}
+
+function retryBackground() {
+  setBackground()
+  // The button goes away with the message.
+  map?.getCanvas().focus()
+}
+
+interface Holder {
+  id: number
+  element: HTMLElement
+  marker: Marker
+}
+const holders = shallowRef<Holder[]>([])
+const crowded = shallowRef<ReadonlySet<number>>(new Set())
+const byId = computed(() => new Map(cities.map((city) => [city.id, city])))
+
+function placeMarkers() {
+  if (!map) return
+  for (const { marker } of holders.value) marker.remove()
+  holders.value = cities.map(({ id, latitude, longitude }) => {
+    const element = document.createElement('div')
+    const marker = new Marker({ element, anchor: 'top', offset: [0, -MARKER_TOP] })
+      .setLngLat([longitude, latitude])
+      .addTo(map!)
+    return { id, element, marker }
+  })
+  // The buttons are in the elements, and have a size, after the next render.
+  void nextTick(makeRoom)
+}
+
+/** Hides the markers that would cover a bigger city's, or the one with the focus. */
+function makeRoom() {
+  if (!map) return
+  const focused = holders.value.filter(({ element }) => element.contains(document.activeElement))
+  const ordered = [...focused, ...holders.value.filter((holder) => !focused.includes(holder))]
+  const room = markersWithRoom(
+    ordered.map(({ element, marker }) => {
+      const { x, y } = map!.project(marker.getLngLat())
+      return { x, y: y - MARKER_TOP, width: element.offsetWidth, height: element.offsetHeight }
+    })
+  )
+  const hidden = ordered.filter((_, i) => !room[i]).map(({ id }) => id)
+  if (hidden.join() !== [...crowded.value].join()) crowded.value = new Set(hidden)
+}
+
+/** Tab also reaches the markers outside the view: the map moves to them. */
+function reveal({ element, marker }: Holder) {
+  const view = container.value!.getBoundingClientRect()
+  const box = element.getBoundingClientRect()
+  const inside =
+    box.left >= view.left &&
+    box.right <= view.right &&
+    box.top >= view.top &&
+    box.bottom <= view.bottom
+  if (!inside) map?.easeTo({ center: marker.getLngLat() })
+}
+
+const { locate, status: locating, error: locationError } = useGeolocation()
+/** The visitor's marker on the map, once they asked for it. */
+const here = shallowRef<{ element: HTMLElement; marker: Marker } | null>(null)
+const located = ref(false)
+
+async function showLocation() {
+  if (locating.value === 'locating') return
+  located.value = false
+  try {
+    const { lat, lon } = await locate()
+    if (!map) return
+    if (here.value) here.value.marker.setLngLat([lon, lat])
+    else {
+      const element = document.createElement('div')
+      here.value = { element, marker: new Marker({ element }).setLngLat([lon, lat]).addTo(map) }
+    }
+    map.flyTo({ center: [lon, lat], zoom: LOCATION_ZOOM })
+    located.value = true
+  } catch {
+    // The message comes from `locationError`.
+  }
+}
+
+onMounted(async () => {
+  // Nuxt renders a .client component's template right after it is mounted.
+  await nextTick()
+  if (!container.value) return
+  setWorkerUrl(workerUrl)
+  try {
+    map = new MapLibre({
+      container: container.value,
+      bounds: POLAND,
+      fitBoundsOptions: { padding: 16 },
+      // North stays up: a turned map has no use here and is easy to get lost in.
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
+      locale: {
+        'Map.Title': t('map.canvas'),
+        'AttributionControl.ToggleAttribution': t('map.attribution')
+      }
+    })
+  } catch (error) {
+    if (!(error instanceof GPUInitializationError)) throw error
+    emit('unsupported')
+    return
+  }
+  map.touchZoomRotate.disableRotation()
+  map.keyboard.disableRotation()
+  map.on('zoom', makeRoom)
+  map.on('resize', makeRoom)
+  map.on('error', onMapError)
+  placeMarkers()
+  setBackground()
+})
+// Before the map is there these do nothing; it starts with what they watch.
+watch(
+  () => cities.map((city) => city.id).join(),
+  () => {
+    placeMarkers()
+    setBackground()
+  }
+)
+watch(() => settings.isDark, setBackground)
+// More rain can make a marker wider.
+watch(() => cities, makeRoom, { flush: 'post' })
+onBeforeUnmount(() => {
+  map?.remove()
+  map = undefined
+})
+</script>
+
+<template>
+  <div class="relative size-full">
+    <div ref="container" class="weather-map size-full" />
+
+    <Teleport v-for="holder in holders" :key="holder.id" :to="holder.element">
+      <CityMarker
+        v-if="byId.get(holder.id)"
+        :city="byId.get(holder.id)!"
+        :time="time"
+        :class="{ invisible: crowded.has(holder.id) }"
+        @select="emit('select', $event)"
+        @focus="reveal(holder)"
+      />
+    </Teleport>
+    <Teleport v-if="here" :to="here.element">
+      <span
+        role="img"
+        :aria-label="t('map.here')"
+        class="block size-4 rounded-full border-2 border-surface bg-accent ring-2 ring-accent"
+      />
+    </Teleport>
+
+    <div class="absolute top-3 right-3 flex flex-col gap-2">
+      <UiIconButton :label="t('map.zoomIn')" @click="map?.zoomIn()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M12 5v14M5 12h14"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          />
+        </svg>
+      </UiIconButton>
+      <UiIconButton :label="t('map.zoomOut')" @click="map?.zoomOut()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      </UiIconButton>
+      <UiIconButton
+        :label="locating === 'locating' ? t('search.locating') : t('map.locate')"
+        :aria-disabled="locating === 'locating' || undefined"
+        @click="showLocation"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2" />
+          <path
+            d="M12 2v3M12 19v3M2 12h3M19 12h3"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          />
+        </svg>
+      </UiIconButton>
+    </div>
+
+    <div class="absolute top-3 right-17 left-3 flex flex-col items-start gap-2">
+      <UiAlert v-if="locationError" tone="warning" urgent>
+        {{ t(`search.geo.${locationError}`) }}
+      </UiAlert>
+      <UiAlert v-if="noBackground" tone="warning" urgent>
+        <p>{{ t('map.noBackground') }}</p>
+        <UiButton class="mt-3" @click="retryBackground">{{ t('place.error.retry') }}</UiButton>
+      </UiAlert>
+    </div>
+    <p role="status" class="sr-only">{{ located ? t('map.located') : '' }}</p>
+  </div>
+</template>
+
+<style>
+/* The page's font and colours instead of MapLibre's, which are for light maps only. */
+.weather-map.maplibregl-map {
+  font-family: var(--font-sans);
+}
+.weather-map .maplibregl-ctrl-attrib {
+  background: var(--wh-surface);
+  color: var(--wh-muted);
+}
+.weather-map .maplibregl-ctrl-attrib a {
+  color: var(--wh-muted);
+}
+.dark .weather-map .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+</style>
