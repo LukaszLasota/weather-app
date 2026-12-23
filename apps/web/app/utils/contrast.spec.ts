@@ -30,6 +30,7 @@ const TEXT_PAIRS = [
   ['text', 'warm-soft'],
   ['on-accent', 'warm'],
   ['warning-text', 'warning-bg'],
+  ['severe-text', 'severe-bg'],
   ['error-text', 'error-bg'],
   ['text', 'info-bg']
 ] as const

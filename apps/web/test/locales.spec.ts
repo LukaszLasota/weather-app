@@ -18,6 +18,7 @@ const AREAS = [
   'theme',
   'errors',
   'weather',
+  'warnings',
   'sources',
   'footer',
   'climate',

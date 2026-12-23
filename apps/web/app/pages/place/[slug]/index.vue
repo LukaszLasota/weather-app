@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useClimate } from '~/composables/useClimate'
 import { usePlaceForecast } from '~/composables/usePlaceForecast'
+import { WARNINGS_LOADING, usePlaceWarnings } from '~/composables/usePlaceWarnings'
 import { MAX_PLACES, usePlacesStore } from '~/stores/places'
 import { placeNow } from '~/utils/local-time'
 import { failureText } from '~/utils/failure-text'
@@ -22,8 +23,30 @@ const { place, forecast, status, failure, retry } = usePlaceForecast(slug, langu
 const climateState = useClimate(() => place.value)
 const climateLink = computed(() => climatePath(placePath(locale.value, slug.value)))
 
-// "Add to my places": only a place with an id (not "my location") can be kept.
 const places = usePlacesStore()
+
+// IMGW's warnings, for a place in Poland. A position is in its address and
+// this browser knows where its own places are, so these need not wait for
+// the place, nor go missing when it cannot be loaded.
+const point = computed(() => {
+  if (place.value) return place.value
+  const target = parsePlaceSlug(slug.value)
+  if (!target) return null
+  if (target.kind === 'coords') return { latitude: target.lat, longitude: target.lon }
+  return [...places.places, places.lastPlace].find((known) => known?.id === target.id) ?? null
+})
+const warnings = usePlaceWarnings(() => (point.value ? [point.value] : []))
+/**
+ * Until the place is known, their room is held on the Polish page, where
+ * most places are in Poland: else the page would jump when they come.
+ */
+const placeWarnings = computed(() =>
+  !point.value && status.value === 'loading' && locale.value === 'pl'
+    ? WARNINGS_LOADING
+    : warnings.at(point.value)
+)
+
+// "Add to my places": only a place with an id (not "my location") can be kept.
 const savable = computed(() => (place.value?.id ?? null) !== null)
 const saved = computed(() => savable.value && places.has(place.value!.id!))
 /** A place address (not "my location") will get the button: hold its room while loading. */
@@ -119,6 +142,8 @@ useHead({
           </p>
         </div>
       </div>
+      <!-- Also when the forecast fails: a warning must not go with it. -->
+      <PlaceWarnings :state="placeWarnings" />
       <UiAlert
         v-if="status === 'error'"
         :tone="failure?.kind === 'rate_limited' ? 'warning' : 'error'"

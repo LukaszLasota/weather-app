@@ -120,6 +120,41 @@
       "text": "Ten adres jest niepoprawny albo miejsca nie ma w bazie GeoNames. Wyszukaj je ponownie."
     }
   },
+  "warnings": {
+    "title": "Ostrzeżenia meteorologiczne",
+    "name": "Ostrzeżenie {level}. stopnia: {event}",
+    "until": "do {to}",
+    "fromTo": "od {from} do {to}",
+    "county": "powiat {name}",
+    "city": "miasto {name}",
+    "none": "Brak ostrzeżeń meteorologicznych IMGW ({area}).",
+    "noneAsOf": "Brak ostrzeżeń meteorologicznych IMGW ({area}), dane z {time}.",
+    "stale": "Ostrzeżenia z {time}. IMGW chwilowo nie odpowiada, więc mogą być już nowsze.",
+    "failed": "Nie udało się sprawdzić ostrzeżeń meteorologicznych.",
+    "failedLink": "Zobacz je w serwisie IMGW",
+    "failedPlaces": "Nie udało się sprawdzić ostrzeżeń meteorologicznych dla Twoich miejsc.",
+    "probability": "prawdopodobieństwo {value}",
+    "published": "wydane: {time}",
+    "credit": "Źródło: IMGW-PIB; dane zostały przetworzone.",
+    "event": {
+      "wind": "Silny wiatr",
+      "storms": "Burze",
+      "hail": "Burze z gradem",
+      "stormRain": "Silny deszcz z burzami",
+      "rain": "Intensywne opady deszczu",
+      "heavySnow": "Intensywne opady śniegu",
+      "snow": "Opady śniegu",
+      "blowingSnow": "Zawieje i zamiecie śnieżne",
+      "freezingRain": "Opady marznące",
+      "ice": "Oblodzenie",
+      "fog": "Gęsta mgła",
+      "rimeFog": "Mgła intensywnie osadzająca szadź",
+      "heat": "Upał",
+      "severeCold": "Silny mróz",
+      "frost": "Przymrozki",
+      "thaw": "Roztopy"
+    }
+  },
   "search": {
     "label": "Szukaj miejsca",
     "placeholder": "np. Zakopane, Gdańsk, Lizbona",
@@ -197,7 +232,7 @@
   "footer": {
     "links": "Linki w stopce",
     "sources": "Źródła danych",
-    "attribution": "Dane pogodowe: Open-Meteo (CC BY 4.0). Nazwy miejsc: GeoNames (CC BY 4.0).",
+    "attribution": "Dane pogodowe: Open-Meteo (CC BY 4.0). Ostrzeżenia: IMGW-PIB. Nazwy miejsc: GeoNames (CC BY 4.0).",
     "privacy": "Prywatność"
   },
   "sources": {
@@ -220,6 +255,11 @@
       "era5": "Normy z lat 1991–2020 liczymy z reanalizy ERA5 ({copernicus}), którą udostępnia archiwum {source}, na licencji {licence}: {credit}",
       "power": "Zanim norma z ERA5 będzie gotowa, pokazujemy wstępną, z danych {power} (dopisek „przybliżenie”): {credit}",
       "stored": "Normy liczymy raz dla każdego oczka siatki i zachowujemy na stałe; ostatnie 30 dni i najbliższy tydzień pochodzą z prognozy Open-Meteo."
+    },
+    "warnings": {
+      "title": "Ostrzeżenia meteorologiczne",
+      "uses": "Ostrzeżenia dla Polski wydaje {imgw}. Sprawdzamy je co 10 minut. Gdy IMGW nie odpowiada, pokazujemy ostatnią listę (najwyżej sprzed około trzech godzin) albo piszemy, że ostrzeżeń nie udało się sprawdzić.",
+      "counties": "IMGW wydaje ostrzeżenia dla powiatów. Powiat miejsca ustalamy z granic, które udostępnia GUGiK ({prg}); uprościliśmy je, więc tuż przy granicy powiatów może to być sąsiedni."
     },
     "map": {
       "title": "Podkład mapy",

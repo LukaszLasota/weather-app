@@ -120,6 +120,41 @@
       "text": "This address is wrong or the place is not in GeoNames. Search for it again."
     }
   },
+  "warnings": {
+    "title": "Weather warnings",
+    "name": "Level {level} warning: {event}",
+    "until": "until {to}",
+    "fromTo": "from {from} to {to}",
+    "county": "{name} county",
+    "city": "city of {name}",
+    "none": "No weather warnings from IMGW ({area}).",
+    "noneAsOf": "No weather warnings from IMGW ({area}), data from {time}.",
+    "stale": "Warnings as of {time}. IMGW is not answering at the moment, so there may be newer ones.",
+    "failed": "The weather warnings could not be checked.",
+    "failedLink": "See them at IMGW",
+    "failedPlaces": "The weather warnings for your places could not be checked.",
+    "probability": "probability {value}",
+    "published": "issued: {time}",
+    "credit": "Source: IMGW-PIB, the Polish weather service, which publishes the description in Polish; the data have been processed.",
+    "event": {
+      "wind": "Strong wind",
+      "storms": "Thunderstorms",
+      "hail": "Thunderstorms with hail",
+      "stormRain": "Heavy rain with thunderstorms",
+      "rain": "Heavy rain",
+      "heavySnow": "Heavy snow",
+      "snow": "Snow",
+      "blowingSnow": "Drifting and blowing snow",
+      "freezingRain": "Freezing rain",
+      "ice": "Icy surfaces",
+      "fog": "Dense fog",
+      "rimeFog": "Dense fog with rime",
+      "heat": "Heat",
+      "severeCold": "Severe cold",
+      "frost": "Frost",
+      "thaw": "Thaw"
+    }
+  },
   "search": {
     "label": "Search for a place",
     "placeholder": "e.g. Kraków, Lisbon, Oslo",
@@ -197,7 +232,7 @@
   "footer": {
     "links": "Footer links",
     "sources": "Data sources",
-    "attribution": "Weather data: Open-Meteo (CC BY 4.0). Place names: GeoNames (CC BY 4.0).",
+    "attribution": "Weather data: Open-Meteo (CC BY 4.0). Warnings: IMGW-PIB. Place names: GeoNames (CC BY 4.0).",
     "privacy": "Privacy"
   },
   "sources": {
@@ -220,6 +255,11 @@
       "era5": "The 1991–2020 normals are worked out from the ERA5 reanalysis ({copernicus}), served by the {source} archive under {licence}: {credit}",
       "power": "Until the ERA5 normal is ready, a first one comes from {power} (marked \"approximate\"): {credit}",
       "stored": "Normals are worked out once for each grid cell and kept; the last 30 days and the week ahead come from the Open-Meteo forecast."
+    },
+    "warnings": {
+      "title": "Weather warnings",
+      "uses": "The warnings for Poland are issued by {imgw}, the Polish weather service. We check them every 10 minutes. When IMGW does not answer, we show the last list (about three hours old at most) or say that the warnings could not be checked.",
+      "counties": "IMGW issues its warnings by county. We find a place’s county in the borders published by GUGiK, the Polish office of geodesy ({prg}); we have simplified them, so right by a border it can be the neighbouring one."
     },
     "map": {
       "title": "Map background",

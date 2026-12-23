@@ -38,6 +38,13 @@ describe('data sources page', () => {
     const licence = main.findAll(`a[href="${LICENCE}"]`)
     expect(licence.length).toBeGreaterThan(0)
     expect(licence[0]!.text()).toContain('CC BY 4.0')
+    // IMGW requires both sentences, in these words.
+    expect(main.findAll('[lang="pl"]').map((e) => e.text())).toEqual(
+      expect.arrayContaining([
+        'Źródłem pochodzenia danych jest Instytut Meteorologii i Gospodarki Wodnej – Państwowy Instytut Badawczy.',
+        'Dane Instytutu Meteorologii i Gospodarki Wodnej – Państwowego Instytutu Badawczego zostały przetworzone.'
+      ])
+    )
     // How fresh the data is: 15 minutes, an hour, 30 days.
     expect(main.text()).toMatch(/15 min/)
     expect(main.text()).toMatch(locale === 'pl' ? /co godzinę/ : /every hour/)

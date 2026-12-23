@@ -2,9 +2,11 @@ import { mockComponent, mountSuspended, registerEndpoint } from '@nuxt/test-util
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
 import App from '~/app.vue'
+import { clearKnownCounties } from '~/composables/usePlaceWarnings'
 import { LAST_PLACE_KEY, MAX_PLACES, PLACES_KEY, usePlacesStore } from '~/stores/places'
 import { climateFixture } from '../../climate-fixture'
 import { forecastFixture, krakow } from '../../forecast-fixture'
+import { KRAKOW_COUNTY, warningFixture, warningsFixture } from '../../warnings-fixture'
 import { expectNoAxeViolations } from '../../axe'
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -23,6 +25,8 @@ let place: () => Response
 let forecast: () => Response
 let nearest: () => Response
 let climate: () => Response
+let warnings: () => Response
+let countyCalls: string[]
 
 beforeEach(() => {
   place = () => json(krakow)
@@ -33,6 +37,14 @@ beforeEach(() => {
   registerEndpoint('/api/places/nearest', () => nearest())
   climate = () => json(climateFixture())
   registerEndpoint('/api/climate', () => climate())
+  clearKnownCounties()
+  warnings = () => json(warningsFixture([], { now: Date.now() }))
+  registerEndpoint('/api/warnings', () => warnings())
+  countyCalls = []
+  registerEndpoint('/api/counties', (event: { path: string }) => {
+    countyCalls.push(decodeURIComponent(new URL(event.path, 'http://x').search))
+    return json({ counties: [KRAKOW_COUNTY] })
+  })
 })
 
 /** Sets a stored value as another tab would, so the store picks it up. */
@@ -99,6 +111,95 @@ describe('place page', () => {
     await wrapper.get('[role="alert"] button').trigger('click')
     await vi.waitFor(() => expect(wrapper.text()).toContain("Today's high"))
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('shows the warnings for the county of the place, above the forecast', async () => {
+    await useNuxtApp().$i18n.setLocale('pl')
+    warnings = () => json(warningsFixture([warningFixture({}, Date.now())], { now: Date.now() }))
+    const wrapper = await open('/pl/place/3094802-krakow')
+    await vi.waitFor(() =>
+      expect(wrapper.get('main summary').text()).toContain('Ostrzeżenie 2. stopnia: Silny wiatr')
+    )
+    expect(countyCalls).toEqual(['?lat=50.06143&lon=19.93658'])
+    const headings = wrapper.findAll('main h1, main h2').map((h) => h.text())
+    expect(headings.slice(0, 3)).toEqual(['Kraków', 'Ostrzeżenia meteorologiczne', 'Teraz'])
+    await expectNoAxeViolations(document.body)
+    wrapper.unmount()
+  })
+
+  it('keeps the warnings when the forecast fails, and says when they cannot be checked', async () => {
+    forecast = () => json({ error: 'source_unavailable' }, 503)
+    warnings = () => json(warningsFixture([warningFixture({}, Date.now())], { now: Date.now() }))
+    const wrapper = await open('/en/place/3094802')
+    await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
+    await vi.waitFor(() => expect(wrapper.find('main summary').exists()).toBe(true))
+    wrapper.unmount()
+
+    forecast = () => json(forecastFixture())
+    warnings = () => json({ error: 'source_unavailable' }, 503)
+    const other = await open('/en/place/3094802')
+    await vi.waitFor(() =>
+      expect(other.get('main').text()).toContain('The weather warnings could not be checked.')
+    )
+    expect(other.get('main').text()).not.toContain('No weather warnings')
+    other.unmount()
+  })
+
+  it('holds the room for warnings on the Polish page until the place is known', async () => {
+    let answer!: (response: Response) => void
+    const later = new Promise<Response>((resolve) => (answer = resolve))
+    registerEndpoint('/api/places/3094802', () => later)
+    await useNuxtApp().$i18n.setLocale('pl')
+    const wrapper = await open('/pl/place/3094802-krakow')
+    const headings = () => wrapper.findAll('main h2').map((h) => h.text())
+    expect(headings()).toContain('Ostrzeżenia meteorologiczne')
+    expect(countyCalls).toEqual([])
+    answer(json({ ...krakow, name: 'Lizbona', latitude: 38.72, longitude: -9.13 }))
+    await vi.waitFor(() => expect(wrapper.get('h1').text()).toBe('Lizbona'))
+    expect(headings()).not.toContain('Ostrzeżenia meteorologiczne')
+    wrapper.unmount()
+  })
+
+  it('asks about a position at once, without waiting for its name', async () => {
+    nearest = () => new Response(null, { status: 500 })
+    let answer!: (response: Response) => void
+    const later = new Promise<Response>((resolve) => (answer = resolve))
+    registerEndpoint('/api/places/nearest', () => later)
+    const wrapper = await open('/en/place/@50.06,19.94')
+    await vi.waitFor(() => expect(countyCalls).toEqual(['?lat=50.06&lon=19.94']))
+    answer(nearest())
+    await vi.waitFor(() =>
+      expect(wrapper.get('main').text()).toContain(
+        'No weather warnings from IMGW (city of Kraków).'
+      )
+    )
+    expect(countyCalls).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  const KNOWN = { id: 3094802, names: { en: 'Kraków' }, latitude: 50.06143, longitude: 19.93658 }
+  it.each([
+    ['saved', PLACES_KEY, [{ ...KNOWN, admin1: null, country: null }]],
+    ['last viewed', LAST_PLACE_KEY, { ...KNOWN, slug: '3094802-krakow' }]
+  ])('keeps the warnings of a %s place that cannot be loaded', async (_, key, value) => {
+    store(key, value)
+    place = () => json({ error: 'source_unavailable' }, 503)
+    warnings = () => json(warningsFixture([warningFixture({}, Date.now())], { now: Date.now() }))
+    const wrapper = await open('/en/place/3094802')
+    await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
+    await vi.waitFor(() =>
+      expect(wrapper.get('main summary').text()).toContain('Level 2 warning: Strong wind')
+    )
+    wrapper.unmount()
+  })
+
+  it('has no warnings section, and asks for none, outside Poland', async () => {
+    place = () => json({ ...krakow, name: 'Lisbon', latitude: 38.72, longitude: -9.13 })
+    const wrapper = await open('/en/place/3094802')
+    await vi.waitFor(() => expect(wrapper.findAll('[data-bar]')).toHaveLength(16))
+    expect(wrapper.get('main').text()).not.toMatch(/warning/i)
+    expect(countyCalls).toEqual([])
     wrapper.unmount()
   })
 

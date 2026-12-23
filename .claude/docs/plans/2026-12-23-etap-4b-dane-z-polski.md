@@ -71,15 +71,15 @@ Rozstrzygnięcia Claude'a (do korekty):
 - [x] **Krok 3:** `GET /api/counties?lat=…,…&lon=…,…` (1–20 punktów, bo tyle jest zapisanych miejsc; bez średników, bo gubi je proxy) → `{ counties: ({code, name, voivodeship} | null)[] }`, `Cache-Control: public, max-age=86400`.
 - [x] **Krok 4:** `packages/shared/src/warnings.ts`: `meteoWarningSchema`, `hydroWarningSchema`, `warningsResponseSchema`: `{ meteo: {fetchedAt, stale, warnings} | null, hydro: … | null }`, czasy w UTC, `to: null` = do odwołania, `level: null` = susza.
 - [x] **Krok 5:** `ImgwClient` (limit czasu, kształt odpowiedzi, czas polski → UTC, pojedyncze złe wpisy pomijane z logiem), `WarningsService` (listy w pamięci procesu, `HeldValue`: świeże 10 min, potem odwiedzający czeka na nową, a stara, do 3 h, tylko gdy IMGW nie odpowiada; wygasłe ostrzeżenia odfiltrowane przy odczycie), `GET /api/warnings`; jedno źródło padło: jego część `null`; oba: 503, a gdy odpowiedzi nie da się odczytać, 502.
-- [ ] **Krok 6:** OpenAPI, `docs/api.md`, testy e2e tras; gate, Fable, PR, CI i CodeRabbit, merge, produkcja.
+- [x] **Krok 6:** OpenAPI, `docs/api.md`, testy e2e tras; gate, Fable, PR, CI i CodeRabbit, merge, produkcja (PR #65, 2026-12-23).
 
 ## Zadanie 2: Ostrzeżenia na stronie miejsca i na starcie
 
 **Gałąź:** `feat/place-warnings`.
 
-- [ ] **Krok 1:** `useWarnings` (jedno pobranie na stronę, ponowne co 10 min), `useCounties` (tylko dla punktów przy Polsce), `utils/warnings.ts`: ostrzeżenia dla powiatu, „obowiązuje teraz / od …”, kolejność (stopień, początek), nazwy zjawisk EN z powrotem do polskiej z `lang="pl"`; testy.
-- [ ] **Krok 2:** `PlaceWarnings` na górze strony miejsca: stopień słowem i kolorem, zjawisko, godziny w czasie miejsca, opis w rozwinięciu; błąd źródła jako krótki komunikat; brak ostrzeżeń nic nie rysuje. Bez przeskoku układu (CLS). Storybook, axe.
-- [ ] **Krok 3:** znak na `SavedPlaceCard` (ikona i tekst „Ostrzeżenie 2. stopnia: burze”), jedno zapytanie o wszystkie powiaty.
+- [x] **Krok 1:** `usePlaceWarnings` (jedna lista i jedno pytanie o powiaty na stronę, tylko dla punktów przy Polsce; ponownie po 10 min i po powrocie do karty, ukryta karta nie pyta; źle ustawiony zegar komputera poprawiany według czasu listy), `utils/warnings.ts`: ostrzeżenia dla powiatu, „obowiązuje teraz / od …”, kolejność (stopień, początek), nazwy zjawisk EN z powrotem do polskiej z `lang="pl"`; testy.
+- [x] **Krok 2:** `PlaceWarnings` na górze strony miejsca: stopień słowem i kolorem, zjawisko, godziny w czasie miejsca, opis w rozwinięciu; błąd źródła i stara lista jako krótki komunikat; brak ostrzeżeń to też jedna linia („Brak ostrzeżeń… (powiat)”, zmiana wobec pierwszego planu: bez niej nie widać różnicy między „brak” a „nie sprawdzono”, a strona skacze). Zapisane miejsce ma ostrzeżenia także wtedy, gdy nie uda się pobrać samego miejsca. Bez przeskoku układu (CLS). Storybook, axe.
+- [x] **Krok 3:** znak na `SavedPlaceCard` (ikona i tekst „Ostrzeżenie 2. stopnia: burze”), jedno zapytanie o wszystkie powiaty; nad kartami linia, gdy ostrzeżeń nie udało się sprawdzić albo lista jest stara.
 - [ ] **Krok 4:** strona „Źródła danych”: IMGW (oba zdania), GUGiK PRG; gate, przeglądarka, Fable, PR, merge, produkcja.
 
 ## Zadanie 3: Rzeki

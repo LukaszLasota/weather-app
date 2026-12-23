@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useHydrated } from '~/composables/useHydrated'
+import { usePlaceWarnings } from '~/composables/usePlaceWarnings'
 import { MAX_PLACES, usePlacesStore } from '~/stores/places'
+import { polishOffsetSeconds } from '~/utils/warnings'
 
 // "Your places": a card per saved place, in the order added. The list lives
 // in this browser; until the page has read it, the section shows only its title.
@@ -8,9 +10,22 @@ const emit = defineEmits<{ add: [] }>()
 const places = usePlacesStore()
 const hydrated = useHydrated()
 const { t } = useI18n()
+const f = useFormat()
 const titleId = useId()
 const title = useTemplateRef('title')
 const announcement = ref('')
+
+// One request for all the places' counties and one for the warnings.
+const warnings = usePlaceWarnings(() => places.places)
+/** Without a sign on a card must not pass for "no warning" when that is not known. */
+const warningsNote = computed(() => {
+  const states = places.places.map((place) => warnings.at(place))
+  if (states.some(({ status }) => status === 'error')) return t('warnings.failedPlaces')
+  const since = states.find(({ staleSince }) => staleSince)?.staleSince
+  return since
+    ? t('warnings.stale', { time: f.placeMoment(since, polishOffsetSeconds(since)) })
+    : null
+})
 
 function remove(id: number, name: string) {
   places.remove(id)
@@ -35,11 +50,13 @@ function remove(id: number, name: string) {
     <p role="status" class="sr-only">{{ announcement }}</p>
     <template v-if="hydrated">
       <EmptyPlaces v-if="places.places.length === 0" @add="emit('add')" />
-      <ul v-else class="grid grid-place-tiles gap-4">
+      <p v-if="warningsNote" class="text-sm">{{ warningsNote }}</p>
+      <ul v-if="places.places.length > 0" class="grid grid-place-tiles gap-4">
         <SavedPlaceCard
           v-for="place in places.places"
           :key="place.id"
           :place="place"
+          :warning="warnings.at(place).warnings[0]"
           @remove="(name) => remove(place.id, name)"
         />
         <li v-if="places.places.length < MAX_PLACES" class="flex">
