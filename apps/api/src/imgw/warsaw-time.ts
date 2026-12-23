@@ -1,0 +1,26 @@
+const HOUR_MS = 3_600_000
+
+const inWarsaw = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Europe/Warsaw',
+  hourCycle: 'h23',
+  hour: 'numeric'
+})
+
+/** Hours Polish time is ahead of UTC at `utc` (ms): 1 or 2. */
+function offsetHours(utc: number): number {
+  return (Number(inWarsaw.format(utc)) - new Date(utc).getUTCHours() + 24) % 24
+}
+
+/**
+ * A Polish local time as the sources write it, "2026-11-21 12:00:00", in UTC;
+ * null when it is no such time. An hour that comes twice (October) is the
+ * first of the two, one that is skipped (March) the hour after it.
+ */
+export function warsawToUtc(text: string): Date | null {
+  const iso = `${text.trim().replace(' ', 'T')}.000Z`
+  const local = Date.parse(iso)
+  // Compared, since 30 February would be read as 2 March.
+  if (Number.isNaN(local) || new Date(local).toISOString() !== iso) return null
+  const summer = local - 2 * HOUR_MS
+  return new Date(offsetHours(summer) === 2 ? summer : local - HOUR_MS)
+}

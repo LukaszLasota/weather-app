@@ -14,6 +14,8 @@ The front end only talks to our API, at `/api` on the same address. Every reques
 | `GET /api/places/nearest?lat=&lon=&lang=pl\|en` | the town or village nearest to a point, within 5 km (404 `place_not_found` beyond), answered like `/api/places/:id`; the front end names "my location" and a point picked on the map after it; on a 404 it shows "My location" for the visitor's own position and the coordinates for any other |
 | `GET /api/climate?lat=&lon=` | the last 30 days, today and the next 7 at a point, each with the 1991–2020 normal of its calendar day (see [Climate normals](#climate-normals)) |
 | `GET /api/map/cities?lang=pl\|en` | temperature, precipitation and weather code by the hour (48 hours) at the map's 21 Polish cities (the 18 voivodeship capitals, Mielec, Dębica and Radomyśl Wielki), for the map (see [Map cities](#map-cities)) |
+| `GET /api/warnings` | the IMGW warnings for Poland, in force and announced: weather by county, rivers by catchment (see [Warnings](#warnings)) |
+| `GET /api/counties?lat=&lon=` | the Polish county (powiat) a point is in, or `null` abroad; up to 20 points in one request, as two lists separated by commas |
 | `GET /api/health` | `ok` or `degraded` (database down, 503), for the watchdog and the deploy check |
 | `GET /api/status` | counters of the running process (see [Operations](operations.md#observability)) |
 
@@ -32,9 +34,9 @@ curl 'https://weatherhub.ddev.site/api/places/3094802?lang=pl'
 ```
 
 Every error has the shape `{ statusCode, error, message }` (except the health check's 503, which keeps its usual body). Our own conditions carry a code in `error`:
-- `source_unavailable` (503): Open-Meteo or the database does not answer;
+- `source_unavailable` (503): Open-Meteo, IMGW or the database does not answer;
 - `budget_exhausted` (503, with `Retry-After`);
-- `source_error` (502): Open-Meteo sent something unusable;
+- `source_error` (502): Open-Meteo or IMGW sent something unusable;
 - `too_many_new_places` (429, with `Retry-After`): the new-places or the search quota is used up;
 - `place_not_found` (404): no place has this id.
 
@@ -63,6 +65,16 @@ Open-Meteo's free tier allows 600 calls a minute, 5,000 an hour, 10,000 a day an
 - **A city without a forecast** has `forecast: null`, and the answer may then be cached for a minute at most. With nothing cached and a slow source (over about half a second a call) the last cities wait too long for their turn and come a minute later. When no city has one, the answer is the error of a single forecast.
 - **Limit.** Loads for the map do not count against the visitor's new-places limit. They have one of their own, shared by all visitors: one round of the list a minute, 3 an hour and 40 a day (21, 63 and 840 loads). A failed call costs budget too, so without it an outage of the source would let the map spend the whole day's budget. Past the limit stale data is served without a refresh, and a city new to the cache counts as one without a forecast (`budget_exhausted` when that is all of them).
 - **Hours.** A list holds 48 hours from the one the forecast was fetched in, not from now: stale data has fewer hours left. Cities are cached separately, so their lists can start at different hours: match them by `time`. The times are local, with their offset in each city's `utcOffsetSeconds` (around a clock change it can differ between cities).
+
+## Warnings
+
+`/api/warnings` carries the two lists [IMGW publishes](https://danepubliczne.imgw.pl/pl/apiinfo) without a key, both in one answer for the whole country. The front end picks the ones for a place by its county.
+
+- **Missing is not empty.** A list that cannot be fetched is `null`, and the page must say so: it never means there are no warnings. When neither can be had, the answer is an error. An answer from IMGW that is neither a list nor its "no warnings" message counts as a failure. An entry in a shape we do not know is left out with a line in the log, and a list with no readable entry is a failure too.
+- **Times.** IMGW writes Polish local time; the API answers in UTC, also around the clock changes. A drought has no level (`null`) and holds until further notice (`to: null`).
+- **Lifetimes.** A list is fresh for 10 minutes and served stale for 3 hours more while the source is down, with `stale: true`. Warnings past their end are left out when the answer is built, so a cached list never shows them. After a failed fetch IMGW is left alone for a minute.
+- **Counties.** IMGW issues weather warnings for counties by their TERYT code. `/api/counties` finds a point's county in the borders from the State Register of Borders (PRG, GUGiK), simplified to 2% of their points (`packages/shared/data/counties.topo.json`, 75 kB gzipped, written by `scripts/geodata/counties.mjs`). Of 6,000 random Polish places, 99.1% get the county GeoNames gives them, and most of the others have none in GeoNames. A point up to 500 m outside every county gets the nearest one, as the simplified coast cuts off bits of land.
+- **Texts** are IMGW's own, in Polish. IMGW requires its name and a note that the data were processed wherever they are shown.
 
 ## Climate normals
 

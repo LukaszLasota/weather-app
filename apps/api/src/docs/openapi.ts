@@ -3,11 +3,13 @@ import { ApiOkResponse, ApiResponse, DocumentBuilder, SwaggerModule } from '@nes
 import {
   apiErrorSchema,
   climateResponseSchema,
+  countiesResponseSchema,
   forecastResponseSchema,
   mapCitiesResponseSchema,
   placeSchema,
   placeSearchResponseSchema,
-  statusResponseSchema
+  statusResponseSchema,
+  warningsResponseSchema
 } from '@weatherhub/shared'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
@@ -22,10 +24,12 @@ import { NO_STORE } from '../http/cache-headers.js'
 const components = {
   ForecastResponse: forecastResponseSchema,
   ClimateResponse: climateResponseSchema,
+  CountiesResponse: countiesResponseSchema,
   MapCitiesResponse: mapCitiesResponseSchema,
   PlaceSearchResponse: placeSearchResponseSchema,
   Place: placeSchema,
   StatusResponse: statusResponseSchema,
+  WarningsResponse: warningsResponseSchema,
   ApiError: apiErrorSchema
 }
 type ComponentName = keyof typeof components
@@ -135,7 +139,7 @@ export function setupOpenApi(app: INestApplication): void {
   const config = new DocumentBuilder()
     .setTitle('WeatherHub API')
     .setDescription(
-      'Weather forecasts and place search, served from a cache in front of Open-Meteo (CC BY 4.0). Units are metric.'
+      'Weather forecasts and place search, served from a cache in front of Open-Meteo (CC BY 4.0), and warnings for Poland from IMGW-PIB (processed). Units are metric.'
     )
     .setVersion(version)
     .build()

@@ -7,14 +7,7 @@ import { SearchQuota } from '../src/http/new-places-quota.js'
 import { normalizeQuery } from '../src/places/places.service.js'
 import { StorageUnavailableError } from '../src/db/storage-error.js'
 import { UpstreamError } from '../src/open-meteo/open-meteo.client.js'
-import {
-  type App,
-  MemoryStore,
-  createApiApp,
-  fakeBudget,
-  fakeClient,
-  fakeGeo
-} from './api-test-app.js'
+import { type App, MemoryStore, createApiApp, fakeClient, fakeGeo } from './api-test-app.js'
 
 let app: INestApplication<App>
 let fetcher: CachedFetcher
@@ -25,7 +18,7 @@ beforeEach(async () => {
   vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {})
   client = fakeClient()
   geo = fakeGeo()
-  ;({ app, fetcher } = await createApiApp(new MemoryStore(), client, fakeBudget(), geo))
+  ;({ app, fetcher } = await createApiApp(new MemoryStore(), client, { geo }))
 })
 afterEach(async () => {
   await fetcher.idle()

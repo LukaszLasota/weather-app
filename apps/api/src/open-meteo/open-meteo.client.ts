@@ -10,6 +10,7 @@ import type {
 import { BUDGET_LIMITS, type WindowKind, blockedUntilFrom429 } from '../budget/budget-windows.js'
 import { BudgetExhaustedError, type BudgetService } from '../budget/budget.service.js'
 import { StorageUnavailableError } from '../db/storage-error.js'
+import { SourceError } from '../http/source-error.js'
 import type { MetricsService } from '../observability/metrics.service.js'
 import type { DailyValues } from '../climate/normals.js'
 import { CallSlots, NoSlotError } from './call-slots.js'
@@ -23,22 +24,17 @@ import {
 } from './mappers.js'
 
 /**
- * The source failed. `unavailable`: network error, time limit or 5xx (worth
- * trying later). `bad_response`: a 4xx other than 429, or a body that is not
- * the JSON we expect.
+ * Open-Meteo failed. A 429 is not among these: it is a BudgetExhaustedError,
+ * as it stops the calls that follow.
  */
-export class UpstreamError extends Error {
+export class UpstreamError extends SourceError {
   constructor(
-    readonly kind: 'unavailable' | 'bad_response',
-    /** The HTTP status, when the source answered. Safe to log (no user data). */
-    readonly status?: number,
+    kind: SourceError['kind'],
+    /** The HTTP status, when the source answered. */
+    status?: number,
     options?: { cause?: unknown }
   ) {
-    super(
-      `Open-Meteo ${kind === 'unavailable' ? 'unavailable' : 'sent a bad response'}` +
-        (status ? ` (HTTP ${status})` : ''),
-      options
-    )
+    super('Open-Meteo', kind, status, options)
     this.name = 'UpstreamError'
   }
 }
