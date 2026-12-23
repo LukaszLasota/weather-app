@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common'
 import { CLIMATE_PERIOD } from '@weatherhub/shared'
 import { windowEnd } from '../budget/budget-windows.js'
-import { BudgetExhaustedError, type BudgetService } from '../budget/budget.service.js'
+import type { BudgetService } from '../budget/budget.service.js'
 import {
   type NewPlacesLimits,
   NewPlacesQuota,
@@ -14,6 +14,13 @@ import {
 } from '../open-meteo/open-meteo.client.js'
 import type { ClimateCell, ClimateNormalsStore } from './climate-normals.store.js'
 import { type DailyValues, MONTH_DAYS, computeNormals, seriesRange } from './normals.js'
+import {
+  API_WAITS,
+  ClimateClosedError,
+  PatientArchive,
+  type PrepareWaits,
+  QUEUE_FULL_PAUSE_MS
+} from './patient-archive.js'
 
 /**
  * New cells a client may have prepared: each takes about 400, so an hour's
@@ -32,30 +39,7 @@ export class ClimateQuota extends NewPlacesQuota {
 export const MAX_QUEUED = 20
 /** A cell whose preparation failed is not tried again for this long. */
 export const FAILURE_PAUSE_MS = 10 * 60_000
-/** A full queue: ask again after this long. */
-export const QUEUE_FULL_PAUSE_MS = 5 * 60_000
-/**
- * The longest wait for a full budget window: a minute, with a margin. A
- * longer one (a full hour, a block after a 429) closes the queue until then.
- */
-export const MAX_BUDGET_WAIT_MS = 65_000
-/** All the waits of one cell together, past which the queue closes for a while. */
-export const MAX_CELL_WAIT_MS = 5 * 60_000
-
-/** How long a preparation may wait for the budget: once, and for one cell in all. */
-export interface PrepareWaits {
-  budgetMs: number
-  cellMs: number
-}
-/** The API's queue: a request is waiting for the answer. */
-export const API_WAITS: PrepareWaits = { budgetMs: MAX_BUDGET_WAIT_MS, cellMs: MAX_CELL_WAIT_MS }
-/** The nightly fill: nobody waits, so it waits out a full hour too. */
-export const FILL_WAITS: PrepareWaits = { budgetMs: 61 * 60_000, cellMs: 2 * 3_600_000 }
-/** Tries of a failed archive call or write before the cell counts as failed. */
-const TRIES = 2
-
 const YEARS_PER_CHUNK = 5
-const RETRY_DELAY_MS = 5_000
 
 /**
  * The archive calls for one cell: CLIMATE_PERIOD in parts of five years,
@@ -102,9 +86,10 @@ export class ClimatePreparer {
   private closedUntil = 0
   private lastSweep = Number.NEGATIVE_INFINITY
   private draining: Promise<void> | undefined
+  private readonly archive: PatientArchive
 
   constructor(
-    private readonly client: OpenMeteoClient,
+    client: OpenMeteoClient,
     private readonly store: ClimateNormalsStore,
     private readonly budget: BudgetService,
     private readonly quota: ClimateQuota,
@@ -113,7 +98,9 @@ export class ClimatePreparer {
       // Unref: a wait for the budget must not keep the process from exiting.
       new Promise((resolve) => setTimeout(resolve, ms).unref()),
     private readonly waits: PrepareWaits = API_WAITS
-  ) {}
+  ) {
+    this.archive = new PatientArchive(client, clock, sleep, waits)
+  }
 
   /**
    * Asks for the normals of `cell`, which has none yet. A cell new to the
@@ -203,7 +190,7 @@ export class ClimatePreparer {
   private async prepare(cell: ClimateCell): Promise<boolean> {
     // A request may have queued the cell again just as its rows were written.
     // Every day: a row that does not parse counts as none, and the cell is written again.
-    if (await this.retry(() => this.store.read('era5', cell, MONTH_DAYS))) return false
+    if (await this.archive.retry(() => this.store.read('era5', cell, MONTH_DAYS))) return false
     // Start only a cell the windows can hold whole: a cell cut off midway is wasted.
     // A full day closes; a full hour is waited for when the wait is allowed.
     for (;;) {
@@ -220,58 +207,10 @@ export class ClimatePreparer {
     const waited = { ms: 0 }
     const series: DailyValues[] = []
     for (const { start, end } of archiveChunks())
-      series.push(...(await this.fetchChunk(cell, start, end, waited)))
+      series.push(...(await this.archive.days(cell, start, end, waited)))
     const normals = computeNormals(series)
-    await this.retry(() => this.store.write('era5', cell, normals))
+    await this.archive.retry(() => this.store.write('era5', cell, normals))
     return true
-  }
-
-  /**
-   * One chunk. Waits for a full minute; a longer wait, or more than
-   * MAX_CELL_WAIT_MS for the cell in all, closes the queue. A failed call
-   * is tried once more.
-   */
-  private async fetchChunk(
-    cell: ClimateCell,
-    start: string,
-    end: string,
-    waited: { ms: number }
-  ): Promise<DailyValues[]> {
-    for (;;) {
-      try {
-        return await this.retry(() =>
-          this.client.archiveDaily(cell.latitude, cell.longitude, start, end)
-        )
-      } catch (err) {
-        if (!(err instanceof BudgetExhaustedError)) throw err
-        const wait = Math.max(err.retryAt.getTime() - this.clock(), 0)
-        if (wait > this.waits.budgetMs) throw new ClimateClosedError(err.retryAt.getTime())
-        if (waited.ms + wait > this.waits.cellMs)
-          throw new ClimateClosedError(this.clock() + QUEUE_FULL_PAUSE_MS)
-        waited.ms += wait
-        await this.sleep(wait)
-      }
-    }
-  }
-
-  /** `fn`, tried again once after an error other than a budget refusal. */
-  private async retry<T>(fn: () => Promise<T>): Promise<T> {
-    for (let attempt = 1; ; attempt++) {
-      try {
-        return await fn()
-      } catch (err) {
-        if (err instanceof BudgetExhaustedError || attempt >= TRIES) throw err
-        await this.sleep(RETRY_DELAY_MS)
-      }
-    }
-  }
-}
-
-/** No climate cell until `until`. */
-export class ClimateClosedError extends Error {
-  constructor(readonly until: number) {
-    super('Climate preparation closed')
-    this.name = 'ClimateClosedError'
   }
 }
 

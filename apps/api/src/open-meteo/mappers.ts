@@ -216,6 +216,9 @@ function toPlace(p: z.infer<typeof rawPlaceSchema>): Place {
 /** The daily values a climate normal and the recent days are built from (archive and forecast). */
 export const CLIMATE_DAILY_FIELDS =
   'temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum,snowfall_sum'
+/** The same without snowfall, which a year's summary does not use: a fifth fewer calls. */
+export const ARCHIVE_YEAR_FIELDS =
+  'temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum'
 
 const rawClimateDailySchema = rawLocationSchema.extend({
   daily: z
@@ -225,26 +228,29 @@ const rawClimateDailySchema = rawLocationSchema.extend({
       temperature_2m_min: values,
       temperature_2m_mean: values,
       precipitation_sum: values,
-      snowfall_sum: values
+      /** Only when asked for (ARCHIVE_YEAR_FIELDS is without it). */
+      snowfall_sum: values.optional()
     })
-    .refine((data) => Object.values(data).every((column) => column.length === data.time.length), {
+    .refine((data) => Object.values(data).every((column) => column?.length === data.time.length), {
       message: 'every column must have as many values as `time`'
     })
 })
 
 /**
  * Daily CLIMATE_DAILY_FIELDS as DailyValues, with the location asked for
- * (`lat`, `lon`, see location()). Throws a ZodError for another shape, or
- * when the days are not `expectedDays` (when given).
+ * (`lat`, `lon`, see location()). Throws for another shape, for a column of
+ * `fields` not there, or when the days are not `expectedDays` (when given).
  */
 export function mapClimateDaily(
   raw: unknown,
   lat: number,
   lon: number,
-  expectedDays?: number
+  expectedDays?: number,
+  fields = CLIMATE_DAILY_FIELDS
 ): { location: ForecastLocation; days: DailyValues[] } {
   const data = rawClimateDailySchema.parse(raw)
   const d = data.daily
+  if (!d.snowfall_sum && fields.includes('snowfall_sum')) throw new Error('No snowfall_sum')
   if (expectedDays !== undefined && d.time.length !== expectedDays)
     throw new Error(`Expected ${expectedDays} days, got ${d.time.length}`)
   return {
@@ -255,7 +261,7 @@ export function mapClimateDaily(
       temperatureMin: d.temperature_2m_min[i] ?? null,
       temperatureMean: d.temperature_2m_mean[i] ?? null,
       precipitation: d.precipitation_sum[i] ?? null,
-      snowfall: d.snowfall_sum[i] ?? null
+      snowfall: d.snowfall_sum?.[i] ?? null
     }))
   }
 }

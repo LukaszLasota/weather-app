@@ -1,10 +1,10 @@
-import { roundToGrid } from '@weatherhub/shared'
 import { desc, eq } from 'drizzle-orm'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { climateNormals, geoPlaces } from '../db/schema.js'
 import type { ClimateCell } from './climate-normals.store.js'
-import { ClimateClosedError, type ClimatePreparer } from './climate-preparer.js'
-import { NORMALS_STEP } from './climate.service.js'
+import type { ClimatePreparer } from './climate-preparer.js'
+import { normalsCell } from './climate.service.js'
+import { ClimateClosedError } from './patient-archive.js'
 
 /** Cells a night may prepare: half of the climate's 4000 a day (about 392 each). */
 export const NIGHT_CELLS = 5
@@ -36,10 +36,7 @@ export async function cellsToFill(
   const seen = new Set(done.map(key))
   const cells: ClimateCell[] = []
   for (const place of places) {
-    const cell = {
-      latitude: roundToGrid(place.latitude, NORMALS_STEP),
-      longitude: roundToGrid(place.longitude, NORMALS_STEP)
-    }
+    const cell = normalsCell(place.latitude, place.longitude)
     if (seen.has(key(cell))) continue
     seen.add(key(cell))
     cells.push(cell)
@@ -93,11 +90,11 @@ export async function fill(
   return result('done')
 }
 
-/** The one line the command prints. */
+/** The normals' part of the command's line. */
 export function fillLine(result: FillResult): string {
   const failed = result.failed > 0 ? `, ${result.failed} failed` : ''
   const tail = `${result.prepared} cells${failed}, ${result.left} left`
-  if (result.status === 'done') return `climate-fill: prepared ${tail}`
-  if (result.status === 'closed') return `climate-fill: stopped (budget) after ${tail}`
-  return `climate-fill: failed (${result.error}) after ${tail}`
+  if (result.status === 'done') return `prepared ${tail}`
+  if (result.status === 'closed') return `stopped (budget) after ${tail}`
+  return `failed (${result.error}) after ${tail}`
 }

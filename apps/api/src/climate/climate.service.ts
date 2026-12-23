@@ -21,7 +21,7 @@ import {
   RECENT_FORECAST_DAYS,
   RECENT_PAST_DAYS
 } from '../open-meteo/open-meteo.client.js'
-import { ClimateNormalsStore } from './climate-normals.store.js'
+import { type ClimateCell, ClimateNormalsStore } from './climate-normals.store.js'
 import { ClimatePreparer } from './climate-preparer.js'
 import { PowerNormals } from './power-normals.js'
 
@@ -29,7 +29,15 @@ import { PowerNormals } from './power-normals.js'
 export const RECENT_POLICY: CachePolicy = { freshMs: 3_600_000, staleMs: 48 * 3_600_000 }
 
 /** The ERA5 grid of the normals: 0.25°. */
-export const NORMALS_STEP = 0.25
+const NORMALS_STEP = 0.25
+
+/** The ERA5 cell a point is in, by its centre. */
+export function normalsCell(latitude: number, longitude: number): ClimateCell {
+  return {
+    latitude: roundToGrid(latitude, NORMALS_STEP),
+    longitude: roundToGrid(longitude, NORMALS_STEP)
+  }
+}
 
 /** Injection token of the clock (ms), for tests. */
 export const CLIMATE_CLOCK = Symbol('CLIMATE_CLOCK')
@@ -99,10 +107,7 @@ export class ClimateService {
     const { location } = recent.value
     const dates = datesAround(localDate(now, location.utcOffsetSeconds))
     const today = dates[CLIMATE_PAST_DAYS]!
-    const cell = {
-      latitude: roundToGrid(lat, NORMALS_STEP),
-      longitude: roundToGrid(lon, NORMALS_STEP)
-    }
+    const cell = normalsCell(lat, lon)
     const monthDays = dates.map((date) => date.slice(5))
     const period = { ...CLIMATE_PERIOD }
     let normals: ReadonlyMap<string, ClimateNormal> | null = await this.store.read(

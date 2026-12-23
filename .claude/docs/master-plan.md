@@ -146,6 +146,7 @@ Etap 1: [plans/2026-12-17-etap-1-backend-rdzen.md](plans/2026-12-17-etap-1-backe
 Etap 2: [plans/2026-12-18-etap-2-front-rdzen.md](plans/2026-12-18-etap-2-front-rdzen.md) (zrobiony 2026-12-20: wyszukiwarka, strona miejsca z wykresem i tabelą, moja lokalizacja z nazwą najbliższej miejscowości, zapisane miejsca, jednostki, motyw, PL/EN, strona źródeł danych).
 Etap 4a: [plans/2026-12-21-etap-4a-mapa.md](plans/2026-12-21-etap-4a-mapa.md) (zrobiony 2026-12-23, wydanie `v2.1.0`; etap 4 podzielony na 4a, 4b i 4c po rozmowie 2026-12-21, przed 4b i 4c osobna rozmowa i plan; radar odłożony na później).
 Etap 4b: [plans/2026-12-23-etap-4b-dane-z-polski.md](plans/2026-12-23-etap-4b-dane-z-polski.md) (w toku od 2026-12-23).
+Etap 4c: [plans/2026-12-23-etap-4c-archiwum-klimatu.md](plans/2026-12-23-etap-4c-archiwum-klimatu.md) (w toku od 2026-12-23; pobieranie danych rusza wcześniej niż widoki, bo trwa ok. tygodnia).
 Etap 3: [plans/2026-12-20-etap-3-klimat-wydanie.md](plans/2026-12-20-etap-3-klimat-wydanie.md) (zrobiony 2026-12-21, wydanie `v2.0.0`; plan po rozmowie 2026-12-20: norma ERA5 per oczko z pulą 4000 wywołań dziennie, zapas NASA POWER, nocne wypełnianie oczek polskich miast).
 Makiety ekranów (Start, Prognoza, Klimat, Mapa) zaakceptowane 2026-12-15: https://claude.ai/artifact/DUydnHSwC4VsaMcYJzQ6kp
 
