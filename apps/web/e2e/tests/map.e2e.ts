@@ -8,6 +8,57 @@ const noBackground = (page: Page) =>
 
 test.beforeEach(({ page }) => noBackground(page))
 
+const LANGUAGES = [
+  { path: '/pl/map', title: 'Mapa pogody', city: 'Warszawa', fifth: /1,[56]/, last: '4,6 °C' },
+  { path: '/en/map', title: 'Weather map', city: 'Warsaw', fifth: /1\.[56]/, last: '4.6 °C' }
+]
+for (const { path, title, city, fifth, last } of LANGUAGES)
+  test(`${path} shows the cities at the hour of the slider and of the address`, async ({
+    page
+  }) => {
+    await page.goto(`${path}?h=5`)
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
+    const slider = page.getByRole('slider')
+    await expect(slider).toHaveValue('5')
+    const table = page.getByRole('table')
+    // The heading and the 21 cities.
+    await expect(table.getByRole('row')).toHaveCount(22)
+    const row = table.getByRole('row', { name: city })
+    const marker = page.getByRole('button', { name: new RegExp(city) })
+    await expect(marker).toBeVisible()
+    // -1.5 °C; -1.6 °C when the hour has passed since the API's answer.
+    await expect(row).toContainText(fifth)
+    await expect(marker).not.toContainText('5°')
+
+    // Every city has the recorded forecast, which ends with 4.6 °C.
+    await slider.press('End')
+    await expect(row).toContainText(last)
+    await expect(marker).toContainText('5°')
+    await expect(page).toHaveURL(/\?h=4[67]$/)
+  })
+
+test('Tab goes from the map to its markers, the biggest city first', async ({ page }) => {
+  await page.goto('/pl/map')
+  const warsaw = page.getByRole('button', { name: /Warszawa/ })
+  await expect(warsaw).toBeVisible()
+  await page.locator('.maplibregl-canvas').focus()
+  await page.keyboard.press('Tab')
+  await expect(warsaw).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: /Kraków/ })).toBeFocused()
+})
+
+test('without WebGL 2 the page keeps the table and the slider', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null
+  })
+  await page.goto('/pl/map')
+  await expect(page.getByRole('alert')).toContainText('potrzebny jest WebGL 2')
+  await expect(page.locator('.maplibregl-canvas')).toHaveCount(0)
+  await expect(page.getByRole('table').getByRole('row')).toHaveCount(22)
+  await expect(page.getByRole('slider')).toBeVisible()
+})
+
 test('a point from the address asks the API once, and opens its forecast', async ({ page }) => {
   const asked: string[] = []
   page.on('request', (request) => {

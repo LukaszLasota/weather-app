@@ -14,6 +14,13 @@ The target is WCAG 2.1 AA. Back to the [README](../README.md).
   - **Focus after navigation:** moving to another page inside the app puts focus on the new page's content. Before, it stayed on the link that was used. The same page in the other language keeps focus on the language switch. End-to-end tests cover both.
   - **Structure, as a screen reader gets it (the browser's accessibility tree):** landmarks (banner, navigation, main, footer), one `h1` per page, a labelled region with a heading per section, a text summary for every chart plus a table behind a button, and status messages for loading and errors.
   - **Lighthouse:** on production before these fixes, accessibility 100 and best practices 100 on the start, place and climate pages, SEO 82 (no `robots.txt`, no description). With both added, production scores (2026-12-21, start, place and climate pages): accessibility, best practices and SEO 100 on a phone and a desktop; performance 96, 88 and 92 on a phone, 100 on a desktop.
+- **Audit of the map page (2026-12-23, on production, with the panel of a chosen city open):**
+  - **Keyboard:** every stop at 390 px, in both themes, has a visible focus ring and is in view. The order is the map, its markers (the biggest city first), its credits and buttons, the slider, the panel, the table. Arrow keys move the map, plus and minus zoom; Enter on a marker moves focus to the panel, Escape brings it back.
+  - **Without a pointer:** a click on any point of the map has no keyboard equivalent on the map itself. The same forecast is reached by the search, and the cities by their markers and the table.
+  - **Without the map:** the table has every city and follows the slider; without WebGL 2 a message says so and the rest of the page works (end-to-end test).
+  - **Reflow and text resize:** no horizontal scrolling of the page at 320 px, nor with text at 200% at 390, 768 and 1280 px; the table scrolls sideways inside its own frame at 320 px, and at 390 px with text at 200%.
+  - **Screen reader's view:** the map is a named region, each marker a button that says the temperature, the city, the precipitation and the hour; the panel is a region with a heading, and its weather is announced when it loads.
+  - **Lighthouse:** accessibility, best practices and SEO 100; performance 100 on a phone, 99 on a desktop.
 
 ## Not covered
 

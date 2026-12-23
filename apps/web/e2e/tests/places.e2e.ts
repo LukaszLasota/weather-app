@@ -69,3 +69,28 @@ test('after a navigation in the app, focus moves to the new page', async ({ page
   await expect(page).toHaveURL(/\/pl\/sources\/?$/)
   await expect(page.locator('#main')).toBeFocused()
 })
+
+test('the header keeps its height when "Forecast" appears in it', async ({ page }) => {
+  const header = page.getByRole('banner')
+  /** The header's height in both languages, from a small phone to a desktop. */
+  const heights = async (forecast: number) => {
+    const all: Record<string, number> = {}
+    for (const [path, name] of [
+      ['/pl/', 'Prognoza'],
+      ['/en/', 'Forecast']
+    ] as const) {
+      await page.goto(path)
+      await page.waitForLoadState('networkidle')
+      await expect(header.getByRole('link', { name })).toHaveCount(forecast)
+      for (const width of [360, 412, 640, 700, 767, 768, 820, 1023, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 800 })
+        all[`${path} ${width}`] = await header.evaluate((e) => e.getBoundingClientRect().height)
+      }
+    }
+    return all
+  }
+  const before = await heights(0)
+  await page.goto('/pl/place/3094802-krakow')
+  await expect(header.getByRole('link', { name: 'Prognoza' })).toBeVisible()
+  expect(await heights(1)).toEqual(before)
+})
