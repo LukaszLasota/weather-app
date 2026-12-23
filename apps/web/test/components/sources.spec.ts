@@ -45,6 +45,7 @@ describe('data sources page', () => {
         'Dane Instytutu Meteorologii i Gospodarki Wodnej – Państwowego Instytutu Badawczego zostały przetworzone.'
       ])
     )
+    expect(main.text()).toMatch(locale === 'pl' ? /w promieniu 20 km/ : /within 20 km/)
     // How fresh the data is: 15 minutes, an hour, 30 days.
     expect(main.text()).toMatch(/15 min/)
     expect(main.text()).toMatch(locale === 'pl' ? /co godzinę/ : /every hour/)

@@ -79,6 +79,21 @@ export function formatSnow(cm: number | null, locale: string): string {
   return missing(cm) ? MISSING : `${number(cm, locale, 1)}${NBSP}cm`
 }
 
+/** The level of a river gauge: whole centimetres. */
+export function formatLevel(cm: number | null, locale: string): string {
+  return missing(cm) ? MISSING : `${number(cm, locale, 0, false)}${NBSP}cm`
+}
+
+/** A change of level with its sign: "+3 cm", "-2 cm", "0 cm". */
+export function formatLevelChange(cm: number | null, locale: string): string {
+  return `${cm !== null && cm > 0 ? '+' : ''}${formatLevel(cm, locale)}`
+}
+
+/** "1,2 km", from 10 km up without the fraction. */
+export function formatDistance(km: number | null, locale: string): string {
+  return missing(km) ? MISSING : `${number(km, locale, km < 10 ? 1 : 0)}${NBSP}km`
+}
+
 /** "50,06° N, 19,94° E": two decimal places, as a place address keeps them. */
 export function formatCoordinates(lat: number, lon: number, locale: string): string {
   const part = (value: number, positive: string, negative: string) => {

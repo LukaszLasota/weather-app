@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { WARNINGS_NOW, warningFixture, warningsFixture } from '../../test/warnings-fixture'
+import {
+  WARNINGS_NOW,
+  droughtFixture,
+  riseFixture,
+  warningFixture,
+  warningsFixture
+} from '../../test/warnings-fixture'
 import en from '../../i18n/locales/en.json'
 import {
   clockSkew,
@@ -7,6 +13,7 @@ import {
   isInForce,
   isWarnings,
   polishOffsetSeconds,
+  riverWarningsFor,
   warningEvent,
   warningsFor
 } from './warnings'
@@ -32,7 +39,12 @@ const NAMES = [
   'Silny wiatr',
   'Upał',
   'Zawieje/zamiecie śnieżne',
-  'Zawieje / zamiecie śnieżne'
+  'Zawieje / zamiecie śnieżne',
+  // The ones about rivers.
+  'Gwałtowne wzrosty stanów wody',
+  'Wezbranie z przekroczeniem stanów ostrzegawczych',
+  'Wezbranie z przekroczeniem stanów alarmowych',
+  'Susza hydrologiczna'
 ]
 
 describe('warningEvent', () => {
@@ -64,6 +76,24 @@ describe('warningsFor', () => {
       'later'
     ])
     expect(list[0]!.id).toBe('later')
+  })
+})
+
+describe('riverWarningsFor', () => {
+  it('keeps those in the voivodeship that have not ended, droughts last', () => {
+    const list = [
+      droughtFixture({ id: 'drought' }),
+      riseFixture({ id: 'ended', to: at(0) }),
+      riseFixture({ id: 'later', from: at(2) }),
+      riseFixture({ id: 'sooner' }),
+      riseFixture({ id: 'high', level: 3, from: at(4) }),
+      riseFixture({ id: 'unknown', areas: [{ voivodeship: null, description: 'zlewnia X' }] })
+    ]
+    const ids = (code: '12' | '24' | '02') =>
+      riverWarningsFor(list, code, WARNINGS_NOW).map((w) => w.id)
+    expect(ids('12')).toEqual(['high', 'sooner', 'later', 'drought'])
+    expect(ids('24')).toEqual(['high', 'sooner', 'later'])
+    expect(ids('02')).toEqual([])
   })
 })
 
@@ -115,7 +145,7 @@ describe('isWarnings', () => {
   it('accepts the answer, also without the weather list, and nothing else', () => {
     expect(isWarnings(warningsFixture())).toBe(true)
     expect(isWarnings({ meteo: null, hydro: null })).toBe(true)
-    for (const body of ['<html>', null, {}, { meteo: {} }, { meteo: 'x' }])
+    for (const body of ['<html>', null, {}, { meteo: null }, { meteo: {}, hydro: null }])
       expect(isWarnings(body)).toBe(false)
   })
 })

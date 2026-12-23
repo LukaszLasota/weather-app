@@ -5,6 +5,9 @@ import { formatLocalDay, formatLocalTime, placeNow } from '~/utils/local-time'
 import {
   compassPoint,
   formatDegrees,
+  formatDistance,
+  formatLevel,
+  formatLevelChange,
   formatPercent,
   formatPrecipitation,
   formatPressure,
@@ -55,6 +58,9 @@ export function useFormat() {
     temperatureDifference: (celsius: number | null) =>
       formatTemperatureDelta(celsius, settings.temperatureUnit, tag.value, false),
     snow: (cm: number | null) => formatSnow(cm, tag.value),
+    level: (cm: number | null) => formatLevel(cm, tag.value),
+    levelChange: (cm: number | null) => formatLevelChange(cm, tag.value),
+    distance: (km: number | null) => formatDistance(km, tag.value),
     wind,
     windFrom,
     precipitation: (mm: number | null) => formatPrecipitation(mm, tag.value),

@@ -2,9 +2,10 @@
 import type { WarningLevel } from '@weatherhub/shared'
 import { warningEvent } from '~/utils/warnings'
 
-// "Level 2 warning: Strong wind". On the Polish page the event has IMGW's own
-// name; on the English one a name without a translation stays in Polish.
-const { level, event } = defineProps<{ level: WarningLevel; event: string }>()
+// "Level 2 warning: Strong wind"; a drought has no level, only its name. On
+// the Polish page the event has IMGW's own name; on the English one a name
+// without a translation stays in Polish.
+const { level, event } = defineProps<{ level: WarningLevel | null; event: string }>()
 const { t, locale } = useI18n()
 
 const translated = computed(() => {
@@ -14,7 +15,7 @@ const translated = computed(() => {
 </script>
 
 <template>
-  <i18n-t keypath="warnings.name" tag="span" scope="global">
+  <i18n-t :keypath="level ? 'warnings.name' : 'warnings.nameOnly'" tag="span" scope="global">
     <template #level>{{ level }}</template>
     <template #event>
       <template v-if="translated">{{ translated }}</template>

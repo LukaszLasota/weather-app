@@ -123,8 +123,11 @@
   "warnings": {
     "title": "Ostrzeżenia meteorologiczne",
     "name": "Ostrzeżenie {level}. stopnia: {event}",
+    "nameOnly": "{event}",
     "until": "do {to}",
     "fromTo": "od {from} do {to}",
+    "untilNotice": "do odwołania",
+    "fromUntilNotice": "od {from} do odwołania",
     "county": "powiat {name}",
     "city": "miasto {name}",
     "none": "Brak ostrzeżeń meteorologicznych IMGW ({area}).",
@@ -152,7 +155,38 @@
       "heat": "Upał",
       "severeCold": "Silny mróz",
       "frost": "Przymrozki",
-      "thaw": "Roztopy"
+      "thaw": "Roztopy",
+      "rise": "Gwałtowne wzrosty stanów wody",
+      "overWarning": "Wezbranie z przekroczeniem stanów ostrzegawczych",
+      "overAlarm": "Wezbranie z przekroczeniem stanów alarmowych",
+      "drought": "Susza hydrologiczna"
+    }
+  },
+  "river": {
+    "title": "Stan wody w pobliżu",
+    "gauge": "wodowskaz {name}, {distance} stąd",
+    "state": {
+      "normal": "poniżej stanu ostrzegawczego",
+      "warning": "stan ostrzegawczy",
+      "alarm": "stan alarmowy"
+    },
+    "rising": "Rośnie: o {change} więcej niż dobę temu",
+    "falling": "Opada: o {change} mniej niż dobę temu",
+    "steady": "Bez większych zmian od wczoraj ({change})",
+    "measured": "Pomiar: {time}",
+    "warningLevel": "Stan ostrzegawczy",
+    "alarmLevel": "Stan alarmowy",
+    "noReading": "Wodowskaz nie podał aktualnego pomiaru.",
+    "none": "W promieniu 20 km nie ma wodowskazu, dla którego IMGW podaje stan ostrzegawczy i alarmowy.",
+    "failed": "Nie udało się pobrać stanu wody.",
+    "note": "To odczyt z podziałki wodowskazu, a nie głębokość wody.",
+    "credit": "Źródło: IMGW-PIB; dane zostały przetworzone.",
+    "link": "Więcej w serwisie IMGW",
+    "warnings": {
+      "title": "Ostrzeżenia hydrologiczne",
+      "none": "Brak ostrzeżeń hydrologicznych IMGW (województwo {name}).",
+      "failed": "Nie udało się sprawdzić ostrzeżeń hydrologicznych.",
+      "areas": "obszary: {count}"
     }
   },
   "search": {
@@ -260,6 +294,11 @@
       "title": "Ostrzeżenia meteorologiczne",
       "uses": "Ostrzeżenia dla Polski wydaje {imgw}. Sprawdzamy je co 10 minut. Gdy IMGW nie odpowiada, pokazujemy ostatnią listę (najwyżej sprzed około trzech godzin) albo piszemy, że ostrzeżeń nie udało się sprawdzić.",
       "counties": "IMGW wydaje ostrzeżenia dla powiatów. Powiat miejsca ustalamy z granic, które udostępnia GUGiK ({prg}); uprościliśmy je, więc tuż przy granicy powiatów może to być sąsiedni."
+    },
+    "rivers": {
+      "title": "Rzeki",
+      "levels": "Stany wody pochodzą z wodowskazów {imgw}. Pokazujemy najbliższy w promieniu 20 km spośród tych, które mają stan ostrzegawczy i alarmowy. Pomiary pobieramy co godzinę, a zmianę liczymy względem odczytu sprzed doby.",
+      "warnings": "Ostrzeżenia hydrologiczne IMGW wydaje dla zlewni, a my pokazujemy wszystkie z województwa, w którym leży miejsce."
     },
     "map": {
       "title": "Podkład mapy",

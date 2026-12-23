@@ -6,7 +6,8 @@ import { clearKnownCounties } from '~/composables/usePlaceWarnings'
 import { LAST_PLACE_KEY, MAX_PLACES, PLACES_KEY, usePlacesStore } from '~/stores/places'
 import { climateFixture } from '../../climate-fixture'
 import { forecastFixture, krakow } from '../../forecast-fixture'
-import { KRAKOW_COUNTY, warningFixture, warningsFixture } from '../../warnings-fixture'
+import { gaugeFixture, nearestGaugeFixture } from '../../rivers-fixture'
+import { KRAKOW_COUNTY, riseFixture, warningFixture, warningsFixture } from '../../warnings-fixture'
 import { expectNoAxeViolations } from '../../axe'
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -26,6 +27,7 @@ let forecast: () => Response
 let nearest: () => Response
 let climate: () => Response
 let warnings: () => Response
+let river: () => Response
 let countyCalls: string[]
 
 beforeEach(() => {
@@ -40,6 +42,8 @@ beforeEach(() => {
   clearKnownCounties()
   warnings = () => json(warningsFixture([], { now: Date.now() }))
   registerEndpoint('/api/warnings', () => warnings())
+  river = () => json(nearestGaugeFixture(gaugeFixture({}, Date.now()), { now: Date.now() }))
+  registerEndpoint('/api/rivers/nearest', () => river())
   countyCalls = []
   registerEndpoint('/api/counties', (event: { path: string }) => {
     countyCalls.push(decodeURIComponent(new URL(event.path, 'http://x').search))
@@ -194,11 +198,24 @@ describe('place page', () => {
     wrapper.unmount()
   })
 
+  it('shows the nearest river gauge, with the river warnings of the voivodeship', async () => {
+    const now = Date.now()
+    warnings = () => json(warningsFixture([], { now, rivers: [riseFixture({}, now)] }))
+    const wrapper = await open('/en/place/3094802')
+    const card = () => wrapper.findAll('section').find((s) => s.text().includes('Wisłoka'))
+    await vi.waitFor(() => expect(card()?.text().replaceAll('\u00a0', ' ')).toContain('232 cm'))
+    await vi.waitFor(() =>
+      expect(card()!.get('summary').text()).toContain('Rapidly rising water levels')
+    )
+    await expectNoAxeViolations(document.body)
+    wrapper.unmount()
+  })
+
   it('has no warnings section, and asks for none, outside Poland', async () => {
     place = () => json({ ...krakow, name: 'Lisbon', latitude: 38.72, longitude: -9.13 })
     const wrapper = await open('/en/place/3094802')
     await vi.waitFor(() => expect(wrapper.findAll('[data-bar]')).toHaveLength(16))
-    expect(wrapper.get('main').text()).not.toMatch(/warning/i)
+    expect(wrapper.get('main').text()).not.toMatch(/warning|water level/i)
     expect(countyCalls).toEqual([])
     wrapper.unmount()
   })

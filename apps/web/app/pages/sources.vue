@@ -116,6 +116,18 @@ useHead({ title: () => `${t('sources.title')} · WeatherHub` })
     </UiCard>
 
     <UiCard>
+      <template #title>{{ t('sources.rivers.title') }}</template>
+      <div class="flex flex-col gap-3">
+        <i18n-t keypath="sources.rivers.levels" tag="p" scope="global">
+          <template #imgw
+            ><a :href="IMGW" class="underline underline-offset-2">IMGW-PIB</a></template
+          >
+        </i18n-t>
+        <p>{{ t('sources.rivers.warnings') }}</p>
+      </div>
+    </UiCard>
+
+    <UiCard>
       <template #title>{{ t('sources.map.title') }}</template>
       <div class="flex flex-col gap-3">
         <i18n-t keypath="sources.map.text" tag="p" scope="global">

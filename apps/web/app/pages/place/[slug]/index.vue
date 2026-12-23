@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useClimate } from '~/composables/useClimate'
+import { useNearestGauge } from '~/composables/useNearestGauge'
 import { usePlaceForecast } from '~/composables/usePlaceForecast'
 import { WARNINGS_LOADING, usePlaceWarnings } from '~/composables/usePlaceWarnings'
 import { MAX_PLACES, usePlacesStore } from '~/stores/places'
@@ -44,6 +45,13 @@ const placeWarnings = computed(() =>
   !point.value && status.value === 'loading' && locale.value === 'pl'
     ? WARNINGS_LOADING
     : warnings.at(point.value)
+)
+
+// The nearest river gauge, for a place in Poland only.
+const river = useNearestGauge(() => point.value)
+const riverWarnings = computed(() => warnings.riversAt(point.value))
+const riverStatus = computed(() =>
+  riverWarnings.value.status === 'off' ? 'off' : river.status.value
 )
 
 // "Add to my places": only a place with an id (not "my location") can be kept.
@@ -179,6 +187,9 @@ useHead({
         </div>
         <div class="flex min-w-0 grow basis-80 flex-col gap-4">
           <SunCard :day="todayForecast" />
+          <RiverCard :gauge="river.gauge.value" :status="riverStatus">
+            <RiverWarnings :state="riverWarnings" />
+          </RiverCard>
           <DataNote :timezone="forecast?.location.timezone ?? null" />
         </div>
       </div>

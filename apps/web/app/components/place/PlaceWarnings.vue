@@ -37,38 +37,14 @@ const hours = (warning: MeteoWarning) =>
       <UiSkeleton class="h-lh w-72 max-w-full text-sm" />
     </div>
     <template v-else>
-      <details
+      <WarningDetails
         v-for="warning in state.warnings"
         :key="warning.id"
-        class="group rounded-lg border"
         :class="LEVEL_CLASS[warning.level]"
       >
-        <summary
-          class="-my-px flex min-h-warning cursor-pointer list-none items-center gap-3 px-4 py-2 [&::-webkit-details-marker]:hidden"
-        >
-          <WarningIcon />
-          <span class="flex min-w-0 grow flex-wrap gap-x-2">
-            <WarningName :level="warning.level" :event="warning.event" class="font-semibold" />
-            <span>{{ hours(warning) }}</span>
-          </span>
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            aria-hidden="true"
-            class="shrink-0 group-open:rotate-180"
-          >
-            <path
-              d="m5 9 7 7 7-7"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </summary>
-        <div class="flex max-w-reading flex-col gap-2 px-4 pb-4">
+        <WarningName :level="warning.level" :event="warning.event" class="font-semibold" />
+        <span>{{ hours(warning) }}</span>
+        <template #more>
           <p lang="pl">{{ warning.text }}</p>
           <p v-if="warning.comment" lang="pl">{{ warning.comment }}</p>
           <p class="text-sm">
@@ -79,8 +55,8 @@ const hours = (warning: MeteoWarning) =>
             · {{ t('warnings.published', { time: moment(warning.publishedAt) }) }}
           </p>
           <p class="text-sm">{{ t('warnings.credit') }}</p>
-        </div>
-      </details>
+        </template>
+      </WarningDetails>
       <div v-if="state.status === 'error'" class="flex min-h-warning items-center text-sm">
         <p>
           {{ t('warnings.failed') }}
