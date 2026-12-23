@@ -18,7 +18,7 @@ The target is WCAG 2.1 AA. Back to the [README](../README.md).
   - **Keyboard:** every stop at 390 px, in both themes, has a visible focus ring and is in view. The order is the map, its markers (the biggest city first), its credits and buttons, the slider, the panel, the table. Arrow keys move the map, plus and minus zoom; Enter on a marker moves focus to the panel, Escape brings it back.
   - **Without a pointer:** a click on any point of the map has no keyboard equivalent on the map itself. The same forecast is reached by the search, and the cities by their markers and the table.
   - **Without the map:** the table has every city and follows the slider; without WebGL 2 a message says so and the rest of the page works (end-to-end test).
-  - **Reflow and text resize:** no horizontal scrolling of the page at 320 px, nor with text at 200% at 390, 768 and 1280 px; at 390 px with text at 200% the table scrolls sideways inside its own frame.
+  - **Reflow and text resize:** no horizontal scrolling of the page at 320 px, nor with text at 200% at 390, 768 and 1280 px; the table scrolls sideways inside its own frame at 320 px, and at 390 px with text at 200%.
   - **Screen reader's view:** the map is a named region, each marker a button that says the temperature, the city, the precipitation and the hour; the panel is a region with a heading, and its weather is announced when it loads.
   - **Lighthouse:** accessibility, best practices and SEO 100; performance 100 on a phone, 99 on a desktop.
 

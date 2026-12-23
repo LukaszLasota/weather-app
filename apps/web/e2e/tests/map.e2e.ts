@@ -9,10 +9,10 @@ const noBackground = (page: Page) =>
 test.beforeEach(({ page }) => noBackground(page))
 
 const LANGUAGES = [
-  { path: '/pl/map', title: 'Mapa pogody', krakow: 'Kraków', last: '4,6 °C' },
-  { path: '/en/map', title: 'Weather map', krakow: 'Krakow', last: '4.6 °C' }
+  { path: '/pl/map', title: 'Mapa pogody', city: 'Warszawa', fifth: /1,[56]/, last: '4,6 °C' },
+  { path: '/en/map', title: 'Weather map', city: 'Warsaw', fifth: /1\.[56]/, last: '4.6 °C' }
 ]
-for (const { path, title, krakow, last } of LANGUAGES)
+for (const { path, title, city, fifth, last } of LANGUAGES)
   test(`${path} shows the cities at the hour of the slider and of the address`, async ({
     page
   }) => {
@@ -23,17 +23,18 @@ for (const { path, title, krakow, last } of LANGUAGES)
     const table = page.getByRole('table')
     // The heading and the 21 cities.
     await expect(table.getByRole('row')).toHaveCount(22)
-    const row = table.getByRole('row', { name: krakow })
-    const marker = page.getByRole('button', { name: new RegExp(krakow) })
+    const row = table.getByRole('row', { name: city })
+    const marker = page.getByRole('button', { name: new RegExp(city) })
     await expect(marker).toBeVisible()
-    await expect(row).not.toContainText(last)
+    // -1.5 °C; -1.6 °C when the hour has passed since the API's answer.
+    await expect(row).toContainText(fifth)
     await expect(marker).not.toContainText('5°')
 
     // Every city has the recorded forecast, which ends with 4.6 °C.
     await slider.press('End')
     await expect(row).toContainText(last)
     await expect(marker).toContainText('5°')
-    await expect(page).toHaveURL(new RegExp(`\\?h=${await slider.getAttribute('max')}$`))
+    await expect(page).toHaveURL(/\?h=4[67]$/)
   })
 
 test('Tab goes from the map to its markers, the biggest city first', async ({ page }) => {

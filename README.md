@@ -51,7 +51,7 @@ flowchart LR
   GN[GeoNames dumps] -->|import on first deploy| D
 ```
 
-The front end gets all its data from our own API, at `/api` on the same address, and only the map page loads its background from OpenFreeMap: no CORS, no keys in the browser. The API answers from a cache in the database and calls a source only when it has to, within half of Open-Meteo's free limits.
+The front end gets all its data from our own API, at `/api` on the same address, and only the map page loads its background from OpenFreeMap. Our API needs no CORS, and there are no keys in the browser. The API answers from a cache in the database and calls a source only when it has to, within half of Open-Meteo's free limits.
 
 ## Decisions
 
@@ -78,7 +78,7 @@ Checks: `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build`. Storybook: `p
 
 ## Quality
 
-Every pull request runs lint, type-check, about 950 Vitest tests with coverage (shared code, API and front end, axe included, API integration tests against MariaDB 10.6), the build, the Storybook build, a dependency audit, and Playwright end-to-end tests on the static build: search and save a place, My location, the climate page, the map, the language switch, and axe on every page in both themes, on a desktop and a phone viewport. A separate workflow, started by hand for larger changes, adds an advisory AI review. A merge to `main` that changes the app deploys, runs a smoke test against the live site and rolls back if it fails.
+Every pull request runs lint, type-check, over 1,000 Vitest tests with coverage (shared code, API and front end, axe included, API integration tests against MariaDB 10.6), the build, the Storybook build, a dependency audit, and Playwright end-to-end tests on the static build: search and save a place, My location, the climate page, the map, the language switch, and axe on every page in both themes, on a desktop and a phone viewport. A separate workflow, started by hand for larger changes, adds an advisory AI review. A merge to `main` that changes the app deploys, runs a smoke test against the live site and rolls back if it fails.
 
 Lighthouse on the live site (start, place and climate pages 2026-12-21, the map 2026-12-23): accessibility, best practices and SEO 100 everywhere; performance 88–100 on a phone and 99–100 on a desktop. The pre-release audit (keyboard, reflow at 320 px, text at 200%, the accessibility tree) is in [docs/accessibility.md](docs/accessibility.md).
 
