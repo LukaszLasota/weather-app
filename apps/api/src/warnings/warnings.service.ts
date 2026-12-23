@@ -83,11 +83,10 @@ export class WarningsService {
 
 function part<T extends { to: string | null }>(outcome: Outcome<T>, now: Date) {
   if (!outcome.ok) return null
-  const { value, fetchedAt, freshUntil, stale } = outcome.result
+  const { value, fetchedAt, stale } = outcome.result
   return {
     fetchedAt: fetchedAt.toISOString(),
-    // Read as fresh, it can expire while the other list is loading.
-    stale: stale || freshUntil <= now,
+    stale,
     warnings: value.filter(({ to }) => to === null || Date.parse(to) > now.getTime())
   }
 }

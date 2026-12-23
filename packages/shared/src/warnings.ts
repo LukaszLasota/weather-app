@@ -53,7 +53,7 @@ function part<T extends z.ZodType>(warnings: T) {
     .object({
       /** ISO 8601 (UTC) time the list was fetched from IMGW. */
       fetchedAt: z.iso.datetime(),
-      /** True when the list is past its freshness time (IMGW may have newer ones). */
+      /** True when the list is past its time and IMGW does not answer: it may have newer ones. */
       stale: z.boolean(),
       warnings: z.array(warnings)
     })

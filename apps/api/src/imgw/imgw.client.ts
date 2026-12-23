@@ -40,10 +40,13 @@ export class ImgwClient {
     const raw = await fetchJson(IMGW, `${BASE_URL}/${path}`, this.timeoutMs, this.fetchFn)
     const parsed = parse(raw)
     if (!parsed) throw new SourceError(IMGW, 'bad_response')
-    if (parsed.skipped > 0)
+    if (parsed.skipped > 0) {
       this.logger.warn(
         `Left out ${parsed.skipped} entries of ${path}, wrong in: ${parsed.wrongFields.join(', ')}`
       )
+      // A list without a readable entry must not pass for "no warnings".
+      if (parsed.warnings.length === 0) throw new SourceError(IMGW, 'bad_response')
+    }
     return parsed.warnings
   }
 }

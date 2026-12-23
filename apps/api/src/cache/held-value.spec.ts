@@ -36,7 +36,10 @@ describe('HeldValue', () => {
     await value.get()
     load.mockResolvedValue('second')
     later(POLICY.freshMs)
-    expect(await value.get()).toMatchObject({ value: 'second', stale: false, outcome: 'miss' })
+    // Also for a caller that comes while it loads.
+    for (const result of await Promise.all([value.get(), value.get()]))
+      expect(result).toMatchObject({ value: 'second', stale: false, outcome: 'miss' })
+    expect(load).toHaveBeenCalledTimes(2)
   })
 
   it('falls back to the old value after a failed load, until it is too old', async () => {
@@ -44,7 +47,10 @@ describe('HeldValue', () => {
     load.mockRejectedValue(new Error('down'))
     later(POLICY.freshMs)
     expect(await value.get()).toMatchObject({ value: 'first', stale: true, outcome: 'stale' })
-    later(POLICY.staleMs - 1)
+    later(PAUSE - 1)
+    expect(await value.get()).toMatchObject({ value: 'first', stale: true })
+    expect(load).toHaveBeenCalledTimes(2)
+    later(POLICY.staleMs - PAUSE)
     expect(await value.get()).toMatchObject({ value: 'first', stale: true })
     later(1)
     await expect(value.get()).rejects.toThrow('down')

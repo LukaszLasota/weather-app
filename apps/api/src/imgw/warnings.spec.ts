@@ -44,8 +44,11 @@ describe('parseMeteoWarnings', () => {
   })
 
   it('takes any other answer for a failure, never for "no warnings"', () => {
-    for (const raw of [null, {}, 'x', { message: 'Internal error' }, [{}, { id: 'x' }]])
+    for (const raw of [null, {}, 'x', { message: 'Internal error' }])
       expect(parseMeteoWarnings(raw)).toBeNull()
+    const { warnings, skipped, wrongFields } = parseMeteoWarnings([null, { id: 'x' }])!
+    expect([warnings, skipped]).toEqual([[], 2])
+    expect(wrongFields).toEqual(expect.arrayContaining(['entry', 'stopien', 'teryt']))
   })
 
   it.each([

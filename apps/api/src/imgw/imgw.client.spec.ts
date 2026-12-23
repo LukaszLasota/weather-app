@@ -67,5 +67,10 @@ describe('ImgwClient', () => {
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('Left out 1 entries of warningshydro, wrong in: stopień')
     )
+    warn.mockClear()
+    await expect(
+      new ImgwClient(answer(JSON.stringify([wrong, wrong]))).hydroWarnings()
+    ).rejects.toMatchObject({ kind: 'bad_response' })
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('wrong in: stopień'))
   })
 })

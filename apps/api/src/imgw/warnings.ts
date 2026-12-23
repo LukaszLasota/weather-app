@@ -129,20 +129,19 @@ export interface ParsedWarnings<T> {
   wrongFields: string[]
 }
 
-/** The weather warnings of an answer; null when the answer is not a list of them. */
+/** The weather warnings of an answer; null when the answer is not a list. */
 export function parseMeteoWarnings(raw: unknown): ParsedWarnings<MeteoWarning> | null {
   return parseList(raw, meteoSchema)
 }
 
-/** The river warnings of an answer; null when the answer is not a list of them. */
+/** The river warnings of an answer; null when the answer is not a list. */
 export function parseHydroWarnings(raw: unknown): ParsedWarnings<HydroWarning> | null {
   return parseList(raw, hydroSchema)
 }
 
 /**
- * One entry we cannot read must not hide the others, but a list without a
- * readable one must not pass for "no warnings". Without warnings IMGW sends
- * `{"message": "Brak ostrzeżeń meteorologicznych"}` instead of a list.
+ * One entry we cannot read must not hide the others. Without warnings IMGW
+ * sends `{"message": "Brak ostrzeżeń meteorologicznych"}` instead of a list.
  */
 function parseList<T extends { id: string }>(
   raw: unknown,
@@ -159,7 +158,6 @@ function parseList<T extends { id: string }>(
     if (success) parsed.push(data)
     else for (const { path } of error.issues) wrongFields.add(String(path[0] ?? 'entry'))
   }
-  if (raw.length > 0 && parsed.length === 0) return null
   return {
     // The same warning twice would be shown twice.
     warnings: [...new Map(parsed.map((warning) => [warning.id, warning])).values()],

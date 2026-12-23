@@ -132,6 +132,25 @@ describe('GET /api/warnings', () => {
     })
   })
 
+  it('does not call a list stale that ran out while the other one was loading', async () => {
+    const slowly = <T>(value: T, doneAt: number) => {
+      return async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        vi.setSystemTime(doneAt)
+        return value
+      }
+    }
+    imgw.hydroWarnings.mockImplementation(slowly([drought], NOW + 400))
+    await read()
+    const again = NOW + WARNINGS_POLICY.freshMs
+    vi.setSystemTime(again)
+    imgw.meteoWarnings.mockImplementation(slowly([wind()], again + 600))
+    const response = await get().expect(200).expect('Cache-Control', 'public, max-age=0')
+    const { hydro } = warningsResponseSchema.parse(response.body)
+    expect(hydro).toMatchObject({ stale: false, fetchedAt: new Date(NOW + 400).toISOString() })
+    expect(imgw.hydroWarnings).toHaveBeenCalledTimes(1)
+  })
+
   it('serves an older list as stale while the source is down, for three hours at most', async () => {
     imgw.meteoWarnings.mockResolvedValueOnce([wind()]).mockImplementation(down)
     await read()
