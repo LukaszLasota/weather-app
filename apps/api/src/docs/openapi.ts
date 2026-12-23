@@ -4,6 +4,8 @@ import {
   airResponseSchema,
   airStationsResponseSchema,
   apiErrorSchema,
+  climateArchiveListSchema,
+  climateArchiveSchema,
   climateResponseSchema,
   countiesResponseSchema,
   forecastResponseSchema,
@@ -29,6 +31,8 @@ const components = {
   AirResponse: airResponseSchema,
   AirStationsResponse: airStationsResponseSchema,
   ForecastResponse: forecastResponseSchema,
+  ClimateArchive: climateArchiveSchema,
+  ClimateArchiveList: climateArchiveListSchema,
   ClimateResponse: climateResponseSchema,
   CountiesResponse: countiesResponseSchema,
   MapCitiesResponse: mapCitiesResponseSchema,
@@ -86,6 +90,18 @@ export function ApiOpenSourceErrors(): MethodDecorator {
     ApiResponse({
       status: 503,
       description: 'The source is unavailable (`source_unavailable`)',
+      schema: ref('ApiError')
+    })
+  )
+}
+
+/** The error responses of a route that reads our database only. */
+export function ApiStorageErrors(): MethodDecorator {
+  return applyDecorators(
+    ApiThrottled(),
+    ApiResponse({
+      status: 503,
+      description: 'The database is unavailable (`source_unavailable`)',
       schema: ref('ApiError')
     })
   )

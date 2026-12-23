@@ -31,6 +31,27 @@ export class ClimateYearsStore {
     })
   }
 
+  /** The years there are of each cell, the oldest first, by `latitude:longitude`. */
+  async yearsByCell(): Promise<ReadonlyMap<string, readonly number[]>> {
+    const { cellLat, cellLon, year } = climateYears
+    const rows = await withStorageTimeout(
+      () =>
+        this.db
+          .select({ cellLat, cellLon, year })
+          .from(climateYears)
+          .orderBy(asc(cellLat), asc(cellLon), asc(year)),
+      this.timeoutMs
+    )
+    const cells = new Map<string, number[]>()
+    for (const row of rows) {
+      const key = `${row.cellLat}:${row.cellLon}`
+      const years = cells.get(key)
+      if (years) years.push(row.year)
+      else cells.set(key, [row.year])
+    }
+    return cells
+  }
+
   /** Keeps the years; one already there is replaced. */
   async save(cell: ClimateCell, years: readonly ClimateYear[]): Promise<void> {
     if (years.length === 0) return
