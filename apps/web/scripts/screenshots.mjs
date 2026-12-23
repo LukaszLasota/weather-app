@@ -1,4 +1,4 @@
-// Takes the README screenshots of a running WeatherHub with Playwright: the
+// Takes screenshots of a running WeatherHub with Playwright: the
 // light and the dark theme, on a desktop and a phone. Run from apps/web:
 //   node scripts/screenshots.mjs https://<host>
 // It writes docs/screenshots/*.png at the repository root.
