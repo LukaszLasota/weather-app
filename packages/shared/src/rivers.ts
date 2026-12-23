@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { voivodeshipCodeSchema } from './counties.js'
 import { latitudeParam, longitudeParam } from './query.js'
 
 /** GET /api/rivers/nearest query. */
@@ -30,6 +31,8 @@ export const gaugeSchema = z.object({
   river: z.string().nullable(),
   latitude: z.number(),
   longitude: z.number(),
+  /** By the borders; null for a gauge abroad. */
+  voivodeship: voivodeshipCodeSchema.nullable(),
   warningLevel: cm,
   alarmLevel: cm,
   /** Null without a measurement from the last three hours. */
