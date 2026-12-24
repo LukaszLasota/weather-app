@@ -50,6 +50,7 @@ watch(query, () => {
 
 const inputId = useId()
 const statusId = useId()
+useEarlyText(inputId, query)
 
 const languageTag = computed(
   () => locales.value.find((l) => l.code === locale.value)?.language ?? locale.value

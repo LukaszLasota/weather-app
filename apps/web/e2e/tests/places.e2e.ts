@@ -25,6 +25,19 @@ test('search finds a place, opens its forecast and saves it to my places', async
   await expect(places.getByRole('link', { name: /Kraków/ })).toBeVisible()
 })
 
+test('a search typed before the page came alive is not lost', async ({ page }) => {
+  let release = () => {}
+  const typed = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/_nuxt/*.js', async (route) => {
+    await typed
+    await route.continue()
+  })
+  await page.goto('/pl/', { waitUntil: 'commit' })
+  await page.getByLabel('Szukaj miejsca').fill('Krak')
+  release()
+  await expect(page.getByRole('option', { name: /Kraków/ }).first()).toBeVisible()
+})
+
 test('a search with no match says so', async ({ page }) => {
   await page.goto('/pl/')
   await page.getByLabel('Szukaj miejsca').fill('Xyzzy')
