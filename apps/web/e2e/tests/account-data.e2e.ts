@@ -120,8 +120,10 @@ test('someone else in the same browser gets nothing of the one before', async ({
 
 test('changes an ended session could not save are lost with a word', async ({ page, context }) => {
   await signIn(page, somebody('Jan'))
+  // The session ends after the page has read the list, with nothing to lose yet.
+  const read = page.waitForResponse('**/api/account/data')
   await page.goto(`/pl/place/${KRAKOW}-krakow`)
-  await expect(page.getByRole('link', { name: 'Twoje konto: Jan' })).toBeVisible()
+  expect((await read).status()).toBe(200)
   await context.clearCookies()
   await page.getByRole('button', { name: 'Dodaj do moich miejsc' }).click()
   await expect(page.getByRole('alert')).toContainText('Sesja skończyła się, zanim')
