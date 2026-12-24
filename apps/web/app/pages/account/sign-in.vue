@@ -1,0 +1,90 @@
+<script setup lang="ts">
+import { SIGN_IN_ERRORS, SIGN_IN_PROVIDERS, type SignInError } from '@weatherhub/shared'
+import { useAccountStore } from '~/stores/account'
+import { accountFailureText } from '~/utils/account'
+import { focusPage } from '~/utils/focus'
+
+const { t } = useI18n()
+const route = useRoute()
+const store = useAccountStore()
+const { options, failure, leavingFor, startFailure, load, start } = useSignIn()
+// The prerendered page knows neither the address's query nor the visitor.
+const hydrated = useHydrated()
+
+const PROVIDER_NAMES = { google: 'Google', github: 'GitHub' } as const
+const providers = computed(() => SIGN_IN_PROVIDERS.filter((name) => options.value?.[name]))
+
+/** Why the provider sent the person back, but for a newer failure of this page. */
+const returnError = computed<SignInError | null>(() => {
+  if (!hydrated.value || startFailure.value) return null
+  return SIGN_IN_ERRORS.find((code) => code === route.query.error) ?? null
+})
+
+function onRetry() {
+  void load()
+  focusPage()
+}
+
+useHead({ title: () => `${t('account.signIn.title')} · WeatherHub` })
+useSeoMeta({ robots: 'noindex' })
+</script>
+
+<template>
+  <div class="flex max-w-form flex-col gap-6">
+    <div class="flex flex-col gap-1">
+      <h1 class="font-display text-3xl leading-tight font-bold">{{ t('account.signIn.title') }}</h1>
+      <p class="text-muted">{{ t('account.signIn.intro') }}</p>
+    </div>
+
+    <UiAlert v-if="returnError" :tone="returnError === 'cancelled' ? 'info' : 'error'" urgent>
+      {{ t(`account.signInError.${returnError}`) }}
+    </UiAlert>
+    <UiAlert v-if="startFailure" tone="error">
+      <template #title>{{ t('account.signIn.startFailed') }}</template>
+      {{ accountFailureText(startFailure, t) }}
+    </UiAlert>
+
+    <p v-if="store.account">
+      {{ t('account.signIn.already', { name: store.account.name }) }}
+      <NuxtLinkLocale to="/account" class="underline underline-offset-2">{{
+        t('account.signIn.toAccount')
+      }}</NuxtLinkLocale>
+    </p>
+
+    <div class="flex flex-col gap-3" :aria-busy="!options && !failure">
+      <UiAlert v-if="failure" tone="error">
+        <template #title>{{ t('account.signIn.optionsFailed') }}</template>
+        <div class="flex flex-col items-start gap-3">
+          <p>{{ accountFailureText(failure, t) }}</p>
+          <UiButton @click="onRetry">{{ t('place.error.retry') }}</UiButton>
+        </div>
+      </UiAlert>
+      <template v-else-if="!options">
+        <p class="sr-only">{{ t('account.loading') }}</p>
+        <UiSkeleton v-for="name in SIGN_IN_PROVIDERS" :key="name" class="h-11 w-full" />
+      </template>
+      <UiAlert v-else-if="providers.length === 0" tone="warning" urgent>
+        {{ t('account.signIn.noneNow') }}
+      </UiAlert>
+      <template v-else>
+        <UiButton v-for="name in providers" :key="name" @click="start(name)">
+          <ProviderLogo :provider="name" />
+          {{ t('account.signIn.with', { provider: PROVIDER_NAMES[name] }) }}
+        </UiButton>
+      </template>
+      <p role="status" class="min-h-lh text-sm text-muted">
+        {{
+          leavingFor ? t('account.signIn.leaving', { provider: PROVIDER_NAMES[leavingFor] }) : ''
+        }}
+      </p>
+    </div>
+
+    <i18n-t keypath="account.signIn.privacy" tag="p" scope="global" class="text-sm text-muted">
+      <template #privacy
+        ><NuxtLinkLocale to="/privacy" class="text-text underline underline-offset-2">{{
+          t('account.signIn.privacyLink')
+        }}</NuxtLinkLocale></template
+      >
+    </i18n-t>
+  </div>
+</template>

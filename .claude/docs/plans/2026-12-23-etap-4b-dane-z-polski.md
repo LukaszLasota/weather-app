@@ -90,7 +90,7 @@ Rozstrzygnięcia Claude'a (do korekty):
 - [x] **Krok 2:** `ImgwClient.gauges()`, `HourlyCollector` (tyka co 5 min, zbiera, gdy ostatnie udane zbieranie było ponad 58 min temu; błąd: kolejna próba przy następnym tyknięciu), `RiversService`: stan `normal | warning | alarm`, `change24h`; pomiar starszy niż 3 h to brak pomiaru (`reading: null`); lista krótsza niż 300 wodowskazów albo w dużej części nieczytelna to błąd źródła, nie nowa lista. Listy ostrzeżeń mają `complete`: gdy czegoś nie dało się odczytać, strona nie pisze „brak ostrzeżeń”.
 - [x] **Krok 3:** `GET /api/rivers` (600 z oboma stanami) i `GET /api/rivers/nearest?lat&lon` (do 20 km, `gauge: null`, gdy nic bliżej).
 - [x] **Krok 4:** `RiverCard` na stronie miejsca: rzeka, wodowskaz, odległość, stan w cm, progi, strzałka z tekstem, dopisek, że to podziałka wodowskazu, a nie głębokość; ostrzeżenia hydrologiczne województwa; otwarta strona pyta ponownie co 10 min (`usePointData`, wspólne z powietrzem); Storybook, axe.
-- [x] **Krok 5:** dokumentacja, gate, Fable, PR, merge, produkcja 2026-12-23 (strzałki po dobie: sprawdzić 2026-12-24).
+- [x] **Krok 5:** dokumentacja, gate, Fable, PR, merge, produkcja 2026-12-23 (strzałki po dobie: sprawdzone 2026-12-24, zmianę ma 582 z 587 wodowskazów z pomiarem).
 
 ## Zadanie 4: Powietrze
 

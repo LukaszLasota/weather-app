@@ -2,13 +2,15 @@ import { defineConfig, devices } from '@playwright/test'
 
 // The static build (`nuxt generate`) behind a server with the production
 // rules, and the API from its build, on its own database, with Open-Meteo and
-// NASA POWER answered by e2e/support/fake-sources.mjs. Build first
-// (`pnpm build` in the repository root); docs/development.md has the rest.
+// NASA POWER answered by e2e/support/fake-sources.mjs. Build first, with
+// accounts (`NUXT_PUBLIC_ACCOUNTS=true pnpm build` in the repository root);
+// docs/development.md has the rest.
 const DATABASE_URL = process.env.E2E_DATABASE_URL
 if (!DATABASE_URL) throw new Error('E2E_DATABASE_URL is not set: see docs/development.md')
 
 const WEB_PORT = 3100
 const API_PORT = 3101
+const ORIGIN = `http://127.0.0.1:${WEB_PORT}`
 
 export default defineConfig({
   testDir: './tests',
@@ -21,7 +23,7 @@ export default defineConfig({
     ? [['list'], ['html', { outputFolder: './report', open: 'never' }]]
     : 'list',
   use: {
-    baseURL: `http://127.0.0.1:${WEB_PORT}`,
+    baseURL: ORIGIN,
     locale: 'pl-PL',
     timezoneId: 'Europe/Warsaw',
     trace: 'retain-on-failure'
@@ -36,7 +38,17 @@ export default defineConfig({
       command:
         'node ../api/dist/migrate.js && node e2e/support/prepare-db.mjs && node --import ./e2e/support/fake-sources.mjs ../api/dist/main.js',
       cwd: '..',
-      env: { DATABASE_URL, PORT: String(API_PORT) },
+      env: {
+        DATABASE_URL,
+        PORT: String(API_PORT),
+        // Accounts, with invented credentials: fake-sources.mjs answers for both.
+        APP_ORIGIN: ORIGIN,
+        AUTH_SECRET: 'end-to-end-tests-only-0123456789abcdef',
+        GOOGLE_CLIENT_ID: 'e2e-google',
+        GOOGLE_CLIENT_SECRET: 'e2e',
+        GITHUB_CLIENT_ID: 'e2e-github',
+        GITHUB_CLIENT_SECRET: 'e2e'
+      },
       // A 503 until the hourly task has collected the stations, 15 s after the
       // start: the tests of the air read them.
       url: `http://127.0.0.1:${API_PORT}/api/air/stations`,
@@ -48,7 +60,7 @@ export default defineConfig({
       command: 'node e2e/support/static-server.mjs',
       cwd: '..',
       env: { PORT: String(WEB_PORT), API_PORT: String(API_PORT) },
-      url: `http://127.0.0.1:${WEB_PORT}/pl/`,
+      url: `${ORIGIN}/pl/`,
       reuseExistingServer: false
     }
   ]

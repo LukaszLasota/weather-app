@@ -1,6 +1,7 @@
 import { registerEndpoint } from '@nuxt/test-utils/runtime'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiFailure, apiGet } from './api'
+import { sentTo } from '../../test/account-fixture'
+import { ApiFailure, apiGet, apiSend } from './api'
 
 /** An error response from our API (the shape of its exception filter). */
 function failing(status: number, error: string, retryAfter?: string) {
@@ -105,5 +106,41 @@ describe('apiGet', () => {
     )) as Error
     expect(error.name).toBe('AbortError')
     expect(called).toBe(false)
+  })
+})
+
+describe('apiSend', () => {
+  it('sends JSON, and gives nothing for an empty answer', async () => {
+    let sent = ''
+    registerEndpoint('/api/test/send', {
+      method: 'PUT',
+      handler: async (event) => {
+        sent = await sentTo(event)
+        return new Response(null, { status: 204 })
+      }
+    })
+    const body = { lang: 'pl' }
+    await expect(apiSend('PUT', '/api/test/send', { body })).resolves.toBeUndefined()
+    expect(sent).toBe('{"lang":"pl"}')
+  })
+
+  it('keeps the code our API gives an error', async () => {
+    registerEndpoint('/api/test/out', { method: 'POST', handler: failing(401, 'not_signed_in') })
+    const failure = await failureOf(apiSend('POST', '/api/test/out'))
+    expect(failure).toMatchObject({ kind: 'unknown', code: 'not_signed_in' })
+  })
+
+  it.each([
+    [403, 'blocked'],
+    [406, 'blocked'],
+    [404, 'not_found'],
+    [429, 'rate_limited'],
+    [503, 'unavailable']
+  ])('tells a %i from the host, not our API: %s', async (status, kind) => {
+    const page = () =>
+      new Response('<h1>Forbidden</h1>', { status, headers: { 'content-type': 'text/html' } })
+    registerEndpoint(`/api/test/host${status}`, { method: 'POST', handler: page })
+    const failure = await failureOf(apiSend('POST', `/api/test/host${status}`))
+    expect(failure).toMatchObject({ kind, code: null })
   })
 })

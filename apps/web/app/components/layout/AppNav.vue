@@ -18,7 +18,7 @@ const onClimate = computed(() =>
 )
 
 const LINK =
-  'inline-flex min-h-11 items-center rounded-lg px-3 font-medium text-muted no-underline aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent'
+  'inline-flex min-h-11 items-center rounded-lg px-3 md:max-lg:px-2 font-medium text-muted no-underline aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent'
 </script>
 
 <template>

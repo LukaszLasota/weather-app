@@ -61,9 +61,11 @@
   /* Corners beyond Tailwind's scale: form controls and buttons, and tiles. */
   --radius-control: 10px;
   --radius-tile: 14px;
-  /* max-w-page: the page column; max-w-reading: text pages and the footer. */
+  /* max-w-page: the page column; max-w-reading: text pages and the footer;
+     max-w-form: a form of one column. */
   --container-page: 75rem;
   --container-reading: 48.75rem;
+  --container-form: 26rem;
   /* @daily-wide: the 16-day forecast's wide columns (grid-daily-wide) need
      35rem of list: 30.5rem of columns and six 0.75rem gaps. In rem, so
      enlarged text falls back to the narrow columns. */

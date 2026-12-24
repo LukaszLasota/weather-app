@@ -18,7 +18,7 @@ const rootPage =
   '<noscript><a href="/pl/">Polski</a></noscript></html>'
 const docs =
   '{"openapi":"3.0.0","paths":{"/api/forecast":{},"/api/places/search":{},"/api/places/{id}":{}}}'
-const secure = 'strict-transport-security: max-age=86400\r\nx-content-type-options: nosniff\r\n'
+const secure = 'strict-transport-security: max-age=31536000\r\nx-content-type-options: nosniff\r\n'
 const deny = 'x-frame-options: DENY\r\n'
 const sameOrigin = 'x-frame-options: SAMEORIGIN\r\n'
 const storybook = '<title>@storybook/core</title><script src="./sb-manager/runtime.js"></script>'
@@ -213,7 +213,8 @@ for (const [name, changes, reason] of [
   [
     'an API response without nosniff',
     {
-      '/api/health': 'HTTP/2 200\r\nstrict-transport-security: max-age=86400\r\n\r\n{"status":"ok"}'
+      '/api/health':
+        'HTTP/2 200\r\nstrict-transport-security: max-age=31536000\r\n\r\n{"status":"ok"}'
     },
     /check_health.*nosniff/
   ],

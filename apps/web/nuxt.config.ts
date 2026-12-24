@@ -27,6 +27,10 @@ export default defineNuxtConfig({
       ]
     }
   },
+  // Whether the site speaks of accounts (the button in the header, the privacy
+  // page): NUXT_PUBLIC_ACCOUNTS=true when it is built. The pages under
+  // /account/ are there without it too, to be tried out by their address.
+  runtimeConfig: { public: { accounts: false } },
   // Type-check the Storybook config too: preview runs in the app, main in Node;
   // the end-to-end tests run in Node as well.
   typescript: {
