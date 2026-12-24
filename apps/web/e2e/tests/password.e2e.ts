@@ -67,6 +67,8 @@ test('a new password by mail signs out the other devices', async ({ page, browse
   await signIn(other, email, OTHER)
   await expect(other.getByRole('alert')).toHaveText(/hasło się nie zgadza/)
   await other.getByRole('link', { name: 'Nie pamiętasz hasła?' }).click()
+  // The page before has a field with the same label.
+  await expect(other.getByRole('heading', { name: 'Nowe hasło' })).toBeVisible()
   await other.getByLabel('Adres e-mail', { exact: true }).fill(email)
   await other.getByRole('button', { name: 'Wyślij link' }).click()
   await expect(other.getByRole('alert')).toHaveText(/Sprawdź pocztę/)
