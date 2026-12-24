@@ -1,18 +1,16 @@
 // No schemas here: the web app takes these functions as values.
-
-/** Places on the "my places" list, in the browser and in an account alike. */
-export const MAX_SAVED_PLACES = 20
+import { MAX_SAVED_PLACES } from './limits.js'
 
 /** A place's name in the languages it has been seen in; one at least. */
-export interface SavedPlaceNames {
+export interface PlaceNames {
   pl?: string | undefined
   en?: string | undefined
 }
 
-export interface SavedPlaceData {
+export interface SavedPlace {
   /** GeoNames id. */
   id: number
-  names: SavedPlaceNames
+  names: PlaceNames
   admin1: string | null
   country: string | null
   latitude: number
@@ -29,11 +27,11 @@ function pick<T>(base: T | undefined, local: T, remote: T): T {
 }
 
 function mergePlace(
-  base: SavedPlaceData | undefined,
-  local: SavedPlaceData,
-  remote: SavedPlaceData
-): SavedPlaceData {
-  const names: SavedPlaceNames = {}
+  base: SavedPlace | undefined,
+  local: SavedPlace,
+  remote: SavedPlace
+): SavedPlace {
+  const names: PlaceNames = {}
   for (const lang of ['pl', 'en'] as const) {
     // A name is only ever learnt: one that a copy lacks was not removed there.
     const name =
@@ -64,14 +62,13 @@ function mergePlace(
  * ones added here before the account's, so the visitor can be told.
  */
 export function mergePlaces(
-  base: readonly SavedPlaceData[],
-  local: readonly SavedPlaceData[],
-  remote: readonly SavedPlaceData[]
-): { places: SavedPlaceData[]; dropped: SavedPlaceData[] } {
-  const byId = (places: readonly SavedPlaceData[]) =>
-    new Map(places.map((place) => [place.id, place]))
+  base: readonly SavedPlace[],
+  local: readonly SavedPlace[],
+  remote: readonly SavedPlace[]
+): { places: SavedPlace[]; dropped: SavedPlace[] } {
+  const byId = (places: readonly SavedPlace[]) => new Map(places.map((place) => [place.id, place]))
   const [before, here, there] = [byId(base), byId(local), byId(remote)]
-  const merged: SavedPlaceData[] = []
+  const merged: SavedPlace[] = []
   for (const [id, place] of there) {
     const mine = here.get(id)
     if (mine) merged.push(mergePlace(before.get(id), mine, place))

@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import type { MeteoWarning } from '@weatherhub/shared'
+import type { MeteoWarning, SavedPlace } from '@weatherhub/shared'
 import { useForecast } from '~/composables/useForecast'
 import { usePlaceName } from '~/composables/usePlaceName'
-import type { SavedPlace } from '~/stores/places'
 import { failureText } from '~/utils/failure-text'
 import { placePath } from '~/utils/place-path'
 import { placeSlug } from '~/utils/place-slug'

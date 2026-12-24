@@ -26,7 +26,10 @@ describe('apiErrorCodeSchema', () => {
       'place_not_found',
       'not_signed_in',
       'cross_site_request',
-      'accounts_unavailable'
+      'accounts_unavailable',
+      'account_mismatch',
+      'version_conflict',
+      'session_not_fresh'
     ])
   })
 })

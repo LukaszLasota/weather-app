@@ -77,6 +77,8 @@ describe('OpenAPI docs', () => {
         '/api/counties',
         '/api/account',
         '/api/account/options',
+        '/api/account/data',
+        '/api/account/export',
         '/api/auth/sign-out',
         '/api/auth/sign-out-everywhere',
         '/api/health',
@@ -119,6 +121,12 @@ describe('OpenAPI docs', () => {
     expect(Object.keys(get!.responses).sort()).toEqual(['200', '401', '429', '503'])
     const post = doc.paths['/api/auth/sign-out']?.post
     expect(Object.keys(post!.responses).sort()).toEqual(['204', '403', '429', '503'])
+    const refusals = ['400', '401', '403', '409', '429', '503']
+    const remove = doc.paths['/api/account']?.delete
+    expect(Object.keys(remove!.responses).sort()).toEqual(['204', ...refusals])
+    const put = doc.paths['/api/account/data']?.put
+    expect(Object.keys(put!.responses).sort()).toEqual(['200', ...refusals, '413'].sort())
+    expect(responseRef(put, '200')).toBe('#/components/schemas/AccountData')
   })
 
   it('documents the counties query and its responses', () => {

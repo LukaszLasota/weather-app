@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MAX_SAVED_PLACES } from '@weatherhub/shared'
 import { useAir } from '~/composables/useAir'
 import { useClimate } from '~/composables/useClimate'
 import { useNearestGauge } from '~/composables/useNearestGauge'
@@ -8,7 +9,7 @@ import {
   WARNINGS_LOADING,
   usePlaceWarnings
 } from '~/composables/usePlaceWarnings'
-import { MAX_PLACES, usePlacesStore } from '~/stores/places'
+import { usePlacesStore } from '~/stores/places'
 import { placeNow } from '~/utils/local-time'
 import { failureText } from '~/utils/failure-text'
 import { focusPage } from '~/utils/focus'
@@ -93,7 +94,7 @@ function toggleSave() {
     latitude: view.latitude,
     longitude: view.longitude
   })
-  if (result === 'full') say(t('place.saveFull', { max: MAX_PLACES }), true)
+  if (result === 'full') say(t('place.saveFull', { max: MAX_SAVED_PLACES }), true)
   else say(t('place.saveAdded', { place: view.name }), false)
 }
 

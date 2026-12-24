@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useHydrated } from '~/composables/useHydrated'
 import { usePlaceWarnings } from '~/composables/usePlaceWarnings'
-import { MAX_PLACES, usePlacesStore } from '~/stores/places'
+import { MAX_SAVED_PLACES } from '@weatherhub/shared'
+import { usePlacesStore } from '~/stores/places'
 import { warningsNotes } from '~/utils/warnings'
 
 // "Your places": a card per saved place, in the order added. The list lives
@@ -44,7 +45,7 @@ function remove(id: number, name: string) {
         {{ t('home.places.title') }}
       </h2>
       <p v-if="hydrated && places.places.length" class="text-sm text-muted">
-        {{ t('home.places.count', { count: places.places.length, max: MAX_PLACES }) }}
+        {{ t('home.places.count', { count: places.places.length, max: MAX_SAVED_PLACES }) }}
       </p>
     </div>
     <p role="status" class="sr-only">{{ announcement }}</p>
@@ -59,7 +60,7 @@ function remove(id: number, name: string) {
           :warning="warnings.at(place).warnings[0]"
           @remove="(name) => remove(place.id, name)"
         />
-        <li v-if="places.places.length < MAX_PLACES" class="flex">
+        <li v-if="places.places.length < MAX_SAVED_PLACES" class="flex">
           <button
             type="button"
             class="min-h-30 flex-auto rounded-tile border-2 border-dashed border-input-border font-semibold text-muted hover:bg-accent-soft hover:text-text"

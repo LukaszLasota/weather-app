@@ -1,6 +1,7 @@
 import { type DynamicModule, Module } from '@nestjs/common'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { DRIZZLE } from '../db/database.module.js'
+import { AccountStore } from './account-store.js'
 import { AccountController } from './account.controller.js'
 import type { AuthSetup } from './auth-config.js'
 import { AuthController } from './auth.controller.js'
@@ -15,6 +16,11 @@ export class AuthModule {
       module: AuthModule,
       controllers: [AccountController, AuthController],
       providers: [
+        {
+          provide: AccountStore,
+          inject: [DRIZZLE],
+          useFactory: (db: MySql2Database) => new AccountStore(db)
+        },
         {
           provide: AuthService,
           inject: [DRIZZLE],

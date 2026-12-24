@@ -227,3 +227,13 @@ export const authVerifications = mysqlTable(
     index('auth_verifications_expires_at_idx').on(table.expiresAt)
   ]
 )
+
+/** What an account keeps for its devices, one row for each from the first save on. */
+export const accountData = mysqlTable('account_data', {
+  userId: userId().primaryKey(),
+  /** One more with every save: a device that knows an older one must join the two first. */
+  version: int('version', { unsigned: true }).notNull(),
+  places: json('places').notNull(),
+  settings: json('settings'),
+  updatedAt: time('updated_at')
+})

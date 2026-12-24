@@ -1,21 +1,10 @@
+import { MAX_SAVED_PLACES, type PlaceNames, type SavedPlace } from '@weatherhub/shared'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { usePersistedRef } from '~/composables/usePersistedRef'
 import { parsePlaceSlug } from '~/utils/place-slug'
 
 export type PlaceLanguage = 'pl' | 'en'
-/** A place's name in the languages it has been seen in. */
-export type PlaceNames = Partial<Record<PlaceLanguage, string>>
-
-/** A place on the "my places" list, kept in this browser. */
-export interface SavedPlace {
-  id: number
-  names: PlaceNames
-  admin1: string | null
-  country: string | null
-  latitude: number
-  longitude: number
-}
 
 /**
  * The place viewed last: the "Forecast" link and the start page's "Now" card
@@ -34,7 +23,6 @@ export interface LastPlace {
 export const PLACES_KEY = 'weatherhub:places:v1'
 // v1 kept one name in the language of the visit and no coordinates.
 export const LAST_PLACE_KEY = 'weatherhub:last-place:v2'
-export const MAX_PLACES = 20
 
 const LANGUAGES: readonly PlaceLanguage[] = ['pl', 'en']
 
@@ -89,7 +77,7 @@ export function readPlaces(value: unknown): SavedPlace[] {
     if (!place || seen.has(place.id)) continue
     seen.add(place.id)
     places.push(place)
-    if (places.length === MAX_PLACES) break
+    if (places.length === MAX_SAVED_PLACES) break
   }
   return places
 }
@@ -150,7 +138,7 @@ export const usePlacesStore = defineStore('places', () => {
 
   function add(place: SavedPlace): 'added' | 'exists' | 'full' {
     if (has(place.id)) return 'exists'
-    if (places.value.length >= MAX_PLACES) return 'full'
+    if (places.value.length >= MAX_SAVED_PLACES) return 'full'
     storedPlaces.value = [...places.value, place]
     return 'added'
   }

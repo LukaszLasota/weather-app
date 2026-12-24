@@ -1,6 +1,15 @@
 import { applyDecorators, type INestApplication } from '@nestjs/common'
-import { ApiOkResponse, ApiResponse, DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import {
+  ApiBody,
+  ApiOkResponse,
+  ApiResponse,
+  DocumentBuilder,
+  SwaggerModule
+} from '@nestjs/swagger'
+import {
+  accountDataConflictSchema,
+  accountDataSchema,
+  accountExportSchema,
   accountOptionsSchema,
   accountSchema,
   airResponseSchema,
@@ -31,6 +40,9 @@ import { NO_STORE } from '../http/cache-headers.js'
  */
 const components = {
   Account: accountSchema,
+  AccountData: accountDataSchema,
+  AccountDataConflict: accountDataConflictSchema,
+  AccountExport: accountExportSchema,
   AccountOptions: accountOptionsSchema,
   AirResponse: airResponseSchema,
   AirStationsResponse: airStationsResponseSchema,
@@ -57,6 +69,15 @@ function ref(name: ComponentName): { $ref: string } {
 /** A 200 response with a body from the shared schemas. */
 export function ApiOkBody(name: ComponentName, description: string): MethodDecorator {
   return ApiOkResponse({ description, schema: ref(name) })
+}
+
+/** A JSON body checked against a shared schema, with the errors of a bad one. */
+export function ApiJsonBody(name: ComponentName): MethodDecorator {
+  return applyDecorators(
+    ApiBody({ schema: ref(name) }),
+    ApiResponse({ status: 400, description: 'Invalid body', schema: ref('ApiError') }),
+    ApiResponse({ status: 413, description: 'The body is too large', schema: ref('ApiError') })
+  )
 }
 
 function retryAfter(description: string) {
@@ -135,11 +156,27 @@ export function ApiAccountsUnavailable(): MethodDecorator {
 }
 
 /** The 403 of a route that changes something. */
-export function ApiSameOrigin(): MethodDecorator {
+export function ApiSameOrigin(other = ''): MethodDecorator {
   return ApiResponse({
     status: 403,
-    description: 'The request does not come from the site itself (`cross_site_request`)',
+    description: ['The request does not come from the site itself (`cross_site_request`)', other]
+      .filter(Boolean)
+      .join(', '),
     schema: ref('ApiError')
+  })
+}
+
+/** The 409 of a route that names the account it means, and of a save that came second. */
+export function ApiOtherAccount(conflict?: ComponentName): MethodDecorator {
+  const mismatch = 'Another account is signed in (`account_mismatch`)'
+  return ApiResponse({
+    status: 409,
+    ...(conflict
+      ? {
+          description: `${mismatch}, or another device saved first (\`version_conflict\`, with \`current\`)`,
+          schema: { oneOf: [ref('ApiError'), ref(conflict)] }
+        }
+      : { description: mismatch, schema: ref('ApiError') })
   })
 }
 

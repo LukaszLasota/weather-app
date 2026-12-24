@@ -1,17 +1,50 @@
-import { Controller, Get, Header, UseGuards } from '@nestjs/common'
-import { ApiOperation, ApiTags } from '@nestjs/swagger'
-import type { Account, AccountOptions } from '@weatherhub/shared'
-import { ApiAccountErrors, ApiOkBody, ApiThrottled } from '../docs/openapi.js'
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  HttpCode,
+  Put,
+  Query,
+  Res,
+  UseGuards
+} from '@nestjs/common'
+import { ApiNoContentResponse, ApiOperation, ApiTags } from '@nestjs/swagger'
+import {
+  type Account,
+  type AccountData,
+  type AccountExport,
+  type AccountOptions,
+  type DeleteAccountQuery,
+  accountDataSchema,
+  deleteAccountQuerySchema
+} from '@weatherhub/shared'
+import type { ServerResponse } from 'node:http'
+import {
+  ApiAccountErrors,
+  ApiJsonBody,
+  ApiInvalidQuery,
+  ApiOkBody,
+  ApiOtherAccount,
+  ApiSameOrigin,
+  ApiThrottled
+} from '../docs/openapi.js'
 import { NO_STORE } from '../http/cache-headers.js'
+import { AccountStore } from './account-store.js'
+import { AccountMismatchError } from './auth-errors.js'
 import { AuthService } from './auth.service.js'
 import { SameOriginGuard } from './same-origin.guard.js'
-import { SessionGuard, SignedIn } from './session.guard.js'
+import { FreshSessionGuard, SessionGuard, SignedIn, setCookies } from './session.guard.js'
 
 @ApiTags('account')
 @UseGuards(SameOriginGuard)
 @Controller('account')
 export class AccountController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly store: AccountStore
+  ) {}
 
   /** GET /api/account */
   @Get()
@@ -36,5 +69,79 @@ export class AccountController {
   @Header('Cache-Control', NO_STORE)
   options(): AccountOptions {
     return this.auth.options()
+  }
+
+  /** DELETE /api/account?accountId= */
+  @Delete()
+  @HttpCode(204)
+  @UseGuards(SessionGuard, FreshSessionGuard)
+  @ApiOperation({
+    operationId: 'deleteAccount',
+    summary: 'Deletes the account and everything kept for it, at once',
+    description: 'Needs a sign-in from the last 10 minutes.'
+  })
+  @ApiNoContentResponse({ description: 'The account is gone, and every device signed out' })
+  @ApiInvalidQuery()
+  @ApiSameOrigin('or the sign-in is too long ago (`session_not_fresh`)')
+  @ApiOtherAccount()
+  @ApiAccountErrors()
+  @Header('Cache-Control', NO_STORE)
+  async remove(
+    @SignedIn() account: Account,
+    @Query({ schema: deleteAccountQuerySchema }) { accountId }: DeleteAccountQuery,
+    @Res({ passthrough: true }) response: ServerResponse
+  ): Promise<void> {
+    if (accountId !== account.id) throw new AccountMismatchError()
+    await this.store.remove(account.id)
+    setCookies(response, await this.auth.clearCookies())
+  }
+
+  /** GET /api/account/data */
+  @Get('data')
+  @UseGuards(SessionGuard)
+  @ApiOperation({ operationId: 'getAccountData', summary: 'Saved places and settings' })
+  @ApiOkBody('AccountData', 'The saved places and settings; version 0 when there are none yet')
+  @ApiAccountErrors()
+  @Header('Cache-Control', NO_STORE)
+  data(@SignedIn() account: Account): Promise<AccountData> {
+    return this.store.read(account.id)
+  }
+
+  /** PUT /api/account/data */
+  @Put('data')
+  @UseGuards(SessionGuard)
+  @ApiOperation({
+    operationId: 'putAccountData',
+    summary: 'Saves the places and settings',
+    description:
+      'Send the version you changed. When another device saved meanwhile, the answer is 409 with what it saved in `current`: join the two and send again with that version.'
+  })
+  @ApiJsonBody('AccountData')
+  @ApiOkBody('AccountData', 'What is saved now, with its new version')
+  @ApiSameOrigin()
+  @ApiOtherAccount('AccountDataConflict')
+  @ApiAccountErrors()
+  @Header('Cache-Control', NO_STORE)
+  async save(
+    @SignedIn() account: Account,
+    @Body({ schema: accountDataSchema }) data: AccountData
+  ): Promise<AccountData> {
+    if (data.accountId !== account.id) throw new AccountMismatchError()
+    return this.store.write(data)
+  }
+
+  /** GET /api/account/export */
+  @Get('export')
+  @UseGuards(SessionGuard)
+  @ApiOperation({
+    operationId: 'exportAccount',
+    summary: 'Everything kept for the account, as a file'
+  })
+  @ApiOkBody('AccountExport', 'The profile, the ways to sign in, the sessions, places and settings')
+  @ApiAccountErrors()
+  @Header('Cache-Control', NO_STORE)
+  @Header('Content-Disposition', 'attachment; filename="weatherhub-account.json"')
+  export(@SignedIn() account: Account): Promise<AccountExport> {
+    return this.store.exportOf(account)
   }
 }

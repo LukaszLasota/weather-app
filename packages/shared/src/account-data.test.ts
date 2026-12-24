@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import {
-  MAX_SAVED_PLACES,
-  mergePlaces,
-  mergeSettings,
-  type SavedPlaceData
-} from './account-data.js'
+import { mergePlaces, mergeSettings, type SavedPlace } from './account-data.js'
+import { MAX_SAVED_PLACES } from './limits.js'
 
-const place = (id: number, extra: Partial<SavedPlaceData> = {}): SavedPlaceData => ({
+const place = (id: number, extra: Partial<SavedPlace> = {}): SavedPlace => ({
   id,
   names: { pl: `Miejsce ${id}` },
   admin1: null,
@@ -15,7 +11,7 @@ const place = (id: number, extra: Partial<SavedPlaceData> = {}): SavedPlaceData 
   longitude: 20,
   ...extra
 })
-const ids = (places: SavedPlaceData[]) => places.map(({ id }) => id)
+const ids = (places: SavedPlace[]) => places.map(({ id }) => id)
 const many = (from: number, count: number) =>
   Array.from({ length: count }, (_, index) => place(from + index))
 

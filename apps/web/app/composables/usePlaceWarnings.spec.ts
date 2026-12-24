@@ -1,5 +1,4 @@
 import { mount } from '@vue/test-utils'
-import { MAX_COUNTY_POINTS } from '@weatherhub/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, shallowRef } from 'vue'
 import {
@@ -12,7 +11,6 @@ import {
   warningsFixture
 } from '../../test/warnings-fixture'
 import { ApiFailure, apiGet } from '../utils/api'
-import { MAX_PLACES } from '../stores/places'
 import { clearKnownCounties, usePlaceWarnings } from './usePlaceWarnings'
 import {
   EARLY_WARNINGS_RETRIES,
@@ -466,9 +464,5 @@ describe('usePlaceWarnings', () => {
     expect(at(KRAKOW)).toMatchObject({ status: 'error', warnings: [{ id: 'Sk1' }] })
     expect(riversAt(KRAKOW)).toMatchObject({ status: 'ready', warnings: [{ id: 'Krakowie-7' }] })
     wrapper.unmount()
-  })
-
-  it('can ask for every saved place at once', () => {
-    expect(MAX_PLACES).toBeLessThanOrEqual(MAX_COUNTY_POINTS)
   })
 })

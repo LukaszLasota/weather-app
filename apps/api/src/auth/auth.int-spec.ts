@@ -1,20 +1,10 @@
 import { eq } from 'drizzle-orm'
-import { createHmac } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { DAY_MS, authConfig as config, sessionCookie } from '../../test/accounts.js'
 import { clearTables, openTestDb, type TestDb } from '../../test/int-db.js'
 import { authAccounts, authVerifications, sessions, users } from '../db/schema.js'
-import type { AuthConfig } from './auth-config.js'
 import { AuthService } from './auth.service.js'
 import { type Auth, SESSION_DAYS, createAuth } from './auth.js'
-
-const DAY_MS = 24 * 60 * 60 * 1000
-const config: AuthConfig = {
-  origin: 'https://weather.example',
-  secret: 'an-invented-secret-for-the-tests-0123456789',
-  google: null,
-  github: null,
-  mail: null
-}
 
 let testDb: TestDb
 let auth: Auth
@@ -39,9 +29,7 @@ async function addUser(email = 'jan@example.com') {
 /** Signs a person in, as if from a browser, and returns the headers it would send. */
 async function signIn(userId: string) {
   const session = await (await store()).createSession(userId)
-  const signature = createHmac('sha256', config.secret).update(session.token).digest('base64')
-  const value = encodeURIComponent(`${session.token}.${signature}`)
-  return { token: session.token, headers: { cookie: `__Host-weatherhub.session_token=${value}` } }
+  return { token: session.token, headers: { cookie: sessionCookie(session.token) } }
 }
 
 describe('the account tables', () => {
@@ -111,13 +99,16 @@ describe('AuthService', () => {
   it('knows the person by the cookie', async () => {
     const user = await addUser()
     const { headers } = await signIn(user.id)
-    expect(await service.account(headers)).toEqual({
+    expect(await service.person(headers)).toEqual({
       value: {
-        id: user.id,
-        name: 'Jan',
-        email: 'jan@example.com',
-        image: null,
-        createdAt: user.createdAt.toISOString()
+        account: {
+          id: user.id,
+          name: 'Jan',
+          email: 'jan@example.com',
+          image: null,
+          createdAt: user.createdAt.toISOString()
+        },
+        signedInAt: expect.any(Date) as Date
       },
       cookies: []
     })
@@ -126,7 +117,7 @@ describe('AuthService', () => {
   it('takes no cookie with a wrong signature', async () => {
     const { token } = await signIn((await addUser()).id)
     const cookie = `__Host-weatherhub.session_token=${token}.${encodeURIComponent('A'.repeat(43) + '=')}`
-    expect((await service.account({ cookie })).value).toBeNull()
+    expect((await service.person({ cookie })).value).toBeNull()
   })
 
   it('renews a session a day old, with a cookie bound to this host', async () => {
@@ -134,7 +125,7 @@ describe('AuthService', () => {
     const almost = new Date(Date.now() + (SESSION_DAYS - 1) * DAY_MS - 60_000)
     await testDb.db.update(sessions).set({ expiresAt: almost }).where(eq(sessions.token, token))
 
-    const { value, cookies } = await service.account(headers)
+    const { value, cookies } = await service.person(headers)
     expect(value).not.toBeNull()
     expect(cookies).toHaveLength(1)
     expect(cookies[0]).toMatch(/^__Host-weatherhub\.session_token=/)
@@ -158,7 +149,7 @@ describe('AuthService', () => {
       const db = new Proxy(testDb.db, {
         get: (target, key) => (key === 'update' ? update : (Reflect.get(target, key) as unknown))
       })
-      return new AuthService({ state: 'on', config }, createAuth(config, db)).account(headers)
+      return new AuthService({ state: 'on', config }, createAuth(config, db)).person(headers)
     }
 
     it('says unavailable when the query fails', async () => {
@@ -182,7 +173,7 @@ describe('AuthService', () => {
       .update(sessions)
       .set({ expiresAt: new Date(Date.now() - 1000) })
       .where(eq(sessions.token, token))
-    const { value, cookies } = await service.account(headers)
+    const { value, cookies } = await service.person(headers)
     expect(value).toBeNull()
     expect(cookies.join()).toMatch(/__Host-weatherhub\.session_token=;.*Max-Age=0/)
     expect(await testDb.db.select().from(sessions)).toEqual([])
@@ -193,8 +184,8 @@ describe('AuthService', () => {
     const [phone, laptop] = [await signIn(user.id), await signIn(user.id)]
     const { cookies } = await service.signOut(phone.headers)
     expect(cookies.join()).toMatch(/__Host-weatherhub\.session_token=;.*Max-Age=0/)
-    expect((await service.account(phone.headers)).value).toBeNull()
-    expect((await service.account(laptop.headers)).value?.id).toBe(user.id)
+    expect((await service.person(phone.headers)).value).toBeNull()
+    expect((await service.person(laptop.headers)).value?.account.id).toBe(user.id)
   })
 
   it('signs out everywhere, and no one else', async () => {
@@ -206,9 +197,9 @@ describe('AuthService', () => {
     ]
     const { cookies } = await service.signOutEverywhere(phone.headers)
     expect(cookies.join()).toMatch(/__Host-weatherhub\.session_token=;.*Max-Age=0/)
-    expect((await service.account(phone.headers)).value).toBeNull()
-    expect((await service.account(laptop.headers)).value).toBeNull()
-    expect((await service.account(other.headers)).value?.id).toBe(ola.id)
+    expect((await service.person(phone.headers)).value).toBeNull()
+    expect((await service.person(laptop.headers)).value).toBeNull()
+    expect((await service.person(other.headers)).value?.account.id).toBe(ola.id)
     expect((await service.signOutEverywhere(phone.headers)).value).toBe(false)
   })
 

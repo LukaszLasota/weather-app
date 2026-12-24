@@ -1,0 +1,61 @@
+import type { INestApplication } from '@nestjs/common'
+import { Test } from '@nestjs/testing'
+import type { MySql2Database } from 'drizzle-orm/mysql2'
+import { createHmac, randomUUID } from 'node:crypto'
+import { AppModule } from '../src/app.module.js'
+import type { AuthConfig, AuthSetup } from '../src/auth/auth-config.js'
+import { SESSION_DAYS } from '../src/auth/auth.js'
+import { configureApp } from '../src/configure-app.js'
+import { sessions, users } from '../src/db/schema.js'
+import type { App } from './api-test-app.js'
+
+export const ORIGIN = 'https://weather.example'
+export const DAY_MS = 24 * 60 * 60 * 1000
+export const authConfig: AuthConfig = {
+  origin: ORIGIN,
+  secret: 'an-invented-secret-for-the-tests-0123456789',
+  google: null,
+  github: null,
+  mail: null
+}
+
+/** A `Set-Cookie` header that forgets the session. */
+export const CLEARED = /^__Host-weatherhub\.session_token=;.*Max-Age=0/
+
+export const setCookies = (response: { headers: Record<string, unknown> }) =>
+  (response.headers['set-cookie'] ?? []) as string[]
+
+/** The whole API, with accounts on unless told otherwise. */
+export async function startAccountApp(
+  databaseUrl: string,
+  auth: AuthSetup = { state: 'on', config: authConfig }
+): Promise<INestApplication<App>> {
+  const moduleRef = await Test.createTestingModule({
+    imports: [AppModule.forRoot({ databaseUrl, port: 3001, version: '9.9.9', auth })]
+  }).compile()
+  const app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false })
+  configureApp(app)
+  await app.init()
+  return app
+}
+
+/** The cookie of a session, signed like Better Auth's. */
+export function sessionCookie(token: string): string {
+  const signature = createHmac('sha256', authConfig.secret).update(token).digest('base64')
+  return `__Host-weatherhub.session_token=${encodeURIComponent(`${token}.${signature}`)}`
+}
+
+/** Someone with a session that ends in `days`, signed in `minutesAgo`. */
+export async function addSignedIn(
+  db: MySql2Database,
+  { name = 'Jan', email = 'jan@example.com', days = SESSION_DAYS, minutesAgo = 0 } = {}
+): Promise<{ id: string; cookie: string }> {
+  const now = Date.now()
+  const createdAt = new Date(now - minutesAgo * 60_000)
+  const times = { createdAt, updatedAt: createdAt }
+  const [id, token] = [randomUUID(), randomUUID()]
+  await db.insert(users).values({ id, name, email, ...times })
+  const expiresAt = new Date(now + days * DAY_MS)
+  await db.insert(sessions).values({ id, userId: id, token, expiresAt, ...times })
+  return { id, cookie: sessionCookie(token) }
+}
