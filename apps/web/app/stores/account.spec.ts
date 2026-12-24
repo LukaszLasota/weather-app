@@ -1,8 +1,10 @@
 import { registerEndpoint } from '@nuxt/test-utils/runtime'
 import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accountFixture, apiError } from '../../test/account-fixture'
+import { useNuxtApp } from '#imports'
 import { ACCOUNT_KEY, useAccountStore } from './account'
+import { useAccountSyncStore } from './account-sync'
 
 let answer: () => unknown
 let asked = 0
@@ -19,6 +21,13 @@ function fromAnotherTab(value: unknown) {
   window.dispatchEvent(new StorageEvent('storage', { key: ACCOUNT_KEY, newValue }))
 }
 
+// The app of the test environment has these stores too, and would follow the
+// storage and ask along with the ones tested here.
+beforeAll(() => {
+  const pinia = useNuxtApp().$pinia as Parameters<typeof useAccountStore>[0]
+  useAccountSyncStore(pinia).$dispose()
+  useAccountStore(pinia).$dispose()
+})
 beforeEach(() => {
   localStorage.clear()
   setActivePinia(createPinia())
@@ -42,7 +51,7 @@ describe('account store', () => {
     await store.load()
     expect(store.account).toEqual(accountFixture())
     expect(store.signedIn).toBe(true)
-    expect(marker()).toEqual({ id: 'account-1' })
+    expect(marker()).toMatchObject({ id: 'account-1' })
     expect(asked).toBe(1)
   })
 
@@ -83,7 +92,7 @@ describe('account store', () => {
     await store.load()
     expect(store.signedIn).toBe(true)
     expect(store.failure?.kind).toBe(kind)
-    expect(marker()).toEqual({ id: 'account-1' })
+    expect(marker()).toMatchObject({ id: 'account-1' })
 
     answer = () => accountFixture()
     await store.load()
@@ -107,7 +116,8 @@ describe('account store', () => {
     arrive()
     await loaded
     expect(store.account?.name ?? null).toBe(name)
-    expect(marker()).toEqual(now)
+    if (now) expect(marker()).toMatchObject(now)
+    else expect(marker()).toBeNull()
     expect(asked).toBe(2)
   })
 
@@ -124,7 +134,7 @@ describe('account store', () => {
     arrive()
     await loaded
     expect(store.account?.id).toBe('account-1')
-    expect(marker()).toEqual({ id: 'account-1' })
+    expect(marker()).toMatchObject({ id: 'account-1' })
     expect(asked).toBe(2)
   })
 

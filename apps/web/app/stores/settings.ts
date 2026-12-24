@@ -1,7 +1,7 @@
 import type { AccountSettings } from '@weatherhub/shared'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, shallowRef } from 'vue'
-import { usePersistedRef } from '~/composables/usePersistedRef'
+import { usePersisted } from '~/composables/usePersistedRef'
 import { isTemperatureUnit, isWindUnit } from '~/utils/units'
 
 /** The same in this browser and in an account. */
@@ -12,7 +12,7 @@ export const SETTINGS_KEY = 'weatherhub:settings:v1'
 const DEFAULTS: Settings = { temperatureUnit: 'c', windUnit: 'kmh', theme: 'system' }
 const THEMES: readonly Theme[] = ['light', 'dark', 'system']
 
-function isSettings(value: unknown): value is Settings {
+export function isSettings(value: unknown): value is Settings {
   if (typeof value !== 'object' || value === null) return false
   const v = value as Record<string, unknown>
   return (
@@ -44,13 +44,16 @@ function useSystemDark() {
 
 /** Units and theme, saved in the browser (weatherhub:settings:v1). */
 export const useSettingsStore = defineStore('settings', () => {
-  const settings = usePersistedRef(SETTINGS_KEY, DEFAULTS, isSettings)
+  const { state: settings, reread } = usePersisted(SETTINGS_KEY, DEFAULTS, isSettings)
   const systemDark = useSystemDark()
 
   const field = <K extends keyof Settings>(name: K) =>
     computed<Settings[K]>({
       get: () => settings.value[name],
-      set: (value) => (settings.value = { ...settings.value, [name]: value })
+      set: (value) => {
+        reread()
+        settings.value = { ...settings.value, [name]: value }
+      }
     })
 
   const temperatureUnit = field('temperatureUnit')
@@ -65,5 +68,11 @@ export const useSettingsStore = defineStore('settings', () => {
     theme.value = isDark.value ? 'light' : 'dark'
   }
 
-  return { temperatureUnit, windUnit, theme, isDark, toggleTheme }
+  /** All of them at once, as an account has them. */
+  const current = computed<Settings>({
+    get: () => settings.value,
+    set: (value) => (settings.value = value)
+  })
+
+  return { current, reread, temperatureUnit, windUnit, theme, isDark, toggleTheme }
 })
