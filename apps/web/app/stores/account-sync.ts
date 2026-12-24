@@ -15,7 +15,7 @@ const SAVE_DELAY = 1_000
 const READ_AGAIN_AFTER = 30_000
 const RETRY_AFTER = 60_000
 /** Two devices saving at once: each lost turn costs a read and a save. */
-const MAX_TURNS = 5
+const MAX_LOST = 5
 
 function readData(value: unknown): AccountData | null {
   const v = value as Partial<Record<keyof AccountData, unknown>> | null | undefined
@@ -83,7 +83,7 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
         keepalive: true
       })
       const version = answer?.version
-      if (typeof version !== 'number' || version <= save.version) throw new ApiFailure('unknown')
+      if (version !== save.version + 1) throw new ApiFailure('unknown')
       return version
     } catch (error) {
       const { kind } = asFailure(error)
@@ -99,7 +99,8 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
 
   /** One read and one save, as needed. False: someone else is signed in, or no one. */
   async function round(read: boolean): Promise<boolean> {
-    for (let turn = 0; turn < MAX_TURNS; turn++) {
+    let lost = 0
+    while (lost < MAX_LOST) {
       account.reread()
       const accountId = account.id
       if (accountId === null) return true
@@ -110,6 +111,7 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
           if (remote.accountId !== accountId) return false
           if (!join(remote)) return true
           readAt = Date.now()
+          perhapsDeleted = false
           read = false
         }
         const { copy, local } = account.reread()
@@ -127,6 +129,7 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
         if (code === 'not_signed_in' || code === 'account_mismatch') return false
         if (code === 'version_conflict') {
           read = true
+          lost++
           continue
         }
         throw error
@@ -160,6 +163,7 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
       try {
         const mine = await locked(() => round(read))
         failure.value = null
+        waitUntil = 0
         if (!mine) await account.load()
       } catch (error) {
         const why = asFailure(error)
@@ -243,13 +247,14 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
 
   /** Asks the API to end something, then clears the browser. Gives why it did not work. */
   async function leave(
-    ask: () => Promise<void>,
+    ask: () => Promise<unknown>,
     how: AccountEnd,
     tellOfLost: boolean
   ): Promise<ApiFailure | null> {
     const why = await locked(async () => {
       try {
-        await ask()
+        // The API answers with nothing: a page of the host's is no yes.
+        if (await ask()) throw new ApiFailure('unknown')
       } catch (error) {
         return asFailure(error)
       }

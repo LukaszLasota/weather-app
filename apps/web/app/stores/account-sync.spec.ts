@@ -219,6 +219,33 @@ describe('changes', () => {
     expect(server.log).toEqual(['PUT /api/account/data'])
   })
 
+  it('made while each of many saves is on its way all go through', async () => {
+    await signedIn(1)
+    let more = 2
+    const during = () => {
+      const { copy } = stored(ACCOUNT_KEY) as { copy: { sent: object } }
+      if (more < 8) page.places.add(place(++more))
+      return put('account-1', JSON.stringify({ accountId: 'account-1', ...copy.sent }))
+    }
+    server.fail['PUT /api/account/data'] = Array.from({ length: 7 }, () => during)
+    page.places.add(place(2))
+    await page.sync.sync()
+    expect(page.sync.failure).toBeNull()
+    expect(listOf('account-1')).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+  })
+
+  it('do not wait any longer once the API answers again', async () => {
+    await signedIn(1)
+    server.fail['GET /api/account/data'] = [
+      () => Response.json({ error: 'x' }, { status: 429, headers: { 'retry-after': '120' } })
+    ]
+    await page.sync.sync(true)
+    await page.sync.sync(true)
+    expect(page.sync.failure).toBeNull()
+    page.places.add(place(2))
+    await vi.waitFor(() => expect(listOf('account-1')).toEqual([1, 2]), 3000)
+  })
+
   it('that always lose to other devices stop trying for a while', async () => {
     await signedIn(1)
     const conflict = () => {
@@ -423,6 +450,28 @@ describe('signing out', () => {
     await page.sync.sync(true)
     isCleared()
     expect(page.sync.ended).toBe('unknown')
+  })
+
+  it('an account seen after such a deletion is not gone because of it', async () => {
+    await signedIn(1)
+    server.fail['DELETE /api/account'] = [() => apiError(503, 'accounts_unavailable')]
+    await page.sync.deleteAccount('account-1')
+    await page.sync.sync(true)
+    server.who = null
+    await page.sync.sync(true)
+    isCleared()
+    expect(page.sync.ended).toBeNull()
+  })
+
+  it('a page of the host is not taken for a sign-out or a deletion', async () => {
+    await signedIn(1)
+    server.fail['POST /api/auth/sign-out'] = [() => hostPage(200)]
+    server.fail['DELETE /api/account'] = [() => hostPage(200)]
+    expect(await page.sync.signOut()).toMatchObject({ kind: 'unknown' })
+    expect(await page.sync.deleteAccount('account-1')).toMatchObject({ kind: 'unknown' })
+    expect(page.account.signedIn).toBe(true)
+    expect(storedPlaces()).toEqual([1])
+    expect(page.sync.ended).toBeNull()
   })
 
   it('a refused deletion is no reason for a later end of the session', async () => {
