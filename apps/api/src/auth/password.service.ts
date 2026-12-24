@@ -165,7 +165,7 @@ export class PasswordService {
     this.limits.failures.forget(user.email)
     // A sign-up that waited may be a stranger's: the name they typed goes too.
     const name = user.email.slice(0, user.email.lastIndexOf('@'))
-    await retried(() =>
+    const [there] = await retried(() =>
       query(() =>
         this.db.transaction(async (tx) => {
           await tx
@@ -177,9 +177,12 @@ export class PasswordService {
           await tx.delete(sessions).where(eq(sessions.userId, user.id))
           // Other links sent before the change must not change it back.
           await tx.delete(authVerifications).where(eq(authVerifications.value, user.id))
+          return tx.select({ id: users.id }).from(users).where(eq(users.id, user.id))
         })
       )
     )
+    // Another sign-up with the address may have replaced the one that waited.
+    if (!there) throw new InvalidTokenError()
   }
 
   /** The id of the new account, or null when the address has a confirmed one. */

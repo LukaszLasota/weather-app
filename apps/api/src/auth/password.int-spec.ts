@@ -459,6 +459,27 @@ describe('a new password', () => {
     expect(await sessionCount()).toBe(0)
   })
 
+  it('is not reported as set when another sign-up has just taken the place', async () => {
+    await signUp().expect(204)
+    await forgot().expect(204)
+    const token = tokenIn()
+    const db = app.get(PasswordService)['db']
+    const real = db.transaction.bind(db)
+    const between = vi
+      .spyOn(db, 'transaction')
+      .mockImplementationOnce(real)
+      .mockImplementationOnce(async (work) => {
+        await signUp('haslo obcego').expect(204)
+        return real(work)
+      })
+    try {
+      expect(errorOf(await reset(token).expect(400))).toBe('invalid_token')
+    } finally {
+      between.mockRestore()
+    }
+    expect(await testDb.db.$count(users, eq(users.emailVerified, true))).toBe(0)
+  })
+
   it('confirms the address of a sign-up that waits', async () => {
     await signUp().expect(204)
     await forgot().expect(204)

@@ -116,7 +116,7 @@ Rozstrzygnięcia Claude'a (do korekty):
 - [x] **Krok 5:** testy przejęcia: obcy rejestruje cudzy adres przed właścicielem, po nim i między rejestracją a potwierdzeniem; w żadnym nie zna hasła do potwierdzonego konta. Wyczerpany limit maili nie kasuje ważnej rejestracji, a zablokowane logowanie da się odzyskać resetem. **Konto z niepotwierdzonym adresem nigdy nie dostaje sesji** (osobny test): powrót od Google albo GitHub, także przy łączeniu, usuwa niepotwierdzone konto z tym adresem, więc z sesją straciłoby dane. Logowanie hasłem kończy zastąpioną sesję tak jak powrót od dostawcy (`endReplaced`).
 - [x] **Krok 6:** najwyżej dwa skróty haseł naraz; test: 43. skrót dostaje odmowę; pomiar (nie test): 50 równoległych logowań nie przekracza limitu pamięci, a prognoza odpowiada.
 - [x] **Krok 7:** sprzątanie co godzinę: wygasłe sesje i tokeny, rejestracje niepotwierdzone po 7 dniach.
-- [ ] **Krok 8:** dokumentacja, gate, Fable, PR, merge, produkcja.
+- [x] **Krok 8:** dokumentacja, gate, Fable, PR, merge, produkcja.
 
 **Podział (2026-12-24):** dwa PR-y: najpierw API (`feat/auth-password`), potem strony (`sign-up`, `confirm`, `forgot`, `new-password`), formularz na stronie logowania, hasło na stronie konta, polityka prywatności i e2e z podstawionym serwerem poczty.
 
