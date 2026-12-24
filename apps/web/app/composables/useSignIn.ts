@@ -35,13 +35,17 @@ export function useSignIn() {
     }
   }
 
+  // Whoever has gone to another page meanwhile stays there.
+  const gone = new AbortController()
+
   async function start(provider: SignInProvider) {
     if (leavingFor.value) return
     leavingFor.value = provider
     startFailure.value = null
     try {
       const body = await apiSend<unknown>('POST', `/api/auth/sign-in/${provider}`, {
-        body: { lang: locale.value }
+        body: { lang: locale.value },
+        signal: gone.signal
       })
       if (!isRedirect(body)) throw new ApiFailure('unknown')
       await navigateTo(body.url, { external: true })
@@ -60,6 +64,7 @@ export function useSignIn() {
     window.addEventListener('pageshow', onPageShow)
   })
   onScopeDispose(() => {
+    gone.abort()
     if (import.meta.client) window.removeEventListener('pageshow', onPageShow)
   })
 

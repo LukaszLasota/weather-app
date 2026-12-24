@@ -99,6 +99,22 @@ describe('the page to sign in', () => {
     wrapper.unmount()
   })
 
+  it('does not take away someone who has gone to another page', async () => {
+    let answer = () => {}
+    start = () =>
+      new Promise((resolve) => (answer = () => resolve({ url: 'https://accounts.google.com/' })))
+    const { wrapper, main, buttons } = await open('/account/sign-in')
+    await vi.waitFor(() => expect(buttons()).toHaveLength(2))
+    await main.get('button').trigger('click')
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    await useNuxtApp().$router.push('/pl/privacy')
+    await vi.waitFor(() => expect(main.get('h1').text()).toBe('Prywatność'))
+    answer()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(left).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('says when no way works, and when that is not known', async () => {
     options = () => ({ password: false, google: false, github: false })
     const none = await open('/account/sign-in')

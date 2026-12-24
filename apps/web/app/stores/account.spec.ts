@@ -111,6 +111,23 @@ describe('account store', () => {
     expect(asked).toBe(2)
   })
 
+  it('stays signed in when the same person signs in again in another tab', async () => {
+    localStorage.setItem(ACCOUNT_KEY, '{"id":"account-1"}')
+    let arrive = () => {}
+    const early = apiError(401, 'not_signed_in')
+    answer = () => new Promise((resolve) => (arrive = () => resolve(early)))
+    const store = useAccountStore()
+    const loaded = store.load()
+    await vi.waitFor(() => expect(asked).toBe(1))
+    // The other tab writes the marker that is already there: no event comes.
+    answer = () => accountFixture()
+    arrive()
+    await loaded
+    expect(store.account?.id).toBe('account-1')
+    expect(marker()).toEqual({ id: 'account-1' })
+    expect(asked).toBe(2)
+  })
+
   it('names the photo after the account', async () => {
     answer = () => accountFixture({ image: '/api/account/avatar' })
     const store = useAccountStore()

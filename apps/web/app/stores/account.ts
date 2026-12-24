@@ -47,13 +47,13 @@ export const useAccountStore = defineStore('account', () => {
     return asking
   }
 
-  async function ask(): Promise<void> {
+  async function ask(again = false): Promise<void> {
     loading.value = true
     failure.value = null
     const before = marker.value?.id
     const answer = await apiGet<unknown>('/api/account', {}).catch((error: unknown) => error)
     // Another tab signed in or out meanwhile: this answer may be from before that.
-    if (marker.value?.id !== before) return ask()
+    if (marker.value?.id !== before) return ask(again)
     loading.value = false
     if (isAccount(answer)) {
       // One address serves everyone's photo: named after the account, or the
@@ -65,8 +65,11 @@ export const useAccountStore = defineStore('account', () => {
     }
     const why = answer instanceof ApiFailure ? answer : new ApiFailure('unknown')
     // Only this answer means signed out; an outage or a firewall must not.
-    if (why.code === 'not_signed_in') marker.value = null
-    else failure.value = why
+    if (why.code !== 'not_signed_in') failure.value = why
+    // The same person may have signed in again in another tab while this one
+    // waited, which leaves the marker as it was: only a second no counts.
+    else if (marker.value && !again) return ask(true)
+    else marker.value = null
   }
 
   // The marker is read once the page has hydrated, and follows other tabs.
