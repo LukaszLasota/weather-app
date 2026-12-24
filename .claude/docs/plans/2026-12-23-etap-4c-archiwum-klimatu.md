@@ -54,7 +54,7 @@
 - [x] **Krok 2:** tabela, migracja i store z testem na bazie (zapis dwa razy, odczyt po roku rosnąco).
 - [x] **Krok 3:** `fillArchive`: brakujące lata w partiach do 5, miasto po mieście w kolejności `MAP_CITIES`; testy: wznowienie od środka, zamknięty budżet kończy bez błędu, zły rok nie blokuje następnych miast, limit na noc.
 - [x] **Krok 4:** `climate-fill`: najpierw archiwum, potem normy z tego, co zostało z 2800 wywołań nocy; jedna linia w logu z liczbą miast.
-- [ ] **Krok 5:** lokalnie jedno prawdziwe miasto w kontenerze; gate, Fable, PR, merge, produkcja (migracja), następnego dnia sprawdzić log.
+- [x] **Krok 5:** lokalnie jedno prawdziwe miasto w kontenerze; gate, Fable, PR, merge, produkcja (migracja) (PR #69, 2026-12-23); po pierwszej nocy gotowe trzy miasta: Warszawa, Kraków, Wrocław.
 
 ## Zadanie 2: API i strona klimatu miasta
 
@@ -75,7 +75,7 @@
 - [x] **Krok 1:** `pages/climate.vue` → `pages/climate/index.vue` (adres bez zmian), nowa `pages/climate/compare.vue` z `?a=<id>&b=<id>`; wybór z 21 miast (`<select>`), miasta bez archiwum oznaczone.
 - [x] **Krok 2:** jeden wykres z dwiema liniami (różne kolory i kreski, legenda), tabela rekordów obok siebie, zdanie „W … jest średnio o … cieplej niż w …”.
 - [x] **Krok 3:** odnośniki ze strony „Klimat” i ze strony klimatu miasta; e2e (wybór, link, stan bez archiwum), axe, klawiatura, 320 px.
-- [ ] **Krok 4:** gate, Fable, PR, merge, produkcja.
+- [x] **Krok 4:** gate, Fable, PR, merge, produkcja (PR #72, 2026-12-24).
 
 ## Zadanie 4: Wydanie `v2.3.0`
 

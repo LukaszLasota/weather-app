@@ -90,6 +90,10 @@ describe('the comparison of two cities', () => {
     expect(cells[4]).toEqual(['Najwyższa temperatura', ...Array(2).fill('37,2 °C8 sierpnia 2015')])
     expect(cells[7]![1]).toBe('11,2 °C2024')
     expect(text(numbers!)).toContain('nie ze stacji')
+    // Enlarged text makes the table wider than a phone: it scrolls by itself.
+    const scroller = numbers!.get('[role="group"]')
+    expect(scroller.attributes('tabindex')).toBe('0')
+    expect(scroller.find('table').exists()).toBe(true)
     expect(page.findAll('nav a[aria-current="page"]').map((a) => a.text())).toEqual(['Klimat'])
     await expectNoAxeViolations(document.body)
     page.unmount()

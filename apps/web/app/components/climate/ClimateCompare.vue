@@ -174,43 +174,47 @@ const CELL = 'border-b border-border px-2 py-2 align-top sm:px-3'
       <h2 :id="numbersTitleId" class="font-display text-lg font-bold sm:text-xl">
         {{ t('climate.compare.numbers') }}
       </h2>
-      <table
-        class="w-full border-separate border-spacing-0 text-sm"
-        :aria-labelledby="numbersTitleId"
-      >
-        <thead>
-          <tr>
-            <td :class="CELL" class="hidden sm:table-cell" />
-            <th scope="col" :class="CELL" class="w-1/2 text-left font-semibold sm:w-1/3">
-              {{ names.a }}
-            </th>
-            <th scope="col" :class="CELL" class="w-1/2 text-left font-semibold sm:w-1/3">
-              {{ names.b }}
-            </th>
-          </tr>
-        </thead>
-        <!-- On a phone the label takes a line of its own: three columns do not fit. -->
-        <tbody v-for="row in rows" :key="row.label">
-          <tr class="sm:hidden">
-            <th colspan="2" scope="rowgroup" class="px-2 pt-2 text-left font-normal text-muted">
-              {{ row.label }}
-            </th>
-          </tr>
-          <tr>
-            <th
-              scope="row"
-              :class="CELL"
-              class="hidden text-left font-normal text-muted sm:table-cell"
-            >
-              {{ row.label }}
-            </th>
-            <td v-for="(cell, index) in row.cells" :key="index" :class="CELL">
-              <span class="font-semibold whitespace-nowrap">{{ cell.value }}</span>
-              <span v-if="cell.when" class="block text-muted">{{ cell.when }}</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <!-- With text at 200% on a phone the two columns do not fit: the table scrolls,
+           from the keyboard too, and not the page. -->
+      <div role="group" :aria-labelledby="numbersTitleId" tabindex="0" class="overflow-x-auto">
+        <table
+          class="w-full border-separate border-spacing-0 text-sm"
+          :aria-labelledby="numbersTitleId"
+        >
+          <thead>
+            <tr>
+              <td :class="CELL" class="hidden sm:table-cell" />
+              <th scope="col" :class="CELL" class="w-1/2 text-left font-semibold sm:w-1/3">
+                {{ names.a }}
+              </th>
+              <th scope="col" :class="CELL" class="w-1/2 text-left font-semibold sm:w-1/3">
+                {{ names.b }}
+              </th>
+            </tr>
+          </thead>
+          <!-- On a phone the label takes a line of its own: three columns do not fit. -->
+          <tbody v-for="row in rows" :key="row.label">
+            <tr class="sm:hidden">
+              <th colspan="2" scope="rowgroup" class="px-2 pt-2 text-left font-normal text-muted">
+                {{ row.label }}
+              </th>
+            </tr>
+            <tr>
+              <th
+                scope="row"
+                :class="CELL"
+                class="hidden text-left font-normal text-muted sm:table-cell"
+              >
+                {{ row.label }}
+              </th>
+              <td v-for="(cell, index) in row.cells" :key="index" :class="CELL">
+                <span class="font-semibold whitespace-nowrap">{{ cell.value }}</span>
+                <span v-if="cell.when" class="block text-muted">{{ cell.when }}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <p class="text-caption text-muted">
         {{ t('climate.archive.note') }} {{ t('climate.archive.records.note') }}
       </p>
