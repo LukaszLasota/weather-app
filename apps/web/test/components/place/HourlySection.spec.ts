@@ -1,5 +1,5 @@
 import { mockComponent, mountSuspended } from '@nuxt/test-utils/runtime'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import HourlySection from '~/components/place/HourlySection.vue'
 import { forecastFixture } from '../../forecast-fixture'
 import { expectNoAxeViolations } from '../../axe'
