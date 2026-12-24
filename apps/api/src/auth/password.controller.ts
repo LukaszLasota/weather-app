@@ -91,7 +91,7 @@ export class PasswordController {
     operationId: 'signInWithPassword',
     summary: 'Signs in with a password',
     description:
-      'An account whose address is not confirmed yet gets the answer of a wrong password; with the right one a new link is on its way.'
+      'An account whose address is not confirmed yet gets the answer of a wrong password.'
   })
   @ApiJsonBody('PasswordSignIn')
   @ApiNoContentResponse({ description: 'Signed in' })

@@ -63,8 +63,8 @@ export const signUpSchema = signInStartSchema.extend({
 })
 export type SignUp = z.infer<typeof signUpSchema>
 
-/** The body of POST /api/auth/password/sign-in; the language is for a mail to confirm the address. */
-export const passwordSignInSchema = signInStartSchema.extend({ email, password })
+/** The body of POST /api/auth/password/sign-in. */
+export const passwordSignInSchema = z.object({ email, password })
 export type PasswordSignIn = z.infer<typeof passwordSignInSchema>
 
 /** The body of POST /api/auth/password/confirm: the password shows who signed up. */

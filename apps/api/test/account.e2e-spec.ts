@@ -90,7 +90,7 @@ describe('accounts switched on', () => {
     for (const [action, body] of Object.entries({
       'sign-up': { lang: 'pl', name: 'Jan', email, password },
       confirm: { token: link, password },
-      'sign-in': { lang: 'pl', email, password },
+      'sign-in': { email, password },
       forgot: { lang: 'pl', email },
       reset: { token, password }
     })) {

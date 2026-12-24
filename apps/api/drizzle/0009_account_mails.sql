@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS `account_mails` (
 	`id` int unsigned AUTO_INCREMENT NOT NULL,
 	`address_hash` char(64) NOT NULL,
-	`purpose` enum('account','again','reset') NOT NULL,
+	`purpose` enum('account','reset') NOT NULL,
 	`reserved_at` datetime(3) NOT NULL,
 	CONSTRAINT `account_mails_id` PRIMARY KEY(`id`)
 );

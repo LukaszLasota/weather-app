@@ -21,11 +21,9 @@ import {
   InvalidTokenError,
   WrongCredentialsError
 } from './auth-errors.js'
-import { logAuth } from './auth-log.js'
 import { unavailable } from './auth.service.js'
 import { type Auth, CONFIRMATION_SECONDS } from './auth.js'
 import { type PasswordFlow, passwordFlow } from './password-flow.js'
-import type { Language } from './sign-in-pages.js'
 
 /**
  * The least time an answer takes that must not tell whether an address has an
@@ -33,6 +31,14 @@ import type { Language } from './sign-in-pages.js'
  */
 export const EVEN_MS = Symbol('EVEN_MS')
 export const EVEN_MS_DEFAULT = 800
+
+/**
+ * Better Auth's codes that get the answer of a wrong password. An address that
+ * waits to be confirmed is one of them: otherwise signing up with someone
+ * else's address, and then signing in, would tell whether it has an account,
+ * because only without one does the new password work.
+ */
+const WRONG: ReadonlySet<unknown> = new Set(['INVALID_EMAIL_OR_PASSWORD', 'EMAIL_NOT_VERIFIED'])
 
 /**
  * Accounts with a password. Better Auth checks and stores the passwords and
@@ -60,7 +66,7 @@ export class PasswordService {
    * that from a mail.
    */
   async signUp({ lang, name, email, password }: SignUp, client: string): Promise<void> {
-    const { auth, mailer } = this.required()
+    const { auth, mailer, secret } = this.required()
     this.limits.signUps.take(client)
     await mailer.assertOpen('account')
     await this.evenly(async () => {
@@ -68,27 +74,23 @@ export class PasswordService {
       const hash = await known(hashing.hash(password))
       // First the mail: without one, a sign-up that waits must stay as it is.
       if (!(await mailer.reserve(email, 'account'))) return
-      const id = await retried(() => this.register(name, email, hash))
-      if (id === null) mailer.post({ kind: 'exists', to: email, lang }, { toAnyone: true })
-      else await this.askToConfirm(id, email, lang, { toAnyone: true })
+      const userId = await retried(() => this.register(name, email, hash))
+      if (userId === null) return mailer.post({ kind: 'exists', to: email, lang })
+      const token = await createEmailVerificationToken(
+        secret,
+        email,
+        undefined,
+        CONFIRMATION_SECONDS,
+        { userId }
+      )
+      mailer.post({ kind: 'confirm', to: email, lang, token })
     })
   }
 
   /** The cookies of the new session. */
-  async signIn({ lang, email, password }: PasswordSignIn, client: string): Promise<string[]> {
+  async signIn({ email, password }: PasswordSignIn, client: string): Promise<string[]> {
     this.required()
-    return this.guarded(client, email, async () => {
-      try {
-        return await this.openSession(email, password)
-      } catch (error) {
-        if (codeOf(error) !== 'EMAIL_NOT_VERIFIED') throw error
-        // The same answer as to a wrong password. Otherwise signing up with
-        // someone else's address, and then signing in, would tell whether it
-        // has an account: only without one does the new password work.
-        this.askAgain(email, lang)
-        throw new WrongCredentialsError()
-      }
-    })
+    return this.guarded(client, email, () => this.openSession(email, password))
   }
 
   /**
@@ -103,9 +105,18 @@ export class PasswordService {
     if (!link?.email || !link.userId) throw new InvalidTokenError()
     const { email, userId } = link
     // A newer sign-up with this address is another row, so an older link ends here.
-    const waiting = await this.waiting(and(eq(users.id, userId), eq(users.email, email)))
-    if (!waiting) throw new InvalidTokenError()
-    const { hash } = waiting
+    const [waiting] = await query(() =>
+      this.db
+        .select({ hash: authAccounts.password })
+        .from(users)
+        .innerJoin(
+          authAccounts,
+          and(eq(authAccounts.userId, users.id), eq(authAccounts.providerId, 'credential'))
+        )
+        .where(and(eq(users.id, userId), eq(users.email, email), eq(users.emailVerified, false)))
+    )
+    const hash = waiting?.hash
+    if (!hash) throw new InvalidTokenError()
     return this.guarded(client, email, async () => {
       const context = await auth.$context
       if (!(await context.password.verify({ hash, password }))) throw new WrongCredentialsError()
@@ -200,21 +211,6 @@ export class PasswordService {
     )
   }
 
-  /** A sign-up whose address nobody has confirmed yet. */
-  private async waiting(which: ReturnType<typeof and>) {
-    const [found] = await query(() =>
-      this.db
-        .select({ id: users.id, hash: authAccounts.password })
-        .from(users)
-        .innerJoin(
-          authAccounts,
-          and(eq(authAccounts.userId, users.id), eq(authAccounts.providerId, 'credential'))
-        )
-        .where(and(which, eq(users.emailVerified, false)))
-    )
-    return found?.hash ? { id: found.id, hash: found.hash } : null
-  }
-
   /** The cookies of a new session; throws Better Auth's error when there is none. */
   private async openSession(email: string, password: string): Promise<string[]> {
     const { auth } = this.required()
@@ -240,33 +236,6 @@ export class PasswordService {
     return headers.getSetCookie()
   }
 
-  /** Sends another link to a sign-up that waits, without holding up the answer: its time would tell. */
-  private askAgain(email: string, lang: Language): void {
-    const again = async () => {
-      const waiting = await this.waiting(eq(users.email, email))
-      if (waiting && (await this.required().mailer.reserve(email, 'again')))
-        await this.askToConfirm(waiting.id, email, lang)
-    }
-    again().catch((error: unknown) => logAuth('error', 'A link was not sent again', error))
-  }
-
-  private async askToConfirm(
-    userId: string,
-    email: string,
-    lang: Language,
-    { toAnyone = false } = {}
-  ): Promise<void> {
-    const { mailer, secret } = this.required()
-    const token = await createEmailVerificationToken(
-      secret,
-      email,
-      undefined,
-      CONFIRMATION_SECONDS,
-      { userId }
-    )
-    mailer.post({ kind: 'confirm', to: email, lang, token }, { toAnyone })
-  }
-
   /** Runs a check of a password within the limits; only a wrong one counts against the address. */
   private async guarded<T>(client: string, email: string, check: () => Promise<T>): Promise<T> {
     const { tries, failures } = this.limits
@@ -278,8 +247,8 @@ export class PasswordService {
       giveBack()
       return result
     } catch (error) {
-      const wrong = codeOf(error) === 'INVALID_EMAIL_OR_PASSWORD'
-      if (wrong || error instanceof WrongCredentialsError) throw new WrongCredentialsError()
+      if (WRONG.has(codeOf(error)) || error instanceof WrongCredentialsError)
+        throw new WrongCredentialsError()
       giveBack()
       throw refusal(error)
     }

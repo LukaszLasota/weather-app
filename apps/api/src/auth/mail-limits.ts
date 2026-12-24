@@ -6,21 +6,18 @@ import { query, retried } from './account-query.js'
 import { Gate } from './gate.js'
 
 /**
- * `account` is for signing up. `reset`, for a new password, has limits of its
- * own: it is the way out for someone locked out by a stranger. `again` is
- * another link for a sign-up that waits. It goes only to an address we know,
- * so counted with the sign-ups it would tell the next one that there is one.
+ * `account` is for signing up. A new password has limits of its own: it is the
+ * way out for someone locked out by a stranger.
  */
-export type MailPurpose = 'account' | 'again' | 'reset'
+export type MailPurpose = 'account' | 'reset'
 
 /** To one address, for each purpose. */
 export const MAILS_PER_HOUR = 3
 export const MAILS_PER_DAY = 5
 /** To everyone; the host allows at least 1,000. */
 export const ALL_MAILS_PER_DAY = 100
-/** Of these for signing up, and for links sent again; the rest is always left for new passwords. */
+/** Of these for signing up; the rest is always left for new passwords. */
 export const ACCOUNT_MAILS_PER_DAY = 60
-export const AGAIN_MAILS_PER_DAY = 20
 
 /** More than so many mails waiting to be counted means that the database hangs. */
 const MAX_WAITING = 20
@@ -76,15 +73,13 @@ export class MailLimits {
             SELECT
               COUNT(*) AS everyone,
               COUNT(CASE WHEN ${purposeOf} = 'account' THEN 1 END) AS accounts,
-              COUNT(CASE WHEN ${purposeOf} = 'again' THEN 1 END) AS agains,
               COUNT(CASE WHEN ${own} THEN 1 END) AS own_day,
               COUNT(CASE WHEN ${own} AND ${reservedAt} > ${time(this.before(HOUR))} THEN 1 END) AS own_hour
             FROM ${accountMails}
             WHERE ${reservedAt} > ${time(this.before(DAY))}
           ) AS sent
           WHERE everyone < ${ALL_MAILS_PER_DAY}
-            AND (${purpose} <> 'account' OR accounts < ${ACCOUNT_MAILS_PER_DAY})
-            AND (${purpose} <> 'again' OR agains < ${AGAIN_MAILS_PER_DAY})
+            AND (${purpose} = 'reset' OR accounts < ${ACCOUNT_MAILS_PER_DAY})
             AND own_day < ${MAILS_PER_DAY}
             AND own_hour < ${MAILS_PER_HOUR}`)
       )

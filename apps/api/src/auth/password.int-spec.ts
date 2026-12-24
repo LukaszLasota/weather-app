@@ -75,7 +75,7 @@ const post = (action: string, body: object, cookie?: string) =>
 const signUp = (password = PASSWORD, email = JAN, lang = 'pl') =>
   post('sign-up', { lang, name: 'Jan Kowalski', email, password })
 const signIn = (password = PASSWORD, cookie?: string) =>
-  post('sign-in', { lang: 'pl', email: JAN, password }, cookie)
+  post('sign-in', { email: JAN, password }, cookie)
 const confirm = (token: string, password = PASSWORD) => post('confirm', { token, password })
 const forgot = (email = JAN) => post('forgot', { lang: 'pl', email })
 const reset = (token: string, password = OTHER) => post('reset', { token, password })
@@ -246,27 +246,19 @@ describe('confirming the address', () => {
     expect(await sessionCount()).toBe(1)
   })
 
-  it('sends a new link to someone who signs in before it, and says nothing of it', async () => {
+  it('is needed before signing in, whose answer says nothing of it', async () => {
     await signUp().expect(204)
     const wrong = await signIn(OTHER).expect(403)
-    expect(mails).toHaveLength(1)
     const right = await signIn().expect(403)
     expect(right.body).toEqual(wrong.body)
-    await vi.waitFor(() => expect(mails).toHaveLength(2))
     // Nor does the number of tries left tell: both count as wrong ones.
     for (let i = 0; i < 98; i++) limits().failures.take(JAN)
     expect(() => limits().failures.take(JAN)).toThrow()
     limits().failures.forget(JAN)
-    // This mail leaves the next sign-ups theirs, as if there had been none.
-    await signUp().expect(204)
-    await signUp().expect(204)
-    expect(mails).toHaveLength(4)
+    // Nor a mail that goes out: it would count in a limit that others can feel.
+    expect(await testDb.db.$count(accountMails)).toBe(1)
     expect(await sessionCount()).toBe(0)
-    const token = tokenIn()
-    // And the owner of the address every link for a new password.
-    for (let i = 0; i < 3; i++) await forgot().expect(204)
-    expect(mails).toHaveLength(7)
-    await confirm(token).expect(204)
+    await confirm(tokenIn()).expect(204)
   })
 })
 
@@ -302,7 +294,7 @@ describe('a stranger who signs up with the address of someone else', () => {
     const answers = []
     for (const email of [JAN, 'ola@example.com']) {
       await signUp(STRANGER, email).expect(204)
-      const answer = await post('sign-in', { lang: 'pl', email, password: STRANGER })
+      const answer = await post('sign-in', { email, password: STRANGER })
       answers.push([answer.status, errorOf(answer)])
     }
     expect(answers[0]).toEqual(answers[1])
@@ -367,7 +359,7 @@ describe('signing in', () => {
   it('does not say whether the address or the password is wrong', async () => {
     await open()
     const wrong = await signIn(OTHER).expect(403)
-    const body = { lang: 'pl', email: 'nobody@example.com', password: OTHER }
+    const body = { email: 'nobody@example.com', password: OTHER }
     const unknown = await post('sign-in', body).expect(403)
     expect(unknown.body).toEqual(wrong.body)
     await addSignedIn(testDb.db, { email: 'google@example.com' })
@@ -378,7 +370,6 @@ describe('signing in', () => {
   it('takes five passwords a minute from one client, whatever address it claims', async () => {
     const tryFrom = (forwarded: string) =>
       from('/auth/password/sign-in', '', forwarded).post({
-        lang: 'pl',
         email: 'nobody@example.com',
         password: OTHER
       })
@@ -494,9 +485,10 @@ describe('a new password', () => {
     } finally {
       broken.mockRestore()
     }
-    await signIn(OTHER).expect(403)
-    await vi.waitFor(() => expect(mails).toHaveLength(3))
-    await confirm(tokenIn(), OTHER).expect(204)
+    expect(errorOf(await signIn(OTHER).expect(403))).toBe('wrong_credentials')
+    await forgot().expect(204)
+    await reset(tokenIn()).expect(204)
+    await signIn(OTHER).expect(204)
   })
 
   it('keeps the name of an account that was confirmed before', async () => {
@@ -586,9 +578,6 @@ it('the options do not change after a mail that only an account gets', async () 
   await signUp().expect(204)
   mailFails = true
   await forgot().expect(204)
-  await signIn().expect(403)
-  // Both are counted before they are sent.
-  await vi.waitFor(async () => expect(await testDb.db.$count(accountMails)).toBe(3))
   await settled()
   expect((await optionsNow()).mail).toBe('ok')
 
