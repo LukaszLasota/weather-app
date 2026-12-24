@@ -103,6 +103,7 @@ test('someone who came with Google adds a password', async ({ page }) => {
   await page.goto(await linkMailedTo(person.email))
   await page.getByLabel('Ustaw nowe hasło', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Zapisz hasło' }).click()
+  await expect(page.getByRole('alert')).toHaveText(/Hasło zostało zmienione/)
   await page.getByRole('link', { name: 'Przejdź do logowania' }).click()
   await page.getByLabel('Adres e-mail', { exact: true }).fill(person.email)
   await page.getByLabel('Hasło', { exact: true }).fill(PASSWORD)
