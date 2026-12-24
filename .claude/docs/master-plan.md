@@ -30,7 +30,7 @@ wyłącznie z darmowych API, które nie wymagają klucza ani rejestracji.
 | Stara wersja | v1 pod starym adresem na vot.pl (`project-overview.md`) działa do publicznego wydania po etapie 3 |
 | `.claude/` | commitowany do publicznego repo (bez `settings.local.json` i bez sekretów) |
 | Konto | opcjonalne: aplikacja działa w trybie gościa (dane w przeglądarce); konto dodaje synchronizację, ustawienia, pulpit i profile aktywności |
-| Logowanie | tylko „Zaloguj przez Google” i „Zaloguj przez GitHub”; pierwsze logowanie zakłada konto. Biblioteka do wyboru w etapie 5 (kandydat: Better Auth z adapterem Drizzle; moduły Passport dla Google/GitHub nieaktualizowane od lat). Jedna aplikacja OAuth na GitHubie wystarczy (do 10 adresów zwrotnych). Passkeys i hasło: na później |
+| Logowanie | „Zaloguj przez Google”, „Zaloguj przez GitHub” (pierwsze logowanie zakłada konto) albo e-mail i hasło z potwierdzeniem adresu (zmiana 2026-12-24, S9). Biblioteka: Better Auth z adapterem Drizzle. Jedna aplikacja OAuth na GitHubie wystarczy (do 10 adresów zwrotnych). Passkeys: na później |
 | Firebase | usuwamy; własny backend na Node |
 | Funkcje w zakresie | klimat i archiwum, mapa interaktywna; planer aktywności na później (przegląd planu, G3) |
 | Funkcja „hero” | klimat: „dziś na tle 30 lat”, odchylenia od normy, wykresy z archiwum (zmiana z mapy po weryfikacji: nad Polską brak satelity na żywo, radar zgrubny, brak kolorowych pól). Mapa jest drugą funkcją, z naciskiem na polskie warstwy (np. suwak czasu z temperaturą i opadami na 48 h; szczegóły w projekcie etapu 4) |
@@ -62,7 +62,7 @@ wyłącznie z darmowych API, które nie wymagają klucza ani rejestracji.
 - **Alerty.** Reguły użytkownika (np. „mróz jutro w Krakowie”, „ostrzeżenie IMGW dla powiatu”), sprawdzane cyklicznie,
   powiadomienia Web Push.
 - **PWA.** Instalacja na telefonie, działanie offline.
-- **Passkeys i logowanie hasłem.** Hasło bez e-maila wymaga kodów odzyskiwania konta.
+- **Passkeys.** (Hasło z potwierdzeniem adresu weszło do etapu 5a.)
 - **Kolorowe pola na mapie** (temperatura, wiatr, np. animacja wiatru nad Polską): żadne darmowe API bez klucza ich nie daje,
   trzeba by je liczyć na backendzie z siatki Open-Meteo.
 - **Zdjęcia satelitarne nad Polską**: NASA GIBS nie ma satelity geostacjonarnego nad Polską (tylko zdjęcie raz na dobę),
@@ -137,7 +137,8 @@ klient wznawia połączenie; dopóki strumień dłuższy niż 5 min nie przejdzi
 | 4a | Mapa | MapLibre na podkładzie OpenFreeMap, 18 miast wojewódzkich oraz Mielec, Dębica i Radomyśl Wielki z temperaturą i opadem od teraz do +48 h (suwak), prognoza po kliknięciu w punkt z nazwą miejsca (tabela GeoNames), tabela miast jako wersja tekstowa mapy | mapa pogody, wydanie `v2.1.0` |
 | 4b | Dane z Polski | ostrzeżenia IMGW (powiat z granic PRG z GUGiK, tych samych co na mapie), jakość powietrza (model CAMS i stacje GIOŚ), wodowskazy: na stronie miejsca i jako warstwy mapy | polskie warstwy, wydanie `v2.2.0` |
 | 4c | Archiwum klimatu | archiwum od 1940 dla stałej listy miast (pobierane partiami przez ok. tydzień), trend, rekordy i porównanie miast, cron | archiwum klimatu, wydanie `v2.3.0` |
-| 5 | Konta i pulpit | wybór biblioteki logowania, „Zaloguj przez Google” i „Zaloguj przez GitHub”, lista miejsc i ustawienia w bazie, przeniesienie danych gościa na konto, usunięcie konta i eksport danych, pulpit z kafelkami (układ zapisywany) | synchronizacja między urządzeniami, własny pulpit |
+| 5a | Konta | Better Auth; Google, GitHub, e-mail i hasło; zapisane miejsca i ustawienia na koncie, przeniesienie danych gościa, eksport danych i usunięcie konta ([plan](plans/2026-12-24-etap-5a-konta.md)) | synchronizacja między urządzeniami, wydanie `v2.4.0` |
+| 5b | Pulpit | osobna strona z kafelkami (rodzaj danych i miejsce), kolejność i rozmiar zmieniane przeciąganiem albo klawiaturą, układ na koncie lub w przeglądarce gościa | własny pulpit, wydanie `v2.5.0` |
 | 6 | Dopracowanie | audyt WCAG 2.1 AA, Lighthouse i testy e2e dla mapy, kont i pulpitu; README uzupełnione o nowe funkcje | dopracowana wersja |
 
 Szczegółowe plany etapów są w [plans/](plans/): każdy pisany przed startem etapu, etapy wdrażane po kolei, jeden po drugim.
