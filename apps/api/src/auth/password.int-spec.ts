@@ -447,6 +447,27 @@ describe('a new password', () => {
     await signIn(OTHER).expect(204)
   })
 
+  it('ends also a session written while it was being set', async () => {
+    await open()
+    await forgot().expect(204)
+    const db = app.get(PasswordService)['db']
+    const real = db.transaction.bind(db)
+    const between = vi
+      .spyOn(db, 'transaction')
+      .mockImplementationOnce(real)
+      .mockImplementationOnce(async (work) => {
+        await signIn(OTHER).expect(204)
+        expect(await sessionCount()).toBe(1)
+        return real(work)
+      })
+    try {
+      await reset(tokenIn()).expect(204)
+    } finally {
+      between.mockRestore()
+    }
+    expect(await sessionCount()).toBe(0)
+  })
+
   it('confirms the address of a sign-up that waits', async () => {
     await signUp().expect(204)
     await forgot().expect(204)

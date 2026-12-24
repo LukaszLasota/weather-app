@@ -18,10 +18,9 @@ export const MAILS_PER_HOUR = 3
 export const MAILS_PER_DAY = 5
 /** To everyone; the host allows at least 1,000. */
 export const ALL_MAILS_PER_DAY = 100
-/** Of these for signing up. */
+/** Of these for signing up, and for links sent again; the rest is always left for new passwords. */
 export const ACCOUNT_MAILS_PER_DAY = 60
-/** Past so many, of any kind, no link is sent again: the rest is left for new passwords. */
-export const AGAIN_BELOW = 80
+export const AGAIN_MAILS_PER_DAY = 20
 
 /** More than so many mails waiting to be counted means that the database hangs. */
 const MAX_WAITING = 20
@@ -77,6 +76,7 @@ export class MailLimits {
             SELECT
               COUNT(*) AS everyone,
               COUNT(CASE WHEN ${purposeOf} = 'account' THEN 1 END) AS accounts,
+              COUNT(CASE WHEN ${purposeOf} = 'again' THEN 1 END) AS agains,
               COUNT(CASE WHEN ${own} THEN 1 END) AS own_day,
               COUNT(CASE WHEN ${own} AND ${reservedAt} > ${time(this.before(HOUR))} THEN 1 END) AS own_hour
             FROM ${accountMails}
@@ -84,7 +84,7 @@ export class MailLimits {
           ) AS sent
           WHERE everyone < ${ALL_MAILS_PER_DAY}
             AND (${purpose} <> 'account' OR accounts < ${ACCOUNT_MAILS_PER_DAY})
-            AND (${purpose} <> 'again' OR everyone < ${AGAIN_BELOW})
+            AND (${purpose} <> 'again' OR agains < ${AGAIN_MAILS_PER_DAY})
             AND own_day < ${MAILS_PER_DAY}
             AND own_hour < ${MAILS_PER_HOUR}`)
       )

@@ -161,6 +161,9 @@ export class PasswordService {
             .update(users)
             .set({ emailVerified: true, name })
             .where(and(eq(users.id, user.id), eq(users.emailVerified, false)))
+          // Once more, now that the password is written: a session opened meanwhile
+          // with the old one is gone however the database keeps the two apart.
+          await tx.delete(sessions).where(eq(sessions.userId, user.id))
           // Other links sent before the change must not change it back.
           await tx.delete(authVerifications).where(eq(authVerifications.value, user.id))
         })

@@ -3,7 +3,7 @@ import { clearTables, openTestDb, type TestDb } from '../../test/int-db.js'
 import { accountMails } from '../db/schema.js'
 import {
   ACCOUNT_MAILS_PER_DAY,
-  AGAIN_BELOW,
+  AGAIN_MAILS_PER_DAY,
   ALL_MAILS_PER_DAY,
   MAILS_PER_HOUR,
   MailLimits,
@@ -102,9 +102,12 @@ describe('mails to everyone', () => {
     expect(await atOnce(6, 'reset', (i) => `r${i}@example.com`)).toBe(2)
   })
 
-  it('leave a part that a link sent again cannot take', async () => {
-    await fill(AGAIN_BELOW - 2, 'again')
+  it('leave a part that sign-ups and links sent again cannot take together', async () => {
+    await fill(AGAIN_MAILS_PER_DAY - 2, 'again')
     expect(await atOnce(6, 'again', (i) => `a${i}@example.com`)).toBe(2)
+    await fill(ACCOUNT_MAILS_PER_DAY, 'account')
+    expect(await limits.reserve('jan@example.com', 'account')).toBe(false)
+    expect(await limits.fullUntil('reset')).toBeNull()
     expect(await limits.reserve('jan@example.com', 'reset')).toBe(true)
   })
 
