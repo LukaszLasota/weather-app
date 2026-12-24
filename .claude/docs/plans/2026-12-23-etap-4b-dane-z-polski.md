@@ -115,4 +115,4 @@ Rozstrzygnięcia Claude'a (do korekty):
 - [x] **Krok 1:** Playwright: ostrzeżenie na stronie miejsca i na starcie, awaria źródła, karty rzeki i powietrza, miejsce za granicą, każda warstwa mapy z klawiatury i axe.
 - [x] **Krok 2:** audyt ręczny (klawiatura, 320 px, 200% tekstu, oba motywy), Lighthouse na produkcji. Poprawki po nim: strony bez biblioteki schematów (PR #73), stały układ podczas ładowania, tekst 200% na telefonie i świeża prognoza dla pierwszego gościa (PR #74).
 - [x] **Krok 3:** README (dane z Polski, wyniki Lighthouse z datą, bez zrzutów), `docs/accessibility.md`, wersje `2.2.0`, etap 4b w `master-plan.md`.
-- [x] **Krok 4:** gate, Fable, PR, merge, produkcja, tag `v2.2.0` i GitHub Release.
+- [ ] **Krok 4:** gate, Fable, PR, merge, produkcja, tag `v2.2.0` i GitHub Release.

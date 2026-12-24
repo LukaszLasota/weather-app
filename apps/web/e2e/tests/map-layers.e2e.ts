@@ -46,6 +46,40 @@ test('the warnings colour their counties, and a click opens those of one', async
   await expect(panel).toHaveCount(0)
 })
 
+test('the layers are chosen, read and opened from the keyboard', async ({ page }) => {
+  await page.goto('/pl/map')
+  const layer = (name: string) => page.getByRole('radio', { name })
+  await expect(page.getByRole('slider')).toBeVisible()
+  await layer('Pogoda').focus()
+
+  await page.keyboard.press('ArrowRight')
+  await expect(layer('Ostrzeżenia')).toBeFocused()
+  await expect(page).toHaveURL(/\?layer=warnings$/)
+  const warnings = page.getByRole('region', { name: 'Ostrzeżenia meteorologiczne' })
+  const warning = warnings.locator('summary', { hasText: 'Ostrzeżenie 2. stopnia: Silny wiatr' })
+  await warning.focus()
+  await page.keyboard.press('Enter')
+  await expect(warnings.getByText('małopolskie (1): Kraków')).toBeVisible()
+
+  await layer('Ostrzeżenia').focus()
+  for (const [name, address] of [
+    ['Powietrze', 'air'],
+    ['Rzeki', 'rivers']
+  ] as const) {
+    await page.keyboard.press('ArrowRight')
+    await expect(layer(name)).toBeFocused()
+    await expect(page).toHaveURL(new RegExp(`\\?layer=${address}$`))
+    // The name of a station opens its panel, and Escape goes back to the name.
+    const station = page.getByRole('table').getByRole('button').first()
+    await station.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('main :focus')).toHaveRole('heading')
+    await page.keyboard.press('Escape')
+    await expect(station).toBeFocused()
+    await layer(name).focus()
+  }
+})
+
 test('the gauges are in a table, and one opens its level and its place', async ({ page }) => {
   await page.goto('/en/map?layer=rivers')
   // The first rows of all the gauges, until a voivodeship is chosen.
