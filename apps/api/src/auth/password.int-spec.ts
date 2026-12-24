@@ -257,6 +257,10 @@ describe('confirming the address', () => {
     for (let i = 0; i < 98; i++) limits().failures.take(JAN)
     expect(() => limits().failures.take(JAN)).toThrow()
     limits().failures.forget(JAN)
+    // This mail leaves the next sign-ups theirs, as if there had been none.
+    await signUp().expect(204)
+    await signUp().expect(204)
+    expect(mails).toHaveLength(4)
     expect(await sessionCount()).toBe(0)
     await confirm(tokenIn()).expect(204)
   })

@@ -223,7 +223,9 @@ export class PasswordService {
   private askAgain(email: string, lang: Language): void {
     const again = async () => {
       const waiting = await this.waiting(eq(users.email, email))
-      if (waiting && (await this.required().mailer.reserve(email, 'account')))
+      // Not from the share of sign-ups: whether the next one of those gets its
+      // mail would tell that this one went out.
+      if (waiting && (await this.required().mailer.reserve(email, 'reset')))
         await this.askToConfirm(waiting.id, email, lang)
     }
     again().catch((error: unknown) => logAuth('error', 'A link was not sent again', error))

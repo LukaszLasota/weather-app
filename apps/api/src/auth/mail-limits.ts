@@ -5,7 +5,11 @@ import { accountMails } from '../db/schema.js'
 import { query, retried } from './account-query.js'
 import { Gate } from './gate.js'
 
-/** A new password has limits of its own: it is the way out for someone locked out by a stranger. */
+/**
+ * `account` is for signing up. A new password has limits of its own: it is the
+ * way out for someone locked out by a stranger. A second link for a sign-up
+ * counts there too, because like it, it goes only to an address we know.
+ */
 export type MailPurpose = 'account' | 'reset'
 
 /** To one address, for each purpose. */
