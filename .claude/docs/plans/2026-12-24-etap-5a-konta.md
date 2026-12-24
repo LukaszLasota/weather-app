@@ -17,7 +17,7 @@
 
 - Obowiązuje wszystko z „Global Constraints” etapów 0–4: gałąź z `main` i PR na każde zadanie, kod i commity po angielsku, **każdy merge wdraża na produkcję**, sekrety, adres i dane serwera nigdy w repo, czacie, logach ani PR-ach.
 - Zgoda Łukasza z 2026-12-24: commity, pushe, PR-y, merge i oba wydania etapu 5 bez pytania, z informacją. **Nowe pakiety i zmiany na serwerze poza zwykłym wdrożeniem nadal wymagają zgody.**
-- Konta są wyłączone, dopóki serwer nie ma `AUTH_SECRET` i `APP_ORIGIN`; każda metoda logowania włącza się osobno. Brak albo błąd tej konfiguracji wyłącza tylko konta (wpis w logu i `accounts: "misconfigured"` w `/api/status`), nigdy startu API ani migracji. Front ma flagę czasu budowania `accounts` (wyłączona do zadania 7), więc zadania 1–6 mogą wchodzić na produkcję po kolei.
+- Konta są wyłączone, dopóki serwer nie ma `AUTH_SECRET` i `APP_ORIGIN`; każda metoda logowania włącza się osobno. Brak albo błąd tej konfiguracji wyłącza tylko konta (wpis w logu i `accounts: "misconfigured"` w `/api/status`), nigdy startu API ani migracji. Front ma flagę czasu budowania `accounts` (do zadania 7 ukrywa przycisk i linki, strony `/account/*` działają z adresu), więc zadania 1–6 mogą wchodzić na produkcję po kolei.
 - Tryb gościa działa bez zmian i bez dodatkowych zapytań, także gdy baza albo logowanie nie działa.
 - O osobie zapisujemy tylko: nazwę, e-mail, identyfikator u dostawcy, małe zdjęcie i skrót hasła. Bez adresu IP, przeglądarki i tokenów dostępu.
 - Ciasteczka z nazwą zaczynającą się od `__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`, także `state` OAuth. Zapytania zmieniające dane, również pod `/api/auth`, tylko z `Sec-Fetch-Site: same-origin` albo z `Origin` równym `APP_ORIGIN`.
@@ -42,8 +42,8 @@
 Rozstrzygnięcia Claude'a (do korekty):
 - **Hasło:** 10–128 znaków, bez wymogu cyfr i symboli. Liczenie skrótu zajmuje 32 MB, więc najwyżej dwa naraz, a kolejka ma limit (potem 503).
 - **Linki w mailach** prowadzą do naszej strony z tokenem po `#`, a strona wysyła go w treści POST: nie trafia do logów serwera, a skaner poczty nie zużyje go otwarciem linku. Potwierdzenie ważne 24 h, reset 1 h.
-- **Potwierdzenie adresu wymaga hasła z rejestracji** i od razu loguje. Kto dostał mail z cudzej rejestracji na swój adres, nie zatwierdzi jej przez pomyłkę.
-- **Niepotwierdzona rejestracja nie blokuje właściciela adresu.** „Niepotwierdzone” to zawsze tylko oczekująca rejestracja hasłem. Ustępuje nowej rejestracji na ten adres (nowy wiersz, stary link nieważny) i logowaniu przez Google albo GitHub; reszta znika po 7 dniach.
+- **Potwierdzenie adresu wymaga hasła z rejestracji** i od razu loguje. Kto dostał mail z cudzej rejestracji na swój adres, nie zatwierdzi jej przez pomyłkę. Udany reset hasła też potwierdza adres, więc właściciel zawsze ma wyjście.
+- **Niepotwierdzona rejestracja nie blokuje właściciela adresu.** „Niepotwierdzone” to zawsze tylko oczekująca rejestracja hasłem. Ustępuje nowej rejestracji na ten adres (nowy wiersz, stary link nieważny), ale tylko gdy nowy mail mieści się w limicie, i logowaniu przez Google albo GitHub; reszta znika po 7 dniach.
 - **Google i GitHub tylko z adresem potwierdzonym u nich.** Inaczej powstałoby konto z cudzym adresem i trwałym dostępem.
 - **Zajęty adres:** formularz zawsze odpowiada tak samo („sprawdź pocztę”), a właściciel dostaje mail, że konto już ma.
 - **Synchronizacja:** dane konta mają numer wersji i identyfikator konta; zapis dla innego konta niż zalogowane serwer odrzuca. Przy innej wersji front łączy zmiany trójstronnie (ostatnia wspólna lista, lokalna, z konta); w ustawieniach wygrywa pole zmienione lokalnie od ostatniej wspólnej wersji. Scalanie gościa to ten sam algorytm z pustą wspólną listą, a ustawienia bierze z konta.
@@ -67,6 +67,7 @@ Rozstrzygnięcia Claude'a (do korekty):
 - **Przejęcie którejś ze stron WordPress** daje dostęp do bazy i `.env` (G15, przyjęte w Q2). Skróty haseł są solone, tokenów dostępu nie ma.
 - **Google może odmówić klienta na tym adresie.** GitHub i hasło działają niezależnie.
 - **Wspólna domena `vot.pl`** (skutek Q1): inna strona `*.vot.pl` może przepełnić pulę ciasteczek i wylogować użytkownika. Podłożyć własnej sesji nie może dzięki `__Host-`.
+- **Obcy może na dobę zablokować komuś logowanie hasłem** (100 nieudanych prób). Zdejmuje to reset hasła, który ma osobny limit maili; Google i GitHub działają dalej.
 - **Swagger UI i Storybook** są pod tym samym adresem co sesja; nagłówek CSP dopiero w etapie 6.
 
 ## Review Focus
@@ -75,7 +76,7 @@ Rozstrzygnięcia Claude'a (do korekty):
 2. **Inna osoba loguje się w tej samej przeglądarce:** jej konto nie dostaje miejsc poprzedniej, także gdy sesja tamtej wygasła, druga karta jest jeszcze otwarta albo czeka niewysłany zapis.
 3. **Zmiany na dwóch urządzeniach albo w dwóch kartach naraz:** dodane miejsce nie ginie, usunięte nie wraca; przy ponad 20 miejscach użytkownik widzi, ile się nie zmieściło.
 4. **Zalewanie rejestracji:** cudza skrzynka nie dostaje serii maili, a proces API nie przekracza pamięci.
-5. **Baza, poczta albo zapora serwera zawodzi:** prognoza i tryb gościa działają, a strona konta mówi, co się stało. Listę z przeglądarki czyści tylko 401 `not_signed_in` z naszego API.
+5. **Baza, poczta albo zapora serwera zawodzi:** prognoza i tryb gościa działają, a strona konta mówi, co się stało. Listę z przeglądarki czyści tylko 401 `not_signed_in`, a API odpowiada tak wyłącznie wtedy, gdy sprawdziło sesję i jej nie ma.
 
 ---
 
@@ -95,9 +96,9 @@ Rozstrzygnięcia Claude'a (do korekty):
 
 - [ ] **Krok 1:** migracja: `users`, `auth_accounts`, `sessions`, `auth_verifications` (klucze obce z `ON DELETE CASCADE`). Kolumny `email`, `token`, `identifier`, `provider_id`, `account_id` z `COLLATE utf8mb4_bin`; test na bazie: `josé@example.com` i `jose@example.com` to dwa konta, `Jan@` i `jan@` jedno.
 - [ ] **Krok 2:** `loadAuthConfig(env)` czyta `APP_ORIGIN`, `AUTH_SECRET` (min. 32 znaki), `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET`, `SMTP_URL`, `MAIL_FROM` → `AuthConfig | null` i lista błędów z nazwami zmiennych, bez wartości i bez wyjątku; test: API i migracje ruszają z błędną konfiguracją.
-- [ ] **Krok 3:** `createAuth(config, db)` z `better-auth/minimal`: sesja 30 dni odświeżana raz na dobę, `freshAge` 10 min, `useSecureCookies: false` z `cookiePrefix: "__Host-weatherhub"`, `disableImplicitLinking`, `transaction: true`, `disableOriginCheck: false`, `onAPIError.errorURL` na naszą stronę, własny logger (tylko kody). Hooki `session.create` czyszczą IP i przeglądarkę, `account.create` i `account.update` tokeny dostawcy (test także po drugim logowaniu).
+- [ ] **Krok 3:** `createAuth(config, db)` z `better-auth/minimal`: sesja 30 dni odświeżana raz na dobę, `freshAge` 10 min, `useSecureCookies: false` z `cookiePrefix: "__Host-weatherhub"`, `disableImplicitLinking`, `transaction: true`, `disableOriginCheck: false`, `rateLimit.enabled: false` jawnie (limity mamy własne), `onAPIError.errorURL` na naszą stronę, własny logger (tylko kody). Hooki `session.create` czyszczą IP i przeglądarkę, `account.create` i `account.update` tokeny dostawcy (test także po drugim logowaniu).
 - [ ] **Krok 4:** montaż przez `app.use` przed parserem treści; lista dozwolonych ścieżek i metod, reszta 404, w tym `/verify-email` i `GET /reset-password/:token`; test przechodzi po wszystkich trasach biblioteki, więc nowa trasa po aktualizacji nie otworzy się sama. Test nazw ciasteczek od początku: `^__Host-weatherhub\.`, także `state`.
-- [ ] **Krok 5:** `isSameOrigin(req)` w middleware `/api/auth` i w strażniku tras `/api/account`; `SessionGuard` przenosi do odpowiedzi odświeżone ciasteczko; `GET /api/account/options` → `{ password, google, github, mail: "ok" | "failing" }`, `GET /api/account` → konto albo 401 `not_signed_in`; testy: `same-site`, obcy i brakujący `Origin` → 403.
+- [ ] **Krok 5:** `isSameOrigin(req)` w middleware `/api/auth` i w strażniku tras `/api/account`; `SessionGuard` przenosi do odpowiedzi odświeżone ciasteczko; `GET /api/account/options` → `{ password, google, github, mail: "ok" | "limited" | "failing" }` (do zadania 2 stałe `"ok"`), `GET /api/account` → konto albo 401 `not_signed_in`. Konta wyłączone, źle skonfigurowane albo baza nie odpowiada: 503 `accounts_unavailable`, nigdy 401. Testy: każdy z tych stanów, `same-site`, obcy i brakujący `Origin` → 403.
 - [ ] **Krok 6:** `AttemptLimiter` (okna minuta, godzina, doba; klucz IP albo e-mail małymi literami) i ogólny limit 60/min z adresu IP na całe `/api/auth`, niezależny od `NODE_ENV`. `/sign-in/social` 10/min, bo każde wywołanie zapisuje wiersz.
 - [ ] **Krok 7:** pomiar pamięci procesu przed i po; OpenAPI, `docs/api.md`, `.env.example`, DDEV; gate, Fable, DeepSeek (raz, ręcznie), PR, CI i CodeRabbit, merge, produkcja.
 
@@ -106,10 +107,10 @@ Rozstrzygnięcia Claude'a (do korekty):
 **Gałąź:** `feat/auth-password`.
 
 - [ ] **Krok 1:** `MailService` (`nodemailer`, `SMTP_URL`; lokalnie Mailpit z DDEV): potwierdzenie adresu, reset hasła, „masz już konto”; PL i EN, tekst i prosty HTML, bez nazwy z formularza. Wysyłka nie wstrzymuje odpowiedzi; błąd w logu bez adresu i w `options.mail`, bez związku z konkretnym adresem.
-- [ ] **Krok 2:** limity maili w bazie (przeżywają wdrożenie): 3 na godzinę i 5 na dobę na adres, 100 na dobę łącznie, z tego 40 tylko dla resetu (nie więcej niż limit pakietu z zadania 0). Po przekroczeniu odpowiedź jak zwykle, żeby nie zdradzać, że adres istnieje. Rejestracja 5/h z adresu IP.
-- [ ] **Krok 3:** rejestracja, logowanie, reset i zmiana hasła; `POST /api/account/verify-email` z tokenem i hasłem w treści, token związany z konkretnym wierszem; `autoSignInAfterVerification` wyłączone; reset wylogowuje wszystkie urządzenia; konto z Google ustawia hasło drogą resetu.
+- [ ] **Krok 2:** limity maili w bazie (przeżywają wdrożenie), rezerwowane jednym warunkowym zapytaniem przed wysyłką: na adres 3 na godzinę i 5 na dobę, osobno dla resetu i dla reszty; łącznie 100 na dobę, z tego 40 tylko dla resetu (nie więcej niż limit pakietu z zadania 0). Klucz to HMAC adresu, nie sam adres; wiersze znikają po 24 h. Limit adresu nie zmienia odpowiedzi, a wyczerpana pula łączna daje `options.mail: "limited"`. Rejestracja i prośba o reset po 5/h z adresu IP.
+- [ ] **Krok 3:** rejestracja, logowanie, reset i zmiana hasła. Nowa rejestracja zastępuje oczekującą dopiero po zarezerwowaniu maila. `POST /api/account/verify-email` z tokenem i hasłem w treści: jeden skrót hasła z limitami prób logowania, potem `verifyEmail` biblioteki po stronie serwera z `autoSignInAfterVerification` (trasa HTTP zostaje zamknięta); adres już potwierdzony: bez sesji. Reset wylogowuje wszystkie urządzenia i potwierdza adres (`onPasswordReset`); konto z Google ustawia hasło drogą resetu.
 - [ ] **Krok 4:** próby logowania: 5/min i 30/h z adresu IP, 100 nieudanych na dobę na e-mail (reset zeruje); test przez proxy: podrobiony nagłówek nie omija limitu.
-- [ ] **Krok 5:** testy przejęcia: obcy rejestruje cudzy adres przed właścicielem, po nim i między rejestracją a potwierdzeniem; w żadnym nie zna hasła do potwierdzonego konta.
+- [ ] **Krok 5:** testy przejęcia: obcy rejestruje cudzy adres przed właścicielem, po nim i między rejestracją a potwierdzeniem; w żadnym nie zna hasła do potwierdzonego konta. Wyczerpany limit maili nie kasuje ważnej rejestracji, a zablokowane logowanie da się odzyskać resetem.
 - [ ] **Krok 6:** najwyżej dwa skróty haseł naraz; test: 50 równoległych logowań nie przekracza limitu pamięci, a prognoza odpowiada.
 - [ ] **Krok 7:** sprzątanie co godzinę: wygasłe sesje i tokeny, rejestracje niepotwierdzone po 7 dniach.
 - [ ] **Krok 8:** dokumentacja, gate, Fable, PR, merge, produkcja.
@@ -118,9 +119,9 @@ Rozstrzygnięcia Claude'a (do korekty):
 
 **Gałąź:** `feat/auth-social`.
 
-- [ ] **Krok 1:** własne `getUserInfo` obu dostawców: niepotwierdzony adres albo jego brak kończy logowanie bez żadnego wiersza w bazie; potwierdzony usuwa oczekującą rejestrację hasłem z tym adresem, zanim biblioteka szuka konta.
+- [ ] **Krok 1:** własne `getUserInfo` obu dostawców: niepotwierdzony adres albo jego brak kończy logowanie bez żadnego wiersza w bazie; potwierdzony usuwa oczekującą rejestrację hasłem z tym adresem (tylko wiersz z `email_verified = false`, adres małymi literami), zanim biblioteka szuka konta. `disableIdTokenSignIn: true`, bo logowanie samym `idToken` omija `state`; testy obu.
 - [ ] **Krok 2:** logowanie, pierwszy raz zakłada konto; testy z podstawionymi odpowiedziami dostawców: zły `state`, odmowa użytkownika, brak e-maila, e-mail niepotwierdzony.
-- [ ] **Krok 3:** adres zajęty przez inne konto: powrót na stronę logowania z wyjaśnieniem (kod błędu, nigdy tekst dostawcy); łączenie i odłączanie w ustawieniach po świeżym logowaniu, nigdy ostatniej metody.
+- [ ] **Krok 3:** adres zajęty przez inne konto: powrót na stronę logowania z wyjaśnieniem (kod błędu, nigdy tekst dostawcy); łączenie i odłączanie w ustawieniach po świeżym logowaniu, nigdy ostatniej metody; łączenie z innym adresem e-mail kończy się zrozumiałym komunikatem.
 - [ ] **Krok 4:** zdjęcie: tabela `user_avatars`, pobranie 96 px tylko z `lh3.googleusercontent.com` i `avatars.githubusercontent.com`, bez przekierowań, z limitem czasu i 100 KB liczonymi w strumieniu, typ sprawdzony po zawartości; `GET /api/account/avatar` tylko dla właściciela, z `nosniff` i `Cross-Origin-Resource-Policy: same-origin`. Błąd pobrania nie przerywa logowania.
 - [ ] **Krok 5:** dokumentacja (też instrukcja zakładania klientów), gate, Fable, PR, merge, produkcja.
 
@@ -132,17 +133,17 @@ Rozstrzygnięcia Claude'a (do korekty):
 
 - [ ] **Krok 1:** `mergePlaces` i `mergeSettings` z testami: gość i konto, dodanie i usunięcie po obu stronach, to samo miejsce z różnymi nazwami, ponad 20.
 - [ ] **Krok 2:** tabela `account_data` (jeden wiersz na konto); `GET` i `PUT /api/account/data` z `accountId` i `version`. Inne konto: 409 `account_mismatch`; inna wersja: 409 `version_conflict` z aktualnymi danymi; zapis warunkowy w jednym zapytaniu, także pierwszy zapis z dwóch urządzeń naraz.
-- [ ] **Krok 3:** `GET /api/account/export` (plik JSON: profil, metody logowania, miejsca, ustawienia), `DELETE` konta po świeżym logowaniu, wylogowanie wszędzie; test: po usunięciu w żadnej tabeli nie zostaje nic tej osoby, także tokeny resetu w `auth_verifications` (nie mają klucza obcego).
+- [ ] **Krok 3:** `GET /api/account/export` (plik JSON: profil, metody logowania, miejsca, ustawienia), `DELETE` konta po świeżym logowaniu, wylogowanie wszędzie; test: po usunięciu w żadnej tabeli nie zostaje nic tej osoby, także tokeny resetu w `auth_verifications` (nie mają klucza obcego) i liczniki maili.
 - [ ] **Krok 4:** dokumentacja, gate, Fable, PR, merge, produkcja.
 
 ## Zadanie 5: Strony logowania
 
 **Gałąź:** `feat/web-sign-in`.
 
-- [ ] **Krok 1:** flaga `runtimeConfig.public.accounts` (domyślnie wyłączona: bez przycisku i stron konta); `stores/account.ts`, `utils/api.ts` (`apiSend`, odpowiedź HTML z zapory to osobny błąd). Znacznik `weatherhub:account:v1`: identyfikator konta, wersja i ostatnia wspólna kopia listy i ustawień; bez niego żadnego zapytania o konto (test e2e liczy zapytania gościa), a `/api/account/options` tylko na stronach `/account/*`.
+- [ ] **Krok 1:** flaga `runtimeConfig.public.accounts` (domyślnie wyłączona: bez przycisku i linków; w e2e włączona, jeden test z wyłączoną); `stores/account.ts`, `utils/api.ts` (`apiSend`, odpowiedź HTML z zapory to osobny błąd). Znacznik `weatherhub:account:v1`: identyfikator konta, wersja i ostatnia wspólna kopia listy i ustawień; bez niego żadnego zapytania o konto (test e2e liczy zapytania gościa), a `/api/account/options` tylko na stronach `/account/*`.
 - [ ] **Krok 2:** strony `/account/sign-in`, `/account/sign-up`, `/account/forgot`, `/account/reset`, `/account/verify` (`noindex`; token znika z adresu po odczytaniu): etykiety, `autocomplete`, błędy przy polach i w podsumowaniu, pokazywanie hasła, menedżery haseł działają; komunikat, gdy poczta nie działa.
 - [ ] **Krok 3:** przycisk konta w nagłówku (44 px, zdjęcie albo inicjały, to samo miejsce w obu stanach, bez przesunięć od 320 px).
-- [ ] **Krok 4:** polityka prywatności PL i EN: co zapisujemy, po co, jak długo, kopie zapasowe, Google i GitHub, ciasteczka, usunięcie i eksport; HSTS na rok. **Oba przed włączeniem kont.**
+- [ ] **Krok 4:** polityka prywatności PL i EN: co zapisujemy, po co, jak długo, liczniki maili, kopie zapasowe, Google i GitHub, ciasteczka, usunięcie i eksport; HSTS na rok. **Oba przed włączeniem kont.**
 - [ ] **Krok 5:** Storybook, axe, klawiatura, zrzuty dla Łukasza do wglądu; gate, Fable, PR, merge, produkcja.
 
 ## Zadanie 6: Strona konta i synchronizacja
@@ -150,17 +151,18 @@ Rozstrzygnięcia Claude'a (do korekty):
 **Gałąź:** `feat/web-account`.
 
 - [ ] **Krok 1:** `/account`: profil, metody logowania (połącz, odłącz, ustaw hasło), eksport, wyloguj, wyloguj wszędzie, usuń konto z potwierdzeniem; prośba o ponowne logowanie, gdy sesja nie jest świeża.
-- [ ] **Krok 2:** `useAccountSync`: scalenie przy pierwszym logowaniu z informacją, ile miejsc doszło i ile się nie zmieściło; potem zapis po każdej zmianie, odczyt przy starcie i powrocie do karty; bez sieci zmiany czekają. `stores/places.ts` czyta `localStorage` przed każdą zmianą i po `pageshow`, a synchronizacja działa w jednej karcie naraz (`navigator.locks`).
-- [ ] **Krok 3:** wylogowanie i 401 `not_signed_in`: lista i ostatnie miejsce znikają, jednostki i motyw zostają. Inny identyfikator konta: najpierw czyszczenie, potem dane z konta, bez scalania. 403, 404, 429, 5xx, brak sieci i odpowiedź zapory nikogo nie wylogowują. Nieudane wylogowanie mówi, że się nie udało.
+- [ ] **Krok 2:** `useAccountSync`: scalenie przy pierwszym logowaniu z informacją, ile miejsc doszło i ile się nie zmieściło; potem zapis po każdej zmianie, odczyt przy starcie i powrocie do karty; bez sieci zmiany czekają. `stores/places.ts` czyta `localStorage` przed każdą zmianą i po `pageshow`, a każda runda synchronizacji (odczyt, zapis, znacznik) bierze `navigator.locks` tylko na swój czas; bez tego API działa bez blokady.
+- [ ] **Krok 3:** wylogowanie i 401 `not_signed_in`: lista i ostatnie miejsce znikają, jednostki i motyw zostają. Inny identyfikator konta: najpierw czyszczenie (lista, dopiero potem znacznik), potem dane z konta, bez scalania. Znacznik bez wspólnej kopii oznacza przerwane czyszczenie: też dane z konta. 403, 404, 429, 5xx, brak sieci i odpowiedź zapory nikogo nie wylogowują. Nieudane wylogowanie mówi, że się nie udało.
 - [ ] **Krok 4:** e2e z prawdziwym API i bazą: rejestracja z mailem, dwa urządzenia, konflikt, wylogowanie, usunięcie konta, osoba B po wygasłej sesji A, dwie karty z dwoma kontami, usunięte miejsce nie wraca z nieświeżej karty.
 - [ ] **Krok 5:** gate, Fable, PR, merge, produkcja.
 
 ## Zadanie 7: Włączenie i wydanie `v2.4.0`
 
-- [ ] **Krok 1 (wymaga zgody):** Łukasz wpisuje sekrety do `shared/.env` na serwerze; restart API; próba przez API wszystkich trzech metod, maila i usunięcia konta. Potem osobny PR włącza flagę `accounts` na froncie.
-- [ ] **Krok 2:** `smoke.sh` sprawdza nazwę ciasteczka od początku (`__Host-`), `Secure`, `HttpOnly` i `no-store`.
-- [ ] **Krok 3:** przegląd bezpieczeństwa całości (Fable i DeepSeek), audyt dostępności, Lighthouse, README, `docs/accessibility.md`, wersje, `master-plan.md`.
-- [ ] **Krok 4:** gate, PR, merge, tag i GitHub Release.
+- [ ] **Krok 1:** przegląd bezpieczeństwa całości (Fable i DeepSeek), zanim ktokolwiek założy konto.
+- [ ] **Krok 2 (wymaga zgody):** Łukasz wpisuje sekrety do `shared/.env` na serwerze; restart API; próba na stronach `/account/*` otwartych z adresu: trzy metody, maile, synchronizacja, usunięcie konta. Potem osobny PR włącza flagę `accounts`.
+- [ ] **Krok 3:** `smoke.sh` sprawdza nazwę ciasteczka od początku (`__Host-`), `Secure`, `HttpOnly`, `no-store` i `accounts` w `/api/status`.
+- [ ] **Krok 4:** audyt dostępności, Lighthouse, README, `docs/accessibility.md`, wersje, `master-plan.md`.
+- [ ] **Krok 5:** gate, PR, merge, tag i GitHub Release.
 
 ## Poza zakresem
 
