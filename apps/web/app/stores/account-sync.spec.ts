@@ -467,6 +467,21 @@ describe('signing out', () => {
     expect(page.sync.ended).toBeNull()
   })
 
+  it('tells whoever is on the page by then nothing of a deletion', async () => {
+    await signedIn(1)
+    server.fail['DELETE /api/account'] = [
+      async () => {
+        signInElsewhere('account-2', 7)
+        window.dispatchEvent(new StorageEvent('storage', { key: ACCOUNT_KEY }))
+        await vi.waitFor(() => expect(page.account.account?.id).toBe('account-2'))
+        return new Response(null, { status: 204 })
+      }
+    ]
+    expect(await page.sync.deleteAccount('account-1')).toBeNull()
+    expect(page.sync.ended).toBeNull()
+    expect(storedPlaces()).toEqual([7])
+  })
+
   it('tells of a deletion also when another tab has cleared the browser first', async () => {
     await signedIn(1)
     server.fail['DELETE /api/account'] = [

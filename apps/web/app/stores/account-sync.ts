@@ -275,9 +275,10 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
       } catch (error) {
         return asFailure(error)
       }
-      ended.value = how
       account.reread()
-      // Not the list of whoever has signed in meanwhile.
+      // Someone else has signed in meanwhile: neither their list nor their news.
+      if (account.id !== null && account.id !== id) return null
+      ended.value = how
       if (account.id === id) account.forget(null, { tellOfLost: !losing })
       return null
     })
