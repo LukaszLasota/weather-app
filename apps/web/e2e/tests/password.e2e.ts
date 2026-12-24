@@ -43,9 +43,15 @@ test('signs up, confirms the address and takes the list along', async ({ page })
   await expectSaved(page)
   expect(await savedIds(page)).toEqual([3094802])
 
-  // The link has been used.
+  // The link has been used. Its token stays neither in the address nor under "back".
   await page.goto(await linkMailedTo(email))
   await expect(page).toHaveURL('/pl/account/confirm/')
+  await page.goBack()
+  await expect(page).toHaveURL('/pl/account/')
+  await page.goForward()
+  await expect(page).toHaveURL('/pl/account/confirm/')
+  await expect(page.getByRole('alert')).toHaveText(/tylko po otwarciu linku z maila/)
+  await page.goto(await linkMailedTo(email))
   await page.getByLabel('Hasło', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Potwierdź i zaloguj się' }).click()
   await expect(page.getByRole('alert')).toHaveText(/Ten link już nie działa/)

@@ -1,35 +1,26 @@
 <script setup lang="ts">
 import { emailProblem } from '~/utils/account'
 import { apiSend } from '~/utils/api'
-import { focusPage } from '~/utils/focus'
 
 const { t, locale } = useI18n()
 const email = ref('')
 /** Where the mail went, if that address has an account: the answer does not say. */
 const sentTo = ref('')
-const state = useAccountForm({ email: () => emailProblem(email.value, t) }, async (signal) => {
-  const body = { lang: locale.value, email: email.value }
-  await apiSend('POST', '/api/auth/password/forgot', { body, signal })
-  sentTo.value = email.value
-  focusPage()
+const state = useAccountForm({
+  checks: { email: () => emailProblem(email.value, t) },
+  send: (signal) => {
+    const body = { lang: locale.value, email: email.value }
+    return apiSend('POST', '/api/auth/password/forgot', { body, signal })
+  },
+  done: () => (sentTo.value = email.value)
 })
-
-function onAgain() {
-  sentTo.value = ''
-  focusPage()
-}
 </script>
 
 <template>
   <AccountPage :title="t('account.forgot.title')" :intro="t('account.forgot.intro')">
-    <template v-if="sentTo">
-      <UiAlert urgent>
-        <template #title>{{ t('account.mail.check') }}</template>
-        {{ t('account.forgot.sent', { email: sentTo }) }}
-      </UiAlert>
-      <p class="text-muted">{{ t('account.mail.missing') }}</p>
-      <UiButton class="self-start" @click="onAgain">{{ t('account.mail.again') }}</UiButton>
-    </template>
+    <MailSent v-if="sentTo" @again="sentTo = ''">{{
+      t('account.forgot.sent', { email: sentTo })
+    }}</MailSent>
     <AccountForm
       v-else
       :state="state"
@@ -45,6 +36,7 @@ function onAgain() {
         type="email"
         name="email"
         autocomplete="username"
+        required
       />
     </AccountForm>
     <NuxtLinkLocale to="/account/sign-in" class="self-start underline underline-offset-2">{{

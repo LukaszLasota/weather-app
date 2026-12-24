@@ -1,4 +1,4 @@
-import { PASSWORD_LENGTH } from '@weatherhub/shared'
+import { EMAIL_PATTERN, MAX_EMAIL_LENGTH, PASSWORD_LENGTH } from '@weatherhub/shared'
 import type { ApiFailure } from './api'
 import { failureText } from './failure-text'
 import { retryWaitText } from './retry-wait'
@@ -41,12 +41,16 @@ export function accountFailureText(failure: ApiFailure, t: Translate): string {
   return failureText(failure, t)
 }
 
-/** What is wrong with the address; the API has the last word. */
+/** What is wrong with the address, by the rules of the API. */
 export const emailProblem = (email: string, t: Translate): string =>
-  /^[^\s@-][^\s@]*@[^\s@]+\.[^\s@.]+$/.test(email) ? '' : t('account.field.emailWrong')
+  EMAIL_PATTERN.test(email) && email.length <= MAX_EMAIL_LENGTH ? '' : t('account.field.emailWrong')
 
 export const requiredProblem = (value: string, t: Translate): string =>
   value.trim() ? '' : t('account.field.required')
+
+/** Spaces count: they can be a password too. */
+export const passwordProblem = (password: string, t: Translate): string =>
+  password ? '' : t('account.field.required')
 
 /** What is wrong with a password being chosen. */
 export function newPasswordProblem(password: string, t: Translate): string {

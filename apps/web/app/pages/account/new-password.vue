@@ -1,22 +1,34 @@
 <script setup lang="ts">
+import { useAccountStore } from '~/stores/account'
 import { newPasswordProblem } from '~/utils/account'
 import { apiSend } from '~/utils/api'
 import { focusPage } from '~/utils/focus'
 
 const { t } = useI18n()
+const store = useAccountStore()
 const token = useMailToken()
 const hydrated = useHydrated()
 const password = ref('')
 const done = ref(false)
-const state = useAccountForm(
-  { password: () => newPasswordProblem(password.value, t) },
-  async (signal) => {
+const state = useAccountForm({
+  checks: { password: () => newPasswordProblem(password.value, t) },
+  send: (signal) => {
     const body = { token: token.value, password: password.value }
-    await apiSend('POST', '/api/auth/password/reset', { body, signal })
+    return apiSend('POST', '/api/auth/password/reset', { body, signal })
+  },
+  done: () => {
     done.value = true
     focusPage()
-  }
-)
+    // The change has signed out every device, so maybe this one.
+    if (store.signedIn) void store.load()
+  },
+  password
+})
+// A second link in the same tab.
+watch(token, () => {
+  done.value = false
+  state.reset()
+})
 </script>
 
 <template>

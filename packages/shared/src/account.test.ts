@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import {
   accountOptionsSchema,
   accountSchema,
@@ -8,6 +9,7 @@ import {
   passwordSignInSchema,
   signUpSchema
 } from './account.js'
+import { EMAIL_PATTERN } from './limits.js'
 
 const account = {
   id: 'abc',
@@ -42,6 +44,9 @@ describe('the forms about a password', () => {
   it('take an address in lower case and a name without the spaces around it', () => {
     expect(signUpSchema.parse(form)).toEqual({ ...form, name: 'Jan', email: 'jan@example.com' })
     expect(signUpSchema.safeParse({ ...form, email: '-jan@example.com' }).success).toBe(false)
+    // The rest is Zod's own pattern: a new version of it may bring a better one.
+    const same = (pattern: RegExp) => pattern.source.replaceAll('\\-', '-')
+    expect(same(EMAIL_PATTERN)).toBe(same(z.regexes.email).replace('^', '^(?!-)'))
     expect(passwordForgottenSchema.parse({ lang: 'en', email: 'A@B.example' }).email).toBe(
       'a@b.example'
     )

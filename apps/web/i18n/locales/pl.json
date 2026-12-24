@@ -711,8 +711,8 @@
       "cookies": "Zalogowanie pamięta ciasteczko {session}: losowy klucz sesji, ważny 30 dni i przedłużany, gdy korzystasz ze strony. Na czas samego logowania, najwyżej 10 minut, pojawia się też {start}. Oba są niezbędne do logowania i nie służą do niczego innego; bez logowania ich nie ma.",
       "keep": "Dane trzymamy, dopóki istnieje konto. Na stronie konta pobierzesz je w pliku i usuniesz konto: dane znikają z bazy od razu, a z kopii zapasowych hostingu wtedy, gdy hosting usunie te kopie. Log dostępu serwera WWW może zawierać identyfikator konta, które usuwasz albo od którego odłączasz sposób logowania, i jednorazowy kod logowania, który po użyciu jest bezwartościowy.",
       "rights": "Masz prawa z RODO, m.in. do informacji o danych, ich sprostowania, przeniesienia i usunięcia. Dane konta pobierzesz i usuniesz na stronie konta; w każdej innej sprawie napisz do nas. Bez konta nie przechowujemy danych, które da się powiązać z tobą. Możesz też złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych.",
-      "mail": "Konto z hasłem zaczyna działać po potwierdzeniu adresu; niepotwierdzona rejestracja znika po 7 dniach. Maile z linkami wysyła serwer poczty firmy cyber_Folks, który prowadzi własne logi. Żeby nikt nie zasypał nimi twojej skrzynki, przez 24 godziny pamiętamy w bazie datę i rodzaj wysłanego maila przy skrócie adresu, a nie przy samym adresie. Link do nowego hasła działa godzinę.",
-      "guard": "Żeby utrudnić zgadywanie haseł, próby logowania, rejestracje i prośby o link liczymy dla adresu IP, a błędne hasła także dla adresu e-mail. Te liczniki są tylko w pamięci serwera i znikają po końcu doby UTC przy najbliższym porządkowaniu albo przy restarcie aplikacji."
+      "mail": "Konto z hasłem zaczyna działać po potwierdzeniu adresu; niepotwierdzona rejestracja znika po 7 dniach. Maile z linkami wysyła serwer poczty firmy cyber_Folks, który prowadzi własne logi. Żeby nikt nie zasypał nimi twojej skrzynki, przez 24 godziny pamiętamy w bazie datę i rodzaj wysłanego maila przy skrócie adresu, a nie przy samym adresie. Link do nowego hasła działa godzinę. Gdy to on potwierdza adres nowego konta, nazwę z rejestracji zastępuje część adresu przed {'@'}, bo mógł ją wpisać ktoś inny.",
+      "guard": "Żeby utrudnić zgadywanie haseł, próby logowania, rejestracje i prośby o link liczymy dla adresu IP, a próby hasła także dla adresu e-mail. Te liczniki są tylko w pamięci serwera i znikają po końcu doby UTC przy najbliższym porządkowaniu albo przy restarcie aplikacji."
     }
   },
   "account": {
@@ -744,7 +744,8 @@
       "failed": "Nie udało się zalogować",
       "forgot": "Nie pamiętasz hasła?",
       "noAccount": "Nie masz konta?",
-      "maybeNew": "Nowe konto działa dopiero po otwarciu linku z maila; gdy hasło jest dobre, wysyłamy go ponownie."
+      "maybeNew": "Nowe konto działa dopiero po otwarciu linku z maila; gdy hasło jest dobre, wysyłamy go ponownie.",
+      "locked": "Jeśli konto zablokowały cudze próby, odblokuje je ustawienie nowego hasła."
     },
     "signInError": {
       "cancelled": "Logowanie zostało przerwane. Nic się nie zmieniło.",
@@ -763,8 +764,8 @@
       "otherAccount": "W tej przeglądarce zalogowano się już na inne konto.",
       "wrongPassword": "Adres e-mail albo hasło się nie zgadza.",
       "link": "Ten link już nie działa: jest za stary, był użyty albo zastąpił go nowszy.",
-      "attempts": "Za dużo prób. Spróbuj ponownie za {wait} albo ustaw nowe hasło.",
-      "attemptsSoon": "Za dużo prób. Spróbuj ponownie później albo ustaw nowe hasło.",
+      "attempts": "Za dużo prób. Spróbuj ponownie za {wait}.",
+      "attemptsSoon": "Za dużo prób. Spróbuj ponownie później.",
       "mailLimited": "Dziś nie możemy wysłać więcej maili. Spróbuj jutro."
     },
     "synced": "Lista „Moje miejsca” i ustawienia są takie same na każdym urządzeniu, na którym się zalogujesz.",
@@ -789,7 +790,7 @@
       "setPassword": "Ustaw hasło",
       "changePassword": "Zmień hasło",
       "passwordSending": "Wysyłam link…",
-      "passwordSent": "Link do ustawienia hasła wysłaliśmy na {email}. Działa przez godzinę, a zmiana wyloguje wszystkie urządzenia.",
+      "passwordSent": "Link do ustawienia hasła idzie na {email} (najwyżej 3 razy na godzinę i 5 na dobę). Działa przez godzinę, a zmiana wyloguje wszystkie urządzenia.",
       "passwordFailed": "Nie udało się wysłać linku",
       "passwordSince": "Dodano {date}"
     },
@@ -843,16 +844,15 @@
       "showPassword": "Pokaż hasło",
       "hidePassword": "Ukryj hasło",
       "required": "Uzupełnij to pole.",
-      "emailWrong": "Wpisz pełny adres, np. jan{'@'}example.com.",
+      "emailWrong": "Sprawdź adres: powinien wyglądać jak jan{'@'}example.com.",
       "passwordShort": "Hasło musi mieć co najmniej {min} znaków.",
       "passwordLong": "Hasło może mieć najwyżej {max} znaków."
     },
     "mail": {
       "check": "Sprawdź pocztę",
-      "missing": "Nic nie przyszło? Zajrzyj do spamu i sprawdź, czy adres jest poprawny. Na jeden adres wysyłamy najwyżej 3 takie maile na godzinę.",
+      "missing": "Nic nie przyszło? Zajrzyj do spamu i sprawdź, czy adres jest poprawny. Na jeden adres wysyłamy najwyżej 3 takie maile na godzinę i 5 na dobę.",
       "again": "Popraw adres albo wyślij ponownie",
       "noToken": "Ta strona działa tylko po otwarciu linku z maila. Otwórz go jeszcze raz.",
-      "limited": "Dziś nie możemy wysłać więcej maili. Spróbuj jutro.",
       "failing": "Nasza poczta ma teraz kłopoty i mail może nie dojść. Jeśli nie przyjdzie, spróbuj ponownie za godzinę.",
       "off": "Konta z hasłem są teraz wyłączone."
     },
@@ -881,7 +881,8 @@
       "address": "Adres: {email}",
       "submit": "Potwierdź i zaloguj się",
       "failed": "Nie udało się potwierdzić adresu",
-      "otherwise": "Gdy link już nie działa, zaloguj się: jeśli adres wciąż czeka na potwierdzenie, wyślemy nowy."
+      "otherwise": "Gdy link już nie działa, zaloguj się: jeśli adres wciąż czeka na potwierdzenie, wyślemy nowy.",
+      "otherPassword": "Nie pamiętasz go albo wybrał je ktoś inny? Ustaw nowe hasło: to też potwierdzi adres."
     },
     "newPassword": {
       "title": "Ustaw nowe hasło",

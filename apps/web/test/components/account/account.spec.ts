@@ -356,7 +356,7 @@ describe('the account page', () => {
     refuse = {}
     sent = []
     await click('Ustaw hasło')
-    await vi.waitFor(() => expect(main.text()).toContain('wysłaliśmy na jan@example.com'))
+    await vi.waitFor(() => expect(main.text()).toContain('idzie na jan@example.com'))
     expect(main.find('[role="alert"]').exists()).toBe(false)
     expect(sent).toEqual(['{"lang":"pl","email":"jan@example.com"}'])
     wrapper.unmount()

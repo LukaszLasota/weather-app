@@ -711,8 +711,8 @@
       "cookies": "The cookie {session} remembers that you are signed in: a random session key, valid for 30 days and extended while you use the site. During the sign-in itself, for 10 minutes at most, there is also {start}. Both are needed for signing in and used for nothing else; without signing in there are none.",
       "keep": "We keep the data for as long as the account exists. On the account page you can download them as a file and delete the account: the data leave the database at once, and the hosting company’s backups when it removes those. The web server’s access log may hold the id of an account that is deleted or has a way to sign in removed, and a one-time sign-in code that is worthless once used.",
       "rights": "You have the rights the GDPR gives, including access to your data, correction, portability and erasure. You can download and delete the data of an account on the account page; for anything else, write to us. Without an account we keep no data that can be linked to you. You can also complain to your data protection authority (in Poland, the President of the Personal Data Protection Office).",
-      "mail": "An account with a password starts working once the address is confirmed; a sign-up that is not confirmed disappears after 7 days. The mails with links are sent by the mail server of cyber_Folks, which keeps logs of its own. So that no one can flood your inbox with them, the database remembers for 24 hours when a mail was sent and of which kind, under a hash of the address and not the address itself. A link for a new password works for an hour.",
-      "guard": "To make guessing passwords harder, we count tries to sign in, sign-ups and requests for a link by IP address, and wrong passwords also by e-mail address. These counters live in the server’s memory only and go after the UTC day ends, at the next clean-up, or when the app restarts."
+      "mail": "An account with a password starts working once the address is confirmed; a sign-up that is not confirmed disappears after 7 days. The mails with links are sent by the mail server of cyber_Folks, which keeps logs of its own. So that no one can flood your inbox with them, the database remembers for 24 hours when a mail was sent and of which kind, under a hash of the address and not the address itself. A link for a new password works for an hour. When it is what confirms the address of a new account, the part of the address before {'@'} replaces the name from the sign-up form, because someone else may have typed it.",
+      "guard": "To make guessing passwords harder, we count tries to sign in, sign-ups and requests for a link by IP address, and passwords tried also by e-mail address. These counters live in the server’s memory only and go after the UTC day ends, at the next clean-up, or when the app restarts."
     }
   },
   "account": {
@@ -744,7 +744,8 @@
       "failed": "You could not be signed in",
       "forgot": "Forgot your password?",
       "noAccount": "No account yet?",
-      "maybeNew": "A new account works only after the link in our mail is opened; when the password is right, we send it again."
+      "maybeNew": "A new account works only after the link in our mail is opened; when the password is right, we send it again.",
+      "locked": "If someone else’s tries locked the account, setting a new password unlocks it."
     },
     "signInError": {
       "cancelled": "Signing in was cancelled. Nothing has changed.",
@@ -763,8 +764,8 @@
       "otherAccount": "This browser is signed in to another account by now.",
       "wrongPassword": "The e-mail address or the password is not right.",
       "link": "This link no longer works: it is too old, has been used, or a newer one replaced it.",
-      "attempts": "Too many tries. Try again in {wait}, or set a new password.",
-      "attemptsSoon": "Too many tries. Try again later, or set a new password.",
+      "attempts": "Too many tries. Try again in {wait}.",
+      "attemptsSoon": "Too many tries. Try again later.",
       "mailLimited": "We cannot send any more mail today. Please try tomorrow."
     },
     "synced": "Your \"My places\" list and settings are the same on every device you sign in on.",
@@ -789,7 +790,7 @@
       "setPassword": "Set a password",
       "changePassword": "Change the password",
       "passwordSending": "Sending the link…",
-      "passwordSent": "We have sent a link for setting the password to {email}. It works for an hour, and the change signs out every device.",
+      "passwordSent": "A link for setting the password is on its way to {email} (at most 3 an hour and 5 a day). It works for an hour, and the change signs out every device.",
       "passwordFailed": "The link could not be sent",
       "passwordSince": "Added on {date}"
     },
@@ -843,16 +844,15 @@
       "showPassword": "Show password",
       "hidePassword": "Hide password",
       "required": "Please fill in this field.",
-      "emailWrong": "Enter the full address, such as jan{'@'}example.com.",
+      "emailWrong": "Check the address: it should look like jan{'@'}example.com.",
       "passwordShort": "The password needs at least {min} characters.",
       "passwordLong": "The password can have at most {max} characters."
     },
     "mail": {
       "check": "Check your mail",
-      "missing": "Nothing there? Look in the spam folder and check the address. We send at most 3 such mails an hour to one address.",
+      "missing": "Nothing there? Look in the spam folder and check the address. We send at most 3 such mails an hour and 5 a day to one address.",
       "again": "Correct the address or send again",
       "noToken": "This page works only when opened with the link from the mail. Please open it again.",
-      "limited": "We cannot send any more mail today. Please try tomorrow.",
       "failing": "Our mail has trouble at the moment and may not arrive. If it does not, try again in an hour.",
       "off": "Accounts with a password are switched off at the moment."
     },
@@ -881,7 +881,8 @@
       "address": "Address: {email}",
       "submit": "Confirm and sign in",
       "failed": "The address could not be confirmed",
-      "otherwise": "If the link no longer works, sign in: when the address still waits to be confirmed, we will send a new one."
+      "otherwise": "If the link no longer works, sign in: when the address still waits to be confirmed, we will send a new one.",
+      "otherPassword": "Forgot it, or did someone else choose it? Set a new password: that confirms the address too."
     },
     "newPassword": {
       "title": "Set a new password",

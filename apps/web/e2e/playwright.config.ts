@@ -11,7 +11,7 @@ if (!DATABASE_URL) throw new Error('E2E_DATABASE_URL is not set: see docs/develo
 const WEB_PORT = 3100
 const API_PORT = 3101
 const MAIL_PORT = 3102
-/** Where the tests read the mails; `mailsTo` in e2e/tests/sign-in.ts knows it too. */
+/** Where the tests read the mails; `linkMailedTo` in e2e/tests/sign-in.ts knows it too. */
 const MAIL_HTTP_PORT = 3103
 const ORIGIN = `http://127.0.0.1:${WEB_PORT}`
 

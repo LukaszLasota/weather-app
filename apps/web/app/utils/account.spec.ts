@@ -62,15 +62,17 @@ describe('what is wrong with a field', () => {
   it('takes any address that could be one', () => {
     for (const good of ['jan@example.com', 'jan+a.b@sub.example.co', "o'neil@example.com"])
       expect(emailProblem(good, t), good).toBe('')
-    for (const bad of [
-      '',
-      'jan',
-      '-jan@example.com',
-      'jan@example',
-      'jan@example.',
-      'a b@example.com',
-      'a@b@c.pl'
-    ])
+    const wrong = ['', 'jan', '-jan@example.com', 'jan@example', 'jan@example.', 'a b@example.com']
+    // These look right at first, but the API refuses them, so the field has to say it.
+    const refused = [
+      'a@b@c.pl',
+      'jan@gmail.c',
+      'jan..k@wp.pl',
+      'jan.@wp.pl',
+      'jan@wp.pl,',
+      'józef@wp.pl'
+    ]
+    for (const bad of [...wrong, ...refused, `${'a'.repeat(250)}@wp.pl`])
       expect(emailProblem(bad, t), bad).toBe('account.field.emailWrong')
   })
 

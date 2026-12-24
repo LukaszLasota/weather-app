@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { PASSWORD_LENGTH } from '@weatherhub/shared'
+import type { ComponentPublicInstance } from 'vue'
 
 // `fresh`: a password being chosen, not one the person has already.
 const {
@@ -10,6 +11,14 @@ const {
 const password = defineModel<string>({ required: true })
 const { t } = useI18n()
 const shown = ref(false)
+const hide = () => (shown.value = false)
+const button = useTemplateRef<ComponentPublicInstance>('button')
+// Browsers remember what is sent as plain text, and offer it to the next person.
+onMounted(() => {
+  const { form } = button.value?.$el as HTMLButtonElement
+  form?.addEventListener('submit', hide)
+})
+usePageShownAgain(hide)
 </script>
 
 <template>
@@ -23,8 +32,10 @@ const shown = ref(false)
     name="password"
     autocapitalize="none"
     spellcheck="false"
+    required
   >
     <UiButton
+      ref="button"
       :aria-label="t(shown ? 'account.field.hidePassword' : 'account.field.showPassword')"
       @click="shown = !shown"
       >{{ t(shown ? 'account.field.hide' : 'account.field.show') }}</UiButton

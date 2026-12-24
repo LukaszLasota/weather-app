@@ -2,7 +2,8 @@ import { mockNuxtImport, mountSuspended, registerEndpoint } from '@nuxt/test-uti
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp, useRouter } from '#imports'
 import App from '~/app.vue'
-import { apiError, sentTo } from '../../account-fixture'
+import { useAccountStore } from '~/stores/account'
+import { accountFixture, apiError, sentTo } from '../../account-fixture'
 import { expectNoAxeViolations } from '../../axe'
 
 const { left } = vi.hoisted(() => ({ left: vi.fn() }))
@@ -17,7 +18,9 @@ let options: () => unknown
 let answer: () => unknown
 let sent: [string, unknown][] = []
 registerEndpoint('/api/account/options', () => options())
-registerEndpoint('/api/account', () => apiError(401, 'not_signed_in'))
+const nobody = () => apiError(401, 'not_signed_in')
+let account: () => unknown = nobody
+registerEndpoint('/api/account', () => account())
 for (const action of ['sign-up', 'sign-in', 'confirm', 'forgot', 'reset'])
   registerEndpoint(`/api/auth/password/${action}`, {
     method: 'POST',
@@ -64,8 +67,35 @@ describe('signing in with a password', () => {
     await submit()
     expect(main.text()).toContain('Loguję…')
     await vi.waitFor(() => expect(left).toHaveBeenCalledWith('/pl/account/'))
+    // Nor one after the answer: it would end the session that has just begun.
+    await submit()
+    expect(main.find('[aria-invalid]').exists()).toBe(false)
+    expect(main.text()).toContain('Loguję…')
     const body = { lang: 'pl', email: 'jan@example.com', password: PASSWORD }
     expect(sent).toEqual([['sign-in', body]])
+  })
+
+  it('has forgotten the password when "back" shows the page as it was left', async () => {
+    const { main, box, fill, submit } = await open('/account/sign-in')
+    await fill({ email: 'jan@example.com', password: PASSWORD })
+    await main.get('button[aria-label="Pokaż hasło"]').trigger('click')
+    await submit()
+    await vi.waitFor(() => expect(left).toHaveBeenCalled())
+    expect(box('password').element.value).toBe('')
+    expect(box('password').attributes('type')).toBe('password')
+    expect(main.find('[aria-invalid]').exists()).toBe(false)
+
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+    await fill({ password: 'inne' })
+    await submit()
+    await vi.waitFor(() => expect(sent).toHaveLength(2))
+  })
+
+  it('takes a password of spaces, as signing up does', async () => {
+    const { fill, submit } = await open('/account/sign-in')
+    await fill({ email: 'jan@example.com', password: ' '.repeat(10) })
+    await submit()
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
   })
 
   it('says what to correct, at the field, and goes there', async () => {
@@ -85,7 +115,7 @@ describe('signing in with a password', () => {
 
   it.each([
     [403, 'wrong_credentials', /się nie zgadza\. Nowe konto działa dopiero po otwarciu linku/],
-    [429, 'too_many_attempts', /Za dużo prób/],
+    [429, 'too_many_attempts', /Za dużo prób.*odblokuje je ustawienie nowego hasła/],
     [503, 'accounts_unavailable', /chwilowo nie działają/]
   ])('stays, and says why: %i %s', async (status, code, text) => {
     answer = () => apiError(status, code)
@@ -125,6 +155,7 @@ describe('creating an account', () => {
     // A typo in the address: back to the form, with what was in it.
     await main.get('button').trigger('click')
     expect(box('email').element.value).toBe('jan@example.com')
+    expect(box('password').element.value).toBe('')
   })
 
   it.each([
@@ -134,6 +165,8 @@ describe('creating an account', () => {
     options = () => ({ password: true, google: false, github: false, mail })
     const { main } = await open('/account/sign-up')
     await vi.waitFor(() => expect(main.get('[role="status"]').text()).toMatch(text))
+    // Only a warning: things may have changed since.
+    expect(main.get('button[type="submit"]').attributes('disabled')).toBeUndefined()
   })
 })
 
@@ -148,6 +181,19 @@ describe('a link from a mail', () => {
     expect(sent).toEqual([['confirm', { token: TOKEN, password: PASSWORD }]])
   })
 
+  it('says how to go on when someone else chose the password', async () => {
+    answer = () => apiError(403, 'wrong_credentials')
+    const { main, fill, submit } = await open(`/account/confirm#token=${TOKEN}`)
+    await fill({ password: PASSWORD })
+    await submit()
+    await vi.waitFor(() =>
+      expect(main.get('[role="alert"]').text()).toContain('to też potwierdzi adres')
+    )
+    // Another link starts anew.
+    await useRouter().push('/pl/account/confirm#token=second')
+    await vi.waitFor(() => expect(main.find('[role="alert"]').exists()).toBe(false))
+  })
+
   it('sets a new password, also from a second link in the same tab', async () => {
     const { main, fill, submit } = await open('/account/new-password#token=first')
     await vi.waitFor(() => expect(useRouter().currentRoute.value.hash).toBe(''))
@@ -158,6 +204,22 @@ describe('a link from a mail', () => {
     await vi.waitFor(() => expect(main.text()).toContain('Hasło zostało zmienione'))
     expect(sent).toEqual([['reset', { token: 'second', password: PASSWORD }]])
     expect(main.find('form').exists()).toBe(false)
+
+    await useRouter().push('/pl/account/new-password#token=third')
+    await vi.waitFor(() => expect(main.find('form').exists()).toBe(true))
+    expect(main.text()).not.toContain('Hasło zostało zmienione')
+  })
+
+  it('finds out that this browser is signed out too after a new password', async () => {
+    const store = useAccountStore()
+    account = () => accountFixture()
+    await store.load()
+    const { fill, submit } = await open('/account/new-password#token=first')
+    await fill({ password: PASSWORD })
+    expect(store.signedIn).toBe(true)
+    account = nobody
+    await submit()
+    await vi.waitFor(() => expect(store.signedIn).toBe(false))
   })
 
   it.each(['/account/confirm', '/account/new-password'])('is needed for %s', async (path) => {
@@ -173,6 +235,18 @@ describe('a link from a mail', () => {
 })
 
 describe('a forgotten password', () => {
+  it('does not send anyone away because sign-ups have used up their mail', async () => {
+    let asked = false
+    options = () => {
+      asked = true
+      return { password: true, google: false, github: false, mail: 'limited' }
+    }
+    const { main } = await open('/account/forgot')
+    await vi.waitFor(() => expect(asked).toBe(true))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(main.text()).not.toContain('Dziś nie możemy')
+  })
+
   it('sends a link, without saying whether there is an account', async () => {
     const { main, fill, submit } = await open('/account/forgot')
     await fill({ email: 'jan@example.com' })

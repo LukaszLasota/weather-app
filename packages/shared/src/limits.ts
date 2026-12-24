@@ -25,6 +25,14 @@ export const MAX_SAVED_PLACES = 20
 
 /** Characters in a password. Long ones need no rules about digits and symbols. */
 export const PASSWORD_LENGTH = { min: 10, max: 128 } as const
+/** Characters in an e-mail address. */
+export const MAX_EMAIL_LENGTH = 254
+/**
+ * Zod's own pattern, but with no dash in front: mail programs would read that
+ * as an option. Written out here for the pages, which check the same without Zod.
+ */
+export const EMAIL_PATTERN =
+  /^(?!-)(?:[A-Za-z0-9_'+-]+\.)*[A-Za-z0-9_'+-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/
 /** Characters in the name of a person. */
 export const MAX_NAME_LENGTH = 100
 

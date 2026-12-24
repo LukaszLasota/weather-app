@@ -10,15 +10,31 @@ export interface AccountFormState {
   submit: () => Promise<boolean>
 }
 
+interface AccountForm<Field extends string> {
+  /** What is wrong with each field now, or an empty text. */
+  checks: Record<Field, () => string>
+  send: (signal: AbortSignal) => Promise<unknown>
+  /** Once it has worked. Without it someone is signed in now, and their account page opens. */
+  done?: () => void
+  /** Emptied once it has worked: on a shared computer "back" must not bring it up. */
+  password?: Ref<string>
+}
+
 /**
  * A form about an account: tells what is wrong with each field from the first
  * try on, and sends one request at a time.
  */
-export function useAccountForm<Field extends string>(
-  /** What is wrong with each field now, or an empty text. */
-  checks: Record<Field, () => string>,
-  send: (signal: AbortSignal) => Promise<unknown>
-): AccountFormState & { errors: ComputedRef<Record<Field, string>> } {
+export function useAccountForm<Field extends string>({
+  checks,
+  send,
+  done,
+  password
+}: AccountForm<Field>): AccountFormState & {
+  errors: ComputedRef<Record<Field, string>>
+  /** Starts anew; the other fields keep what is in them. */
+  reset: () => void
+} {
+  const { locale } = useI18n()
   const account = useAccountStore()
   const tried = ref(false)
   const busy = ref(false)
@@ -33,6 +49,12 @@ export function useAccountForm<Field extends string>(
   const nothing = Object.fromEntries(Object.keys(checks).map((field) => [field, '']))
   const errors = computed(() => (tried.value ? problems() : (nothing as Record<Field, string>)))
 
+  function reset() {
+    tried.value = false
+    failure.value = null
+    if (password) password.value = ''
+  }
+
   async function submit(): Promise<boolean> {
     if (busy.value) return true
     tried.value = true
@@ -41,16 +63,28 @@ export function useAccountForm<Field extends string>(
     busy.value = true
     try {
       await send(gone.signal)
-      return true
     } catch (error) {
       if (!gone.signal.aborted) failure.value = account.explain(error)
-      return false
-    } finally {
       busy.value = false
+      return false
     }
+    reset()
+    if (done) {
+      busy.value = false
+      done()
+    }
+    // Loaded anew, as on the way back from Google or GitHub: whatever this tab
+    // knew about another account goes. Busy until then, because signing in once
+    // more would end the session that has just begun.
+    else await navigateTo(`/${locale.value}/account/`, { external: true })
+    return true
   }
 
+  usePageShownAgain(() => {
+    busy.value = false
+    reset()
+  })
   onScopeDispose(() => gone.abort())
 
-  return { busy, failure, errors, submit }
+  return { busy, failure, errors, submit, reset }
 }

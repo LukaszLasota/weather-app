@@ -1,21 +1,22 @@
 <script setup lang="ts">
-import { emailInToken, requiredProblem } from '~/utils/account'
+import { emailInToken, passwordProblem } from '~/utils/account'
 import { apiSend } from '~/utils/api'
 
 const { t } = useI18n()
-const toAccount = useAccountEntrance()
 const token = useMailToken()
 const hydrated = useHydrated()
 const email = computed(() => token.value && emailInToken(token.value))
 const password = ref('')
-const state = useAccountForm(
-  { password: () => requiredProblem(password.value, t) },
-  async (signal) => {
+const state = useAccountForm({
+  checks: { password: () => passwordProblem(password.value, t) },
+  send: (signal) => {
     const body = { token: token.value, password: password.value }
-    await apiSend('POST', '/api/auth/password/confirm', { body, signal })
-    await toAccount()
-  }
-)
+    return apiSend('POST', '/api/auth/password/confirm', { body, signal })
+  },
+  password
+})
+// A second link in the same tab.
+watch(token, state.reset)
 </script>
 
 <template>
@@ -27,6 +28,9 @@ const state = useAccountForm(
       :submit="t('account.confirm.submit')"
       :busy="t('account.signIn.busy')"
     >
+      <template v-if="state.failure.value?.code === 'wrong_credentials'" #advice>{{
+        t('account.confirm.otherPassword')
+      }}</template>
       <p v-if="email">{{ t('account.confirm.address', { email }) }}</p>
       <!-- Tells a password manager which password to fill in. -->
       <input v-if="email" :value="email" type="email" autocomplete="username" readonly hidden />
