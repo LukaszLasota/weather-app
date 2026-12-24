@@ -211,6 +211,22 @@ describe('climate page', () => {
     wrapper.unmount()
   })
 
+  it('has the climate of the place viewed last when the place cannot be loaded', async () => {
+    registerEndpoint('/api/places/3080866', () => json({ error: 'source_unavailable' }, 503))
+    const names = { en: 'Zakopane' }
+    const last = { slug: '3080866', id: 3080866, names, latitude: 49.3, longitude: 19.95 }
+    const newValue = JSON.stringify(last)
+    localStorage.setItem(LAST_PLACE_KEY, newValue)
+    window.dispatchEvent(new StorageEvent('storage', { key: LAST_PLACE_KEY, newValue }))
+    const wrapper = await open('/en/place/3080866/climate')
+    await vi.waitFor(() => expect(wrapper.find('[data-week]').exists()).toBe(true))
+    await vi.waitFor(() => expect(wrapper.get('h1').text()).toBe('Climate'))
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    wrapper.unmount()
+    localStorage.removeItem(LAST_PLACE_KEY)
+    window.dispatchEvent(new StorageEvent('storage', { key: LAST_PLACE_KEY, newValue: null }))
+  })
+
   it('says so when nobody knows where the place is', async () => {
     registerEndpoint('/api/places/3080866', () => json({ error: 'source_unavailable' }, 503))
     const wrapper = await open('/en/place/3080866/climate')

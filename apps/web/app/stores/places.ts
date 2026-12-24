@@ -210,8 +210,10 @@ export const usePlacesStore = defineStore('places', () => {
     if (place.id === null) return
     setName(place.id, place.lang, place.name)
     const { latitude, longitude } = place
+    const kept = places.value.find((saved) => saved.id === place.id)
+    if (!kept || (kept.latitude === latitude && kept.longitude === longitude)) return
     storedPlaces.value = places.value.map((saved) =>
-      saved.id === place.id ? { ...saved, latitude, longitude } : saved
+      saved === kept ? { ...saved, latitude, longitude } : saved
     )
   }
 

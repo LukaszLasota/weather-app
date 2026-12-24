@@ -85,6 +85,12 @@ describe('usePlacesStore', () => {
     expect(places.places[1]).toEqual(other)
   })
 
+  it('writes no list for a visit to a place that is not saved', () => {
+    const places = usePlacesStore()
+    places.remember({ slug: '1-a', id: 1, lang: 'pl', name: 'A', latitude: 1, longitude: 2 })
+    expect(localStorage.getItem(PLACES_KEY)).toBeNull()
+  })
+
   it('keeps no name for a place gone meanwhile, and none across places', () => {
     const places = usePlacesStore()
     places.remember({ slug: '1-a', id: 1, lang: 'pl', name: 'A', latitude: 1, longitude: 2 })
