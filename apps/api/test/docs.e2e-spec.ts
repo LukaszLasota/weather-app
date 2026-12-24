@@ -126,7 +126,7 @@ describe('OpenAPI docs', () => {
     expect(Object.keys(remove!.responses).sort()).toEqual(['204', ...refusals])
     const put = doc.paths['/api/account/data']?.put
     expect(Object.keys(put!.responses).sort()).toEqual(['200', ...refusals, '413'].sort())
-    expect(responseRef(put, '200')).toBe('#/components/schemas/AccountData')
+    expect(responseRef(put, '200')).toBe('#/components/schemas/AccountSaved')
   })
 
   it('documents the counties query and its responses', () => {

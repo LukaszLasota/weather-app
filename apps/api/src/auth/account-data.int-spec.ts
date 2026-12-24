@@ -1,11 +1,12 @@
 import type { INestApplication } from '@nestjs/common'
 import {
-  type AccountData,
   MAX_SAVED_PLACES,
+  REMEMBERED_SAVES,
   accountDataConflictSchema,
   accountDataSchema,
   accountExportSchema,
-  apiErrorSchema
+  apiErrorSchema,
+  mergePlaces
 } from '@weatherhub/shared'
 import { sql } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
@@ -48,11 +49,16 @@ const place = (id: number) => ({
   longitude: 19.46
 })
 const settings = { temperatureUnit: 'c', windUnit: 'ms', theme: 'dark' } as const
-const data = (version: number, ...ids: number[]): AccountData => ({
+const data = (version: number, ...ids: number[]) => ({
   accountId: jan.id,
   version,
   places: ids.map(place),
   settings
+})
+/** The body of a save over that version, with an id of its own. */
+const save = (version: number, ...ids: number[]) => ({
+  ...data(version, ...ids),
+  saveId: randomUUID()
 })
 
 const get = (path: string, cookie = jan.cookie) =>
@@ -73,65 +79,97 @@ const remove = (accountId: string, cookie = jan.cookie) =>
     .set('Cookie', cookie)
 const errorOf = (response: { body: unknown }) => apiErrorSchema.parse(response.body).error
 
+const saved = async (cookie = jan.cookie) =>
+  accountDataSchema.parse((await get('/data', cookie).expect(200)).body)
+
 describe('the places and settings of an account', () => {
   it('are empty at version 0 until the first save', async () => {
     const response = await get('/data').expect(200)
-    expect(response.body).toEqual({ accountId: jan.id, version: 0, places: [], settings: null })
+    const nothing = { version: 0, places: [], settings: null, saves: [] }
+    expect(response.body).toEqual({ accountId: jan.id, ...nothing })
     expect(response.headers['cache-control']).toBe('no-store')
   })
 
   it('come back as they were saved, one version later', async () => {
-    const saved = await put(data(0, 1, 2)).expect(200)
-    expect(saved.body).toEqual(data(1, 1, 2))
-    expect((await get('/data').expect(200)).body).toEqual(data(1, 1, 2))
-    await put({ ...data(1), settings: null }).expect(200)
-    expect((await get('/data')).body).toEqual({ ...data(2), settings: null })
+    const first = save(0, 1, 2)
+    expect((await put(first).expect(200)).body).toEqual({ version: 1 })
+    expect(await saved()).toEqual({ ...data(1, 1, 2), saves: [first.saveId] })
+    const second = { ...save(1), settings: null }
+    expect((await put(second).expect(200)).body).toEqual({ version: 2 })
+    const saves = [second.saveId, first.saveId]
+    expect(await saved()).toEqual({ ...data(2), settings: null, saves })
   })
 
   it('refuse a save over a version it has not seen, and show what is there', async () => {
-    await put(data(0, 1)).expect(200)
-    await put(data(1, 1, 2)).expect(200)
+    await put(save(0, 1)).expect(200)
+    await put(save(1, 1, 2)).expect(200)
     for (const version of [0, 1, 3]) {
-      const response = await put(data(version, 9)).expect(409)
-      expect(accountDataConflictSchema.parse(response.body).current).toEqual(data(2, 1, 2))
+      const response = await put(save(version, 9)).expect(409)
+      const { current } = accountDataConflictSchema.parse(response.body)
+      expect(current).toMatchObject(data(2, 1, 2))
+      expect(current.saves).toHaveLength(2)
     }
-    expect((await get('/data')).body).toEqual(data(2, 1, 2))
+    expect(await saved()).toMatchObject(data(2, 1, 2))
   })
 
-  it('let one of two devices saving at once win, and tell the other', async () => {
+  it('let one of the devices saving at once win, and tell the others', async () => {
     for (const version of [0, 1, 2]) {
-      const answers = await Promise.all([1, 2, 3, 4].map((id) => put(data(version, id))))
+      const bodies = [1, 2, 3, 4].map((id) => save(version, id))
+      const answers = await Promise.all(bodies.map((body) => put(body)))
       expect(answers.map(({ status }) => status).sort()).toEqual([200, 409, 409, 409])
-      const won = accountDataSchema.parse(answers.find(({ status }) => status === 200)?.body)
-      expect(won.version).toBe(version + 1)
-      expect((await get('/data')).body).toEqual(won)
+      const won = bodies[answers.findIndex(({ status }) => status === 200)]!
+      expect(await saved()).toMatchObject({ version: version + 1, places: won.places })
+      expect((await saved()).saves[0]).toBe(won.saveId)
     }
+  })
+
+  it('show a device whose answer got lost that its save went through', async () => {
+    const lost = save(0, 1)
+    await put(lost).expect(200)
+    // Another device removes the place before the first one hears of its save.
+    await put(save(1)).expect(200)
+    const { current } = accountDataConflictSchema.parse((await put(lost).expect(409)).body)
+    expect(current.saves).toContain(lost.saveId)
+    // So what it sent is the common copy, and the place stays removed.
+    expect(mergePlaces(lost.places, lost.places, current.places).places).toEqual([])
+  })
+
+  it('remember the last saves only', async () => {
+    const ids: string[] = []
+    for (let version = 0; version < REMEMBERED_SAVES + 2; version++) {
+      const body = save(version)
+      ids.unshift(body.saveId)
+      await put(body).expect(200)
+    }
+    expect((await saved()).saves).toEqual(ids.slice(0, REMEMBERED_SAVES))
   })
 
   it('are never written to, or shown to, another account', async () => {
     const ola = await addSignedIn(testDb.db, { email: 'ola@example.com' })
-    await put(data(0, 1)).expect(200)
-    const response = await put(data(0, 2), ola.cookie).expect(409)
+    await put(save(0, 1)).expect(200)
+    const response = await put(save(0, 2), ola.cookie).expect(409)
     expect(errorOf(response)).toBe('account_mismatch')
     expect(response.body).not.toHaveProperty('current')
-    expect((await get('/data', ola.cookie)).body).toMatchObject({ version: 0, places: [] })
-    expect((await get('/data')).body).toEqual(data(1, 1))
+    expect(await saved(ola.cookie)).toMatchObject({ version: 0, places: [] })
+    expect(await saved()).toMatchObject(data(1, 1))
   })
 
   it('must fit the schema', async () => {
     const many = Array.from({ length: MAX_SAVED_PLACES + 1 }, (_, index) => index + 1)
-    const wrong = (extra: object) => ({ ...data(0), places: [{ ...place(1), ...extra }] })
+    const wrong = (extra: object) => ({ ...save(0), places: [{ ...place(1), ...extra }] })
     const bodies = [
-      data(0, ...many),
-      data(0, 1, 1),
-      data(-1),
+      save(0, ...many),
+      save(0, 1, 1),
+      save(-1),
+      data(0),
+      { ...save(0), saveId: 'x' },
       wrong({ names: {} }),
       wrong({ names: { pl: '' } }),
       wrong({ names: { pl: 'x'.repeat(201) } }),
       wrong({ names: { pl: '\ud83c' } }),
       wrong({ latitude: 91 }),
       wrong({ id: 0 }),
-      { ...data(0), settings: { ...settings, theme: 'pink' } },
+      { ...save(0), settings: { ...settings, theme: 'pink' } },
       {},
       []
     ]
@@ -140,13 +178,13 @@ describe('the places and settings of an account', () => {
       expect(response.status, JSON.stringify(body).slice(0, 200)).toBe(400)
       expect(apiErrorSchema.safeParse(response.body).success).toBe(true)
     }
-    await put(data(0, ...many.slice(1))).expect(200)
+    await put(save(0, ...many.slice(1))).expect(200)
   })
 
   it('keep nothing the schema does not name', async () => {
     const extra = { note: 'x' }
-    const body = { ...data(0), ...extra, places: [{ ...place(1), ...extra }] }
-    expect((await put(body).expect(200)).body).toEqual(data(1, 1))
+    await put({ ...save(0), ...extra, places: [{ ...place(1), ...extra }] }).expect(200)
+    expect(await saved()).toMatchObject(data(1, 1))
     const [row] = await testDb.db.select().from(accountData)
     expect(JSON.stringify(row)).not.toContain('note')
   })
@@ -159,13 +197,13 @@ describe('the places and settings of an account', () => {
 
   it('are not saved for someone deleted since the session was checked', async () => {
     const store = new AccountStore(testDb.db)
-    const nobody = { ...data(0, 1), accountId: randomUUID() }
+    const nobody = { ...save(0, 1), accountId: randomUUID() }
     await expect(store.write(nobody)).rejects.toThrow(NotSignedInError)
   })
 
   it('need a session', async () => {
     for (const path of ['/data', '/export']) await get(path, 'x=1').expect(401)
-    await put(data(0), 'x=1').expect(401)
+    await put(save(0), 'x=1').expect(401)
     await remove(jan.id, 'x=1').expect(401)
   })
 })
@@ -204,7 +242,7 @@ async function fill(userId: string, email: string) {
 describe('the export', () => {
   it('is a file with everything kept, but the password hash and the tokens', async () => {
     await fill(jan.id, 'jan@example.com')
-    await put(data(0, 1)).expect(200)
+    await put(save(0, 1)).expect(200)
     const response = await get('/export').expect(200)
     expect(response.headers['content-disposition']).toBe(
       'attachment; filename="weatherhub-account.json"'
@@ -237,7 +275,7 @@ describe('deleting the account', () => {
       [ola, 'ola@example.com']
     ] as const) {
       await fill(person.id, email)
-      await put({ ...data(0, 1), accountId: person.id }, person.cookie).expect(200)
+      await put({ ...save(0, 1), accountId: person.id }, person.cookie).expect(200)
     }
     const everywhere = ['account_data', 'auth_accounts', 'auth_verifications', 'sessions', 'users']
     expect(await tablesWith(jan.id)).toEqual(everywhere)

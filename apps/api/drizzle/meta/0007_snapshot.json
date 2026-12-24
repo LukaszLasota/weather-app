@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "4efa414b-55ae-4cd5-a48f-c25c092f6178",
+  "id": "1c8463fe-1228-47a1-80da-ff47ed834eb4",
   "prevId": "6e0ea4c8-8711-4ce9-8d98-9434974de4cd",
   "tables": {
     "account_data": {
@@ -33,6 +33,13 @@
           "type": "json",
           "primaryKey": false,
           "notNull": false,
+          "autoincrement": false
+        },
+        "saves": {
+          "name": "saves",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": true,
           "autoincrement": false
         },
         "updated_at": {

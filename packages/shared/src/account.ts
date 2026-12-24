@@ -58,20 +58,46 @@ const savedPlacesSchema = z
     message: 'Each place once'
   })
 
-/**
- * What an account keeps for its devices: GET and PUT /api/account/data, both
- * ways. Saved rows are checked against it when read, so a new field must be
- * optional or come with a migration.
- */
-export const accountDataSchema = z.object({
-  /** Whose data this is; a PUT for anyone but the person signed in is refused. */
+/** Saves an account remembers by their ids, the latest first. */
+export const REMEMBERED_SAVES = 20
+
+const accountContent = {
+  /** Whose data this is; a save for anyone but the person signed in is refused. */
   accountId: z.string().min(1).max(36),
-  /** 0 until the first save, then one more with each; a PUT names the version it changes. */
-  version: z.number().int().min(0),
   places: savedPlacesSchema,
   settings: accountSettingsSchema.nullable()
+}
+
+/**
+ * GET /api/account/data: what an account keeps for its devices. Saved rows
+ * are checked against it when read, so a new field must be optional or come
+ * with a migration.
+ */
+export const accountDataSchema = z.object({
+  ...accountContent,
+  /** 0 until the first save, then one more with each. */
+  version: z.number().int().min(0),
+  /**
+   * The ids of the last saves. A device whose answer got lost finds its own
+   * here when the save went through after all, whoever saved since.
+   */
+  saves: z.array(z.string()).max(REMEMBERED_SAVES)
 })
 export type AccountData = z.infer<typeof accountDataSchema>
+
+/** The body of PUT /api/account/data. */
+export const accountSaveSchema = z.object({
+  ...accountContent,
+  /** The version this save changes; over any other one it is refused. */
+  version: z.number().int().min(0),
+  /** Made up by the device, a new one for each save. */
+  saveId: z.uuid()
+})
+export type AccountSave = z.infer<typeof accountSaveSchema>
+
+/** The 200 of PUT /api/account/data. */
+export const accountSavedSchema = z.object({ version: z.number().int().min(1) })
+export type AccountSaved = z.infer<typeof accountSavedSchema>
 
 /** The 409 of PUT /api/account/data when another device was first: join with `current`, send again. */
 export const accountDataConflictSchema = apiErrorSchema.extend({
@@ -81,7 +107,7 @@ export const accountDataConflictSchema = apiErrorSchema.extend({
 export type AccountDataConflict = z.infer<typeof accountDataConflictSchema>
 
 /** DELETE /api/account query: whose account the page shows, so a second tab cannot delete another. */
-export const deleteAccountQuerySchema = accountDataSchema.pick({ accountId: true })
+export const deleteAccountQuerySchema = z.object({ accountId: accountContent.accountId })
 export type DeleteAccountQuery = z.infer<typeof deleteAccountQuerySchema>
 
 /** The file of GET /api/account/export. */

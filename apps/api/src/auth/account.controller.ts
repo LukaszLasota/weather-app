@@ -16,8 +16,10 @@ import {
   type AccountData,
   type AccountExport,
   type AccountOptions,
+  type AccountSave,
+  type AccountSaved,
   type DeleteAccountQuery,
-  accountDataSchema,
+  accountSaveSchema,
   deleteAccountQuerySchema
 } from '@weatherhub/shared'
 import type { ServerResponse } from 'node:http'
@@ -114,20 +116,20 @@ export class AccountController {
     operationId: 'putAccountData',
     summary: 'Saves the places and settings',
     description:
-      'Send the version you changed. When another device saved meanwhile, the answer is 409 with what it saved in `current`: join the two and send again with that version.'
+      'Send the version you changed and a new `saveId`. When another device saved meanwhile, the answer is 409 with what it saved in `current`: join the two and send again with that version. After a lost answer, look for the `saveId` in `saves`.'
   })
-  @ApiJsonBody('AccountData')
-  @ApiOkBody('AccountData', 'What is saved now, with its new version')
+  @ApiJsonBody('AccountSave')
+  @ApiOkBody('AccountSaved', 'Saved, under this version')
   @ApiSameOrigin()
   @ApiOtherAccount('AccountDataConflict')
   @ApiAccountErrors()
   @Header('Cache-Control', NO_STORE)
   async save(
     @SignedIn() account: Account,
-    @Body({ schema: accountDataSchema }) data: AccountData
-  ): Promise<AccountData> {
-    if (data.accountId !== account.id) throw new AccountMismatchError()
-    return this.store.write(data)
+    @Body({ schema: accountSaveSchema }) save: AccountSave
+  ): Promise<AccountSaved> {
+    if (save.accountId !== account.id) throw new AccountMismatchError()
+    return this.store.write(save)
   }
 
   /** GET /api/account/export */

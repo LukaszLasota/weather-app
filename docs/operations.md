@@ -27,6 +27,16 @@ Logs, live counters and how the setup would grow. Back to the [README](../README
 
   `budget` and `blockedUntil` are `null` when the database does not answer.
 
+## Restoring a backup of the database
+
+Only `users`, `auth_accounts`, `sessions` and `account_data` hold something that cannot be fetched again. After a restore, end every session before the API starts:
+
+```sql
+DELETE FROM sessions;
+```
+
+Otherwise sessions that people have ended since the backup would work again, and a browser would join its newer list with an older one as if the difference were deletions. With the sessions gone, everyone signs in again and starts from what the account holds. An account deleted after the backup comes back, too: delete it again if its owner asks.
+
 ## Scaling
 
 The setup fits one process on shared hosting. The next steps, roughly in order, and when each one pays off:
