@@ -44,6 +44,20 @@ test('two devices share the list, and a removed place stays removed', async ({ p
   await other.context().close()
 })
 
+test('a place removed in one tab does not come back from another', async ({ page, context }) => {
+  await add(page, KRAKOW)
+  await signIn(page, somebody('Jan'))
+  await page.goto(`/pl/place/${GDANSK}-gdansk`)
+  const button = page.getByRole('button', { name: 'Dodaj do moich miejsc' })
+  await expect(button).toBeVisible()
+  const tab = await context.newPage()
+  await toggle(tab, KRAKOW, 'W moich miejscach')
+  await tab.close()
+  await button.click()
+  await expectSaved(page)
+  expect(await savedIds(page)).toEqual([GDANSK])
+})
+
 test('changes of two devices at the same time are joined', async ({ page, browser }) => {
   const person = somebody('Jan')
   await signIn(page, person)
@@ -69,7 +83,7 @@ test('signing out takes the list out of the browser, not out of the account', as
   await add(page, KRAKOW)
   await signIn(page, person)
   await page.getByRole('button', { name: 'Wyloguj', exact: true }).click()
-  await expect(page.getByText('Wylogowano. Lista miejsc jest na koncie')).toBeVisible()
+  await expect(page.getByText('Lista miejsc zniknęła z tej przeglądarki')).toBeVisible()
   await expect(page.getByRole('main')).toBeFocused()
   expect(await savedIds(page)).toEqual([])
   expect(await page.evaluate(() => localStorage.getItem('weatherhub:last-place:v2'))).toBe('null')

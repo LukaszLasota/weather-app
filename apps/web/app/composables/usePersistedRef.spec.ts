@@ -67,16 +67,31 @@ describe('usePersistedRef', () => {
 
   it('follows changes from other tabs, and only for its key', () => {
     const { state, stop } = create()
-    window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: '{"count":7}' }))
+    const elsewhere = (key: string, newValue: string) => {
+      localStorage.setItem(key, newValue)
+      window.dispatchEvent(new StorageEvent('storage', { key, newValue }))
+    }
+    elsewhere(KEY, '{"count":7}')
     expect(state.value).toEqual({ count: 7 })
-    window.dispatchEvent(new StorageEvent('storage', { key: 'other', newValue: '{"count":9}' }))
+    elsewhere('other', '{"count":9}')
     expect(state.value).toEqual({ count: 7 })
-    window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: 'broken' }))
+    elsewhere(KEY, 'broken')
     expect(state.value).toEqual({ count: 0 })
+    elsewhere(KEY, '{"count":8}')
+    expect(state.value).toEqual({ count: 8 })
     // Another tab cleared all storage.
-    window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: '{"count":8}' }))
+    localStorage.clear()
     window.dispatchEvent(new StorageEvent('storage', { key: null, newValue: null }))
     expect(state.value).toEqual({ count: 0 })
+    stop()
+  })
+
+  it('a late event does not bring back what this tab has changed since', () => {
+    const { state, stop } = create()
+    // Another tab wrote 7; this one changed it to 8 before the event came.
+    state.value = { count: 8 }
+    window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: '{"count":7}' }))
+    expect(state.value).toEqual({ count: 8 })
     stop()
   })
 
@@ -98,6 +113,7 @@ describe('usePersistedRef', () => {
   it('stops listening when its scope ends', () => {
     const { state, stop } = create()
     stop()
+    localStorage.setItem(KEY, '{"count":4}')
     window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: '{"count":4}' }))
     expect(state.value).toEqual({ count: 0 })
   })

@@ -34,7 +34,8 @@ registerEndpoint('/api/account/sign-in-methods', () => ({
 registerEndpoint('/api/account/sign-in-methods/github', {
   method: 'DELETE',
   handler: () => {
-    if (refuse.unlink) return refuse.unlink()
+    const refused = refuse.unlink?.()
+    if (refused) return refused
     methods = methods.filter((method) => method !== 'github')
     return done()
   }
@@ -257,6 +258,41 @@ describe('the account page', () => {
     wrapper.unmount()
   })
 
+  it('believes the list more than an answer that did not come', async () => {
+    refuse.unlink = () => {
+      methods = ['google']
+      return apiError(503, 'accounts_unavailable')
+    }
+    const { wrapper, main, click } = await openSignedIn()
+    await click('Odłącz GitHub')
+    await vi.waitFor(() => expect(main.text()).toContain('Odłączono GitHub.'))
+    expect(main.text()).not.toContain('Nie udało się odłączyć')
+    wrapper.unmount()
+  })
+
+  it('disconnects nothing from someone else who signed in here meanwhile', async () => {
+    const { wrapper, main, click } = await openSignedIn()
+    account = () => accountFixture({ id: 'account-2', name: 'Ada' })
+    await click('Odłącz GitHub')
+    await vi.waitFor(() => expect(main.get('h2').text()).toBe('Ada'))
+    await vi.waitFor(() => expect(main.findAll('li').length).toBeGreaterThan(0))
+    expect(methods).toEqual(['google', 'github'])
+    wrapper.unmount()
+  })
+
+  it('says when it does not know what else can be connected', async () => {
+    methods = ['google']
+    options = () => apiError(503, 'accounts_unavailable')
+    const { wrapper, main, click } = await openSignedIn()
+    await vi.waitFor(() => expect(main.get('[role="alert"]').text()).toContain('Nie udało się'))
+    expect(main.get('li').text()).toContain('Google')
+    options = () => ({ password: false, google: true, github: true })
+    await click('Spróbuj ponownie')
+    await vi.waitFor(() => expect(main.findAll('li')).toHaveLength(2))
+    expect(main.find('[role="alert"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('leaves to connect a provider', async () => {
     methods = ['github']
     const { wrapper, click } = await openSignedIn()
@@ -286,12 +322,12 @@ describe('the account page', () => {
   })
 
   it.each([
-    ['Wyloguj', 'Wylogowano. Lista miejsc jest na koncie'],
+    ['Wyloguj', 'Lista miejsc zniknęła z tej przeglądarki'],
     ['Wyloguj wszędzie', 'Wylogowano na wszystkich urządzeniach']
   ])('signs out: %s', async (name, text) => {
     const { wrapper, main, click } = await openSignedIn()
     await click(name)
-    await vi.waitFor(() => expect(main.get('[role="status"]').text()).toContain(text))
+    await vi.waitFor(() => expect(main.get('[role="alert"]').text()).toContain(text))
     expect(document.activeElement?.id).toBe('main')
     expect(wrapper.get('header a[href="/pl/account/sign-in"]').exists()).toBe(true)
     wrapper.unmount()
@@ -303,6 +339,17 @@ describe('the account page', () => {
     await click('Wyloguj')
     await vi.waitFor(() => expect(main.text()).toContain('Nie udało się wylogować'))
     expect(main.get('h2').text()).toBe('Jan Kowalski')
+    wrapper.unmount()
+  })
+
+  it('asks before signing out loses changes', async () => {
+    refuse.save = () => new Response('<h1>403</h1>', { status: 403 })
+    const { wrapper, main, click } = await openSignedIn()
+    await click('Wyloguj')
+    await vi.waitFor(() => expect(main.text()).toContain('nie zapisały się na koncie'))
+    expect(main.get('h2').text()).toBe('Jan Kowalski')
+    await click('Wyloguj mimo to')
+    await vi.waitFor(() => expect(main.text()).toContain('Lista miejsc zniknęła'))
     wrapper.unmount()
   })
 
@@ -323,7 +370,7 @@ describe('the account page', () => {
     await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).not.toBeNull())
     answer('Usuń konto')
     await vi.waitFor(() =>
-      expect(main.get('[role="status"]').text()).toBe('Konto i jego dane zostały usunięte.')
+      expect(main.get('[role="alert"]').text()).toBe('Konto i jego dane zostały usunięte.')
     )
     wrapper.unmount()
   })
@@ -334,7 +381,8 @@ describe('the account page', () => {
       () => apiError(503, 'accounts_unavailable'),
       'Nie wiemy, czy konto zostało usunięte'
     ],
-    ['a refusal', () => apiError(403, 'session_not_fresh'), 'Konto nie zostało usunięte']
+    ['a refusal', () => apiError(403, 'session_not_fresh'), 'Konto nie zostało usunięte'],
+    ['a refusal of the host', () => new Response('', { status: 403 }), 'Konto nie zostało usunięte']
   ])('is honest about a deletion that got %s', async (_, reply, text) => {
     refuse.delete = reply
     const { wrapper, main, click, answer } = await openSignedIn()
@@ -352,24 +400,36 @@ describe('the account page', () => {
     await click('Odłącz GitHub')
     await vi.waitFor(() => expect(main.text()).toContain('nikt nie jest zalogowany'))
     expect(main.find('button').exists()).toBe(false)
+    expect(document.activeElement?.id).toBe('main')
     wrapper.unmount()
   })
 
   it('gives the data as a file', async () => {
     const files: Blob[] = []
-    vi.spyOn(URL, 'createObjectURL').mockImplementation(
-      (file) => (files.push(file as Blob), 'blob:x')
-    )
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((file) => {
+      files.push(file as Blob)
+      return 'blob:x'
+    })
     const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    const { wrapper, main, click } = await openSignedIn()
+    const { wrapper, click } = await openSignedIn()
     await click('Pobierz dane')
     await vi.waitFor(() => expect(clicked).toHaveBeenCalled())
     expect(JSON.parse(await files[0]!.text())).toEqual({ exportedAt: 'now' })
     vi.restoreAllMocks()
+    wrapper.unmount()
+  })
 
-    refuse.export = () => apiError(503, 'accounts_unavailable')
+  it.each([
+    ['an error', () => apiError(503, 'accounts_unavailable')],
+    ['a page of the host', () => new Response('<h1>Host</h1>')]
+  ])('makes no file of %s', async (_, reply) => {
+    refuse.export = reply
+    const made = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x')
+    const { wrapper, main, click } = await openSignedIn()
     await click('Pobierz dane')
     await vi.waitFor(() => expect(main.text()).toContain('Nie udało się pobrać danych'))
+    expect(made).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
     wrapper.unmount()
   })
 

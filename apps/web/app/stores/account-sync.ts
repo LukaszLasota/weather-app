@@ -4,7 +4,8 @@ import { onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useAccountStore } from '~/stores/account'
 import { readPlaces, usePlacesStore } from '~/stores/places'
 import { isSettings, useSettingsStore } from '~/stores/settings'
-import { confirm, isUnsaved, nextSave, receive } from '~/utils/account-sync'
+import { isRefused } from '~/utils/account'
+import { type Save, confirm, isUnsaved, nextSave, receive } from '~/utils/account-sync'
 import { ApiFailure, apiGet, apiSend, asFailure } from '~/utils/api'
 import { locked } from '~/utils/locked'
 
@@ -47,21 +48,53 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
   /** Why the last try did not work; the changes are still in the browser. */
   const failure = shallowRef<ApiFailure | null>(null)
   const ended = ref<AccountEnd | null>(null)
+  /** A deletion got no clear answer: if the account goes away now, that may be why. */
+  let perhapsDeleted = false
+  /** The note about the first join is for once, also when the save after it has to wait. */
+  let told = false
   let readAt = 0
+  /** Until when the API asked to be left alone (Retry-After). */
+  let waitUntil = 0
   let timer: ReturnType<typeof setTimeout> | undefined
 
-  function join(remote: AccountData) {
+  /** False: meanwhile the browser is someone else's, or no one's. */
+  function join(remote: AccountData): boolean {
     const { copy, local } = account.reread()
-    if (!copy) return
-    const first = copy.shared.version === 0
+    if (!copy || account.id !== remote.accountId) return false
+    const first = copy.shared.version === 0 && !told
     const joined = receive(copy, local, remote)
     // The list first: cut short, the join is simply done again.
     places.replace(joined.local.places)
     settings.current = joined.local.settings
     account.setCopy(joined.copy)
     const { added, dropped } = joined
-    if ((first && added > 0) || dropped.length > 0)
+    if ((first && added > 0) || dropped.length > 0) {
+      told = true
       account.notice = { kind: 'joined', added: first ? added : 0, dropped }
+    }
+    return true
+  }
+
+  /** Sends one save; gives the version it made. */
+  async function send(accountId: string, save: Save, again: boolean): Promise<number> {
+    try {
+      const answer = await apiSend<{ version?: unknown } | null>('PUT', '/api/account/data', {
+        body: { accountId, ...save },
+        keepalive: true
+      })
+      const version = answer?.version
+      if (typeof version !== 'number' || version <= save.version) throw new ApiFailure('unknown')
+      return version
+    } catch (error) {
+      const { kind } = asFailure(error)
+      // The API will never take this one, or it did not get that far: it must
+      // not block the next. Sent before, it may have got through that time.
+      if (kind === 'invalid' || (kind === 'blocked' && !again)) {
+        const { copy } = account.reread()
+        if (copy && account.id === accountId) account.setCopy({ ...copy, sent: null })
+      }
+      throw error
+    }
   }
 
   /** One read and one save, as needed. False: someone else is signed in, or no one. */
@@ -75,37 +108,32 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
           const remote = readData(await apiGet<unknown>('/api/account/data', {}))
           if (!remote) throw new ApiFailure('unknown')
           if (remote.accountId !== accountId) return false
-          if (account.id !== accountId) return true
-          join(remote)
+          if (!join(remote)) return true
           readAt = Date.now()
           read = false
         }
         const { copy, local } = account.reread()
+        if (account.id !== accountId) return true
         const save = copy && nextSave(copy, local, () => crypto.randomUUID())
         if (!save) return true
         // Remembered before it is sent: its answer may never come.
         account.setCopy({ ...copy, sent: save })
-        const body = { accountId, ...save }
-        const { version } = await apiSend<{ version: number }>('PUT', '/api/account/data', { body })
+        const version = await send(accountId, save, copy.sent !== null)
         const now = account.reread()
         if (account.id === accountId && now.copy)
           account.setCopy(confirm(now.copy, save.saveId, version))
       } catch (error) {
-        const { code, kind } = asFailure(error)
+        const { code } = asFailure(error)
         if (code === 'not_signed_in' || code === 'account_mismatch') return false
         if (code === 'version_conflict') {
           read = true
           continue
         }
-        if (kind === 'invalid') {
-          // The API will never take this one, so it must not block the next.
-          const { copy } = account.reread()
-          if (copy) account.setCopy({ ...copy, sent: null })
-        }
         throw error
       }
     }
-    return true
+    // Every turn lost to another device: not now.
+    throw new ApiFailure('unknown', RETRY_AFTER / 1_000)
   }
 
   let running: Promise<void> | null = null
@@ -137,8 +165,14 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
         const why = asFailure(error)
         failure.value = why
         next = null
-        if (why.kind !== 'invalid')
-          later(onReturn, Math.max(RETRY_AFTER, (why.retryAfterSeconds ?? 0) * 1_000))
+        const wait = (why.retryAfterSeconds ?? 0) * 1_000
+        waitUntil = Date.now() + wait
+        if (why.kind === 'invalid') return
+        const again = () => {
+          waitUntil = 0
+          onReturn()
+        }
+        later(again, Math.max(RETRY_AFTER, wait))
         return
       }
     } while (next)
@@ -158,6 +192,7 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
 
   function onReturn() {
     if (!account.signedIn || syncing.value || document.visibilityState === 'hidden') return
+    if (Date.now() < waitUntil) return
     if (!account.account) void account.load()
     else if (failure.value || Date.now() - readAt > READ_AGAIN_AFTER) void sync(true)
   }
@@ -178,8 +213,12 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
       (id) => {
         cancelTimer()
         failure.value = null
+        waitUntil = 0
+        told = false
+        if (id !== undefined) ended.value = null
+        else if (perhapsDeleted) ended.value ??= 'unknown'
+        perhapsDeleted = false
         if (id === undefined) return
-        ended.value = null
         void sync(true)
       },
       { immediate: true }
@@ -187,7 +226,8 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
     watch([() => places.places, () => settings.current], () => {
       if (!account.account) return
       const { copy, local } = account.reread()
-      if (copy && isUnsaved(copy, local)) later(() => sync(), SAVE_DELAY)
+      if (copy && isUnsaved(copy, local))
+        later(() => sync(), Math.max(SAVE_DELAY, waitUntil - Date.now()))
     })
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('online', onReturn)
@@ -202,7 +242,11 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
   })
 
   /** Asks the API to end something, then clears the browser. Gives why it did not work. */
-  async function leave(ask: () => Promise<void>, how: AccountEnd): Promise<ApiFailure | null> {
+  async function leave(
+    ask: () => Promise<void>,
+    how: AccountEnd,
+    tellOfLost: boolean
+  ): Promise<ApiFailure | null> {
     const why = await locked(async () => {
       try {
         await ask()
@@ -210,27 +254,37 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
         return asFailure(error)
       }
       ended.value = how
-      account.forget(null, { tellOfLost: how !== 'deleted' })
+      account.forget(null, { tellOfLost })
       return null
     })
-    if (why?.code === 'not_signed_in' || why?.code === 'account_mismatch') {
-      // It was not this account's session any more: find out whose it is.
-      await account.load()
-      if (how === 'deleted' && !account.signedIn) ended.value = 'unknown'
-    }
+    if (why && how === 'deleted' && !isRefused(why)) perhapsDeleted = true
+    // It was not this account's session any more: find out whose it is.
+    if (why?.code === 'not_signed_in' || why?.code === 'account_mismatch') await account.load()
     return why
   }
 
-  /** Signs out here, or on every device; the last changes are saved first. */
-  async function signOut(everywhere = false): Promise<ApiFailure | null> {
-    if (account.account) await sync()
+  /**
+   * Signs out here, or on every device; the last changes are saved first.
+   * When they cannot be, gives 'unsaved' and does nothing, unless `losing` them.
+   */
+  async function signOut(
+    everywhere = false,
+    losing = false
+  ): Promise<ApiFailure | 'unsaved' | null> {
+    const id = account.id
+    // The read finds out whether the session is still this account's.
+    if (account.account) await sync(true)
+    if (account.id !== null && account.id !== id)
+      return new ApiFailure('unknown', null, { code: 'account_mismatch' })
+    const { copy, local } = account.reread()
+    if (!losing && copy && isUnsaved(copy, local)) return 'unsaved'
     const path = everywhere ? '/api/auth/sign-out-everywhere' : '/api/auth/sign-out'
-    return leave(() => apiSend('POST', path), everywhere ? 'everywhere' : 'signedOut')
+    return leave(() => apiSend('POST', path), everywhere ? 'everywhere' : 'signedOut', !losing)
   }
 
   /** Deletes the account on the page, with all it has. */
   const deleteAccount = (accountId: string): Promise<ApiFailure | null> =>
-    leave(() => apiSend('DELETE', '/api/account', { query: { accountId } }), 'deleted')
+    leave(() => apiSend('DELETE', '/api/account', { query: { accountId } }), 'deleted', false)
 
   return { syncing, failure, ended, start, sync, signOut, deleteAccount }
 })

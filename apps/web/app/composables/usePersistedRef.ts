@@ -74,8 +74,9 @@ export function usePersisted<T>(
   )
 
   const onStorage = (event: StorageEvent) => {
-    // key null: another tab cleared all storage.
-    if (event.key === key || event.key === null) apply(event.newValue)
+    // key null: another tab cleared all storage. Not the event's own value: a
+    // late event would bring back what this tab has already read past.
+    if (event.key === key || event.key === null) read()
   }
   const reread = () => {
     if (kept) read()

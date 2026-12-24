@@ -2,7 +2,8 @@
 import type { Account } from '@weatherhub/shared'
 import { useAccountStore } from '~/stores/account'
 import { useAccountSyncStore } from '~/stores/account-sync'
-import { type ApiFailure, apiGet } from '~/utils/api'
+import { isRefused } from '~/utils/account'
+import { ApiFailure, apiGet } from '~/utils/api'
 
 // The account's data as a file, and deleting the account.
 const { account } = defineProps<{ account: Account }>()
@@ -13,23 +14,15 @@ const sync = useAccountSyncStore()
 const busy = ref<'export' | 'delete' | null>(null)
 const exportFailure = shallowRef<ApiFailure | null>(null)
 const deleteFailure = shallowRef<ApiFailure | null>(null)
-/** Refused, so nothing was deleted. Any other failure says nothing: the account may be gone. */
-const refused = computed(() => {
-  const { code = null, kind } = deleteFailure.value ?? {}
-  return (
-    code === 'session_not_fresh' ||
-    code === 'account_mismatch' ||
-    kind === 'rate_limited' ||
-    kind === 'blocked'
-  )
-})
 
 async function save() {
   if (busy.value) return
   busy.value = 'export'
   exportFailure.value = null
   try {
-    const data = await apiGet<object>('/api/account/export', {})
+    const data = await apiGet<{ exportedAt?: unknown } | null>('/api/account/export', {})
+    // Not a page of the host's in place of the data.
+    if (typeof data?.exportedAt !== 'string') throw new ApiFailure('unknown')
     const file = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
     const link = document.createElement('a')
     link.href = URL.createObjectURL(file)
@@ -66,7 +59,9 @@ async function remove() {
       <p class="mt-3">{{ t('account.data.delete') }}</p>
       <AccountFailure
         v-if="deleteFailure"
-        :title="t(refused ? 'account.data.deleteFailed' : 'account.data.deleteUnknown')"
+        :title="
+          t(isRefused(deleteFailure) ? 'account.data.deleteFailed' : 'account.data.deleteUnknown')
+        "
         :failure="deleteFailure"
       />
       <UiConfirm

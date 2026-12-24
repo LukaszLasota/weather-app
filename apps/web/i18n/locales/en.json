@@ -28,6 +28,7 @@
       "title": "Your places",
       "count": "Saved in this browser ({count} of {max}).",
       "empty": "You have no saved places yet. Search for a place and choose “Add to my places” on its page. The list stays in this browser.",
+      "emptyAccount": "You have no saved places yet. Search for a place and choose “Add to my places” on its page. The list is saved in your account.",
       "add": "Add a place",
       "remove": "Remove {place} from my places",
       "removed": "Removed {place} from my places.",
@@ -749,7 +750,8 @@
       "unavailable": "Accounts are not working at the moment. Try again in a few minutes.",
       "blocked": "The server’s protection stopped this request. Try again, and if it keeps happening, write to us (the address is on the Privacy page).",
       "notFresh": "This change needs a sign-in from the last 10 minutes.",
-      "lastMethod": "This is the only way to sign in that works. Add another one first."
+      "lastMethod": "This is the only way to sign in that works. Add another one first.",
+      "otherAccount": "This browser is signed in to another account by now."
     },
     "synced": "Your \"My places\" list and settings are the same on every device you sign in on.",
     "notSynced": "Synchronising does not work now; changes wait in this browser",
@@ -766,7 +768,8 @@
       "removed": "{provider} is disconnected. Devices signed in with {provider} stay signed in; to end that, use \"Sign out everywhere\".",
       "loadFailed": "The ways to sign in could not be loaded",
       "linkFailed": "Connecting could not be started",
-      "removeFailed": "It could not be disconnected"
+      "removeFailed": "It could not be disconnected",
+      "removing": "Disconnecting {provider}…"
     },
     "signOut": {
       "title": "Signing out",
@@ -774,7 +777,9 @@
       "here": "Sign out",
       "everywhere": "Sign out everywhere",
       "busy": "Signing out…",
-      "failed": "You could not be signed out"
+      "failed": "You could not be signed out",
+      "unsaved": "The latest changes to your list or settings are not saved in the account. If you sign out now, they are lost.",
+      "anyway": "Sign out anyway"
     },
     "data": {
       "title": "Your data",
@@ -795,7 +800,7 @@
       }
     },
     "left": {
-      "signedOut": "You are signed out. The list of places is in the account and has left this browser.",
+      "signedOut": "You are signed out. The list of places has left this browser.",
       "everywhere": "You are signed out on every device.",
       "deleted": "The account and its data are deleted.",
       "unknown": "The session in this browser is over, and we do not know whether the account was deleted. Sign in to find out; if the account is gone, a new, empty one will be opened."

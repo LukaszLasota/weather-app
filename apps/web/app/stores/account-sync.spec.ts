@@ -3,6 +3,7 @@ import { registerEndpoint } from '@nuxt/test-utils/runtime'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accountFixture, apiError, sentTo } from '../../test/account-fixture'
+import { withLocks } from '../../test/fake-locks'
 import { ACCOUNT_KEY, useAccountStore } from './account'
 import { useAccountSyncStore } from './account-sync'
 import { LAST_PLACE_KEY, PLACES_KEY, usePlacesStore } from './places'
@@ -73,6 +74,10 @@ route('DELETE', '/api/account', ended)
 
 const stored = (key: string) => JSON.parse(localStorage.getItem(key) ?? 'null') as unknown
 const storedPlaces = () => (stored(PLACES_KEY) as SavedPlace[]).map(({ id }) => id)
+/** Longer than a change waits to be saved. */
+const longEnough = () => new Promise((resolve) => setTimeout(resolve, 1_200))
+/** What the host answers in place of our API. */
+const hostPage = (status: number) => new Response('<h1>Host</h1>', { status })
 const saves = () => server.log.filter((name) => name === 'PUT /api/account/data').length
 
 /** This browser with a page open. */
@@ -105,6 +110,7 @@ async function signedIn(...ids: number[]) {
   server.log = []
 }
 
+withLocks()
 beforeEach(() => {
   localStorage.clear()
   Object.assign(server, { who: 'account-1', data: {}, log: [], fail: {} })
@@ -120,7 +126,8 @@ describe('a first sign-in', () => {
     page.places.add(place(1))
     show('visible')
     window.dispatchEvent(new Event('online'))
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    show('hidden')
+    await longEnough()
     expect(server.log).toEqual([])
   })
 
@@ -147,7 +154,89 @@ describe('a first sign-in', () => {
   })
 })
 
+describe('the note about the first join', () => {
+  it('comes once, also when the save has to wait', async () => {
+    page.places.add(place(1))
+    server.fail['PUT /api/account/data'] = [() => apiError(503, 'accounts_unavailable')]
+    await page.account.load()
+    await vi.waitFor(() => expect(page.sync.failure).not.toBeNull())
+    expect(page.account.notice).toEqual({ kind: 'joined', added: 1, dropped: [] })
+    page.account.notice = null
+    await page.sync.sync(true)
+    expect(listOf('account-1')).toEqual([1])
+    expect(page.account.notice).toBeNull()
+  })
+})
+
 describe('changes', () => {
+  it('are kept when something else than our API says "OK"', async () => {
+    await signedIn(1)
+    server.fail['PUT /api/account/data'] = [() => hostPage(200)]
+    page.places.add(place(2))
+    await page.sync.sync()
+    expect(page.sync.failure?.kind).toBe('unknown')
+    expect(stored(ACCOUNT_KEY)).toMatchObject({ copy: { sent: { places: [place(1), place(2)] } } })
+    page.places.add(place(3))
+    await page.sync.sync()
+    expect(listOf('account-1')).toEqual([1, 2, 3])
+  })
+
+  it('refused by the firewall do not stop the next ones', async () => {
+    await signedIn(1)
+    server.fail['PUT /api/account/data'] = [() => hostPage(403)]
+    page.places.add(place(2))
+    await page.sync.sync()
+    expect(page.sync.failure?.kind).toBe('blocked')
+    expect(stored(ACCOUNT_KEY)).toMatchObject({ copy: { sent: null } })
+    expect(storedPlaces()).toEqual([1, 2])
+  })
+
+  it('sent before are not forgotten when only the second try is refused', async () => {
+    await signedIn(1)
+    server.fail['PUT /api/account/data'] = [
+      () => apiError(503, 'accounts_unavailable'),
+      () => hostPage(403)
+    ]
+    page.places.add(place(2))
+    await page.sync.sync()
+    await page.sync.sync()
+    expect(page.sync.failure?.kind).toBe('blocked')
+    expect(stored(ACCOUNT_KEY)).toMatchObject({ copy: { sent: { places: [place(1), place(2)] } } })
+  })
+
+  it('wait as long as the API asks to', async () => {
+    await signedIn(1)
+    const busy = () =>
+      Response.json({ error: 'rate_limited' }, { status: 429, headers: { 'retry-after': '120' } })
+    server.fail['PUT /api/account/data'] = [busy]
+    page.places.add(place(2))
+    await page.sync.sync()
+    expect(page.sync.failure?.kind).toBe('rate_limited')
+    page.places.add(place(3))
+    window.dispatchEvent(new Event('online'))
+    show('visible')
+    await longEnough()
+    expect(server.log).toEqual(['PUT /api/account/data'])
+  })
+
+  it('that always lose to other devices stop trying for a while', async () => {
+    await signedIn(1)
+    const conflict = () => {
+      const { version, places } = has('account-1')
+      const more = [...places, place(100 + version)]
+      server.data['account-1'] = { ...has('account-1'), version: version + 1, places: more }
+      return apiError(409, 'version_conflict')
+    }
+    server.fail['PUT /api/account/data'] = Array.from({ length: 20 }, () => conflict)
+    page.places.add(place(2))
+    await page.sync.sync()
+    expect(page.sync.failure).not.toBeNull()
+    expect(saves()).toBe(5)
+    await longEnough()
+    expect(saves()).toBe(5)
+    expect(storedPlaces()).toContain(2)
+  })
+
   it('go to the account, a few at once', async () => {
     await signedIn(1)
     page.places.add(place(2))
@@ -243,6 +332,27 @@ describe('changes', () => {
 })
 
 describe('signing out', () => {
+  it.each([false, true])('asks before it loses changes (everywhere: %s)', async (all) => {
+    await signedIn(1)
+    server.fail['PUT /api/account/data'] = [() => hostPage(403), () => hostPage(403)]
+    page.places.add(place(2))
+    expect(await page.sync.signOut(all)).toBe('unsaved')
+    expect(storedPlaces()).toEqual([1, 2])
+    expect(server.log.filter((name) => name.startsWith('POST'))).toEqual([])
+    expect(await page.sync.signOut(all, true)).toBeNull()
+    isCleared()
+    // It has been said already.
+    expect(page.account.notice).toBeNull()
+  })
+
+  it('does not sign out someone else who signed in here meanwhile', async () => {
+    await signedIn(1)
+    server.who = 'account-2'
+    expect(await page.sync.signOut(true)).toMatchObject({ code: 'account_mismatch' })
+    expect(server.who).toBe('account-2')
+    await vi.waitFor(() => expect(page.account.account?.id).toBe('account-2'))
+  })
+
   const remember = () =>
     page.places.remember({ slug: '1-x', id: 1, lang: 'pl', name: 'X', latitude: 50, longitude: 20 })
   const isCleared = () => {
@@ -269,7 +379,7 @@ describe('signing out', () => {
   it('that did not work changes nothing', async () => {
     await signedIn(1)
     server.fail['POST /api/auth/sign-out'] = [() => apiError(503, 'accounts_unavailable')]
-    expect((await page.sync.signOut())?.kind).toBe('unavailable')
+    expect(await page.sync.signOut()).toMatchObject({ kind: 'unavailable' })
     expect(page.account.signedIn).toBe(true)
     expect(storedPlaces()).toEqual([1])
   })
@@ -298,6 +408,31 @@ describe('signing out', () => {
     expect((await page.sync.deleteAccount('account-1'))?.code).toBe('not_signed_in')
     isCleared()
     expect(page.sync.ended).toBe('unknown')
+  })
+
+  it('a deletion without an answer explains why the account is gone later', async () => {
+    await signedIn(1)
+    server.fail['DELETE /api/account'] = [
+      () => {
+        server.who = null
+        return apiError(503, 'accounts_unavailable')
+      }
+    ]
+    await page.sync.deleteAccount('account-1')
+    expect(page.sync.ended).toBeNull()
+    await page.sync.sync(true)
+    isCleared()
+    expect(page.sync.ended).toBe('unknown')
+  })
+
+  it('a refused deletion is no reason for a later end of the session', async () => {
+    await signedIn(1)
+    server.fail['DELETE /api/account'] = [() => apiError(403, 'session_not_fresh')]
+    await page.sync.deleteAccount('account-1')
+    server.who = null
+    await page.sync.sync(true)
+    isCleared()
+    expect(page.sync.ended).toBeNull()
   })
 
   it('a deletion without an answer leaves everything as it was', async () => {
@@ -346,11 +481,35 @@ describe('someone else signs in', () => {
     expect(page.account.notice).toBeNull()
   })
 
-  it('clearing cut short halfway is not taken for removing every place', async () => {
+  it('while this tab waits for an answer: it is not taken for theirs', async () => {
+    await signedIn(1)
+    server.fail['GET /api/account/data'] = [
+      () => {
+        // Another tab, without a lock, and before its storage events come.
+        const shared = { version: 0, places: [], settings: null }
+        localStorage.setItem(PLACES_KEY, '[]')
+        localStorage.setItem(
+          ACCOUNT_KEY,
+          JSON.stringify({ id: 'account-2', copy: { shared, sent: null } })
+        )
+        server.who = 'account-2'
+        return has('account-1')
+      }
+    ]
+    await page.sync.sync(true)
+    await vi.waitFor(() => expect(storedPlaces()).toEqual([7]))
+    await vi.waitFor(() => expect(page.sync.syncing).toBe(false))
+    expect(listOf('account-2')).toEqual([7])
+    expect(listOf('account-1')).toEqual([1])
+  })
+
+  it.each([
+    ['before the marker went', '[]'],
+    ['before the list went', JSON.stringify([place(9)])]
+  ])('clearing cut short %s changes no account', async (_, left) => {
     await signedIn(1)
     close()
-    // The browser was closed after the list went, before the marker did.
-    localStorage.setItem(PLACES_KEY, '[]')
+    localStorage.setItem(PLACES_KEY, left)
     localStorage.setItem(ACCOUNT_KEY, '{"id":"account-1","copy":null}')
     page = open()
     await vi.waitFor(() => expect(storedPlaces()).toEqual([1]))

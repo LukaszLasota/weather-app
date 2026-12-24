@@ -28,6 +28,7 @@
       "title": "Twoje miejsca",
       "count": "Zapisane w tej przeglądarce ({count} z {max}).",
       "empty": "Nie masz jeszcze zapisanych miejsc. Wyszukaj miejsce i na jego stronie wybierz „Dodaj do moich miejsc”. Lista zostaje w tej przeglądarce.",
+      "emptyAccount": "Nie masz jeszcze zapisanych miejsc. Wyszukaj miejsce i na jego stronie wybierz „Dodaj do moich miejsc”. Lista zapisuje się na twoim koncie.",
       "add": "Dodaj miejsce",
       "remove": "Usuń {place} z moich miejsc",
       "removed": "Usunięto {place} z moich miejsc.",
@@ -749,7 +750,8 @@
       "unavailable": "Konta chwilowo nie działają. Spróbuj ponownie za kilka minut.",
       "blocked": "Zabezpieczenia serwera zatrzymały to zapytanie. Spróbuj ponownie, a jeśli to się powtarza, napisz do nas (adres jest na stronie „Prywatność”).",
       "notFresh": "Ta zmiana wymaga logowania z ostatnich 10 minut.",
-      "lastMethod": "To jedyny działający sposób logowania. Najpierw dodaj inny."
+      "lastMethod": "To jedyny działający sposób logowania. Najpierw dodaj inny.",
+      "otherAccount": "W tej przeglądarce zalogowano się już na inne konto."
     },
     "synced": "Lista „Moje miejsca” i ustawienia są takie same na każdym urządzeniu, na którym się zalogujesz.",
     "notSynced": "Synchronizacja teraz nie działa; zmiany czekają w tej przeglądarce",
@@ -766,7 +768,8 @@
       "removed": "Odłączono {provider}. Urządzenia zalogowane przez {provider} pozostają zalogowane; żeby to zakończyć, użyj „Wyloguj wszędzie”.",
       "loadFailed": "Nie udało się wczytać sposobów logowania",
       "linkFailed": "Nie udało się rozpocząć łączenia",
-      "removeFailed": "Nie udało się odłączyć"
+      "removeFailed": "Nie udało się odłączyć",
+      "removing": "Odłączam {provider}…"
     },
     "signOut": {
       "title": "Wylogowanie",
@@ -774,7 +777,9 @@
       "here": "Wyloguj",
       "everywhere": "Wyloguj wszędzie",
       "busy": "Wylogowuję…",
-      "failed": "Nie udało się wylogować"
+      "failed": "Nie udało się wylogować",
+      "unsaved": "Ostatnie zmiany na liście lub w ustawieniach nie zapisały się na koncie. Jeśli się teraz wylogujesz, przepadną.",
+      "anyway": "Wyloguj mimo to"
     },
     "data": {
       "title": "Twoje dane",
@@ -795,7 +800,7 @@
       }
     },
     "left": {
-      "signedOut": "Wylogowano. Lista miejsc jest na koncie, a z tej przeglądarki zniknęła.",
+      "signedOut": "Wylogowano. Lista miejsc zniknęła z tej przeglądarki.",
       "everywhere": "Wylogowano na wszystkich urządzeniach.",
       "deleted": "Konto i jego dane zostały usunięte.",
       "unknown": "Sesja w tej przeglądarce już się skończyła i nie wiemy, czy konto zostało usunięte. Zaloguj się, żeby to sprawdzić; jeśli konta już nie ma, powstanie nowe, puste."

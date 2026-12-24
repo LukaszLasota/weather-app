@@ -36,11 +36,11 @@ const linkError = computed(() =>
     : undefined
 )
 
-// The buttons went away with the account, and focus with them.
+// The buttons go away with the account, and focus with them.
 watch(
-  () => sync.ended,
-  (ended) => {
-    if (ended) focusPage()
+  () => store.account,
+  (now, before) => {
+    if (before && !now && document.activeElement === document.body) focusPage()
   },
   { flush: 'post' }
 )
@@ -89,7 +89,10 @@ useSeoMeta({ robots: 'noindex' })
       </div>
     </UiAlert>
     <div v-else-if="asked && !store.loading" class="flex flex-col items-start gap-3">
-      <p role="status">{{ t(sync.ended ? `account.left.${sync.ended}` : 'account.signedOut') }}</p>
+      <UiAlert v-if="sync.ended" :tone="sync.ended === 'unknown' ? 'warning' : 'info'" urgent>
+        {{ t(`account.left.${sync.ended}`) }}
+      </UiAlert>
+      <p v-else>{{ t('account.signedOut') }}</p>
       <NuxtLinkLocale to="/account/sign-in" class="underline underline-offset-2">{{
         t('account.button.signIn')
       }}</NuxtLinkLocale>

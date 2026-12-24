@@ -1,18 +1,26 @@
 <script setup lang="ts">
 import { useAccountSyncStore } from '~/stores/account-sync'
 import type { ApiFailure } from '~/utils/api'
+import { focusPage } from '~/utils/focus'
 
 const { t } = useI18n()
 const sync = useAccountSyncStore()
 
 const busy = ref(false)
 const failure = shallowRef<ApiFailure | null>(null)
+/** The sign-out that would lose the last changes, waiting for a yes. */
+const losing = ref<{ everywhere: boolean } | null>(null)
 
-async function signOut(everywhere: boolean) {
+async function signOut(everywhere: boolean, anyway = false) {
   if (busy.value) return
   busy.value = true
   failure.value = null
-  failure.value = await sync.signOut(everywhere)
+  losing.value = null
+  // Its button has just gone away.
+  if (anyway) focusPage()
+  const why = await sync.signOut(everywhere, anyway)
+  if (why === 'unsaved') losing.value = { everywhere }
+  else failure.value = why
   busy.value = false
 }
 </script>
@@ -23,6 +31,14 @@ async function signOut(everywhere: boolean) {
     <div class="flex flex-col items-start gap-3">
       <p>{{ t('account.signOut.text') }}</p>
       <AccountFailure v-if="failure" :title="t('account.signOut.failed')" :failure="failure" />
+      <UiAlert v-if="losing" tone="warning" urgent>
+        <div class="flex flex-col items-start gap-3">
+          <p>{{ t('account.signOut.unsaved') }}</p>
+          <UiButton variant="danger" @click="signOut(losing.everywhere, true)">{{
+            t('account.signOut.anyway')
+          }}</UiButton>
+        </div>
+      </UiAlert>
       <div class="flex flex-wrap gap-3">
         <UiButton @click="signOut(false)">{{ t('account.signOut.here') }}</UiButton>
         <UiButton @click="signOut(true)">{{ t('account.signOut.everywhere') }}</UiButton>

@@ -9,11 +9,15 @@ import { focusPage } from '~/utils/focus'
 // the address someone comes back to nor another tab says what is linked.
 const { t, d } = useI18n()
 const account = useAccountStore()
-const { options } = useSignInOptions()
+const { options, failure: optionsFailure, load: loadOptions } = useSignInOptions()
 const { leavingFor, startFailure, link } = useSignIn()
 
 const methods = shallowRef<SignInMethods['methods'] | null>(null)
 const loadFailure = shallowRef<ApiFailure | null>(null)
+/** Something of the list is missing. */
+const incomplete = computed(
+  () => (methods.value ? null : loadFailure.value) ?? optionsFailure.value
+)
 const removing = ref<SignInProvider | null>(null)
 const removed = ref<SignInProvider | null>(null)
 const removeFailure = shallowRef<ApiFailure | null>(null)
@@ -34,7 +38,8 @@ async function load() {
 onMounted(load)
 
 function onRetry() {
-  void load()
+  if (!methods.value) void load()
+  if (optionsFailure.value) void loadOptions()
   focusPage()
 }
 
@@ -53,21 +58,32 @@ async function onClick(provider: SignInProvider, linked: boolean) {
   if (!linked) return link(provider)
   startFailure.value = null
   removing.value = provider
+  // The browser may have changed hands in another tab: only from the account on the page.
+  const id = account.id
+  await account.load()
+  if (account.id === id) await remove(provider)
+  removing.value = null
+}
+
+async function remove(provider: SignInProvider) {
+  let why: ApiFailure | null = null
   try {
     await apiSend('DELETE', `/api/account/sign-in-methods/${provider}`)
-    removed.value = provider
     methods.value = methods.value?.filter(({ method }) => method !== provider) ?? null
   } catch (error) {
-    removeFailure.value = account.explain(error)
+    why = account.explain(error)
   }
-  // Also after a failure: it may have been removed all the same.
+  // The list knows better than an answer that never came.
   await load()
-  removing.value = null
+  if (methods.value?.some(({ method }) => method === provider)) removeFailure.value = why
+  else removed.value = provider
 }
 
 const status = computed(() => {
   if (leavingFor.value)
     return t('account.signIn.leaving', { provider: PROVIDER_NAMES[leavingFor.value] })
+  if (removing.value)
+    return t('account.methods.removing', { provider: PROVIDER_NAMES[removing.value] })
   if (removed.value)
     return t('account.methods.removed', { provider: PROVIDER_NAMES[removed.value] })
   return ''
@@ -88,15 +104,15 @@ const status = computed(() => {
         :title="t('account.methods.removeFailed')"
         :failure="removeFailure"
       />
-      <template v-if="loadFailure && !methods">
-        <AccountFailure :title="t('account.methods.loadFailed')" :failure="loadFailure" />
+      <template v-if="incomplete">
+        <AccountFailure :title="t('account.methods.loadFailed')" :failure="incomplete" />
         <UiButton class="self-start" @click="onRetry">{{ t('place.error.retry') }}</UiButton>
       </template>
-      <div v-else-if="!methods" aria-busy="true">
+      <div v-if="!methods && !loadFailure" aria-busy="true">
         <p class="sr-only">{{ t('account.loading') }}</p>
         <UiSkeleton class="h-11 w-full" />
       </div>
-      <ul v-else class="flex flex-col divide-y divide-border">
+      <ul v-if="methods" class="flex flex-col divide-y divide-border">
         <li
           v-for="{ provider, name, addedAt } in rows"
           :key="provider"
