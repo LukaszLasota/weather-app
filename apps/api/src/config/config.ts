@@ -1,10 +1,13 @@
 import { createRequire } from 'node:module'
+import { type AuthSetup, loadAuthSetup } from '../auth/auth-config.js'
 
 export interface AppConfig {
   databaseUrl: string
   port: number
   /** The API package version, reported by GET /api/health. */
   version: string
+  /** Accounts are optional: their settings never stop the API (see AuthSetup). */
+  auth: AuthSetup
 }
 
 /** Injection token for the AppConfig that main.ts builds at startup. */
@@ -22,7 +25,7 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
   const databaseUrl = env.DATABASE_URL
   if (!databaseUrl) throw new Error('DATABASE_URL is not set')
   assertMysqlUrl(databaseUrl)
-  return { databaseUrl, port: parsePort(env.PORT), version }
+  return { databaseUrl, port: parsePort(env.PORT), version, auth: loadAuthSetup(env) }
 }
 
 /**

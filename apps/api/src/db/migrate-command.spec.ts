@@ -15,6 +15,11 @@ describe('migrateCommand', () => {
     expect(result).toEqual({ exitCode: 0, line: 'migrate: done' })
   })
 
+  it('runs with wrong account settings too', async () => {
+    const result = await migrateCommand({ ...env, AUTH_SECRET: 'short' }, () => Promise.resolve())
+    expect(result).toEqual({ exitCode: 0, line: 'migrate: done' })
+  })
+
   it('prints only the code of a wrapped mysql2 error', async () => {
     const cause = Object.assign(
       new Error("Access denied for user 'weatherhub'@'db.example' (using password: YES)"),

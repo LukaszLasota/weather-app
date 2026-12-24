@@ -28,6 +28,9 @@ web_environment:
   - DATABASE_URL=mysql://db:db@db:3306/db
   # Integration tests empty tables, so they get their own database.
   - TEST_DATABASE_URL=mysql://db:db@db:3306/weatherhub_test
+  # Accounts, for this local site only; the secret signs nothing elsewhere.
+  - APP_ORIGIN=https://weatherhub.ddev.site
+  - AUTH_SECRET=local-development-only-not-a-real-secret
   # No nuxt.lock: it would hold a container PID, and a `nuxt dev` started on
   # the host would take it for a running dev server and stop whichever host
   # process has that PID.

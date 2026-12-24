@@ -5,6 +5,7 @@ const counts = { hit: 1, miss: 2, stale: 0, refused: 0, error: 0 }
 const window = { used: 1.5, limit: 300 }
 const status = {
   version: '0.1.0',
+  accounts: 'off',
   uptimeSeconds: 60,
   memoryRssMb: 101.3,
   cache: {
@@ -34,6 +35,7 @@ describe('statusResponseSchema', () => {
 
   it.each([
     ['a negative counter', { ...status, upstream: { ...status.upstream, calls: -1 } }],
+    ['an unknown state of the accounts', { ...status, accounts: 'maybe' }],
     ['a fractional counter', { ...status, uptimeSeconds: 1.5 }],
     [
       'a missing cache kind',

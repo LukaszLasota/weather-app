@@ -8,6 +8,11 @@ import {
 } from '@nestjs/common'
 import type { ApiError, ApiErrorCode } from '@weatherhub/shared'
 import { STATUS_CODES } from 'node:http'
+import {
+  AccountsUnavailableError,
+  CrossSiteRequestError,
+  NotSignedInError
+} from '../auth/auth-errors.js'
 import { BudgetExhaustedError } from '../budget/budget.service.js'
 import { LoadedValueInvalidError } from '../cache/cached-fetcher.js'
 import { StorageUnavailableError } from '../db/storage-error.js'
@@ -35,7 +40,7 @@ interface Mapped {
  * Turns every error into `{ statusCode, error, message }` with
  * `Cache-Control: no-store`. Our errors carry a code in `error`
  * (source_unavailable, budget_exhausted, source_error, too_many_new_places,
- * place_not_found),
+ * place_not_found, not_signed_in, cross_site_request, accounts_unavailable),
  * HTTP errors the status name. Logs carry error names, kinds, codes and
  * statuses only, never messages or causes: those can hold the cache key,
  * the source URL or a piece of its body.
@@ -75,6 +80,14 @@ export class ApiExceptionFilter implements ExceptionFilter {
       return ours(429, 'too_many_new_places', 'Too many new places, try later', exception.retryAt)
     if (exception instanceof PlaceNotFoundError)
       return ours(404, 'place_not_found', exception.message)
+    if (exception instanceof NotSignedInError)
+      return ours(401, 'not_signed_in', 'No one is signed in')
+    if (exception instanceof CrossSiteRequestError)
+      return ours(403, 'cross_site_request', 'This request must come from the site itself')
+    if (exception instanceof AccountsUnavailableError) {
+      if (exception.code) this.logger.warn(`Accounts unavailable (${exception.code})`)
+      return ours(503, 'accounts_unavailable', 'Accounts are not available now')
+    }
     if (exception instanceof SourceError) {
       this.logger.warn(
         `${exception.source} ${exception.kind}${exception.status ? ` (HTTP ${exception.status})` : ''}`

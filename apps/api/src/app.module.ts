@@ -4,6 +4,7 @@ import { ThrottlerModule } from '@nestjs/throttler'
 import { AirStationsService } from './air/air-stations.service.js'
 import { AirController } from './air/air.controller.js'
 import { AirQuota, AirService } from './air/air.service.js'
+import { AuthModule } from './auth/auth.module.js'
 import { BudgetModule } from './budget/budget.module.js'
 import { CacheCleanupService } from './cache/cache-cleanup.service.js'
 import { CacheModule } from './cache/cache.module.js'
@@ -56,6 +57,7 @@ export class AppModule {
       imports: [
         ObservabilityModule,
         DatabaseModule.forRoot(config.databaseUrl),
+        AuthModule.forRoot(config.auth),
         CacheModule,
         BudgetModule,
         OpenMeteoModule,

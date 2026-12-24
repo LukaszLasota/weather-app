@@ -36,6 +36,7 @@ export class StatusController {
     const { cache, upstream } = this.metrics.snapshot()
     return {
       version: this.config.version,
+      accounts: this.config.auth.state,
       uptimeSeconds: Math.floor(process.uptime()),
       memoryRssMb: Math.round((process.memoryUsage.rss() / MB) * 10) / 10,
       cache,

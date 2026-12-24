@@ -15,7 +15,8 @@ type App = Parameters<typeof request>[0]
 const config: AppConfig = {
   databaseUrl: 'mysql://x:y@127.0.0.1:1/none',
   port: 3001,
-  version: '9.9.9'
+  version: '9.9.9',
+  auth: { state: 'off' }
 }
 
 /** The real AppModule and app setup, with only the database check stubbed. */
