@@ -16,7 +16,7 @@ a decyzja trafia do tabeli w [master-plan.md](master-plan.md). Kolejność: najp
 | 9 | Język domyślny | ustalone: wg przeglądarki, fallback EN |
 | 10 | Aktywności w planerze | na później (planer zdjęty z etapów, G3) |
 | 11 | ORM | ustalone: Drizzle |
-| 12 | Metoda logowania | zmienione (E2): tylko Google + GitHub |
+| 12 | Metoda logowania | zmienione (E2, potem S9): Google, GitHub, e-mail i hasło |
 | 13 | Hosting | ustalone: istniejące konto cyber_Folks (wspólne z dwiema stronami WordPress, G11, A5), lokalnie DDEV |
 | 14 | `.claude/` w publicznym repo | ustalone: commitujemy |
 | 15 | Nazwa aplikacji | ustalone: WeatherHub |
@@ -239,7 +239,7 @@ linki `vscode-remote` w dokumentach (w plikach ich nie ma).
 | # | Pytanie | Status |
 |---|---|---|
 | E1 | Mapa przed kontami | ustalone: tak (wtedy: 3 mapa, 4 konta i pulpit; po P1: 3 klimat, 4 mapa, 5 konta i pulpit) |
-| E2 | Mniej metod logowania | ustalone: tylko Google + GitHub; passkeys i hasło na później |
+| E2 | Mniej metod logowania | zmienione (S9, 2026-12-24): Google, GitHub oraz e-mail i hasło; passkeys na później |
 | E3 | Wcześniejsze wydanie | ustalone: wydanie publiczne po etapie 3, potem funkcje dokładane na żywo |
 
 ---
@@ -409,3 +409,25 @@ Szczegóły w [plans/2026-12-23-etap-4b-dane-z-polski.md](plans/2026-12-23-etap-
 | N7 | Powiat dla punktu | ustalone (zmiana M3): z granic PRG, tych samych co na mapie, zamiast z GeoNames |
 | N8 | Archiwum klimatu (4c) | ustalone: 21 miast z mapy; średnia rok po roku z trendem i rekordy na stronie klimatu miasta, osobna strona porównania dwóch miast |
 | N9 | Tryb pracy w 4b i 4c | ustalone: bez pytania o zgodę na commity, PR-y, merge i wydania `v2.2.0` i `v2.3.0`; każde zadanie dokładnie, z review Fable |
+
+# Plan etapu 5 (rozmowa, 2026-12-24)
+
+Konta: [plans/2026-12-24-etap-5a-konta.md](plans/2026-12-24-etap-5a-konta.md), sekcja „Decyzje”. Pulpit dostanie osobny plan przed 5b.
+
+| # | Pytanie | Status |
+|---|---|---|
+| S1 | Własna domena | ustalone: nie, zostaje obecny adres; Google pokaże przy logowaniu domenę zamiast nazwy aplikacji |
+| S2 | Hosting kont | ustalone: ten sam serwer, z minimum danych (ponowna ocena G15); port API na wspólnym serwerze sprawdza zadanie 0 planu 5a |
+| S3 | Biblioteka logowania | ustalone: Better Auth |
+| S4 | Dane o osobie | ustalone: nazwa, e-mail, identyfikator i mała kopia zdjęcia u nas; bez IP i tokenów dostępu |
+| S5 | Co synchronizujemy | ustalone: zapisane miejsca, jednostki, motyw, w 5b układ pulpitu; ostatnio oglądane miejsce nie |
+| S6 | Pierwsze logowanie i wylogowanie | ustalone: miejsca gościa dołączają bez powtórek, w ustawieniach wygrywa konto; po wylogowaniu lista znika z przeglądarki |
+| S7 | Podział | ustalone: 5a konta (`v2.4.0`), 5b pulpit (`v2.5.0`) |
+| S8 | Tryb pracy | ustalone: jak w etapie 4; nowe pakiety i zmiany na serwerze za zgodą |
+| S9 | Konto z hasłem | ustalone (zmiana E2): tak, z potwierdzeniem adresu i resetem hasła, maile z naszego hostingu |
+| S10 | GitHub | ustalone: tak, obok Google |
+| S11 | Zdjęcie | ustalone: z Google albo GitHuba, kopia u nas; konto z hasłem ma inicjały |
+| S12 | Miejsce pulpitu | ustalone: osobna strona „Pulpit” w menu, strona główna bez zmian |
+| S13 | Kafelki | ustalone: pogoda teraz, 48 godzin, kilka dni, na tle normy, powietrze, ostrzeżenia, rzeka, klimat od 1940; każdy z wybranym miejscem, najwyżej 12 |
+| S14 | Układanie | ustalone: kolejność i rozmiar (mały, szeroki), bez dowolnych pozycji; mysz i palec przeciąganiem, klawiatura przyciskami |
+| S15 | Pulpit gościa po zalogowaniu | ustalone: przechodzi na konto, jeśli konto nie ma swojego; inaczej wygrywa konto |
