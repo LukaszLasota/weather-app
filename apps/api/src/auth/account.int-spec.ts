@@ -87,6 +87,16 @@ describe('the account over HTTP', () => {
     expect(setCookies(response).some((cookie) => CLEARED.test(cookie))).toBe(true)
   })
 
+  it('clears the cookie of an ended session on signing out everywhere too', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/api/auth/sign-out-everywhere')
+      .set('Origin', ORIGIN)
+      .set('Cookie', await signedIn(-1))
+      .expect(401)
+    expect(apiErrorSchema.parse(response.body).error).toBe('not_signed_in')
+    expect(setCookies(response).some((cookie) => CLEARED.test(cookie))).toBe(true)
+  })
+
   it.each(['sign-out', 'sign-out-everywhere'])('is gone after %s', async (action) => {
     const cookie = await signedIn(SESSION_DAYS)
     const response = await request(app.getHttpServer())

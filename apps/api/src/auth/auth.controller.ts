@@ -8,6 +8,7 @@ import {
   ApiThrottled
 } from '../docs/openapi.js'
 import { NO_STORE } from '../http/cache-headers.js'
+import { NotSignedInError } from './auth-errors.js'
 import { AuthService } from './auth.service.js'
 import { SameOriginGuard } from './same-origin.guard.js'
 import { setCookies } from './session.guard.js'
@@ -50,6 +51,8 @@ export class AuthController {
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse
   ): Promise<void> {
-    setCookies(response, (await this.auth.signOutEverywhere(request.headers)).cookies)
+    const { value: signedIn, cookies } = await this.auth.signOutEverywhere(request.headers)
+    setCookies(response, cookies)
+    if (!signedIn) throw new NotSignedInError()
   }
 }

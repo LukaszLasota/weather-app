@@ -4,7 +4,7 @@ import { isAPIError } from 'better-auth/api'
 import type { IncomingHttpHeaders } from 'node:http'
 import { errorCode } from '../db/error-code.js'
 import type { AuthSetup } from './auth-config.js'
-import { AccountsUnavailableError, NotSignedInError } from './auth-errors.js'
+import { AccountsUnavailableError } from './auth-errors.js'
 import type { Auth } from './auth.js'
 
 /** What Better Auth gets to see of a request; the rest has no use there. */
@@ -60,15 +60,15 @@ export class AuthService implements OnModuleInit {
   async signOut(headers: IncomingHttpHeaders): Promise<WithCookies<void>> {
     const { value } = await this.session(headers, { disableRefresh: true })
     if (value) await this.store((store) => store.deleteSession(value.session.token))
-    return this.clearCookies()
+    return { value: undefined, cookies: await this.clearCookies() }
   }
 
-  /** Ends every session of the person signed in, on all devices. */
-  async signOutEverywhere(headers: IncomingHttpHeaders): Promise<WithCookies<void>> {
-    const { value } = await this.session(headers, { disableRefresh: true })
-    if (!value) throw new NotSignedInError()
+  /** Ends every session of the person signed in, on all devices; false when no one is. */
+  async signOutEverywhere(headers: IncomingHttpHeaders): Promise<WithCookies<boolean>> {
+    const { value, cookies } = await this.session(headers, { disableRefresh: true })
+    if (!value) return { value: false, cookies }
     await this.store((store) => store.deleteUserSessions(value.user.id))
-    return this.clearCookies()
+    return { value: true, cookies: await this.clearCookies() }
   }
 
   /**
@@ -87,7 +87,8 @@ export class AuthService implements OnModuleInit {
       return { value: response, cookies: answer.getSetCookie() }
     } catch (error) {
       // The session ended while it was being renewed.
-      if (isAPIError(error) && error.statusCode === 401) return { value: null, cookies: [] }
+      if (isAPIError(error) && error.statusCode === 401)
+        return { value: null, cookies: await this.clearCookies() }
       throw unavailable(error)
     }
   }
@@ -105,16 +106,16 @@ export class AuthService implements OnModuleInit {
   }
 
   /**
-   * The `Set-Cookie` headers that forget the session, once its row is gone.
+   * The `Set-Cookie` headers that forget a session whose row is gone.
    * Without the cookie Better Auth asks the database nothing.
    */
-  private async clearCookies(): Promise<WithCookies<void>> {
+  private async clearCookies(): Promise<string[]> {
     try {
       const { headers: answer } = await this.required().api.signOut({
         headers: new Headers(),
         returnHeaders: true
       })
-      return { value: undefined, cookies: answer.getSetCookie() }
+      return answer.getSetCookie()
     } catch (error) {
       throw unavailable(error)
     }

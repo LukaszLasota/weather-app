@@ -4,7 +4,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { clearTables, openTestDb, type TestDb } from '../../test/int-db.js'
 import { authAccounts, authVerifications, sessions, users } from '../db/schema.js'
 import type { AuthConfig } from './auth-config.js'
-import { NotSignedInError } from './auth-errors.js'
 import { AuthService } from './auth.service.js'
 import { type Auth, SESSION_DAYS, createAuth } from './auth.js'
 
@@ -171,7 +170,9 @@ describe('AuthService', () => {
     })
 
     it('says signed out when the session has gone meanwhile', async () => {
-      expect((await renew(async () => testDb.db.delete(sessions))).value).toBeNull()
+      const { value, cookies } = await renew(async () => testDb.db.delete(sessions))
+      expect(value).toBeNull()
+      expect(cookies.join()).toMatch(/__Host-weatherhub\.session_token=;.*Max-Age=0/)
     })
   })
 
@@ -208,7 +209,7 @@ describe('AuthService', () => {
     expect((await service.account(phone.headers)).value).toBeNull()
     expect((await service.account(laptop.headers)).value).toBeNull()
     expect((await service.account(other.headers)).value?.id).toBe(ola.id)
-    await expect(service.signOutEverywhere(phone.headers)).rejects.toThrow(NotSignedInError)
+    expect((await service.signOutEverywhere(phone.headers)).value).toBe(false)
   })
 
   it('stores nothing about the browser', async () => {
