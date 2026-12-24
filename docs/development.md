@@ -35,7 +35,7 @@ The site is at https://weatherhub.ddev.site. If ports 80 and 443 are taken on yo
 
 ## End-to-end tests
 
-`apps/web/e2e` runs Playwright (Chromium, a desktop and a phone viewport) against what production serves: the static build behind a small server with the rewrite rules of `scripts/deploy/htaccess`, and the API from its build on its own database. `fetch` in the API answers for Open-Meteo (the recorded Kraków responses, moved to today) and NASA POWER (a made-up seasonal series), IMGW and GIOŚ, so the tests need no network. Every run empties the database first.
+`apps/web/e2e` runs Playwright (Chromium, a desktop and a phone viewport) against what production serves: the static build behind a small server with the rewrite rules of `scripts/deploy/htaccess`, and the API from its build on its own database. `fetch` in the API answers for Open-Meteo (the recorded Kraków responses, moved to today), NASA POWER (a made-up seasonal series), IMGW and GIOŚ, so the tests need no network. Every run empties the database first.
 
 ```sh
 pnpm build
