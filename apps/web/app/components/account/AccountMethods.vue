@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { SIGN_IN_PROVIDERS, type SignInMethods, type SignInProvider } from '@weatherhub/shared'
+import {
+  type Account,
+  SIGN_IN_PROVIDERS,
+  type SignInMethods,
+  type SignInProvider
+} from '@weatherhub/shared'
 import { PROVIDER_NAMES } from '~/composables/useSignIn'
 import { useAccountStore } from '~/stores/account'
 import { ApiFailure, apiGet, apiSend } from '~/utils/api'
@@ -7,9 +12,9 @@ import { focusPage } from '~/utils/focus'
 
 // The ways to sign in to this account. Read from the API each time: neither
 // the address someone comes back to nor another tab says what is linked.
-const { accountId } = defineProps<{ accountId: string }>()
-const { t, d } = useI18n()
-const account = useAccountStore()
+const { account } = defineProps<{ account: Account }>()
+const { t, d, locale } = useI18n()
+const store = useAccountStore()
 const { options, failure: optionsFailure, load: loadOptions } = useSignInOptions()
 const { leavingFor, startFailure, link } = useSignIn()
 
@@ -40,7 +45,7 @@ async function load() {
     if (!isMethods(body)) throw new ApiFailure('unknown')
     methods.value = body.methods
   } catch (error) {
-    loadFailure.value = account.explain(error)
+    loadFailure.value = store.explain(error)
   }
 }
 onMounted(load)
@@ -59,11 +64,44 @@ const rows = computed(() =>
 )
 const only = computed(() => methods.value?.length === 1)
 
-async function onClick(provider: SignInProvider, linked: boolean) {
-  if (removing.value || leavingFor.value) return
+const passwordSetAt = computed(
+  () => methods.value?.find(({ method }) => method === 'password')?.addedAt
+)
+/** The link for a new password: on its way, sent, or why not. */
+const passwordLink = ref<'none' | 'sending' | 'sent'>('none')
+const linkFailure = shallowRef<ApiFailure | null>(null)
+const waiting = computed(
+  () => !!removing.value || !!leavingFor.value || passwordLink.value === 'sending'
+)
+
+/** Forgets how the last change went. */
+function clear() {
   removed.value = null
   removeFailure.value = null
-  if (!linked) return link(provider, accountId)
+  linkFailure.value = null
+  passwordLink.value = 'none'
+}
+
+/** Also for the first password: the link shows that the address is still theirs. */
+async function onPassword() {
+  if (waiting.value) return
+  clear()
+  startFailure.value = null
+  passwordLink.value = 'sending'
+  try {
+    const body = { lang: locale.value, email: account.email }
+    await apiSend('POST', '/api/auth/password/forgot', { body })
+    passwordLink.value = 'sent'
+  } catch (error) {
+    linkFailure.value = store.explain(error)
+    passwordLink.value = 'none'
+  }
+}
+
+async function onClick(provider: SignInProvider, linked: boolean) {
+  if (waiting.value) return
+  clear()
+  if (!linked) return link(provider, account.id)
   startFailure.value = null
   removing.value = provider
   await remove(provider)
@@ -73,11 +111,11 @@ async function onClick(provider: SignInProvider, linked: boolean) {
 async function remove(provider: SignInProvider) {
   let why: ApiFailure | null = null
   try {
-    const query = { accountId }
+    const query = { accountId: account.id }
     await apiSend('DELETE', `/api/account/sign-in-methods/${provider}`, { query })
     methods.value = methods.value?.filter(({ method }) => method !== provider) ?? null
   } catch (error) {
-    why = account.explain(error)
+    why = store.explain(error)
     if (why.code === 'account_mismatch') {
       // The list would be someone else's.
       removeFailure.value = why
@@ -95,6 +133,9 @@ const status = computed(() => {
     return t('account.signIn.leaving', { provider: PROVIDER_NAMES[leavingFor.value] })
   if (removing.value)
     return t('account.methods.removing', { provider: PROVIDER_NAMES[removing.value] })
+  if (passwordLink.value === 'sending') return t('account.methods.passwordSending')
+  if (passwordLink.value === 'sent')
+    return t('account.methods.passwordSent', { email: account.email })
   if (removed.value)
     return t('account.methods.removed', { provider: PROVIDER_NAMES[removed.value] })
   return ''
@@ -114,6 +155,11 @@ const status = computed(() => {
         v-if="removeFailure"
         :title="t('account.methods.removeFailed')"
         :failure="removeFailure"
+      />
+      <AccountFailure
+        v-if="linkFailure"
+        :title="t('account.methods.passwordFailed')"
+        :failure="linkFailure"
       />
       <template v-if="incomplete">
         <AccountFailure :title="t('account.methods.loadFailed')" :failure="incomplete" />
@@ -156,6 +202,27 @@ const status = computed(() => {
             @click="onClick(provider, addedAt !== undefined)"
             >{{ t(addedAt ? 'account.methods.remove' : 'account.methods.link') }}</UiButton
           >
+        </li>
+        <li
+          v-if="passwordSetAt || options?.password"
+          class="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-1.5"
+        >
+          <span class="flex min-w-0 flex-1 basis-40 items-center gap-3">
+            <ProviderLogo provider="password" />
+            <span class="min-w-0">
+              <span class="font-semibold">{{ t('account.methods.password') }}</span>
+              <span class="block text-sm text-muted">{{
+                passwordSetAt
+                  ? t('account.methods.passwordSince', {
+                      date: d(new Date(passwordSetAt), { dateStyle: 'long' })
+                    })
+                  : t('account.methods.noPassword')
+              }}</span>
+            </span>
+          </span>
+          <UiButton v-if="options?.password" @click="onPassword">{{
+            t(passwordSetAt ? 'account.methods.changePassword' : 'account.methods.setPassword')
+          }}</UiButton>
         </li>
       </ul>
       <p role="status" class="text-sm text-muted">{{ status }}</p>

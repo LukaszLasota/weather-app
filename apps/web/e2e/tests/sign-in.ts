@@ -46,6 +46,19 @@ export async function signIn(page: Page, person: Person) {
   await expectSaved(page)
 }
 
+/** The link in the newest mail to an address, once there are so many. */
+export async function linkMailedTo(address: string, count = 1): Promise<string> {
+  let mails: { link: string }[] = []
+  await expect
+    .poll(async () => {
+      const answer = await fetch(`http://127.0.0.1:3103/?to=${encodeURIComponent(address)}`)
+      mails = (await answer.json()) as { link: string }[]
+      return mails.length
+    })
+    .toBe(count)
+  return mails.at(-1)!.link
+}
+
 const stored = (page: Page, key: string) =>
   page.evaluate((name) => JSON.parse(localStorage.getItem(name) ?? 'null') as unknown, key)
 

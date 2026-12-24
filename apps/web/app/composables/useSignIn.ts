@@ -1,5 +1,5 @@
 import type { SignInProvider } from '@weatherhub/shared'
-import { onMounted, onScopeDispose, ref, shallowRef } from 'vue'
+import { onScopeDispose, ref, shallowRef } from 'vue'
 import { useAccountStore } from '~/stores/account'
 import { ApiFailure, apiSend } from '~/utils/api'
 
@@ -38,15 +38,9 @@ export function useSignIn() {
     }
   }
 
-  // "Back" from the provider can show this page as it was left.
-  const onPageShow = (event: PageTransitionEvent) => {
-    if (event.persisted) leavingFor.value = null
-  }
-  onMounted(() => window.addEventListener('pageshow', onPageShow))
-  onScopeDispose(() => {
-    gone.abort()
-    if (import.meta.client) window.removeEventListener('pageshow', onPageShow)
-  })
+  // "Back" from the provider.
+  usePageShownAgain(() => (leavingFor.value = null))
+  onScopeDispose(() => gone.abort())
 
   return {
     leavingFor,

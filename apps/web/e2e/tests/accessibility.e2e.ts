@@ -25,6 +25,10 @@ const PAGES = [
   '/en/privacy',
   '/pl/account/sign-in',
   '/en/account/sign-in?error=email_taken',
+  '/pl/account/sign-up',
+  '/en/account/forgot',
+  '/pl/account/confirm#token=x',
+  '/en/account/new-password#token=x',
   '/pl/account',
   '/en/account',
   '/pl/place/999999999-nowhere'

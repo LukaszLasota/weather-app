@@ -1,7 +1,13 @@
 import { z } from 'zod'
 import type { SavedPlace } from './account-data.js'
 import { apiErrorSchema } from './errors.js'
-import { MAX_NAME_LENGTH, MAX_SAVED_PLACES, PASSWORD_LENGTH } from './limits.js'
+import {
+  EMAIL_PATTERN,
+  MAX_EMAIL_LENGTH,
+  MAX_NAME_LENGTH,
+  MAX_SAVED_PLACES,
+  PASSWORD_LENGTH
+} from './limits.js'
 import { MAX_PLACE_ID, languageSchema } from './places.js'
 import { SIGN_IN_PROVIDERS } from './sign-in.js'
 
@@ -40,11 +46,8 @@ export type SignInProviderParams = z.infer<typeof signInProviderParamsSchema>
 export const signInStartSchema = z.object({ lang: languageSchema })
 export type SignInStart = z.infer<typeof signInStartSchema>
 
-/**
- * In lower case from here on: people type their address either way. Mail
- * programs would read a dash in front as an option, so none gets such an address.
- */
-const email = z.email().max(254).regex(/^[^-]/).toLowerCase()
+/** In lower case from here on: people type their address either way. */
+const email = z.email({ pattern: EMAIL_PATTERN }).max(MAX_EMAIL_LENGTH).toLowerCase()
 const newPassword = z.string().min(PASSWORD_LENGTH.min).max(PASSWORD_LENGTH.max)
 const password = z.string().min(1).max(PASSWORD_LENGTH.max)
 /** From a link in a mail. */

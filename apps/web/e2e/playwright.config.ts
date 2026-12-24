@@ -10,6 +10,9 @@ if (!DATABASE_URL) throw new Error('E2E_DATABASE_URL is not set: see docs/develo
 
 const WEB_PORT = 3100
 const API_PORT = 3101
+const MAIL_PORT = 3102
+/** Where the tests read the mails; `linkMailedTo` in e2e/tests/sign-in.ts knows it too. */
+const MAIL_HTTP_PORT = 3103
 const ORIGIN = `http://127.0.0.1:${WEB_PORT}`
 
 export default defineConfig({
@@ -47,7 +50,9 @@ export default defineConfig({
         GOOGLE_CLIENT_ID: 'e2e-google',
         GOOGLE_CLIENT_SECRET: 'e2e',
         GITHUB_CLIENT_ID: 'e2e-github',
-        GITHUB_CLIENT_SECRET: 'e2e'
+        GITHUB_CLIENT_SECRET: 'e2e',
+        MAIL_URL: `smtp://127.0.0.1:${MAIL_PORT}`,
+        MAIL_FROM: 'noreply@weather.example'
       },
       // A 503 until the hourly task has collected the stations, 15 s after the
       // start: the tests of the air read them.
@@ -55,6 +60,13 @@ export default defineConfig({
       reuseExistingServer: false,
       stdout: 'ignore',
       stderr: 'pipe'
+    },
+    {
+      command: 'node e2e/support/mail-sink.mjs',
+      cwd: '..',
+      env: { MAIL_PORT: String(MAIL_PORT), MAIL_HTTP_PORT: String(MAIL_HTTP_PORT) },
+      url: `http://127.0.0.1:${MAIL_HTTP_PORT}/`,
+      reuseExistingServer: false
     },
     {
       command: 'node e2e/support/static-server.mjs',
