@@ -10,6 +10,8 @@ const PAGES = [
   '/en/place/3094802-krakow/climate',
   '/pl/climate',
   '/en/climate',
+  '/pl/climate/compare?a=3094802&b=3099434',
+  '/en/climate/compare',
   '/pl/map',
   '/en/map',
   // With the panel of a picked point and its pin.

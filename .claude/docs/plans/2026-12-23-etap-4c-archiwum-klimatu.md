@@ -54,7 +54,7 @@
 - [x] **Krok 2:** tabela, migracja i store z testem na bazie (zapis dwa razy, odczyt po roku rosnąco).
 - [x] **Krok 3:** `fillArchive`: brakujące lata w partiach do 5, miasto po mieście w kolejności `MAP_CITIES`; testy: wznowienie od środka, zamknięty budżet kończy bez błędu, zły rok nie blokuje następnych miast, limit na noc.
 - [x] **Krok 4:** `climate-fill`: najpierw archiwum, potem normy z tego, co zostało z 2800 wywołań nocy; jedna linia w logu z liczbą miast.
-- [ ] **Krok 5:** lokalnie jedno prawdziwe miasto w kontenerze; gate, Fable, PR, merge, produkcja (migracja), następnego dnia sprawdzić log.
+- [x] **Krok 5:** lokalnie jedno prawdziwe miasto w kontenerze; gate, Fable, PR, merge, produkcja (migracja) (PR #69, 2026-12-23); po pierwszej nocy gotowe trzy miasta: Warszawa, Kraków, Wrocław.
 
 ## Zadanie 2: API i strona klimatu miasta
 
@@ -66,18 +66,19 @@
 
 - [x] **Krok 1:** API z testami (gotowe, w toku, 404, awaria bazy 503, `Cache-Control`: doba dla gotowych, 10 min dla pozostałych), `docs/api.md`.
 - [x] **Krok 2:** `ClimateYears` (wykres ECharts: średnie lat i linia trendu, zdanie z trendem, tabela pod wykresem) i `ClimateArchiveRecords`; tylko dla miejsc z `MAP_CITIES`; odróżnić od „Rekordy dla {data}”.
-- [ ] **Krok 3:** stany: pobieranie, błąd, brak; Storybook, axe, CLS; gate, Fable, PR, merge, produkcja.
+- [x] **Krok 3:** stany: pobieranie, błąd, brak; Storybook, axe, CLS; gate, Fable, PR, merge, produkcja (PR #70, 2026-12-23).
 
 ## Zadanie 3: Porównanie dwóch miast
 
 **Gałąź:** `feat/climate-compare`.
 
-- [ ] **Krok 1:** `pages/climate.vue` → `pages/climate/index.vue` (adres bez zmian), nowa `pages/climate/compare.vue` z `?a=<id>&b=<id>`; wybór z 21 miast (`<select>`), miasta bez archiwum oznaczone.
-- [ ] **Krok 2:** jeden wykres z dwiema liniami (różne kolory i kreski, legenda), tabela rekordów obok siebie, zdanie „W … jest średnio o … cieplej niż w …”.
-- [ ] **Krok 3:** odnośniki ze strony „Klimat” i ze strony klimatu miasta; e2e (wybór, link, stan bez archiwum), axe, klawiatura, 320 px.
-- [ ] **Krok 4:** gate, Fable, PR, merge, produkcja.
+- [x] **Krok 1:** `pages/climate.vue` → `pages/climate/index.vue` (adres bez zmian), nowa `pages/climate/compare.vue` z `?a=<id>&b=<id>`; wybór z 21 miast (`<select>`), miasta bez archiwum oznaczone.
+- [x] **Krok 2:** jeden wykres z dwiema liniami (różne kolory i kreski, legenda), tabela rekordów obok siebie, zdanie „W … jest średnio o … cieplej niż w …”.
+- [x] **Krok 3:** odnośniki ze strony „Klimat” i ze strony klimatu miasta; e2e (wybór, link, stan bez archiwum), axe, klawiatura, 320 px.
+- [x] **Krok 4:** gate, Fable, PR, merge, produkcja (PR #72, 2026-12-24).
 
 ## Zadanie 4: Wydanie `v2.3.0`
 
+- [ ] **Krok 0:** angielska strona miejsca w Polsce przeskakuje przy ładowaniu na komputerze (CLS ok. 0,35: ostrzeżenia i rzeka wchodzą, gdy okaże się, że to Polska); LCP strony klimatu na telefonie 3,9 s; wysokość szkieletu zdania w `compare.vue`.
 - [ ] **Krok 1:** audyt ręczny, Lighthouse na produkcji, README, `docs/accessibility.md`, „Źródła danych”, wersje, `master-plan.md`.
 - [ ] **Krok 2:** gate, Fable, PR, merge, produkcja, tag i GitHub Release.

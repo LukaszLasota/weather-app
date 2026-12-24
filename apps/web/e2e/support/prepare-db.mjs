@@ -35,17 +35,19 @@ try {
   ])
   const lastYear = new Date().getUTCFullYear() - 1
   await seedYears([50, 20], lastYear)
+  // Gdańsk, a little warmer than Kraków; Warsaw is still being downloaded.
+  await seedYears([54.25, 18.75], lastYear, 0.9)
   await seedYears([52.25, 21], 1964)
 } finally {
   await db.end()
 }
 
 /** The years since 1940 of a grid cell: 0.02 °C warmer each year, up and down by the year. */
-async function seedYears([latitude, longitude], to) {
+async function seedYears([latitude, longitude], to, warmer = 0) {
   const years = Array.from({ length: to - 1940 + 1 }, (_, i) => 1940 + i)
   const stats = (year) => ({
     year,
-    mean: Number((7.4 + (year - 1940) * 0.02 + Math.sin(year) * 0.8).toFixed(2)),
+    mean: Number((7.4 + warmer + (year - 1940) * 0.02 + Math.sin(year) * 0.8).toFixed(2)),
     warmest: { value: year === 1994 ? 35.4 : 32, date: `${year}-07-29` },
     coldest: { value: year === 1987 ? -26.1 : -18, date: `${year}-01-13` },
     wettest: { value: year === 1997 ? 78.2 : 31, date: `${year}-07-08` },

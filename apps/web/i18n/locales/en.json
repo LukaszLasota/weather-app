@@ -510,6 +510,27 @@
       "pendingTitle": "The climate since {from}",
       "pending": "The archive of this city is downloaded at night: {years} of {of} years are here. The chart and the records will appear once all are."
     },
+    "compare": {
+      "link": "Compare the climate of two cities",
+      "linkCity": "Compare with another city",
+      "title": "The climate of two cities compared",
+      "pageTitle": "{a} and {b}: climate",
+      "intro": "Mean temperature, trend and records since {from} in two of the 21 cities of the map.",
+      "first": "First city",
+      "second": "Second city",
+      "waiting": "{city} (downloading)",
+      "loaded": "Comparison loaded: {a} and {b}.",
+      "warmer": "The warmer of the two cities in {from}–{to}: {city}, by {value} on average.",
+      "same": "In {from}–{to} both cities were as warm on average.",
+      "change": "Change since {from}–{to}: {a} {changeA}, {b} {changeB}.",
+      "chart": "Line chart: the mean temperature of each year from {from} to {to}, {a} and {b}. {summary} Details in the table below the chart.",
+      "numbers": "The numbers side by side",
+      "mean": "Mean temperature {from}–{to}",
+      "perDecade": "Trend a decade",
+      "precipitation": "Precipitation a year, mean {from}–{to}",
+      "pendingTitle": "These cities cannot be compared yet",
+      "pending": "{city}: the archive is downloaded at night, {years} of {of} years are here."
+    },
     "about": {
       "title": "Where the numbers come from",
       "text": "“Usually” is the 30-year mean ({from}–{to}) for the day, taken from the days ±7 around it. “9 years in 10” is the range from the 10th to the 90th percentile. The normals come from the ERA5 reanalysis (Copernicus) through Open-Meteo; observations and the forecast from Open-Meteo. These are model data for a grid cell, not station readings.",
