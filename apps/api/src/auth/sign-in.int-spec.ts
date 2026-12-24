@@ -273,31 +273,68 @@ describe('coming back without being signed in', () => {
     expect(response.headers.location).toBe(signInPage('expired', 'en'))
   })
 
-  it('writes nothing more once the person was told that it failed', async () => {
-    const config = { ...authConfig, google, github }
-    const auth = createAuth(config, testDb.db)
-    const slow = new AuthService({ state: 'on', config }, auth, 50)
-    const { cookie } = await addSignedIn(testDb.db)
-    providers.github(JAN_GITHUB)
-    let answer = () => {}
-    const waiting = new Promise<void>((resolve) => (answer = resolve))
-    providers.reply('api.github.com/user/emails', async () => {
-      await waiting
-      return Response.json([{ email: 'new@example.com', verified: true, primary: true }])
-    })
-    const starts = [
-      await slow.startSignIn('github', 'pl'),
-      await slow.startLinking({ cookie }, 'github', 'pl')
-    ]
-    for (const { value, cookies } of starts) {
+  describe('after the time limit, when the person was told that it failed', () => {
+    /** Comes back within `limitMs`, or is told that it failed. */
+    async function comeBackLate(limitMs: number, cookie: string, link = false) {
+      const config = { ...authConfig, google, github }
+      const slow = new AuthService({ state: 'on', config }, createAuth(config, testDb.db), limitMs)
+      const { value, cookies } = link
+        ? await slow.startLinking({ cookie }, 'github', 'pl')
+        : await slow.startSignIn('github', 'pl')
       const state = new URL(value).searchParams.get('state')
       const headers = { cookie: [cookie, cookies[0]!.split(';')[0]].join('; ') }
       const { value: end } = await slow.finishAtProvider('github', { code: 'x', state }, headers)
       expect(end).toMatchObject({ location: signInPage('failed', 'en'), signedIn: false })
     }
-    answer()
-    await new Promise((resolve) => setTimeout(resolve, 500))
-    expect(await counts()).toEqual({ users: 1, methods: 0, sessions: 1 })
+    const lateWork = () => new Promise((resolve) => setTimeout(resolve, 500))
+
+    it('removes no pending registration for a provider that answers then', async () => {
+      const waiting = await addPending('jan@example.com')
+      providers.github(JAN_GITHUB)
+      let answer = () => {}
+      const silent = new Promise<void>((resolve) => (answer = resolve))
+      providers.reply('api.github.com/user/emails', async () => {
+        await silent
+        return Response.json([{ email: 'jan@example.com', verified: true, primary: true }])
+      })
+      await comeBackLate(50, '')
+      answer()
+      await lateWork()
+      expect(await testDb.db.select({ id: users.id }).from(users)).toEqual([{ id: waiting }])
+    })
+
+    it.each([
+      ['a new account', 'new@example.com'],
+      ['a sign-in to an account', 'jan@example.com'],
+      ['a link', 'jan@example.com']
+    ])('writes nothing more when the database was slow: %s', async (what, email) => {
+      const { id, cookie } = await addSignedIn(testDb.db)
+      if (what === 'a new account') await addPending(email)
+      if (what === 'a sign-in to an account') await addMethod(id, 'github', JAN_GITHUB.id)
+      const written = () =>
+        Promise.all([
+          testDb.db.$count(users, eq(users.emailVerified, true)),
+          testDb.db.$count(authAccounts, eq(authAccounts.providerId, 'github')),
+          testDb.db.$count(sessions)
+        ])
+      const before = await written()
+      providers.github({ ...JAN_GITHUB, email })
+      let release = () => {}
+      const held = new Promise<void>((resolve) => (release = resolve))
+      let lock: Promise<void> | undefined
+      await new Promise<void>((locked) => {
+        lock = testDb.db.transaction(async (tx) => {
+          await tx.select().from(users).where(eq(users.email, email)).for('update')
+          locked()
+          await held
+        })
+      })
+      await comeBackLate(300, cookie, what === 'a link')
+      release()
+      await lock
+      await lateWork()
+      expect(await written()).toEqual(before)
+    })
   })
 
   it('never shows a text from the address', async () => {

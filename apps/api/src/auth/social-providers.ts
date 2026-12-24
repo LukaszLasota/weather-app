@@ -5,7 +5,7 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { users } from '../db/schema.js'
 import type { AuthConfig } from './auth-config.js'
 import { logAuth } from './auth-log.js'
-import { noteInFlow } from './sign-in-flow.js'
+import { noteInFlow, refuseWhenOver } from './sign-in-flow.js'
 
 type Found<Profile> = { user: OAuth2UserInfo; data: Profile } | null
 type AskProvider<Profile> = (tokens: OAuth2Tokens) => Promise<Found<Profile>>
@@ -64,6 +64,7 @@ function confirmed<Profile>(ask: AskProvider<Profile>, db: MySql2Database): AskP
         noteInFlow({ unconfirmed: true })
         return null
       }
+      refuseWhenOver()
       await db
         .delete(users)
         .where(and(eq(users.email, email.toLowerCase()), eq(users.emailVerified, false)))
