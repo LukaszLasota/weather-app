@@ -23,5 +23,10 @@ export const CHANGE_RECENT_YEARS = 10
 /** Places on the "my places" list, in the browser and in an account alike. */
 export const MAX_SAVED_PLACES = 20
 
+/** Characters in a password. Long ones need no rules about digits and symbols. */
+export const PASSWORD_LENGTH = { min: 10, max: 128 } as const
+/** Characters in the name of a person. */
+export const MAX_NAME_LENGTH = 100
+
 /** Points in one GET /api/counties: every saved place at once. */
 export const MAX_COUNTY_POINTS = MAX_SAVED_PLACES

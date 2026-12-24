@@ -4,6 +4,7 @@ import { ThrottlerModule } from '@nestjs/throttler'
 import { AirStationsService } from './air/air-stations.service.js'
 import { AirController } from './air/air.controller.js'
 import { AirQuota, AirService } from './air/air.service.js'
+import { AccountCleanup } from './auth/account-cleanup.js'
 import { AuthModule } from './auth/auth.module.js'
 import { BudgetModule } from './budget/budget.module.js'
 import { CacheCleanupService } from './cache/cache-cleanup.service.js'
@@ -128,10 +129,15 @@ export class AppModule {
         },
         {
           provide: HOURLY_TASKS,
-          inject: [RiversService, AirStationsService],
-          useFactory: (rivers: RiversService, air: AirStationsService): HourlyTask[] => [
+          inject: [RiversService, AirStationsService, AccountCleanup],
+          useFactory: (
+            rivers: RiversService,
+            air: AirStationsService,
+            accounts: AccountCleanup
+          ): HourlyTask[] => [
             { name: 'river levels', run: () => rivers.collect() },
-            { name: 'air quality stations', run: () => air.collect() }
+            { name: 'air quality stations', run: () => air.collect() },
+            { name: 'ended sessions and sign-ups', run: () => accounts.run() }
           ]
         },
         HourlyCollector,

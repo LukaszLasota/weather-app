@@ -35,7 +35,7 @@ describe('loadAuthSetup', () => {
         ...env,
         GITHUB_CLIENT_ID: 'id',
         GITHUB_CLIENT_SECRET: 'key',
-        SMTP_URL: 'smtp://127.0.0.1:25',
+        MAIL_URL: 'smtp://127.0.0.1:25',
         MAIL_FROM: 'noreply@weather.example'
       })
     ).toMatchObject({
@@ -43,7 +43,7 @@ describe('loadAuthSetup', () => {
       config: {
         google: null,
         github: { clientId: 'id', clientSecret: 'key' },
-        mail: { smtpUrl: 'smtp://127.0.0.1:25', from: 'noreply@weather.example' }
+        mail: { route: { smtpUrl: 'smtp://127.0.0.1:25' }, from: 'noreply@weather.example' }
       }
     })
   })
@@ -56,12 +56,25 @@ describe('loadAuthSetup', () => {
     ['no secret', { AUTH_SECRET: undefined }, /AUTH_SECRET is not set/],
     ['a short secret', { AUTH_SECRET: 'SECRET-short' }, /at least 32/],
     ['half of a provider', { GOOGLE_CLIENT_SECRET: 'SECRET-x' }, /without GOOGLE_CLIENT_ID/],
-    ['half of the mail settings', { MAIL_FROM: 'a@b.example' }, /without SMTP_URL/],
-    ['a wrong mail server', { SMTP_URL: 'SECRET-host', MAIL_FROM: 'a@b.example' }, /SMTP_URL must/],
-    ['a sender with a name', { SMTP_URL: 'smtp://h', MAIL_FROM: 'W <a@b.example>' }, /MAIL_FROM/]
+    ['half of the mail settings', { MAIL_FROM: 'a@b.example' }, /without MAIL_URL/],
+    ['a wrong mail server', { MAIL_URL: 'SECRET-host', MAIL_FROM: 'a@b.example' }, /MAIL_URL must/],
+    ['a sender with a name', { MAIL_URL: 'smtp://h', MAIL_FROM: 'W <a@b.example>' }, /MAIL_FROM/]
   ])('is misconfigured with %s', (_case, extra, expected) => {
     expect(problems(extra)).toMatch(expected)
   })
+
+  it.each([
+    ['sendmail:/usr/sbin/sendmail', { sendmailPath: '/usr/sbin/sendmail' }],
+    ['smtps://user:key@mail.example:465', { smtpUrl: 'smtps://user:key@mail.example:465' }]
+  ])('sends mail through %s', (url, route) => {
+    const setup = loadAuthSetup({ ...env, MAIL_URL: url, MAIL_FROM: 'a@b.example' })
+    expect(setup).toMatchObject({ config: { mail: { route, from: 'a@b.example' } } })
+  })
+
+  it.each(['sendmail:', 'sendmail:sendmail', 'sendmail://host/path', 'sendmail:/', 'smtp:', 'x'])(
+    'takes no mail route from %s',
+    (url) => expect(problems({ MAIL_URL: url, MAIL_FROM: 'a@b.example' })).toMatch(/MAIL_URL must/)
+  )
 
   it('names every problem at once', () => {
     expect(problems({ APP_ORIGIN: undefined, GITHUB_CLIENT_ID: 'x' }).split('\n')).toHaveLength(2)

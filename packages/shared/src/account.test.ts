@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { accountOptionsSchema, accountSchema } from './account.js'
+import {
+  accountOptionsSchema,
+  accountSchema,
+  emailConfirmationSchema,
+  passwordForgottenSchema,
+  passwordResetSchema,
+  passwordSignInSchema,
+  signUpSchema
+} from './account.js'
 
 const account = {
   id: 'abc',
@@ -22,8 +30,38 @@ describe('accountSchema', () => {
 
 describe('accountOptionsSchema', () => {
   it('needs an answer for every way to sign in', () => {
-    const options = { password: false, google: false, github: true }
+    const options = { password: false, google: false, github: true, mail: 'ok' as const }
     expect(accountOptionsSchema.parse(options)).toEqual(options)
     expect(accountOptionsSchema.safeParse({ password: true }).success).toBe(false)
+  })
+})
+
+describe('the forms about a password', () => {
+  const form = { lang: 'pl', name: ' Jan ', email: 'Jan@Example.com', password: 'x'.repeat(10) }
+
+  it('take an address in lower case and a name without the spaces around it', () => {
+    expect(signUpSchema.parse(form)).toEqual({ ...form, name: 'Jan', email: 'jan@example.com' })
+    expect(signUpSchema.safeParse({ ...form, email: '-jan@example.com' }).success).toBe(false)
+    expect(passwordForgottenSchema.parse({ lang: 'en', email: 'A@B.example' }).email).toBe(
+      'a@b.example'
+    )
+  })
+
+  it('measure a new password, and take any for signing in', () => {
+    const accepts = (password: string) => [
+      signUpSchema.safeParse({ ...form, password }).success,
+      passwordResetSchema.safeParse({ token: 'x', password }).success,
+      passwordSignInSchema.safeParse({ ...form, password }).success,
+      emailConfirmationSchema.safeParse({ token: 'x', password }).success
+    ]
+    expect(accepts('x'.repeat(9))).toEqual([false, false, true, true])
+    expect(accepts('x'.repeat(128))).toEqual([true, true, true, true])
+    expect(accepts('x'.repeat(129))).toEqual([false, false, false, false])
+    expect(accepts('')).toEqual([false, false, false, false])
+  })
+
+  it('refuse half a character in a name', () => {
+    expect(signUpSchema.safeParse({ ...form, name: 'Jan\ud83d' }).success).toBe(false)
+    expect(signUpSchema.safeParse({ ...form, name: 'Jan 😀' }).success).toBe(true)
   })
 })

@@ -5,6 +5,7 @@ import type { IncomingHttpHeaders } from 'node:http'
 import { errorCode } from '../db/error-code.js'
 import { STORAGE_TIMEOUT_MS } from '../db/storage-timeout.js'
 import { within } from '../db/within.js'
+import type { AccountMailer } from './account-mailer.js'
 import type { AuthSetup } from './auth-config.js'
 import { AccountMismatchError, AccountsUnavailableError, NotSignedInError } from './auth-errors.js'
 import { logAuth } from './auth-log.js'
@@ -47,7 +48,7 @@ type SessionStore = Pick<
   'deleteSession' | 'deleteUserSessions'
 >
 
-/** Everything the routes need from Better Auth; no other file calls it. */
+/** What the routes need from Better Auth, but for passwords (see PasswordService). */
 @Injectable()
 export class AuthService implements OnModuleInit {
   private readonly logger = new Logger(AuthService.name)
@@ -55,6 +56,7 @@ export class AuthService implements OnModuleInit {
   constructor(
     private readonly setup: AuthSetup,
     private readonly auth: Auth | null,
+    private readonly mailer: Pick<AccountMailer, 'state'> | null = null,
     private readonly providerTimeoutMs = PROVIDER_TIMEOUT_MS
   ) {}
 
@@ -68,9 +70,14 @@ export class AuthService implements OnModuleInit {
     return this.setup.state === 'on' ? this.setup.config.origin : null
   }
 
-  /** The ways to sign in that work now. A password is not built yet (task 2 of stage 5a). */
+  /** The ways to sign in that work now. */
   options(): AccountOptions {
-    return { password: false, google: this.offers('google'), github: this.offers('github') }
+    return {
+      password: this.mailer !== null,
+      google: this.offers('google'),
+      github: this.offers('github'),
+      mail: this.mailer?.state ?? 'ok'
+    }
   }
 
   private offers(provider: SignInProvider): boolean {
@@ -284,7 +291,8 @@ function returnParameters(query: Record<string, unknown>): Record<string, string
   return result
 }
 
-function unavailable(error: unknown): AccountsUnavailableError {
+export function unavailable(error: unknown): AccountsUnavailableError {
+  if (error instanceof AccountsUnavailableError) return error
   const name = error instanceof Error ? error.name : 'unknown'
   return new AccountsUnavailableError(errorCode(error) ?? name)
 }

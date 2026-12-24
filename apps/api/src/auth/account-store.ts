@@ -3,7 +3,6 @@ import type {
   Account,
   AccountData,
   AccountExport,
-  AccountOptions,
   AccountSave,
   AccountSaved,
   SignInMethods,
@@ -27,6 +26,9 @@ import {
   VersionConflictError
 } from './auth-errors.js'
 import type { AvatarStore } from './avatar-store.js'
+import type { MailLimits } from './mail-limits.js'
+
+type Method = SignInMethods['methods'][number]['method']
 
 /**
  * How long deleting an account may take. Past the limit the database would
@@ -39,6 +41,7 @@ export class AccountStore {
   constructor(
     private readonly db: MySql2Database,
     private readonly avatars: AvatarStore,
+    private readonly mailLimits: MailLimits,
     private readonly clock: () => Date = () => new Date()
   ) {}
 
@@ -103,7 +106,7 @@ export class AccountStore {
   async removeProvider(
     accountId: string,
     provider: SignInProvider,
-    usable: AccountOptions
+    usable: Record<Method, boolean>
   ): Promise<void> {
     const removed = await query(() =>
       this.db.transaction(async (tx) => {
@@ -184,6 +187,11 @@ export class AccountStore {
         this.db.transaction(async (tx) => {
           // Password resets name the person in the value only, without a key.
           await tx.delete(authVerifications).where(eq(authVerifications.value, accountId))
+          const [person] = await tx
+            .select({ email: users.email })
+            .from(users)
+            .where(eq(users.id, accountId))
+          if (person) await this.mailLimits.forget(tx, person.email)
           await tx.delete(users).where(eq(users.id, accountId))
         }),
       REMOVE_TIMEOUT_MS
@@ -192,6 +200,6 @@ export class AccountStore {
 }
 
 /** Better Auth's name for a password is `credential`. */
-function methodOf(providerId: string): keyof AccountOptions {
+function methodOf(providerId: string): Method {
   return providerId === 'credential' ? 'password' : (providerId as SignInProvider)
 }

@@ -31,6 +31,9 @@ web_environment:
   # Accounts, for this local site only; the secret signs nothing elsewhere.
   - APP_ORIGIN=https://weatherhub.ddev.site
   - AUTH_SECRET=local-development-only-not-a-real-secret
+  # DDEV's Mailpit catches every mail; `ddev mailpit` opens it.
+  - MAIL_URL=smtp://127.0.0.1:1025
+  - MAIL_FROM=noreply@weatherhub.ddev.site
   # No nuxt.lock: it would hold a container PID, and a `nuxt dev` started on
   # the host would take it for a running dev server and stop whichever host
   # process has that PID.

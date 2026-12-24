@@ -85,7 +85,9 @@ describe('starting to link a provider', () => {
   })
 })
 
-it('offers the providers that have credentials', () => {
+it('offers a password when mail can go out, and the providers that have credentials', () => {
   const service = new AuthService(setup, {} as Auth)
-  expect(service.options()).toEqual({ password: false, google: false, github: true })
+  expect(service.options()).toEqual({ password: false, google: false, github: true, mail: 'ok' })
+  const withMail = new AuthService(setup, {} as Auth, { state: 'failing' })
+  expect(withMail.options()).toMatchObject({ password: true, mail: 'failing' })
 })

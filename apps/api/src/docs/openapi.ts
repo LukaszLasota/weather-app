@@ -32,6 +32,11 @@ import {
   signInStartSchema,
   accountRefSchema,
   linkStartSchema,
+  signUpSchema,
+  emailConfirmationSchema,
+  passwordSignInSchema,
+  passwordForgottenSchema,
+  passwordResetSchema,
   statusResponseSchema,
   warningsResponseSchema
 } from '@weatherhub/shared'
@@ -70,6 +75,11 @@ const components = {
   SignInStart: signInStartSchema,
   LinkStart: linkStartSchema,
   AccountRef: accountRefSchema,
+  SignUp: signUpSchema,
+  EmailConfirmation: emailConfirmationSchema,
+  PasswordSignIn: passwordSignInSchema,
+  PasswordForgotten: passwordForgottenSchema,
+  PasswordReset: passwordResetSchema,
   StatusResponse: statusResponseSchema,
   WarningsResponse: warningsResponseSchema,
   ApiError: apiErrorSchema
@@ -116,6 +126,37 @@ export function ApiThrottled(): MethodDecorator {
     description: 'Too many requests from this address',
     schema: ref('ApiError'),
     headers: retryAfter('Seconds to wait; always sent')
+  })
+}
+
+/** The 429 of a route with a limit of its own on top. */
+export function ApiTooManyAttempts(): MethodDecorator {
+  return ApiResponse({
+    status: 429,
+    description:
+      'Too many requests from this address, or too many attempts (`too_many_attempts`): from it, or wrong passwords for this account',
+    schema: ref('ApiError'),
+    headers: retryAfter('Seconds to wait; always sent')
+  })
+}
+
+/** The 400 of a route that takes the token from a mail. */
+export function ApiInvalidToken(): MethodDecorator {
+  return ApiResponse({
+    status: 400,
+    description: 'Invalid body, or the link is too old or was used (`invalid_token`)',
+    schema: ref('ApiError')
+  })
+}
+
+/** The 503 of a route that sends a mail. */
+export function ApiMailErrors(): MethodDecorator {
+  return ApiResponse({
+    status: 503,
+    description:
+      'Accounts are switched off or unavailable (`accounts_unavailable`), or all mail of the day has been sent (`mail_limited`)',
+    schema: ref('ApiError'),
+    headers: retryAfter('Seconds to wait; sent with `mail_limited` only')
   })
 }
 

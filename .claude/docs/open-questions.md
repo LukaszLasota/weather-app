@@ -431,3 +431,5 @@ Konta: [plans/2026-12-24-etap-5a-konta.md](plans/2026-12-24-etap-5a-konta.md), s
 | S13 | Kafelki | ustalone: pogoda teraz, 48 godzin, kilka dni, na tle normy, powietrze, ostrzeżenia, rzeka, klimat od 1940; każdy z wybranym miejscem, najwyżej 12 |
 | S14 | Układanie | ustalone: kolejność i rozmiar (mały, szeroki), bez dowolnych pozycji; mysz i palec przeciąganiem, klawiatura przyciskami |
 | S15 | Pulpit gościa po zalogowaniu | ustalone: przechodzi na konto, jeśli konto nie ma swojego; inaczej wygrywa konto |
+| S16 | API na wspólnym serwerze | sprawdzone 2026-12-24: przed włączeniem kont API schodzi z portu na gniazdo uniksowe, a ruch podaje mu mały przekaźnik w Node uruchamiany przez LiteSpeed na naszym koncie; szczegóły w zadaniu 0 planu 5a |
+| S17 | Wysyłka maili | sprawdzone 2026-12-24: przez `/usr/sbin/sendmail`, bez hasła; najwyżej 100 dziennie |

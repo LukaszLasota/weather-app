@@ -4,7 +4,10 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { createHmac, randomUUID } from 'node:crypto'
 import { AppModule } from '../src/app.module.js'
 import type { AuthConfig, AuthSetup } from '../src/auth/auth-config.js'
+import { MAIL_SENDER } from '../src/auth/auth.module.js'
 import { SESSION_DAYS } from '../src/auth/auth.js'
+import type { MailSender } from '../src/auth/mail-sender.js'
+import { EVEN_MS } from '../src/auth/password.service.js'
 import { configureApp } from '../src/configure-app.js'
 import { sessions, users } from '../src/db/schema.js'
 import type { App } from './api-test-app.js'
@@ -25,14 +28,26 @@ export const CLEARED = /^__Host-weatherhub\.session_token=;.*Max-Age=0/
 export const setCookies = (response: { headers: Record<string, unknown> }) =>
   (response.headers['set-cookie'] ?? []) as string[]
 
-/** The whole API, with accounts on unless told otherwise. */
+/** Mail settings that are never used: tests give `startAccountApp` a sender. */
+export const mail: AuthConfig['mail'] = {
+  route: { smtpUrl: 'smtp://127.0.0.1:1' },
+  from: 'noreply@weather.example'
+}
+
+/** The whole API, with accounts on unless told otherwise, and answers as soon as they are ready. */
 export async function startAccountApp(
   databaseUrl: string,
-  auth: AuthSetup = { state: 'on', config: authConfig }
+  auth: AuthSetup = { state: 'on', config: authConfig },
+  send: MailSender | null = null
 ): Promise<INestApplication<App>> {
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule.forRoot({ databaseUrl, port: 3001, version: '9.9.9', auth })]
-  }).compile()
+  })
+    .overrideProvider(MAIL_SENDER)
+    .useValue(send)
+    .overrideProvider(EVEN_MS)
+    .useValue(0)
+    .compile()
   const app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false })
   configureApp(app)
   await app.init()

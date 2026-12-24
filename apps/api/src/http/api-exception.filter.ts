@@ -8,14 +8,18 @@ import {
 } from '@nestjs/common'
 import type { ApiError, ApiErrorCode } from '@weatherhub/shared'
 import { STATUS_CODES } from 'node:http'
+import { TooManyAttemptsError } from '../auth/attempt-limiter.js'
 import {
   AccountMismatchError,
   AccountsUnavailableError,
   CrossSiteRequestError,
+  InvalidTokenError,
   LastSignInMethodError,
+  MailLimitedError,
   NotSignedInError,
   SessionNotFreshError,
-  VersionConflictError
+  VersionConflictError,
+  WrongCredentialsError
 } from '../auth/auth-errors.js'
 import { BudgetExhaustedError } from '../budget/budget.service.js'
 import { LoadedValueInvalidError } from '../cache/cached-fetcher.js'
@@ -42,13 +46,10 @@ interface Mapped {
 
 /**
  * Turns every error into `{ statusCode, error, message }` with
- * `Cache-Control: no-store`. Our errors carry a code in `error`
- * (source_unavailable, budget_exhausted, source_error, too_many_new_places,
- * place_not_found, not_signed_in, cross_site_request, accounts_unavailable,
- * account_mismatch, version_conflict, session_not_fresh,
- * last_sign_in_method), HTTP errors the status name. Logs carry error names, kinds, codes and
- * statuses only, never messages or causes: those can hold the cache key,
- * the source URL or a piece of its body.
+ * `Cache-Control: no-store`. Our errors carry a code of `apiErrorCodeSchema`
+ * in `error`, HTTP errors the status name. Logs carry error names, kinds,
+ * codes and statuses only, never messages or causes: those can hold the cache
+ * key, the source URL or a piece of its body.
  */
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
@@ -91,6 +92,14 @@ export class ApiExceptionFilter implements ExceptionFilter {
       return ours(403, 'cross_site_request', 'This request must come from the site itself')
     if (exception instanceof SessionNotFreshError)
       return ours(403, 'session_not_fresh', 'Sign in again first')
+    if (exception instanceof WrongCredentialsError)
+      return ours(403, 'wrong_credentials', 'Wrong address or password')
+    if (exception instanceof InvalidTokenError)
+      return ours(400, 'invalid_token', 'The link is too old or was used')
+    if (exception instanceof TooManyAttemptsError)
+      return ours(429, 'too_many_attempts', 'Too many attempts, try later', exception.retryAt)
+    if (exception instanceof MailLimitedError)
+      return ours(503, 'mail_limited', 'No more mail can be sent now', exception.retryAt)
     if (exception instanceof AccountMismatchError)
       return ours(409, 'account_mismatch', 'Another account is signed in')
     if (exception instanceof LastSignInMethodError)

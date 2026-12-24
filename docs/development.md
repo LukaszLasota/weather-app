@@ -33,6 +33,8 @@ Dependencies are installed on the host (Linux or WSL, x64) and shared with the c
 
 The site is at https://weatherhub.ddev.site. If ports 80 and 443 are taken on your machine, DDEV uses other ports; `ddev describe` shows the URL. `ddev mysql` opens the database shell, and `ddev exec pnpm test:int` runs the tests that need the database.
 
+Mail (confirming an address, a new password) goes nowhere: DDEV's Mailpit catches it, and `ddev mailpit` opens the inbox.
+
 ## End-to-end tests
 
 `apps/web/e2e` runs Playwright (Chromium, a desktop and a phone viewport) against what production serves: the static build behind a small server with the rewrite rules of `scripts/deploy/htaccess`, and the API from its build on its own database. `fetch` in the API answers for Open-Meteo (the recorded Kraków responses, moved to today), NASA POWER (a made-up seasonal series), IMGW, GIOŚ and the sign-ins of Google and GitHub, so the tests need no network. Every run empties the database first.

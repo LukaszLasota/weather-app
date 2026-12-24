@@ -1,9 +1,12 @@
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { betterAuth } from 'better-auth/minimal'
+import { PASSWORD_LENGTH } from '@weatherhub/shared'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { authAccounts, authVerifications, sessions, users } from '../db/schema.js'
 import type { AuthConfig } from './auth-config.js'
 import { logAuth } from './auth-log.js'
+import { passwordHashing } from './password-hashing.js'
+import { noteInPasswordFlow } from './password-flow.js'
 import { noteInFlow, refuseWhenOver } from './sign-in-flow.js'
 import { unknownPage } from './sign-in-pages.js'
 import { socialProviders } from './social-providers.js'
@@ -21,6 +24,10 @@ const DAY = 24 * 60 * 60
 export const SESSION_DAYS = 30
 /** How long after signing in a person may delete the account or change how they sign in. */
 export const FRESH_SESSION_SECONDS = 10 * 60
+
+/** How long the links in mails work. */
+export const CONFIRMATION_SECONDS = DAY
+const RESET_SECONDS = 60 * 60
 
 /** Fields Better Auth would store and we have no columns for. */
 const NO_CLIENT = { ipAddress: undefined, userAgent: undefined }
@@ -62,6 +69,21 @@ export function createAuth(config: AuthConfig, db: MySql2Database) {
       },
       transaction: true
     }),
+    emailAndPassword: {
+      enabled: config.mail !== null,
+      // PasswordService opens accounts itself: a new sign-up must replace one that waits.
+      disableSignUp: true,
+      requireEmailVerification: true,
+      minPasswordLength: PASSWORD_LENGTH.min,
+      maxPasswordLength: PASSWORD_LENGTH.max,
+      password: passwordHashing(),
+      resetPasswordTokenExpiresIn: RESET_SECONDS,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: ({ token }) => noteInPasswordFlow({ token }),
+      onPasswordReset: ({ user }) => noteInPasswordFlow({ user })
+    },
+    // The token of a reset link is worth a password: the table keeps a hash of it.
+    verification: { storeIdentifier: 'hashed' },
     socialProviders: socialProviders(config, db),
     onAPIError: { errorURL: unknownPage(config.origin) },
     session: {

@@ -20,6 +20,7 @@ import { AccountStore } from './account-store.js'
 import { NotSignedInError } from './auth-errors.js'
 import { SESSION_DAYS } from './auth.js'
 import { AvatarStore } from './avatar-store.js'
+import { MailLimits } from './mail-limits.js'
 
 let testDb: TestDb
 let app: INestApplication<App>
@@ -197,7 +198,11 @@ describe('the places and settings of an account', () => {
   })
 
   it('are not saved for someone deleted since the session was checked', async () => {
-    const store = new AccountStore(testDb.db, new AvatarStore(testDb.db))
+    const store = new AccountStore(
+      testDb.db,
+      new AvatarStore(testDb.db),
+      new MailLimits(testDb.db, 'x')
+    )
     const nobody = { ...save(0, 1), accountId: randomUUID() }
     await expect(store.write(nobody)).rejects.toThrow(NotSignedInError)
   })
