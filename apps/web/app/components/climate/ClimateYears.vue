@@ -79,10 +79,9 @@ const rows = computed(() =>
     <p>
       {{ change }} {{ t('climate.archive.perDecade', { value: perDecade, ...archive.period }) }}
     </p>
-    <!-- A fixed height, so nothing moves when the chart's code arrives. -->
-    <div class="h-60 sm:h-64">
+    <UiChartBox :description="description" class="h-60 sm:h-64">
       <LazyClimateYearsChart :points="points" :description="description" />
-    </div>
+    </UiChartBox>
     <UiChartTable
       :caption="t('climate.archive.caption', archive.period)"
       :columns="columns"

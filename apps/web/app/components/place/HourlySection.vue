@@ -23,6 +23,8 @@ const titleId = useId()
 const summary = computed(() =>
   hours ? hourlySummary(hours, settings.temperatureUnit, f.tag.value, t) : ''
 )
+/** For screen readers, on the chart; null without data. */
+const description = computed(() => (hours ? `${t('place.hourly.title')}. ${summary.value}` : null))
 
 const rows = computed(
   () =>
@@ -57,16 +59,14 @@ const columns = computed(() => [
     </h2>
     <p v-if="hours">{{ summary }}</p>
     <UiSkeleton v-else class="h-11 w-full sm:h-lh" />
-    <!-- A fixed height, so nothing moves when the chart's code arrives. -->
-    <div class="h-56 sm:h-60">
+    <UiChartBox :description="description" class="h-56 sm:h-60">
       <LazyHourlyChart
-        v-if="hours"
+        v-if="hours && description"
         :hours="hours"
         :utc-offset-seconds="utcOffsetSeconds"
-        :description="`${t('place.hourly.title')}. ${summary}`"
+        :description="description"
       />
-      <UiSkeleton v-else class="size-full" />
-    </div>
+    </UiChartBox>
     <UiChartTable
       :caption="t('place.hourly.caption', { place: placeName ?? t('place.title') })"
       :columns="columns"

@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
-import { forecastFixture, krakow } from '../../test/forecast-fixture'
+import { forecastFixture, krakow, zakopane } from '../../test/forecast-fixture'
 import { ApiFailure, apiGet } from '../utils/api'
 import { LAST_PLACE_KEY, usePlacesStore } from '../stores/places'
 import { NAME_WAIT_MS, usePlaceForecast } from './usePlaceForecast'
@@ -41,30 +41,75 @@ const settled = async (status: { value: string }) =>
 
 describe('usePlaceForecast', () => {
   it('loads the place, then its forecast, and remembers it', async () => {
-    const { place, forecast, status, stop } = start('3094802-krakow', 'pl')
+    answers.set('/api/places/3080866', () => zakopane)
+    const { place, forecast, status, stop } = start('3080866-zakopane', 'pl')
     expect(status.value).toBe('loading')
     await settled(status)
     expect(status.value).toBe('ready')
     expect(place.value).toEqual({
-      id: 3094802,
-      name: 'Kraków',
+      id: 3080866,
+      name: 'Zakopane',
       admin1: 'Małopolskie',
       country: 'Polska',
-      latitude: 50.06143,
-      longitude: 19.93658
+      latitude: 49.29899,
+      longitude: 19.94885
     })
     expect(forecast.value?.daily).toHaveLength(16)
     expect(vi.mocked(apiGet).mock.calls.map(([path, query]) => [path, query])).toEqual([
-      ['/api/places/3094802', { lang: 'pl' }],
-      ['/api/forecast', { lat: 50.06143, lon: 19.93658 }]
+      ['/api/places/3080866', { lang: 'pl' }],
+      ['/api/forecast', { lat: 49.29899, lon: 19.94885 }]
     ])
     expect(JSON.parse(localStorage.getItem(LAST_PLACE_KEY)!)).toEqual({
-      slug: '3094802-krakow',
-      id: 3094802,
-      names: { pl: 'Kraków' },
-      latitude: 50.06143,
-      longitude: 19.93658
+      slug: '3080866-zakopane',
+      id: 3080866,
+      names: { pl: 'Zakopane' },
+      latitude: 49.29899,
+      longitude: 19.94885
     })
+    stop()
+  })
+
+  it('asks for the forecast of a city of the map at once, and only once', async () => {
+    let answer!: (place: unknown) => void
+    answers.set('/api/places/3094802', () => new Promise((resolve) => (answer = resolve)))
+    const { place, status, stop } = start('3094802-krakow')
+    const forecasts = () =>
+      vi
+        .mocked(apiGet)
+        .mock.calls.filter(([path]) => path === '/api/forecast')
+        .map(([, at]) => at)
+    expect(forecasts()).toEqual([{ lat: 50.06143, lon: 19.93658 }])
+    expect(place.value).toBeNull()
+    answer(krakow)
+    await settled(status)
+    expect(status.value).toBe('ready')
+    expect(forecasts()).toHaveLength(1)
+    stop()
+  })
+
+  it('asks again when a place kept in this browser has moved since', async () => {
+    usePlacesStore().add({
+      id: 3080866,
+      names: { en: 'Zakopane' },
+      admin1: null,
+      country: null,
+      latitude: 49.3,
+      longitude: 19.95
+    })
+    answers.set('/api/places/3080866', () => zakopane)
+    const { status, stop } = start('3080866-zakopane')
+    await settled(status)
+    expect(status.value).toBe('ready')
+    expect(
+      vi
+        .mocked(apiGet)
+        .mock.calls.filter(([path]) => path === '/api/forecast')
+        .map(([, at]) => at)
+    ).toEqual([
+      { lat: 49.3, lon: 19.95 },
+      { lat: 49.29899, lon: 19.94885 }
+    ])
+    usePlacesStore().remove(3080866)
     stop()
   })
 

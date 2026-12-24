@@ -53,6 +53,11 @@ const points = computed<ComparePoint[]>(() =>
     }
   })
 )
+/** For screen readers, on the chart. */
+const description = computed(() =>
+  t('climate.compare.chart', { ...comparison.value.period, ...names, summary: summary.value })
+)
+
 const yearColumns = computed(() => [
   { label: t('climate.archive.year') },
   { label: names.a },
@@ -140,13 +145,9 @@ const CELL = 'border-b border-border px-2 py-2 align-top sm:px-3'
       <h2 :id="yearsTitleId" class="font-display text-lg font-bold sm:text-xl">
         {{ t('climate.archive.title', comparison.period) }}
       </h2>
-      <!-- A fixed height, so nothing moves when the chart's code arrives. -->
-      <div class="h-60 sm:h-72">
-        <LazyClimateCompareChart
-          :points="points"
-          :description="t('climate.compare.chart', { ...comparison.period, ...names, summary })"
-        />
-      </div>
+      <UiChartBox :description="description" class="h-60 sm:h-72">
+        <LazyClimateCompareChart :points="points" :description="description" />
+      </UiChartBox>
       <UiChartTable
         :caption="t('climate.archive.caption', comparison.period)"
         :columns="yearColumns"

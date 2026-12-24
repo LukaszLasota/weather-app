@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useAir } from '~/composables/useAir'
 import { useClimate } from '~/composables/useClimate'
+import { useKnownPoint } from '~/composables/useKnownPoint'
 import { useNearestGauge } from '~/composables/useNearestGauge'
 import { usePlaceForecast } from '~/composables/usePlaceForecast'
 import {
@@ -26,22 +27,18 @@ const slug = computed(() => String(route.params.slug ?? ''))
 const language = computed(() => (locale.value === 'pl' ? 'pl' : 'en'))
 const { place, forecast, status, failure, retry } = usePlaceForecast(slug, language)
 
-// "Against the normal": asked for as soon as the place's position is known.
-const climateState = useClimate(() => place.value)
+// Where the place is, often known before the API says so: then nothing below
+// waits for its name, nor goes missing when the place cannot be loaded.
+const knownPoint = useKnownPoint()
+const point = computed(() => place.value ?? knownPoint(slug.value))
+
+// "Against the normal".
+const climateState = useClimate(() => point.value)
 const climateLink = computed(() => climatePath(placePath(locale.value, slug.value)))
 
 const places = usePlacesStore()
 
-// IMGW's warnings, for a place in Poland. A position is in its address and
-// this browser knows where its own places are, so these need not wait for
-// the place, nor go missing when it cannot be loaded.
-const point = computed(() => {
-  if (place.value) return place.value
-  const target = parsePlaceSlug(slug.value)
-  if (!target) return null
-  if (target.kind === 'coords') return { latitude: target.lat, longitude: target.lon }
-  return [...places.places, places.lastPlace].find((known) => known?.id === target.id) ?? null
-})
+// IMGW's warnings, for a place in Poland.
 const warnings = usePlaceWarnings(() => (point.value ? [point.value] : []))
 /** Nobody knows yet where the place is. */
 const unknown = computed(() => !point.value && status.value === 'loading')

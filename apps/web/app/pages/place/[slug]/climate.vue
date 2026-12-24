@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useClimate } from '~/composables/useClimate'
 import { MAP_CITIES } from '@weatherhub/shared'
+import { useKnownPoint } from '~/composables/useKnownPoint'
 import { usePlaceForecast } from '~/composables/usePlaceForecast'
 import { pastOf, pastTotals, todayOf } from '~/utils/climate'
 import { failureText } from '~/utils/failure-text'
@@ -20,7 +21,11 @@ const slug = computed(() => String(route.params.slug ?? ''))
 const language = computed(() => (locale.value === 'pl' ? 'pl' : 'en'))
 const placeState = usePlaceForecast(slug, language)
 const { place, status: placeStatus } = placeState
-const { climate, status, failure, stalled, retry } = useClimate(() => place.value)
+// Often known before the API says so: then the climate does not wait for the name.
+const knownPoint = useKnownPoint()
+const { climate, status, failure, stalled, retry } = useClimate(
+  () => place.value ?? knownPoint(slug.value)
+)
 
 /** A city with an archive since 1940; from the address, so nothing waits for the place. */
 const city = computed(() => {

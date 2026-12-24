@@ -3,6 +3,7 @@ import { defineVitestConfig } from '@nuxt/test-utils/config'
 export default defineVitestConfig({
   test: {
     environment: 'nuxt',
+    setupFiles: ['./test/setup.ts'],
     // Mounting the whole layout and running axe takes seconds under coverage.
     testTimeout: 15_000,
     // Starting the Nuxt environment for a file (beforeAll) took over the

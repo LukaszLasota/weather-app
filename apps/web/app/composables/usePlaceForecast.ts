@@ -4,6 +4,7 @@ import { usePlacesStore } from '~/stores/places'
 import { ApiFailure, apiGet } from '~/utils/api'
 import { parsePlaceSlug } from '~/utils/place-slug'
 import { formatCoordinates } from '~/utils/units'
+import { useKnownPoint } from './useKnownPoint'
 
 /**
  * What the page shows of a place. A position ("my location", a point on the
@@ -75,6 +76,7 @@ export function usePlaceForecast(
   // Taken now: load() also runs from a click, outside the setup context.
   const { t, localeProperties } = useNuxtApp().$i18n
   const places = usePlacesStore()
+  const knownPoint = useKnownPoint()
 
   let controller: AbortController | undefined
   let disposed = false
@@ -98,7 +100,11 @@ export function usePlaceForecast(
       return
     }
     status.value = 'loading'
-    let forecastRequest: Promise<ForecastResponse> | undefined
+    // Where the place is may be known already: then the forecast need not wait
+    // for its name. A failure waits until the forecast is awaited below.
+    const point = knownPoint(slug.value)
+    const early = point && getForecast(point.latitude, point.longitude, current.signal)
+    early?.catch(() => {})
     try {
       let view: PlaceView
       if (target.kind === 'id') {
@@ -117,12 +123,8 @@ export function usePlaceForecast(
           longitude: body.longitude
         }
       } else {
-        // Both requests go out now. The name gets a moment (a cached place
-        // answers at once); after that the page goes on without it and takes
-        // the name when it comes.
-        forecastRequest = getForecast(target.lat, target.lon, current.signal)
-        // Swallowed until awaited below, so a failure first seen there is not unhandled.
-        forecastRequest.catch(() => {})
+        // The name gets a moment (a cached place answers at once); after that
+        // the page goes on without it and takes the name when it comes.
         const position = positionView(target.lat, target.lon)
         const naming = nearestView(position, current.signal)
         const named = await firstOf(naming, NAME_WAIT_MS)
@@ -137,8 +139,11 @@ export function usePlaceForecast(
       if (current.signal.aborted) return
       // The header can show the name while the forecast is on its way.
       place.value = view
-      const body = await (forecastRequest ??
-        getForecast(view.latitude, view.longitude, current.signal))
+      // A place kept in this browser may have moved in GeoNames since.
+      const same = point?.latitude === view.latitude && point.longitude === view.longitude
+      const body = await (early && same
+        ? early
+        : getForecast(view.latitude, view.longitude, current.signal))
       if (current.signal.aborted) return
       if (!isForecast(body)) throw new ApiFailure('unknown')
       forecast.value = body

@@ -30,6 +30,7 @@ describe('HourlySection', () => {
       'From 5 °C (Thu 17, 15:00) to 9 °C (Thu 17, 19:00), 0 mm of precipitation in total.'
     )
     // The chart gets the place's offset, to put "now" on the place's hour.
+    await vi.waitFor(() => expect(wrapper.find('[data-chart]').exists()).toBe(true))
     const chart = wrapper.get('[data-chart]')
     expect(chart.attributes('data-hours')).toBe('48')
     expect(chart.attributes('data-offset')).toBe('32400')
