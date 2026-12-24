@@ -25,10 +25,16 @@ describe('AccountMailer', () => {
     const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {})
     const lost = Object.assign(new Error(`No route to ${mail.to}`), { code: 'ECONNREFUSED' })
     const { mailer, later } = start(() => Promise.reject(lost))
+    const line = ['A mail was not sent (exists) (ECONNREFUSED)']
+    // Only the log hears of a mail that not everyone would get.
     mailer.post(mail)
     await settle()
+    expect(mailer.state).toBe('ok')
+    expect(error.mock.calls).toEqual([line])
+    mailer.post(mail, { toAnyone: true })
+    await settle()
     expect(mailer.state).toBe('failing')
-    expect(error.mock.calls).toEqual([['A mail was not sent (exists) (ECONNREFUSED)']])
+    expect(error.mock.calls).toEqual([line, line])
     later(59 * MINUTE)
     expect(mailer.state).toBe('failing')
     later(2 * MINUTE)

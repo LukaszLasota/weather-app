@@ -69,8 +69,8 @@ export class PasswordService {
       // First the mail: without one, a sign-up that waits must stay as it is.
       if (!(await mailer.reserve(email, 'account'))) return
       const id = await retried(() => this.register(name, email, hash))
-      if (id === null) mailer.post({ kind: 'exists', to: email, lang })
-      else await this.askToConfirm(id, email, lang)
+      if (id === null) mailer.post({ kind: 'exists', to: email, lang }, { toAnyone: true })
+      else await this.askToConfirm(id, email, lang, { toAnyone: true })
     })
   }
 
@@ -229,7 +229,12 @@ export class PasswordService {
     again().catch((error: unknown) => logAuth('error', 'A link was not sent again', error))
   }
 
-  private async askToConfirm(userId: string, email: string, lang: Language): Promise<void> {
+  private async askToConfirm(
+    userId: string,
+    email: string,
+    lang: Language,
+    { toAnyone = false } = {}
+  ): Promise<void> {
     const { mailer, secret } = this.required()
     const token = await createEmailVerificationToken(
       secret,
@@ -238,7 +243,7 @@ export class PasswordService {
       CONFIRMATION_SECONDS,
       { userId }
     )
-    mailer.post({ kind: 'confirm', to: email, lang, token })
+    mailer.post({ kind: 'confirm', to: email, lang, token }, { toAnyone })
   }
 
   /** Runs a check of a password within the limits; only a wrong one counts against the address. */

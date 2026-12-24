@@ -45,13 +45,19 @@ export class AccountMailer {
 
   /**
    * Sends without holding up the answer to the person, which must not depend
-   * on this one mail. A failure goes to the log, and to `state` for an hour.
+   * on this one mail. A failure goes to the log.
+   *
+   * It goes to `state` too, for an hour, but only with `toAnyone`: a mail that
+   * is sent whether the address has an account or not. Anyone can read `state`,
+   * so a change after any other mail would tell that there is an account.
    */
-  post(mail: AccountMail): void {
+  post(mail: AccountMail, { toAnyone = false } = {}): void {
     this.send(composeMail(mail, this.origin)).then(
-      () => (this.failingUntil = 0),
+      () => {
+        if (toAnyone) this.failingUntil = 0
+      },
       (error: unknown) => {
-        this.failingUntil = this.clock() + FAILING_MS
+        if (toAnyone) this.failingUntil = this.clock() + FAILING_MS
         logAuth('error', `A mail was not sent (${mail.kind})`, error)
       }
     )

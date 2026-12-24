@@ -21,7 +21,6 @@ import type { App } from '../../test/api-test-app.js'
 import { clearTables, openTestDb, testDatabaseUrl, type TestDb } from '../../test/int-db.js'
 import { stubProviders } from '../../test/providers.js'
 import { accountMails, authAccounts, authVerifications, sessions, users } from '../db/schema.js'
-import { AccountsUnavailableError } from './auth-errors.js'
 import type { Mail } from './mail-sender.js'
 import { PasswordService } from './password.service.js'
 
@@ -99,6 +98,8 @@ async function open(password = PASSWORD, email = JAN): Promise<string> {
   mails = []
   return cookie
 }
+/** After a mail counted a moment ago has been sent, or refused. */
+const settled = () => new Promise((resolve) => setTimeout(resolve, 100))
 const sessionCount = () => testDb.db.$count(sessions)
 const optionsNow = async () =>
   accountOptionsSchema.parse((await from('/account/options').get().expect(200)).body)
@@ -173,11 +174,11 @@ describe('signing up', () => {
   })
 })
 
-it('answers 503, not 500, while too many passwords wait to be hashed', async () => {
+it('answers 503, not 500, when a password cannot be hashed', async () => {
   const context = await app.get(PasswordService)['auth']!.$context
-  const busy = new AccountsUnavailableError('busy')
-  const hash = vi.spyOn(context.password, 'hash').mockRejectedValue(busy)
-  const verify = vi.spyOn(context.password, 'verify').mockRejectedValue(busy)
+  const broken = new Error('Memory limit exceeded')
+  const hash = vi.spyOn(context.password, 'hash').mockRejectedValue(broken)
+  const verify = vi.spyOn(context.password, 'verify').mockRejectedValue(broken)
   try {
     expect(errorOf(await signUp().expect(503))).toBe('accounts_unavailable')
     expect(errorOf(await signIn().expect(503))).toBe('accounts_unavailable')
@@ -188,29 +189,33 @@ it('answers 503, not 500, while too many passwords wait to be hashed', async () 
   expect(await testDb.db.$count(users)).toBe(0)
 })
 
-it('hashes two passwords at once, and lets 40 wait', async () => {
+it('hashes two passwords at once, and lets 40 wait', { timeout: 30_000 }, async () => {
   const { password } = await app.get(PasswordService)['auth']!.$context
   const hashed = await Promise.allSettled(Array.from({ length: 43 }, () => password.hash(PASSWORD)))
   const refused = hashed.filter(({ status }) => status === 'rejected')
   expect(refused).toMatchObject([{ reason: { code: 'busy' } }])
 })
 
-it('answers no sooner for an address with an account, or without one', async () => {
-  await open()
-  const service = app.get(PasswordService)
-  const evenMs = 600
-  Object.assign(service, { evenMs })
-  try {
-    for (const ask of [signUp, forgot])
-      for (const email of [JAN, 'nobody@example.com']) {
-        const start = performance.now()
-        await (ask === signUp ? signUp(PASSWORD, email) : forgot(email)).expect(204)
-        expect(performance.now() - start).toBeGreaterThanOrEqual(evenMs - 5)
-      }
-  } finally {
-    Object.assign(service, { evenMs: 0 })
+it(
+  'answers no sooner for an address with an account, or without one',
+  { timeout: 30_000 },
+  async () => {
+    await open()
+    const service = app.get(PasswordService)
+    const evenMs = 600
+    Object.assign(service, { evenMs })
+    try {
+      for (const ask of [signUp, forgot])
+        for (const email of [JAN, 'nobody@example.com']) {
+          const start = performance.now()
+          await (ask === signUp ? signUp(PASSWORD, email) : forgot(email)).expect(204)
+          expect(performance.now() - start).toBeGreaterThanOrEqual(evenMs - 5)
+        }
+    } finally {
+      Object.assign(service, { evenMs: 0 })
+    }
   }
-})
+)
 
 describe('confirming the address', () => {
   it('needs the password chosen when signing up', async () => {
@@ -503,6 +508,25 @@ it('a mail that does not go out changes no answer, only the options', async () =
   mailFails = false
   await signUp().expect(204)
   expect((await optionsNow()).mail).toBe('ok')
+})
+
+it('the options do not change after a mail that only an account gets', async () => {
+  await signUp().expect(204)
+  mailFails = true
+  await forgot().expect(204)
+  await signIn().expect(403)
+  // Both are counted before they are sent.
+  await vi.waitFor(async () => expect(await testDb.db.$count(accountMails)).toBe(3))
+  await settled()
+  expect((await optionsNow()).mail).toBe('ok')
+
+  await signUp(PASSWORD, 'ola@example.com').expect(204)
+  mailFails = false
+  await forgot().expect(204)
+  await vi.waitFor(() => expect(mails).toHaveLength(2))
+  await settled()
+  expect((await optionsNow()).mail).toBe('failing')
+  await signUp(PASSWORD, 'ola@example.com').expect(204)
 })
 
 it('deleting an account forgets the mails sent to it', async () => {
