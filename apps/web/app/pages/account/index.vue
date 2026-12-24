@@ -1,16 +1,29 @@
 <script setup lang="ts">
 import { useAccountStore } from '~/stores/account'
 import { accountFailureText } from '~/utils/account'
+import { focusPage } from '~/utils/focus'
 
 const { t, d } = useI18n()
 const store = useAccountStore()
 
-// After a sign-in there is no marker yet: this page is where it ends.
+// After a sign-in there is no marker yet: this page is where it ends. It asks
+// once the store has read the marker, or the answer would count as an old one.
+const hydrated = useHydrated()
 const asked = ref(false)
-onMounted(async () => {
-  if (!store.account) await store.load()
-  asked.value = true
-})
+watch(
+  hydrated,
+  async (ready) => {
+    if (!ready) return
+    if (!store.account) await store.load()
+    asked.value = true
+  },
+  { immediate: true }
+)
+
+function onRetry() {
+  void store.load()
+  focusPage()
+}
 
 useHead({ title: () => `${t('account.title')} · WeatherHub` })
 useSeoMeta({ robots: 'noindex' })
@@ -40,7 +53,7 @@ useSeoMeta({ robots: 'noindex' })
       <template #title>{{ t('account.loadFailed') }}</template>
       <div class="flex flex-col items-start gap-3">
         <p>{{ accountFailureText(store.failure, t) }}</p>
-        <UiButton @click="store.load()">{{ t('account.retry') }}</UiButton>
+        <UiButton @click="onRetry">{{ t('place.error.retry') }}</UiButton>
       </div>
     </UiAlert>
     <div v-else-if="asked && !store.loading" class="flex flex-col items-start gap-3">

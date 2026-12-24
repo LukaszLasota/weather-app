@@ -111,6 +111,24 @@ describe('account store', () => {
     expect(asked).toBe(2)
   })
 
+  it('names the photo after the account', async () => {
+    answer = () => accountFixture({ image: '/api/account/avatar' })
+    const store = useAccountStore()
+    await store.load()
+    expect(store.account?.image).toBe('/api/account/avatar?of=account-1')
+  })
+
+  it('forgets an outage once another tab has signed out', async () => {
+    localStorage.setItem(ACCOUNT_KEY, '{"id":"account-1"}')
+    answer = () => apiError(503, 'accounts_unavailable')
+    const store = useAccountStore()
+    await store.load()
+    expect(store.failure).not.toBeNull()
+    fromAnotherTab(null)
+    await vi.waitFor(() => expect(store.failure).toBeNull())
+    expect(store.signedIn).toBe(false)
+  })
+
   it('follows a sign-out and a sign-in in another tab', async () => {
     const store = useAccountStore()
     await store.load()

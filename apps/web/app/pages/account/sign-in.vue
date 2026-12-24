@@ -2,6 +2,7 @@
 import { SIGN_IN_ERRORS, SIGN_IN_PROVIDERS, type SignInError } from '@weatherhub/shared'
 import { useAccountStore } from '~/stores/account'
 import { accountFailureText } from '~/utils/account'
+import { focusPage } from '~/utils/focus'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -18,6 +19,11 @@ const returnError = computed<SignInError | null>(() => {
   if (!hydrated.value || startFailure.value) return null
   return SIGN_IN_ERRORS.find((code) => code === route.query.error) ?? null
 })
+
+function onRetry() {
+  void load()
+  focusPage()
+}
 
 useHead({ title: () => `${t('account.signIn.title')} · WeatherHub` })
 useSeoMeta({ robots: 'noindex' })
@@ -50,7 +56,7 @@ useSeoMeta({ robots: 'noindex' })
         <template #title>{{ t('account.signIn.optionsFailed') }}</template>
         <div class="flex flex-col items-start gap-3">
           <p>{{ accountFailureText(failure, t) }}</p>
-          <UiButton @click="load()">{{ t('account.retry') }}</UiButton>
+          <UiButton @click="onRetry">{{ t('place.error.retry') }}</UiButton>
         </div>
       </UiAlert>
       <template v-else-if="!options">

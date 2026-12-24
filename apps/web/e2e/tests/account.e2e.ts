@@ -79,12 +79,15 @@ test('signs in with Google, and stays signed in', async ({ page }) => {
     .toBeGreaterThan(0)
 
   const asked = accountRequests(page)
-  await page.goto('/en/')
-  await expect(page.getByRole('link', { name: 'Your account: Jan Kowalski' })).toBeVisible()
-  await page.waitForLoadState('networkidle')
-  expect(asked.filter((request) => request !== 'GET /api/account/avatar')).toEqual([
-    'GET /api/account'
-  ])
+  for (const path of ['/en/', '/en/account/']) {
+    asked.length = 0
+    await page.goto(path)
+    await expect(page.getByRole('link', { name: 'Your account: Jan Kowalski' })).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    expect(asked.filter((request) => request !== 'GET /api/account/avatar')).toEqual([
+      'GET /api/account'
+    ])
+  }
 })
 
 test('signs in with GitHub in English', async ({ page }) => {

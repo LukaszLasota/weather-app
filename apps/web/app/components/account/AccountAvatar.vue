@@ -7,10 +7,6 @@ import { initials } from '~/utils/account'
 const { account } = defineProps<{ account: Pick<Account, 'name' | 'email' | 'image'> }>()
 
 const broken = ref(false)
-watch(
-  () => account.image,
-  () => (broken.value = false)
-)
 </script>
 
 <template>

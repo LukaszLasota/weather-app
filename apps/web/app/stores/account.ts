@@ -56,7 +56,10 @@ export const useAccountStore = defineStore('account', () => {
     if (marker.value?.id !== before) return ask()
     loading.value = false
     if (isAccount(answer)) {
-      account.value = answer
+      // One address serves everyone's photo: named after the account, or the
+      // browser may show the last person's from its memory.
+      const image = answer.image && `${answer.image}?of=${answer.id}`
+      account.value = { ...answer, image }
       marker.value = { id: answer.id }
       return
     }
@@ -70,6 +73,7 @@ export const useAccountStore = defineStore('account', () => {
   watch(
     () => marker.value?.id,
     (id) => {
+      failure.value = null
       if (id === account.value?.id) return
       account.value = null
       if (id !== undefined) void load()

@@ -109,7 +109,9 @@ describe('the page to sign in', () => {
     const { wrapper, main, buttons } = await open('/account/sign-in')
     await vi.waitFor(() => expect(buttons()).toEqual(['Spróbuj ponownie']))
     options = () => ({ ...ALL, google: false })
+    main.get('button').element.focus()
     await main.get('button').trigger('click')
+    expect(document.activeElement?.id).toBe('main')
     await vi.waitFor(() => expect(buttons()).toEqual(['Kontynuuj z GitHub']))
     wrapper.unmount()
   })
@@ -147,7 +149,10 @@ describe('the account page', () => {
     account = () => accountFixture({ image: '/api/account/avatar' })
     const { wrapper, main } = await open('/account')
     await vi.waitFor(() => expect(main.find('img').exists()).toBe(true))
-    expect(main.get('img').attributes()).toMatchObject({ src: '/api/account/avatar', alt: '' })
+    expect(main.get('img').attributes()).toMatchObject({
+      src: '/api/account/avatar?of=account-1',
+      alt: ''
+    })
     await main.get('img').trigger('error')
     expect(main.find('img').exists()).toBe(false)
     expect(main.text()).toContain('JK')
@@ -168,7 +173,9 @@ describe('the account page', () => {
     await vi.waitFor(() => expect(main.find('[role="alert"]').exists()).toBe(true))
     expect(main.get('[role="alert"]').text()).toContain('Nie udało się wczytać konta')
     account = () => accountFixture()
+    main.get('button').element.focus()
     await main.get('button').trigger('click')
+    expect(document.activeElement?.id).toBe('main')
     await vi.waitFor(() => expect(main.get('h2').text()).toBe('Jan Kowalski'))
     wrapper.unmount()
   })

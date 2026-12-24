@@ -1,5 +1,5 @@
 import type { ApiFailure } from './api'
-import { retryWaitText } from './retry-wait'
+import { failureText } from './failure-text'
 
 type Translate = (key: string, named?: Record<string, unknown>) => string
 
@@ -15,20 +15,7 @@ export function initials({ name, email }: { name: string; email: string }): stri
 
 /** What to tell the user about a failed request about their account. */
 export function accountFailureText(failure: ApiFailure, t: Translate): string {
-  switch (failure.kind) {
-    case 'rate_limited': {
-      const wait = retryWaitText(failure.retryAfterSeconds, t)
-      return wait
-        ? t('account.failure.rateLimited', { wait })
-        : t('account.failure.rateLimitedSoon')
-    }
-    case 'unavailable':
-      return t('account.failure.unavailable')
-    case 'network':
-      return t('account.failure.network')
-    case 'blocked':
-      return t('account.failure.blocked')
-    default:
-      return t('account.failure.failed')
-  }
+  if (failure.kind === 'unavailable') return t('account.failure.unavailable')
+  if (failure.kind === 'blocked') return t('account.failure.blocked')
+  return failureText(failure, t)
 }

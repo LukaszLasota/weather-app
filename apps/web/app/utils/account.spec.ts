@@ -22,13 +22,13 @@ describe('accountFailureText', () => {
 
   it.each([
     [new ApiFailure('unavailable'), 'account.failure.unavailable'],
-    [new ApiFailure('network'), 'account.failure.network'],
+    [new ApiFailure('network'), 'place.error.network'],
     [new ApiFailure('blocked'), 'account.failure.blocked'],
-    [new ApiFailure('unknown'), 'account.failure.failed'],
-    [new ApiFailure('rate_limited'), 'account.failure.rateLimitedSoon'],
+    [new ApiFailure('unknown'), 'place.error.failed'],
+    [new ApiFailure('rate_limited'), 'place.error.rateLimitedSoon'],
     [
       new ApiFailure('rate_limited', 30),
-      'account.failure.rateLimited {"wait":"wait.seconds {\\"n\\":30}"}'
+      'place.error.rateLimited {"wait":"wait.seconds {\\"n\\":30}"}'
     ]
   ])('%s', (failure, expected) => {
     expect(accountFailureText(failure, t)).toBe(expected)

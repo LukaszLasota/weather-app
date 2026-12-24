@@ -92,6 +92,8 @@ test('the header keeps its height when "Forecast" appears in it', async ({ page 
     return all
   }
   const before = await heights(0)
+  // One row from a tablet up.
+  for (const lang of ['/pl/', '/en/']) expect(before[`${lang} 768`]).toBe(before[`${lang} 1280`])
   await page.goto('/pl/place/3094802-krakow')
   await expect(header.getByRole('link', { name: 'Prognoza' })).toBeVisible()
   expect(await heights(1)).toEqual(before)
