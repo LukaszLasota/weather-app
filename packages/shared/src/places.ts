@@ -39,7 +39,7 @@ export const placeSearchQuerySchema = z.object({
 export type PlaceSearchQuery = z.infer<typeof placeSearchQuerySchema>
 
 /** The largest GeoNames id we accept: a MariaDB and JavaScript-safe signed 32-bit integer. */
-const MAX_PLACE_ID = 2_147_483_647
+export const MAX_PLACE_ID = 2_147_483_647
 
 /**
  * GET /api/places/:id path: a GeoNames id, digits only (no sign, point or

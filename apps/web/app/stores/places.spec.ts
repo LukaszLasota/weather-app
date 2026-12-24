@@ -1,14 +1,7 @@
+import { MAX_SAVED_PLACES, type SavedPlace } from '@weatherhub/shared'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import {
-  LAST_PLACE_KEY,
-  MAX_PLACES,
-  PLACES_KEY,
-  readLastPlace,
-  readPlaces,
-  usePlacesStore,
-  type SavedPlace
-} from './places'
+import { LAST_PLACE_KEY, PLACES_KEY, readLastPlace, readPlaces, usePlacesStore } from './places'
 
 const place = (id: number, name = `Place ${id}`): SavedPlace => ({
   id,
@@ -29,7 +22,7 @@ beforeEach(() => {
 describe('usePlacesStore', () => {
   it('adds up to 20 places, once each, in the order added', () => {
     const places = usePlacesStore()
-    for (let id = 1; id <= MAX_PLACES; id++) expect(places.add(place(id))).toBe('added')
+    for (let id = 1; id <= MAX_SAVED_PLACES; id++) expect(places.add(place(id))).toBe('added')
     expect(places.add(place(21))).toBe('full')
     expect(places.add(place(5))).toBe('exists')
     expect(places.places.map((p) => p.id)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1))
@@ -38,7 +31,7 @@ describe('usePlacesStore', () => {
 
   it('says a place already on the list exists, even when the list is full', () => {
     const places = usePlacesStore()
-    for (let id = 1; id <= MAX_PLACES; id++) places.add(place(id))
+    for (let id = 1; id <= MAX_SAVED_PLACES; id++) places.add(place(id))
     expect(places.add(place(1))).toBe('exists')
   })
 

@@ -16,6 +16,12 @@ export interface WithCookies<T> {
   cookies: string[]
 }
 
+export interface Person {
+  account: Account
+  /** When this session began; renewing it does not change that. */
+  signedInAt: Date
+}
+
 type SessionStore = Pick<
   Awaited<Auth['$context']>['internalAdapter'],
   'deleteSession' | 'deleteUserSessions'
@@ -51,9 +57,12 @@ export class AuthService implements OnModuleInit {
    * AccountsUnavailableError when that could not be found out. The cookies
    * renew the session once a day, or clear one that has ended.
    */
-  async account(headers: IncomingHttpHeaders): Promise<WithCookies<Account | null>> {
+  async person(headers: IncomingHttpHeaders): Promise<WithCookies<Person | null>> {
     const { value, cookies } = await this.session(headers)
-    return { value: value && toAccount(value.user), cookies }
+    return {
+      value: value && { account: toAccount(value.user), signedInAt: value.session.createdAt },
+      cookies
+    }
   }
 
   /** Ends this session. Also succeeds without one, so signing out twice is no error. */
@@ -109,7 +118,7 @@ export class AuthService implements OnModuleInit {
    * The `Set-Cookie` headers that forget a session whose row is gone.
    * Without the cookie Better Auth asks the database nothing.
    */
-  private async clearCookies(): Promise<string[]> {
+  async clearCookies(): Promise<string[]> {
     try {
       const { headers: answer } = await this.required().api.signOut({
         headers: new Headers(),

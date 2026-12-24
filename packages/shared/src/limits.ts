@@ -20,5 +20,8 @@ export const CHANGE_REFERENCE = { from: 1961, to: 1990 } as const
 /** The last years compared with it. */
 export const CHANGE_RECENT_YEARS = 10
 
-/** Points in one GET /api/counties: as many as the front end keeps saved places. */
-export const MAX_COUNTY_POINTS = 20
+/** Places on the "my places" list, in the browser and in an account alike. */
+export const MAX_SAVED_PLACES = 20
+
+/** Points in one GET /api/counties: every saved place at once. */
+export const MAX_COUNTY_POINTS = MAX_SAVED_PLACES

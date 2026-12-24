@@ -24,6 +24,6 @@ it('a failed start of Better Auth is logged and only closes the accounts', async
     mail: null
   }
   const service = new AuthService({ state: 'on', config }, createAuth(config, drizzle.mock()))
-  await expect(service.account({})).rejects.toThrow(AccountsUnavailableError)
+  await expect(service.person({})).rejects.toThrow(AccountsUnavailableError)
   expect(error).toHaveBeenCalledWith('Accounts failed to start')
 })

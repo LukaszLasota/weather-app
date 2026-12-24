@@ -4,13 +4,19 @@ import {
   Injectable,
   createParamDecorator
 } from '@nestjs/common'
-import type { Account } from '@weatherhub/shared'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { NotSignedInError } from './auth-errors.js'
-import { AuthService } from './auth.service.js'
+import { NotSignedInError, SessionNotFreshError } from './auth-errors.js'
+import { AuthService, type Person } from './auth.service.js'
+import { FRESH_SESSION_SECONDS } from './auth.js'
 
 /** Who sent a request that passed SessionGuard. */
-const signedIn = new WeakMap<IncomingMessage, Account>()
+const signedIn = new WeakMap<IncomingMessage, Person>()
+
+function personOf(context: ExecutionContext): Person {
+  const person = signedIn.get(context.switchToHttp().getRequest<IncomingMessage>())
+  if (!person) throw new Error('This route needs SessionGuard first')
+  return person
+}
 
 /** Lets only a signed-in person through; their account is then @SignedIn(). */
 @Injectable()
@@ -20,20 +26,28 @@ export class SessionGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const http = context.switchToHttp()
     const request = http.getRequest<IncomingMessage>()
-    const { value: account, cookies } = await this.auth.account(request.headers)
+    const { value: person, cookies } = await this.auth.person(request.headers)
     setCookies(http.getResponse<ServerResponse>(), cookies)
-    if (!account) throw new NotSignedInError()
-    signedIn.set(request, account)
+    if (!person) throw new NotSignedInError()
+    signedIn.set(request, person)
+    return true
+  }
+}
+
+/** After SessionGuard: lets only someone who signed in a moment ago through. */
+@Injectable()
+export class FreshSessionGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const age = Date.now() - personOf(context).signedInAt.getTime()
+    if (age > FRESH_SESSION_SECONDS * 1000) throw new SessionNotFreshError()
     return true
   }
 }
 
 /** The account of the person signed in, on a route behind SessionGuard. */
-export const SignedIn = createParamDecorator((_data: unknown, context: ExecutionContext) => {
-  const account = signedIn.get(context.switchToHttp().getRequest<IncomingMessage>())
-  if (!account) throw new Error('@SignedIn() needs SessionGuard on the route')
-  return account
-})
+export const SignedIn = createParamDecorator(
+  (_data: unknown, context: ExecutionContext) => personOf(context).account
+)
 
 export function setCookies(response: ServerResponse, cookies: string[]): void {
   if (cookies.length > 0) response.appendHeader('Set-Cookie', cookies)

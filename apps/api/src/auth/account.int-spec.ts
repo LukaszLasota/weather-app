@@ -1,42 +1,19 @@
 import type { INestApplication } from '@nestjs/common'
-import { Test } from '@nestjs/testing'
 import { accountSchema, apiErrorSchema } from '@weatherhub/shared'
 import { eq } from 'drizzle-orm'
-import { createHmac, randomUUID } from 'node:crypto'
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { AppModule } from '../app.module.js'
-import { SESSION_DAYS } from './auth.js'
-import { configureApp } from '../configure-app.js'
-import { sessions, users } from '../db/schema.js'
+import { CLEARED, ORIGIN, addSignedIn, setCookies, startAccountApp } from '../../test/accounts.js'
 import type { App } from '../../test/api-test-app.js'
 import { clearTables, openTestDb, testDatabaseUrl, type TestDb } from '../../test/int-db.js'
-
-const ORIGIN = 'https://weather.example'
-const SECRET = 'an-invented-secret-for-the-tests-0123456789'
-const DAY_MS = 24 * 60 * 60 * 1000
-const CLEARED = /^__Host-weatherhub\.session_token=;.*Max-Age=0/
+import { sessions, users } from '../db/schema.js'
+import { SESSION_DAYS } from './auth.js'
 
 let testDb: TestDb
 let app: INestApplication<App>
 beforeAll(async () => {
   testDb = await openTestDb()
-  const moduleRef = await Test.createTestingModule({
-    imports: [
-      AppModule.forRoot({
-        databaseUrl: testDatabaseUrl(),
-        port: 3001,
-        version: '9.9.9',
-        auth: {
-          state: 'on',
-          config: { origin: ORIGIN, secret: SECRET, google: null, github: null, mail: null }
-        }
-      })
-    ]
-  }).compile()
-  app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false })
-  configureApp(app)
-  await app.init()
+  app = await startAccountApp(testDatabaseUrl())
 })
 afterAll(async () => {
   await app.close()
@@ -45,21 +22,10 @@ afterAll(async () => {
 beforeEach(() => clearTables(testDb.db, 'users'))
 
 /** Someone with a session that ends in so many days; returns their cookie. */
-async function signedIn(days: number): Promise<string> {
-  const now = new Date()
-  const [id, token] = [randomUUID(), randomUUID()]
-  const times = { createdAt: now, updatedAt: now }
-  await testDb.db.insert(users).values({ id, name: 'Jan', email: 'jan@example.com', ...times })
-  const expiresAt = new Date(now.getTime() + days * DAY_MS)
-  await testDb.db.insert(sessions).values({ id, userId: id, token, expiresAt, ...times })
-  const signature = createHmac('sha256', SECRET).update(token).digest('base64')
-  return `__Host-weatherhub.session_token=${encodeURIComponent(`${token}.${signature}`)}`
-}
+const signedIn = async (days: number) => (await addSignedIn(testDb.db, { days })).cookie
 
 const account = (cookie: string) =>
   request(app.getHttpServer()).get('/api/account').set('Cookie', cookie)
-const setCookies = (response: { headers: Record<string, unknown> }) =>
-  (response.headers['set-cookie'] ?? []) as string[]
 
 describe('the account over HTTP', () => {
   it('is the person who is signed in, and never cached', async () => {

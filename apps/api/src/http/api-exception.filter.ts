@@ -9,9 +9,12 @@ import {
 import type { ApiError, ApiErrorCode } from '@weatherhub/shared'
 import { STATUS_CODES } from 'node:http'
 import {
+  AccountMismatchError,
   AccountsUnavailableError,
   CrossSiteRequestError,
-  NotSignedInError
+  NotSignedInError,
+  SessionNotFreshError,
+  VersionConflictError
 } from '../auth/auth-errors.js'
 import { BudgetExhaustedError } from '../budget/budget.service.js'
 import { LoadedValueInvalidError } from '../cache/cached-fetcher.js'
@@ -40,7 +43,8 @@ interface Mapped {
  * Turns every error into `{ statusCode, error, message }` with
  * `Cache-Control: no-store`. Our errors carry a code in `error`
  * (source_unavailable, budget_exhausted, source_error, too_many_new_places,
- * place_not_found, not_signed_in, cross_site_request, accounts_unavailable),
+ * place_not_found, not_signed_in, cross_site_request, accounts_unavailable,
+ * account_mismatch, version_conflict, session_not_fresh),
  * HTTP errors the status name. Logs carry error names, kinds, codes and
  * statuses only, never messages or causes: those can hold the cache key,
  * the source URL or a piece of its body.
@@ -84,6 +88,14 @@ export class ApiExceptionFilter implements ExceptionFilter {
       return ours(401, 'not_signed_in', 'No one is signed in')
     if (exception instanceof CrossSiteRequestError)
       return ours(403, 'cross_site_request', 'This request must come from the site itself')
+    if (exception instanceof SessionNotFreshError)
+      return ours(403, 'session_not_fresh', 'Sign in again first')
+    if (exception instanceof AccountMismatchError)
+      return ours(409, 'account_mismatch', 'Another account is signed in')
+    if (exception instanceof VersionConflictError) {
+      const { status, body } = ours(409, 'version_conflict', 'Another device saved first')
+      return { status, body: { ...body, current: exception.current } }
+    }
     if (exception instanceof AccountsUnavailableError) {
       if (exception.code) this.logger.warn(`Accounts unavailable (${exception.code})`)
       return ours(503, 'accounts_unavailable', 'Accounts are not available now')
@@ -122,7 +134,12 @@ export class ApiExceptionFilter implements ExceptionFilter {
   }
 }
 
-function ours(status: number, code: ApiErrorCode, message: string, retryAt?: Date): Mapped {
+function ours(
+  status: number,
+  code: ApiErrorCode,
+  message: string,
+  retryAt?: Date
+): Mapped & { body: ApiError } {
   return { status, body: errorBody(status, code, message), retryAt }
 }
 

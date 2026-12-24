@@ -24,6 +24,10 @@ The front end only talks to our API, at `/api` on the same address. Every reques
 | `GET /api/air/stations` | every GIOŚ station with its index |
 | `GET /api/account` | the person who is signed in, or 401 (see [Accounts](#accounts)) |
 | `GET /api/account/options` | the ways to sign in that work now |
+| `GET /api/account/data` | the saved places and settings of the account, with their version |
+| `PUT /api/account/data` | saves them over the version named in the body, or 409 |
+| `GET /api/account/export` | the account's data as a file |
+| `DELETE /api/account?accountId=` | deletes the account, after a sign-in from the last 10 minutes |
 | `POST /api/auth/sign-out` | ends the session on this device |
 | `POST /api/auth/sign-out-everywhere` | ends every session of the account |
 | `GET /api/health` | `ok` or `degraded` (database down, 503), for the watchdog and the deploy check |
@@ -51,7 +55,10 @@ Every error has the shape `{ statusCode, error, message }` (except the health ch
 - `place_not_found` (404): no place has this id;
 - `not_signed_in` (401): the session was checked, and there is none;
 - `accounts_unavailable` (503): accounts are switched off, or the session could not be checked;
-- `cross_site_request` (403): a request that changes something did not come from the site itself.
+- `cross_site_request` (403): a request that changes something did not come from the site itself;
+- `session_not_fresh` (403): deleting the account needs a sign-in from the last 10 minutes;
+- `account_mismatch` (409): the page shows another account than the one signed in;
+- `version_conflict` (409, with `current`): another device saved first.
 
 The per-address request limit answers 429 with `error: "Too Many Requests"` and `Retry-After`.
 
@@ -131,5 +138,7 @@ Accounts are being built (stage 5): the core is here, the ways to sign in come n
 - **401 and 503 differ on purpose.** Only `not_signed_in` tells the front end that no one is signed in. When the database is down the answer is `accounts_unavailable`, so an outage never signs anyone out. Signing out answers 204 only once the row is gone; otherwise it is a 503 too, and the cookie stays.
 - **Session.** A random token in a cookie, 30 days, renewed at most once a day; the row in the database is what counts, so signing out works at once. The cookie is `HttpOnly`, `Secure`, `SameSite=Lax` and named `__Host-…`: the parent domain is shared with strangers, and browsers refuse such a cookie from any other host.
 - **Requests from other sites.** Anything that changes something needs `Sec-Fetch-Site: same-origin`, or our own `Origin` in browsers without that header. `same-site` is refused, for the same reason.
+- **Places and settings.** `GET /api/account/data` answers with `{ accountId, version, places, settings, saves }`, at most 20 places; `PUT` takes the first four and a new `saveId`. A save names the version it changes and goes through only over that one; the check and the write are one statement. The second of two devices gets a 409 `version_conflict` with what the first one saved in `current`, joins the two (`mergePlaces` and `mergeSettings` in `packages/shared`) and sends again. When an answer gets lost, `saves` tells the device whether its save went through: it holds the ids of the last 20, whoever saved since. A save for another account than the one signed in is a 409 `account_mismatch`: a tab left open by someone else writes nothing.
+- **Export and deletion.** `GET /api/account/export` is a JSON file with the profile, the ways to sign in, the sessions, the places and the settings; never the password hash or a session token. `DELETE /api/account?accountId=…` needs a sign-in from the last 10 minutes (else a 403 `session_not_fresh`) and removes every row of the person at once; a test searches all tables for what is left.
 - **Only written-out routes.** Better Auth brings about thirty routes. None is mounted; our controllers call the library, and a test checks that no route of its own answers. Its router would also check where a request comes from, so a second test sends every changing route of ours a request without `Origin` and expects a 403.
 - **What is stored.** Name, e-mail, the id at Google or GitHub, a password hash (scrypt) and the sessions. The tables have no columns for the client's address, the browser or the tokens of Google and GitHub, so these cannot be kept even by mistake.

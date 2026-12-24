@@ -1,3 +1,5 @@
+import type { AccountData } from '@weatherhub/shared'
+
 /** The session was checked, and there is none. The front forgets the account on this answer only. */
 export class NotSignedInError extends Error {
   constructor() {
@@ -23,5 +25,29 @@ export class AccountsUnavailableError extends Error {
   constructor(readonly code?: string) {
     super('Accounts unavailable')
     this.name = 'AccountsUnavailableError'
+  }
+}
+
+/** The page shows another account than the one signed in, e.g. after a change in a second tab. */
+export class AccountMismatchError extends Error {
+  constructor() {
+    super('Another account')
+    this.name = 'AccountMismatchError'
+  }
+}
+
+/** Another device saved first; `current` is what it saved. */
+export class VersionConflictError extends Error {
+  constructor(readonly current: AccountData) {
+    super('Version conflict')
+    this.name = 'VersionConflictError'
+  }
+}
+
+/** What was asked for needs a sign-in from a moment ago. */
+export class SessionNotFreshError extends Error {
+  constructor() {
+    super('Session not fresh')
+    this.name = 'SessionNotFreshError'
   }
 }

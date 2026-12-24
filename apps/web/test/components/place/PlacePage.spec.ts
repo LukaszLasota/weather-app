@@ -1,9 +1,10 @@
 import { mockComponent, mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { MAX_SAVED_PLACES } from '@weatherhub/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
 import App from '~/app.vue'
 import { clearKnownCounties } from '~/composables/usePlaceWarnings'
-import { LAST_PLACE_KEY, MAX_PLACES, PLACES_KEY, usePlacesStore } from '~/stores/places'
+import { LAST_PLACE_KEY, PLACES_KEY, usePlacesStore } from '~/stores/places'
 import { airFixture } from '../../air-fixture'
 import { climateFixture } from '../../climate-fixture'
 import { forecastFixture, krakow, zakopane } from '../../forecast-fixture'
@@ -395,7 +396,7 @@ describe('place page', () => {
   it('says so when my places are full', async () => {
     store(
       PLACES_KEY,
-      Array.from({ length: MAX_PLACES }, (_, i) => ({
+      Array.from({ length: MAX_SAVED_PLACES }, (_, i) => ({
         id: i + 1,
         names: { en: `Place ${i + 1}` },
         admin1: null,

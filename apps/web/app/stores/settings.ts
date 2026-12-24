@@ -1,15 +1,12 @@
+import type { AccountSettings } from '@weatherhub/shared'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, shallowRef } from 'vue'
 import { usePersistedRef } from '~/composables/usePersistedRef'
-import { isTemperatureUnit, isWindUnit, type TemperatureUnit, type WindUnit } from '~/utils/units'
+import { isTemperatureUnit, isWindUnit } from '~/utils/units'
 
-export type Theme = 'light' | 'dark' | 'system'
-
-interface Settings {
-  temperatureUnit: TemperatureUnit
-  windUnit: WindUnit
-  theme: Theme
-}
+/** The same in this browser and in an account. */
+type Settings = AccountSettings
+export type Theme = Settings['theme']
 
 export const SETTINGS_KEY = 'weatherhub:settings:v1'
 const DEFAULTS: Settings = { temperatureUnit: 'c', windUnit: 'kmh', theme: 'system' }
