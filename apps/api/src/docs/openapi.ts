@@ -205,7 +205,7 @@ export function ApiOtherAccount(conflict?: ComponentName): MethodDecorator {
 export function ApiLastSignInMethod(): MethodDecorator {
   return ApiResponse({
     status: 409,
-    description: 'The account has no other way to sign in (`last_sign_in_method`)',
+    description: 'The account has no other way to sign in that works now (`last_sign_in_method`)',
     schema: ref('ApiError')
   })
 }

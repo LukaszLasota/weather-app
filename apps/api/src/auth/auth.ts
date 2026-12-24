@@ -4,7 +4,7 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { authAccounts, authVerifications, sessions, users } from '../db/schema.js'
 import type { AuthConfig } from './auth-config.js'
 import { logAuth } from './auth-log.js'
-import { noteInFlow } from './sign-in-flow.js'
+import { noteInFlow, refuseWhenOver } from './sign-in-flow.js'
 import { unknownPage } from './sign-in-pages.js'
 import { socialProviders } from './social-providers.js'
 
@@ -33,6 +33,11 @@ const NO_TOKENS = {
   scope: undefined
 }
 const without = (fields: Record<string, undefined>) => () => Promise.resolve({ data: fields })
+/** Before a new row; an `async` function, so that refusing is a rejection. */
+const newWithout = (fields: Record<string, undefined>) => async () => {
+  refuseWhenOver()
+  return without(fields)()
+}
 const noteWhose = ({ userId }: { userId: string }) => Promise.resolve(noteInFlow({ userId }))
 
 /**
@@ -73,11 +78,11 @@ export function createAuth(config: AuthConfig, db: MySql2Database) {
     },
     databaseHooks: {
       session: {
-        create: { before: without(NO_CLIENT), after: noteWhose },
+        create: { before: newWithout(NO_CLIENT), after: noteWhose },
         update: { before: without(NO_CLIENT) }
       },
       account: {
-        create: { before: without(NO_TOKENS), after: noteWhose },
+        create: { before: newWithout(NO_TOKENS), after: noteWhose },
         update: { before: without(NO_TOKENS) }
       }
     },

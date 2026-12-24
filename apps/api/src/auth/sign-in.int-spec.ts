@@ -22,6 +22,9 @@ import type { App } from '../../test/api-test-app.js'
 import { clearTables, openTestDb, testDatabaseUrl, type TestDb } from '../../test/int-db.js'
 import { JPEG, PNG, stubProviders } from '../../test/providers.js'
 import { authAccounts, authVerifications, sessions, userAvatars, users } from '../db/schema.js'
+import { AccountStore } from './account-store.js'
+import { LastSignInMethodError } from './auth-errors.js'
+import { AuthService } from './auth.service.js'
 import { createAuth } from './auth.js'
 import { AvatarStore } from './avatar-store.js'
 
@@ -270,6 +273,33 @@ describe('coming back without being signed in', () => {
     expect(response.headers.location).toBe(signInPage('expired', 'en'))
   })
 
+  it('writes nothing more once the person was told that it failed', async () => {
+    const config = { ...authConfig, google, github }
+    const auth = createAuth(config, testDb.db)
+    const slow = new AuthService({ state: 'on', config }, auth, 50)
+    const { cookie } = await addSignedIn(testDb.db)
+    providers.github(JAN_GITHUB)
+    let answer = () => {}
+    const waiting = new Promise<void>((resolve) => (answer = resolve))
+    providers.reply('api.github.com/user/emails', async () => {
+      await waiting
+      return Response.json([{ email: 'new@example.com', verified: true, primary: true }])
+    })
+    const starts = [
+      await slow.startSignIn('github', 'pl'),
+      await slow.startLinking({ cookie }, 'github', 'pl')
+    ]
+    for (const { value, cookies } of starts) {
+      const state = new URL(value).searchParams.get('state')
+      const headers = { cookie: [cookie, cookies[0]!.split(';')[0]].join('; ') }
+      const { value: end } = await slow.finishAtProvider('github', { code: 'x', state }, headers)
+      expect(end).toMatchObject({ location: signInPage('failed', 'en'), signedIn: false })
+    }
+    answer()
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    expect(await counts()).toEqual({ users: 1, methods: 0, sessions: 1 })
+  })
+
   it('never shows a text from the address', async () => {
     const { browser, state } = await leave('/auth/sign-in/google')
     const query = { error: 'Call 555-1234', error_description: 'Your account is blocked', state }
@@ -391,6 +421,28 @@ describe('the photo', () => {
     expect(await testDb.db.$count(userAvatars)).toBe(0)
   })
 
+  it('stays the one of the first provider when copies from both come at once', async () => {
+    const { id } = await addSignedIn(testDb.db)
+    await addMethod(id, 'google')
+    await addMethod(id, 'github')
+    const avatars = new AvatarStore(testDb.db)
+    let arrive = () => {}
+    const waiting = new Promise<void>((resolve) => (arrive = resolve))
+    const asked = new Promise<void>((resolve) => {
+      providers.reply('avatars.githubusercontent.com', async () => {
+        resolve()
+        await waiting
+        return new Response(JPEG)
+      })
+    })
+    const late = avatars.refresh({ userId: id, provider: 'github', url: GITHUB_PICTURE })
+    await asked
+    await avatars.refresh({ userId: id, provider: 'google', url: PICTURE })
+    arrive()
+    await late
+    expect(await avatars.read(id)).toEqual({ type: 'image/png', content: PNG })
+  })
+
   it('is for its owner only, in the export too', async () => {
     providers.google(JAN)
     const cookie = kept(await signIn('google'))
@@ -488,6 +540,18 @@ describe('removing a way to sign in', () => {
     // The next sign-in brings the photo of the provider that is left.
     const next = kept(await signIn('github'))
     expect((await send('get', '/account/avatar', next).expect(200)).body).toEqual(JPEG)
+  })
+
+  it('counts only the ways that work now', async () => {
+    const { id } = await addSignedIn(testDb.db)
+    await addMethod(id, 'google')
+    await addMethod(id, 'github')
+    const store = new AccountStore(testDb.db, new AvatarStore(testDb.db))
+    const noGitHub = { password: false, google: true, github: false }
+    const attempt = store.removeProvider(id, 'google', noGitHub)
+    await expect(attempt).rejects.toThrow(LastSignInMethodError)
+    await store.removeProvider(id, 'github', noGitHub)
+    expect(await testDb.db.$count(authAccounts)).toBe(1)
   })
 
   it('never removes the last one, also when both go at once', async () => {

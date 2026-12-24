@@ -3,6 +3,7 @@ import type {
   Account,
   AccountData,
   AccountExport,
+  AccountOptions,
   AccountSave,
   AccountSaved,
   SignInMethods,
@@ -96,20 +97,26 @@ export class AccountStore {
 
   /**
    * Removes a provider and the photo that came from it, but never the last
-   * way to sign in. Succeeds for one that is not there.
+   * way to sign in that works now (`usable`). Succeeds for one that is not
+   * there.
    */
-  async removeProvider(accountId: string, provider: SignInProvider): Promise<void> {
+  async removeProvider(
+    accountId: string,
+    provider: SignInProvider,
+    usable: AccountOptions
+  ): Promise<void> {
     const removed = await query(() =>
       this.db.transaction(async (tx) => {
-        // One removal at a time: two at once would each count on the other's method.
+        // One removal at a time: two at once would each count on the other's
+        // method. New methods wait too: their foreign key needs this row.
         await tx.select({ id: users.id }).from(users).where(eq(users.id, accountId)).for('update')
         const methods = await tx
           .select({ provider: authAccounts.providerId })
           .from(authAccounts)
           .where(eq(authAccounts.userId, accountId))
-          .for('update')
         if (methods.every((method) => method.provider !== provider)) return true
-        if (methods.every((method) => method.provider === provider)) return false
+        const others = methods.filter((method) => method.provider !== provider)
+        if (!others.some((method) => usable[methodOf(method.provider)])) return false
         await tx
           .delete(authAccounts)
           .where(and(eq(authAccounts.userId, accountId), eq(authAccounts.providerId, provider)))
@@ -137,9 +144,8 @@ export class AccountStore {
         .orderBy(authAccounts.createdAt)
     )
     return rows.map(({ provider, accountId: providerAccountId, addedAt }) => ({
-      ...(provider === 'credential'
-        ? { method: 'password' as const, providerAccountId: null }
-        : { method: provider as SignInProvider, providerAccountId }),
+      method: methodOf(provider),
+      providerAccountId: provider === 'credential' ? null : providerAccountId,
       addedAt: addedAt.toISOString()
     }))
   }
@@ -183,4 +189,9 @@ export class AccountStore {
       REMOVE_TIMEOUT_MS
     )
   }
+}
+
+/** Better Auth's name for a password is `credential`. */
+function methodOf(providerId: string): keyof AccountOptions {
+  return providerId === 'credential' ? 'password' : (providerId as SignInProvider)
 }

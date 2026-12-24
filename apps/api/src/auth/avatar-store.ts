@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common'
 import type { SignInProvider } from '@weatherhub/shared'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { errorCode } from '../db/error-code.js'
 import { authAccounts, userAvatars, users } from '../db/schema.js'
@@ -43,13 +43,7 @@ export class AvatarStore {
    */
   async refresh({ userId, provider, url }: Picture): Promise<void> {
     try {
-      const [kept] = await query(() =>
-        this.db
-          .select({ provider: userAvatars.providerId })
-          .from(userAvatars)
-          .where(eq(userAvatars.userId, userId))
-      )
-      if (kept && kept.provider !== provider) return
+      if (await query(() => hasOther(this.db, userId, provider))) return
       const row = {
         providerId: provider,
         ...(await fetchAvatar(provider, url)),
@@ -57,15 +51,15 @@ export class AvatarStore {
       }
       await query(() =>
         this.db.transaction(async (tx) => {
-          // The same order of locks as in AccountStore.removeProvider. If that
-          // came first, the photo would stay with nothing left to remove it.
+          // The same lock as in AccountStore.removeProvider. If that came
+          // first, the photo would stay with nothing left to remove it.
           await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update')
           const [linked] = await tx
             .select({ id: authAccounts.id })
             .from(authAccounts)
             .where(and(eq(authAccounts.userId, userId), eq(authAccounts.providerId, provider)))
-            .for('update')
-          if (!linked) return
+          // Asked again under the lock: a copy from the other one may have come first.
+          if (!linked || (await hasOther(tx, userId, provider))) return
           await tx
             .insert(userAvatars)
             .values({ userId, ...row })
@@ -78,4 +72,17 @@ export class AvatarStore {
       this.logger.warn(`No photo from ${provider} (${reason})`)
     }
   }
+}
+
+/** Whether the person has a photo from another provider. */
+async function hasOther(
+  db: Pick<MySql2Database, 'select'>,
+  userId: string,
+  provider: SignInProvider
+): Promise<boolean> {
+  const [other] = await db
+    .select({ provider: userAvatars.providerId })
+    .from(userAvatars)
+    .where(and(eq(userAvatars.userId, userId), ne(userAvatars.providerId, provider)))
+  return other !== undefined
 }

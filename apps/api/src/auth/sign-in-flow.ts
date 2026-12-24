@@ -11,9 +11,16 @@ export interface SignInFlow {
   picture?: string
   /** Who signed in, or linked the provider. */
   userId?: string
+  /** The person was told that it failed, so nothing may be written any more. */
+  over?: boolean
 }
 
 export const signInFlow = new AsyncLocalStorage<SignInFlow>()
+
+/** Throws in a flow that is over; within a transaction that undoes the rest of it. */
+export function refuseWhenOver(): void {
+  if (signInFlow.getStore()?.over) throw new Error('The return from the provider took too long')
+}
 
 /** Adds to the flow this code runs in, if any. */
 export function noteInFlow(found: SignInFlow): void {

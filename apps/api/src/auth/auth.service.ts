@@ -54,7 +54,8 @@ export class AuthService implements OnModuleInit {
 
   constructor(
     private readonly setup: AuthSetup,
-    private readonly auth: Auth | null
+    private readonly auth: Auth | null,
+    private readonly providerTimeoutMs = PROVIDER_TIMEOUT_MS
   ) {}
 
   onModuleInit(): void {
@@ -129,7 +130,7 @@ export class AuthService implements OnModuleInit {
     let answer: Response | undefined
     try {
       answer = await within(
-        PROVIDER_TIMEOUT_MS,
+        this.providerTimeoutMs,
         signInFlow.run(flow, () =>
           auth.api.callbackOAuth({
             method: 'GET',
@@ -141,6 +142,7 @@ export class AuthService implements OnModuleInit {
         )
       )
     } catch (error) {
+      flow.over = true
       logAuth('error', 'A return from a provider failed', error)
     }
     const cookies = answer?.headers.getSetCookie() ?? []

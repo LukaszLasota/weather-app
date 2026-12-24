@@ -103,6 +103,6 @@ export class SignInMethodsController {
     @SignedIn() account: Account,
     @Param({ schema: signInProviderParamsSchema }) { provider }: SignInProviderParams
   ): Promise<void> {
-    return this.store.removeProvider(account.id, provider)
+    return this.store.removeProvider(account.id, provider, this.auth.options())
   }
 }

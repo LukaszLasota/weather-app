@@ -35,7 +35,7 @@ Only `users`, `user_avatars`, `auth_accounts`, `sessions` and `account_data` hol
 DELETE FROM sessions;
 ```
 
-Otherwise sessions that people have ended since the backup would work again, and a browser would join its newer list with an older one as if the difference were deletions. With the sessions gone, everyone signs in again and starts from what the account holds. An account deleted after the backup comes back, too: delete it again if its owner asks.
+Otherwise sessions that people have ended since the backup would work again, and a browser would join its newer list with an older one as if the difference were deletions. With the sessions gone, everyone signs in again and starts from what the account holds. Accounts deleted since the backup come back, too, and so do removed ways to sign in. If the old database can still be read, compare the two first: rows of `users` and `auth_accounts` that only the backup has were removed by their owners, unless the damage took them, so delete them after the restore. If it cannot be read, ask people to check the ways to sign in on their account page.
 
 ## Scaling
 
