@@ -705,12 +705,14 @@
       "intro": "WeatherHub is a portfolio project with no ads or analytics. An account is optional. This page says exactly what happens to data when you use it.",
       "storage": "Browser storage (localStorage) keeps your settings (units, theme), the \"My places\" list and the place viewed last, and once you are signed in also the id of the account, the last copy of the list and settings it shares with the account, and a save that waits to be confirmed. Without an account they stay on this device only. To show the weather, the browser asks our API for the forecast by a place’s coordinates or id. Clear the site data in your browser to delete them; when you sign out, the list and the last place go by themselves. Storybook at /storybook/ keeps only its own panel layout and the stories viewed last there; it does not change the app's settings or list.",
       "cookie": "The cookie {cookie} remembers the language you last used the site in, so the start page opens in it; it lasts a year. It is not used for tracking or statistics. The cookies for signing in are described below, with the account.",
-      "what": "An account gives you the same places and settings on several devices. The database keeps: your name, e-mail address and id from Google or GitHub, a small copy of your profile photo, the \"My places\" list, your settings, and dates: when the account was opened, when each session began, was extended and ends, when each way to sign in was added and last used, and when the list and the photo were last saved. With an account we do not keep your IP address, the name of your browser, or keys to your Google or GitHub account.",
+      "what": "An account gives you the same places and settings on several devices. The database keeps: your name and e-mail address (from Google, GitHub or the sign-up form), your id from Google or GitHub, a small copy of your profile photo, a hash of your password from which it cannot be read, the \"My places\" list, your settings, and dates: when the account was opened, when each session began, was extended and ends, when each way to sign in was added and last used (for a password: last changed), and when the list and the photo were last saved. With an account we do not keep your IP address, the name of your browser, or keys to your Google or GitHub account.",
       "why": "We do this only to run the account you open (Article 6(1)(b) of the GDPR). The data are passed on to no one and not used for ads or statistics; they are on a server of cyber_Folks.",
-      "providers": "You sign in on the page of Google or GitHub. That service learns that you are signing in to WeatherHub, and gives us your id, name, e-mail address and the address of your photo. We do not keep the rest of what it sends (such as the public profile and your other e-mail addresses from GitHub). Our server fetches the photo at each sign-in and the pages load it from us, so Google and GitHub do not see when you look at them.",
+      "providers": "Signing in with Google or GitHub happens on their page. That service learns that you are signing in to WeatherHub, and gives us your id, name, e-mail address and the address of your photo. We do not keep the rest of what it sends (such as the public profile and your other e-mail addresses from GitHub). Our server fetches the photo at each sign-in and the pages load it from us, so Google and GitHub do not see when you look at them.",
       "cookies": "The cookie {session} remembers that you are signed in: a random session key, valid for 30 days and extended while you use the site. During the sign-in itself, for 10 minutes at most, there is also {start}. Both are needed for signing in and used for nothing else; without signing in there are none.",
       "keep": "We keep the data for as long as the account exists. On the account page you can download them as a file and delete the account: the data leave the database at once, and the hosting company’s backups when it removes those. The web server’s access log may hold the id of an account that is deleted or has a way to sign in removed, and a one-time sign-in code that is worthless once used.",
-      "rights": "You have the rights the GDPR gives, including access to your data, correction, portability and erasure. You can download and delete the data of an account on the account page; for anything else, write to us. Without an account we keep no data that can be linked to you. You can also complain to your data protection authority (in Poland, the President of the Personal Data Protection Office)."
+      "rights": "You have the rights the GDPR gives, including access to your data, correction, portability and erasure. You can download and delete the data of an account on the account page; for anything else, write to us. Without an account we keep no data that can be linked to you. You can also complain to your data protection authority (in Poland, the President of the Personal Data Protection Office).",
+      "mail": "An account with a password starts working once the address is confirmed; a sign-up that is not confirmed disappears after 7 days. The mails with links are sent by the mail server of cyber_Folks, which keeps logs of its own. So that no one can flood your inbox with them, the database remembers for 24 hours when a mail was sent and of which kind, under a hash of the address and not the address itself. A link for a new password works for an hour.",
+      "guard": "To make guessing passwords harder, we count tries to sign in, sign-ups and requests for a link by IP address, and wrong passwords also by e-mail address. These counters live in the server’s memory only and go after the UTC day ends, at the next clean-up, or when the app restarts."
     }
   },
   "account": {
@@ -726,7 +728,7 @@
     },
     "signIn": {
       "title": "Sign in",
-      "intro": "An account is optional. It takes the “My places” list and your settings from one device to another; everything else works without it. The first sign-in opens the account.",
+      "intro": "An account is optional. It takes the “My places” list and your settings from one device to another; everything else works without it. The first sign-in with Google or GitHub opens the account.",
       "with": "Continue with {provider}",
       "leaving": "Opening {provider}…",
       "startFailed": "Signing in could not start",
@@ -735,7 +737,13 @@
       "already": "An account is already signed in in this browser: {name}.",
       "toAccount": "Go to the account",
       "privacy": "What we keep and how to delete it: {privacy}.",
-      "privacyLink": "Privacy"
+      "privacyLink": "Privacy",
+      "withPassword": "Sign in with a password",
+      "submit": "Sign in",
+      "busy": "Signing in…",
+      "failed": "You could not be signed in",
+      "forgot": "Forgot your password?",
+      "noAccount": "No account yet?"
     },
     "signInError": {
       "cancelled": "Signing in was cancelled. Nothing has changed.",
@@ -751,7 +759,13 @@
       "blocked": "The server’s protection stopped this request. Try again, and if it keeps happening, write to us (the address is on the Privacy page).",
       "notFresh": "This change needs a sign-in from the last 10 minutes.",
       "lastMethod": "This is the only way to sign in that works. Add another one first.",
-      "otherAccount": "This browser is signed in to another account by now."
+      "otherAccount": "This browser is signed in to another account by now.",
+      "wrongPassword": "The e-mail address or the password is not right.",
+      "notConfirmed": "This address still waits to be confirmed. Open the link in the latest mail from us; if you cannot see it, look in the spam folder.",
+      "link": "This link no longer works: it is too old, has been used, or a newer one replaced it.",
+      "attempts": "Too many tries. Try again in {wait}, or set a new password.",
+      "attemptsSoon": "Too many tries. Try again later, or set a new password.",
+      "mailLimited": "We cannot send any more mail today. Please try tomorrow."
     },
     "synced": "Your \"My places\" list and settings are the same on every device you sign in on.",
     "notSynced": "Synchronising does not work now; changes wait in this browser",
@@ -769,7 +783,15 @@
       "loadFailed": "The ways to sign in could not be loaded",
       "linkFailed": "Connecting could not be started",
       "removeFailed": "It could not be disconnected",
-      "removing": "Disconnecting {provider}…"
+      "removing": "Disconnecting {provider}…",
+      "password": "E-mail and password",
+      "noPassword": "No password",
+      "setPassword": "Set a password",
+      "changePassword": "Change the password",
+      "passwordSending": "Sending the link…",
+      "passwordSent": "We have sent a link for setting the password to {email}. It works for an hour, and the change signs out every device.",
+      "passwordFailed": "The link could not be sent",
+      "passwordSince": "Added on {date}"
     },
     "signOut": {
       "title": "Signing out",
@@ -810,6 +832,65 @@
       "dropped": "The list holds {max} places. These did not fit: {places}.",
       "lost": "The session ended before the latest changes to your list or settings were saved in the account. Sign in and make them again.",
       "close": "Close"
+    },
+    "field": {
+      "name": "Name",
+      "email": "E-mail address",
+      "password": "Password",
+      "passwordHint": "At least {min} characters. A few plain words will do.",
+      "show": "Show",
+      "hide": "Hide",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "required": "Please fill in this field.",
+      "emailWrong": "Enter the full address, such as jan{'@'}example.com.",
+      "passwordShort": "The password needs at least {min} characters.",
+      "passwordLong": "The password can have at most {max} characters."
+    },
+    "mail": {
+      "check": "Check your mail",
+      "missing": "Nothing there? Look in the spam folder and check the address. We send at most 3 such mails an hour to one address.",
+      "again": "Correct the address or send again",
+      "noToken": "This page works only when opened with the link from the mail. Please open it again.",
+      "limited": "We cannot send any more mail today. Please try tomorrow.",
+      "failing": "Our mail has trouble at the moment and may not arrive. If it does not, try again in an hour.",
+      "off": "Accounts with a password are switched off at the moment."
+    },
+    "toSignIn": "Go to the sign-in page",
+    "signUp": {
+      "title": "Create an account",
+      "intro": "We will send you a link to confirm your address. The account starts working then.",
+      "emailHint": "Only for signing in and confirmations; we send no ads.",
+      "submit": "Create an account",
+      "busy": "Creating the account…",
+      "failed": "The account could not be created",
+      "sent": "We have sent a mail with the next step to {email}. The link works for 24 hours.",
+      "have": "Have an account already?"
+    },
+    "forgot": {
+      "title": "New password",
+      "intro": "Enter the address of your account and we will send a link for setting a password. It is also the way to the first password of an account opened with Google or GitHub.",
+      "submit": "Send the link",
+      "busy": "Sending…",
+      "failed": "The link could not be sent",
+      "sent": "If {email} has a WeatherHub account, we have sent a link to it. It works for an hour."
+    },
+    "confirm": {
+      "title": "Confirm your e-mail address",
+      "intro": "Enter the password you chose when creating the account. This way no one else can finish a sign-up with your address.",
+      "address": "Address: {email}",
+      "submit": "Confirm and sign in",
+      "failed": "The address could not be confirmed",
+      "otherwise": "If the link no longer works, sign in: when the address still waits to be confirmed, we will send a new one."
+    },
+    "newPassword": {
+      "title": "Set a new password",
+      "intro": "The change signs this account out on every device.",
+      "submit": "Save the password",
+      "busy": "Saving…",
+      "failed": "The password could not be changed",
+      "done": "The password has been changed. Sign in with the new one.",
+      "another": "Send a new link"
     }
   },
   "meta": {

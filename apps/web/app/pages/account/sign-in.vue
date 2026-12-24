@@ -10,10 +10,12 @@ const route = useRoute()
 const store = useAccountStore()
 const { options, failure, load } = useSignInOptions()
 const { leavingFor, startFailure, start } = useSignIn()
+const passwordTitle = useId()
 // The prerendered page knows neither the address's query nor the visitor.
 const hydrated = useHydrated()
 
 const providers = computed(() => SIGN_IN_PROVIDERS.filter((name) => options.value?.[name]))
+const withPassword = computed(() => options.value?.password === true)
 
 /** Why the provider sent the person back, but for a newer failure of this page. */
 const returnError = computed<SignInError | null>(() => {
@@ -25,18 +27,10 @@ function onRetry() {
   void load()
   focusPage()
 }
-
-useHead({ title: () => `${t('account.signIn.title')} · WeatherHub` })
-useSeoMeta({ robots: 'noindex' })
 </script>
 
 <template>
-  <div class="flex max-w-form flex-col gap-6">
-    <div class="flex flex-col gap-1">
-      <h1 class="font-display text-3xl leading-tight font-bold">{{ t('account.signIn.title') }}</h1>
-      <p class="text-muted">{{ t('account.signIn.intro') }}</p>
-    </div>
-
+  <AccountPage :title="t('account.signIn.title')" :intro="t('account.signIn.intro')">
     <UiAlert v-if="returnError" :tone="returnError === 'cancelled' ? 'info' : 'error'" urgent>
       {{ t(`account.signInError.${returnError}`) }}
     </UiAlert>
@@ -64,7 +58,7 @@ useSeoMeta({ robots: 'noindex' })
         <p class="sr-only">{{ t('account.loading') }}</p>
         <UiSkeleton v-for="name in SIGN_IN_PROVIDERS" :key="name" class="h-11 w-full" />
       </template>
-      <UiAlert v-else-if="providers.length === 0" tone="warning" urgent>
+      <UiAlert v-else-if="providers.length === 0 && !withPassword" tone="warning" urgent>
         {{ t('account.signIn.noneNow') }}
       </UiAlert>
       <template v-else>
@@ -80,12 +74,19 @@ useSeoMeta({ robots: 'noindex' })
       </p>
     </div>
 
-    <i18n-t keypath="account.signIn.privacy" tag="p" scope="global" class="text-sm text-muted">
-      <template #privacy
-        ><NuxtLinkLocale to="/privacy" class="text-text underline underline-offset-2">{{
-          t('account.signIn.privacyLink')
-        }}</NuxtLinkLocale></template
-      >
-    </i18n-t>
-  </div>
+    <section v-if="withPassword" class="flex flex-col gap-4" :aria-labelledby="passwordTitle">
+      <h2 :id="passwordTitle" class="text-lead font-semibold">
+        {{ t('account.signIn.withPassword') }}
+      </h2>
+      <PasswordSignIn />
+      <p>
+        {{ t('account.signIn.noAccount') }}
+        <NuxtLinkLocale to="/account/sign-up" class="underline underline-offset-2">{{
+          t('account.signUp.title')
+        }}</NuxtLinkLocale>
+      </p>
+    </section>
+
+    <PrivacyNote />
+  </AccountPage>
 </template>

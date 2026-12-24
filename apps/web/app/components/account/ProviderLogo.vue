@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { SignInProvider } from '@weatherhub/shared'
 
-// The mark of Google (in its own colours, as its rules ask) or of GitHub.
-defineProps<{ provider: SignInProvider }>()
+// The mark of Google (in its own colours, as its rules ask) or of GitHub; an
+// envelope for signing in with an address and a password.
+defineProps<{ provider: SignInProvider | 'password' }>()
 </script>
 
 <template>
@@ -23,6 +24,20 @@ defineProps<{ provider: SignInProvider }>()
       fill="#EA4335"
       d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"
     />
+  </svg>
+  <svg
+    v-else-if="provider === 'password'"
+    width="18"
+    height="18"
+    viewBox="0 0 18 18"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.5"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <rect x="1.5" y="3.5" width="15" height="11" rx="2" />
+    <path d="m2 5 7 5 7-5" />
   </svg>
   <svg v-else width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
     <path

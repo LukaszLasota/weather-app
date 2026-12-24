@@ -24,7 +24,8 @@ try {
     'geo_places',
     // With them everything else about an account.
     'users',
-    'auth_verifications'
+    'auth_verifications',
+    'account_mails'
   ])
     await db.query(`DELETE FROM \`${table}\``)
   await db.query(

@@ -12,7 +12,8 @@ mockNuxtImport('navigateTo', (original) => (to: unknown, options?: { external?: 
   return (original as (...args: unknown[]) => unknown)(to, options)
 })
 
-const ALL = { password: true, google: true, github: true }
+/** The forms for a password have tests of their own, in password.spec.ts. */
+const PROVIDERS = { password: false, google: true, github: true, mail: 'ok' }
 let options: () => unknown
 let account: () => unknown
 let start: () => unknown
@@ -53,6 +54,13 @@ registerEndpoint('/api/account/sign-in-methods/google', {
     return refuse.link?.() ?? { url: 'https://accounts.google.com/o/oauth2/v2/auth?state=link' }
   }
 })
+registerEndpoint('/api/auth/password/forgot', {
+  method: 'POST',
+  handler: async (event) => {
+    sent.push(await sentTo(event))
+    return refuse.forgot?.() ?? done()
+  }
+})
 registerEndpoint('/api/account/export', () => refuse.export?.() ?? { account: account() })
 /** Ends the session, unless it is told not to. */
 const ending = (name: string) => () => {
@@ -79,7 +87,7 @@ beforeEach(() => {
   methods = ['google', 'github']
   refuse = {}
   data = { accountId: 'account-1', version: 1, places: [], settings: null, saves: [] }
-  options = () => ALL
+  options = () => PROVIDERS
   account = () => apiError(401, 'not_signed_in')
   start = () => ({ url: 'https://accounts.google.com/o/oauth2/v2/auth?state=x' })
 })
@@ -105,9 +113,10 @@ async function open(path: string, lang: 'pl' | 'en' = 'pl') {
 
 describe('the page to sign in', () => {
   it.each([
-    ['pl', ['Kontynuuj z Google', 'Kontynuuj z GitHub']],
-    ['en', ['Continue with Google', 'Continue with GitHub']]
+    ['pl', ['Kontynuuj z Google', 'Kontynuuj z GitHub', 'Pokaż', 'Zaloguj się']],
+    ['en', ['Continue with Google', 'Continue with GitHub', 'Show', 'Sign in']]
   ] as const)('offers the ways that work now (%s)', async (lang, names) => {
+    options = () => ({ ...PROVIDERS, password: true })
     const { wrapper, buttons } = await open('/account/sign-in', lang)
     await vi.waitFor(() => expect(buttons()).toEqual(names))
     await expectNoAxeViolations(document.body)
@@ -174,7 +183,7 @@ describe('the page to sign in', () => {
     options = () => apiError(500, 'Internal Server Error')
     const { wrapper, main, buttons } = await open('/account/sign-in')
     await vi.waitFor(() => expect(buttons()).toEqual(['Spróbuj ponownie']))
-    options = () => ({ ...ALL, google: false })
+    options = () => ({ ...PROVIDERS, google: false })
     main.get('button').element.focus()
     await main.get('button').trigger('click')
     expect(document.activeElement?.id).toBe('main')
@@ -332,6 +341,34 @@ describe('the account page', () => {
       expect(left).toHaveBeenCalledWith('https://accounts.google.com/o/oauth2/v2/auth?state=link')
     )
     expect(sent).toEqual(['{"lang":"pl","accountId":"account-1"}'])
+    wrapper.unmount()
+  })
+
+  it('sends a link for a new password to the address of the account', async () => {
+    options = () => ({ ...PROVIDERS, password: true })
+    const { wrapper, main, click } = await openSignedIn()
+    await vi.waitFor(() => expect(main.text()).toContain('Bez hasła'))
+    await expectNoAxeViolations(document.body)
+    refuse.forgot = () => apiError(429, 'too_many_attempts')
+    await click('Ustaw hasło')
+    await vi.waitFor(() => expect(main.get('[role="alert"]').text()).toContain('Za dużo prób'))
+
+    refuse = {}
+    sent = []
+    await click('Ustaw hasło')
+    await vi.waitFor(() => expect(main.text()).toContain('wysłaliśmy na jan@example.com'))
+    expect(main.find('[role="alert"]').exists()).toBe(false)
+    expect(sent).toEqual(['{"lang":"pl","email":"jan@example.com"}'])
+    wrapper.unmount()
+  })
+
+  it('shows a password also while mail is switched off, but offers no change', async () => {
+    methods = ['password']
+    options = () => ({ ...PROVIDERS, google: false, github: false })
+    const { wrapper, main } = await openSignedIn()
+    expect(main.get('li').text()).toContain('E-mail i hasło')
+    expect(main.get('li').text()).toContain('Dodano 24 grudnia 2026')
+    expect(main.get('li').find('button').exists()).toBe(false)
     wrapper.unmount()
   })
 

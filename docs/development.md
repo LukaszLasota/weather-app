@@ -47,7 +47,7 @@ E2E_DATABASE_URL="mysql://db:db@127.0.0.1:$(ddev describe -j | jq -r .raw.dbinfo
 
 `NUXT_PUBLIC_ACCOUNTS` decides, when the site is built, whether it speaks of accounts: the button in the header and the text of the privacy page. The released build does not yet; its pages under `/account/` are there, but nothing links to them.
 
-DDEV creates the `weatherhub_e2e` database on start. The tests take ports 3100 (the site) and 3101 (the API), so stop anything else on them first. A failed test keeps a trace in `apps/web/e2e/test-results/` (`pnpm --filter @weatherhub/web exec playwright show-trace <file>`).
+DDEV creates the `weatherhub_e2e` database on start. The tests take ports 3100 (the site), 3101 (the API), 3102 and 3103 (a mail server that delivers nothing, and what it got), so stop anything else on them first. A failed test keeps a trace in `apps/web/e2e/test-results/` (`pnpm --filter @weatherhub/web exec playwright show-trace <file>`).
 
 ## Front end
 

@@ -705,12 +705,14 @@
       "intro": "WeatherHub to projekt portfolio, bez reklam i analityki. Konto jest opcjonalne. Tu piszemy dokładnie, co dzieje się z danymi, gdy z niego korzystasz.",
       "storage": "W pamięci przeglądarki (localStorage) zapisujemy ustawienia (jednostki, motyw), listę „Moje miejsca” i miejsce oglądane ostatnio, a po zalogowaniu także identyfikator konta, ostatnią kopię listy i ustawień wspólną z kontem oraz zapis, który czeka na potwierdzenie. Bez konta zostają tylko na tym urządzeniu. Żeby pokazać pogodę, przeglądarka pyta nasze API o prognozę po współrzędnych albo identyfikatorze miejsca. Usuniesz te dane, czyszcząc dane strony w przeglądarce; po wylogowaniu lista i ostatnie miejsce znikają same. Storybook pod /storybook/ zapisuje tam tylko własny układ panelu i ostatnio oglądane historie; nie zmienia ustawień ani listy aplikacji.",
       "cookie": "Ciasteczko {cookie} zapamiętuje ostatnio używany język strony, żeby strona główna otwierała się w nim; ważne przez rok. Nie służy do śledzenia ani statystyk. Ciasteczka logowania opisujemy niżej, przy koncie.",
-      "what": "Konto pozwala mieć te same miejsca i ustawienia na kilku urządzeniach. Zapisujemy w bazie: imię lub nazwę, adres e-mail i identyfikator z Google albo GitHuba, małą kopię zdjęcia profilowego, listę „Moje miejsca” i ustawienia, a do tego daty: założenia konta, początku, przedłużenia i końca każdej sesji, dodania i ostatniego użycia każdego sposobu logowania oraz ostatniego zapisu listy i zdjęcia. Nie zapisujemy przy koncie adresu IP, nazwy przeglądarki ani kluczy dostępu do Google i GitHuba.",
+      "what": "Konto pozwala mieć te same miejsca i ustawienia na kilku urządzeniach. Zapisujemy w bazie: imię lub nazwę i adres e-mail (z Google, GitHuba albo z rejestracji), identyfikator z Google albo GitHuba, małą kopię zdjęcia profilowego, hasło w postaci skrótu, z którego nie da się go odczytać, listę „Moje miejsca” i ustawienia, a do tego daty: założenia konta, początku, przedłużenia i końca każdej sesji, dodania i ostatniego użycia każdego sposobu logowania (dla hasła: jego ostatniej zmiany) oraz ostatniego zapisu listy i zdjęcia. Nie zapisujemy przy koncie adresu IP, nazwy przeglądarki ani kluczy dostępu do Google i GitHuba.",
       "why": "Robimy to tylko po to, żeby prowadzić konto, które zakładasz (art. 6 ust. 1 lit. b RODO). Tych danych nikomu nie przekazujemy i nie używamy do reklam ani statystyk; leżą na serwerze firmy cyber_Folks.",
-      "providers": "Logowanie odbywa się na stronie Google albo GitHuba. Ten serwis dowiaduje się, że logujesz się do WeatherHub, i podaje nam identyfikator, imię lub nazwę, adres e-mail i adres zdjęcia. Reszty, którą przy tym przesyła (np. publicznego profilu i pozostałych adresów e-mail z GitHuba), nie zapisujemy. Zdjęcie pobiera nasz serwer przy każdym logowaniu, a strony wczytują je od nas, więc Google i GitHub nie widzą, kiedy je oglądasz.",
+      "providers": "Logowanie przez Google albo GitHub odbywa się na stronie Google albo GitHuba. Ten serwis dowiaduje się, że logujesz się do WeatherHub, i podaje nam identyfikator, imię lub nazwę, adres e-mail i adres zdjęcia. Reszty, którą przy tym przesyła (np. publicznego profilu i pozostałych adresów e-mail z GitHuba), nie zapisujemy. Zdjęcie pobiera nasz serwer przy każdym logowaniu, a strony wczytują je od nas, więc Google i GitHub nie widzą, kiedy je oglądasz.",
       "cookies": "Zalogowanie pamięta ciasteczko {session}: losowy klucz sesji, ważny 30 dni i przedłużany, gdy korzystasz ze strony. Na czas samego logowania, najwyżej 10 minut, pojawia się też {start}. Oba są niezbędne do logowania i nie służą do niczego innego; bez logowania ich nie ma.",
       "keep": "Dane trzymamy, dopóki istnieje konto. Na stronie konta pobierzesz je w pliku i usuniesz konto: dane znikają z bazy od razu, a z kopii zapasowych hostingu wtedy, gdy hosting usunie te kopie. Log dostępu serwera WWW może zawierać identyfikator konta, które usuwasz albo od którego odłączasz sposób logowania, i jednorazowy kod logowania, który po użyciu jest bezwartościowy.",
-      "rights": "Masz prawa z RODO, m.in. do informacji o danych, ich sprostowania, przeniesienia i usunięcia. Dane konta pobierzesz i usuniesz na stronie konta; w każdej innej sprawie napisz do nas. Bez konta nie przechowujemy danych, które da się powiązać z tobą. Możesz też złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych."
+      "rights": "Masz prawa z RODO, m.in. do informacji o danych, ich sprostowania, przeniesienia i usunięcia. Dane konta pobierzesz i usuniesz na stronie konta; w każdej innej sprawie napisz do nas. Bez konta nie przechowujemy danych, które da się powiązać z tobą. Możesz też złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych.",
+      "mail": "Konto z hasłem zaczyna działać po potwierdzeniu adresu; niepotwierdzona rejestracja znika po 7 dniach. Maile z linkami wysyła serwer poczty firmy cyber_Folks, który prowadzi własne logi. Żeby nikt nie zasypał nimi twojej skrzynki, przez 24 godziny pamiętamy w bazie datę i rodzaj wysłanego maila przy skrócie adresu, a nie przy samym adresie. Link do nowego hasła działa godzinę.",
+      "guard": "Żeby utrudnić zgadywanie haseł, próby logowania, rejestracje i prośby o link liczymy dla adresu IP, a błędne hasła także dla adresu e-mail. Te liczniki są tylko w pamięci serwera i znikają po końcu doby UTC przy najbliższym porządkowaniu albo przy restarcie aplikacji."
     }
   },
   "account": {
@@ -726,7 +728,7 @@
     },
     "signIn": {
       "title": "Zaloguj się",
-      "intro": "Konto jest opcjonalne. Przenosi listę „Moje miejsca” i ustawienia między urządzeniami; reszta strony działa bez niego. Pierwsze logowanie zakłada konto.",
+      "intro": "Konto jest opcjonalne. Przenosi listę „Moje miejsca” i ustawienia między urządzeniami; reszta strony działa bez niego. Pierwsze logowanie przez Google albo GitHub zakłada konto.",
       "with": "Kontynuuj z {provider}",
       "leaving": "Otwieram stronę {provider}…",
       "startFailed": "Nie udało się rozpocząć logowania",
@@ -735,7 +737,13 @@
       "already": "W tej przeglądarce jest już zalogowane konto: {name}.",
       "toAccount": "Przejdź do konta",
       "privacy": "Co zapisujemy i jak to usunąć: {privacy}.",
-      "privacyLink": "Prywatność"
+      "privacyLink": "Prywatność",
+      "withPassword": "Logowanie hasłem",
+      "submit": "Zaloguj się",
+      "busy": "Loguję…",
+      "failed": "Nie udało się zalogować",
+      "forgot": "Nie pamiętasz hasła?",
+      "noAccount": "Nie masz konta?"
     },
     "signInError": {
       "cancelled": "Logowanie zostało przerwane. Nic się nie zmieniło.",
@@ -751,7 +759,13 @@
       "blocked": "Zabezpieczenia serwera zatrzymały to zapytanie. Spróbuj ponownie, a jeśli to się powtarza, napisz do nas (adres jest na stronie „Prywatność”).",
       "notFresh": "Ta zmiana wymaga logowania z ostatnich 10 minut.",
       "lastMethod": "To jedyny działający sposób logowania. Najpierw dodaj inny.",
-      "otherAccount": "W tej przeglądarce zalogowano się już na inne konto."
+      "otherAccount": "W tej przeglądarce zalogowano się już na inne konto.",
+      "wrongPassword": "Adres e-mail albo hasło się nie zgadza.",
+      "notConfirmed": "Ten adres czeka jeszcze na potwierdzenie. Otwórz link z najnowszego maila od nas; jeśli go nie widać, zajrzyj do spamu.",
+      "link": "Ten link już nie działa: jest za stary, był użyty albo zastąpił go nowszy.",
+      "attempts": "Za dużo prób. Spróbuj ponownie za {wait} albo ustaw nowe hasło.",
+      "attemptsSoon": "Za dużo prób. Spróbuj ponownie później albo ustaw nowe hasło.",
+      "mailLimited": "Dziś nie możemy wysłać więcej maili. Spróbuj jutro."
     },
     "synced": "Lista „Moje miejsca” i ustawienia są takie same na każdym urządzeniu, na którym się zalogujesz.",
     "notSynced": "Synchronizacja teraz nie działa; zmiany czekają w tej przeglądarce",
@@ -769,7 +783,15 @@
       "loadFailed": "Nie udało się wczytać sposobów logowania",
       "linkFailed": "Nie udało się rozpocząć łączenia",
       "removeFailed": "Nie udało się odłączyć",
-      "removing": "Odłączam {provider}…"
+      "removing": "Odłączam {provider}…",
+      "password": "E-mail i hasło",
+      "noPassword": "Bez hasła",
+      "setPassword": "Ustaw hasło",
+      "changePassword": "Zmień hasło",
+      "passwordSending": "Wysyłam link…",
+      "passwordSent": "Link do ustawienia hasła wysłaliśmy na {email}. Działa przez godzinę, a zmiana wyloguje wszystkie urządzenia.",
+      "passwordFailed": "Nie udało się wysłać linku",
+      "passwordSince": "Dodano {date}"
     },
     "signOut": {
       "title": "Wylogowanie",
@@ -810,6 +832,65 @@
       "dropped": "Na liście mieści się {max} miejsc. Nie zmieściły się: {places}.",
       "lost": "Sesja skończyła się, zanim ostatnie zmiany na liście lub w ustawieniach zapisały się na koncie. Zaloguj się i zrób je jeszcze raz.",
       "close": "Zamknij"
+    },
+    "field": {
+      "name": "Imię lub nazwa",
+      "email": "Adres e-mail",
+      "password": "Hasło",
+      "passwordHint": "Co najmniej {min} znaków. Kilka zwykłych słów wystarczy.",
+      "show": "Pokaż",
+      "hide": "Ukryj",
+      "showPassword": "Pokaż hasło",
+      "hidePassword": "Ukryj hasło",
+      "required": "Uzupełnij to pole.",
+      "emailWrong": "Wpisz pełny adres, np. jan{'@'}example.com.",
+      "passwordShort": "Hasło musi mieć co najmniej {min} znaków.",
+      "passwordLong": "Hasło może mieć najwyżej {max} znaków."
+    },
+    "mail": {
+      "check": "Sprawdź pocztę",
+      "missing": "Nic nie przyszło? Zajrzyj do spamu i sprawdź, czy adres jest poprawny. Na jeden adres wysyłamy najwyżej 3 takie maile na godzinę.",
+      "again": "Popraw adres albo wyślij ponownie",
+      "noToken": "Ta strona działa tylko po otwarciu linku z maila. Otwórz go jeszcze raz.",
+      "limited": "Dziś nie możemy wysłać więcej maili. Spróbuj jutro.",
+      "failing": "Nasza poczta ma teraz kłopoty i mail może nie dojść. Jeśli nie przyjdzie, spróbuj ponownie za godzinę.",
+      "off": "Konta z hasłem są teraz wyłączone."
+    },
+    "toSignIn": "Przejdź do logowania",
+    "signUp": {
+      "title": "Załóż konto",
+      "intro": "Po rejestracji wyślemy link do potwierdzenia adresu. Dopiero wtedy konto zacznie działać.",
+      "emailHint": "Tylko do logowania i potwierdzeń; nie wysyłamy reklam.",
+      "submit": "Załóż konto",
+      "busy": "Zakładam konto…",
+      "failed": "Nie udało się założyć konta",
+      "sent": "Na adres {email} wysłaliśmy mail z dalszym krokiem. Link działa 24 godziny.",
+      "have": "Masz już konto?"
+    },
+    "forgot": {
+      "title": "Nowe hasło",
+      "intro": "Podaj adres swojego konta, a wyślemy link do ustawienia hasła. Tak samo ustawisz pierwsze hasło, gdy konto powstało przez Google albo GitHub.",
+      "submit": "Wyślij link",
+      "busy": "Wysyłam…",
+      "failed": "Nie udało się wysłać linku",
+      "sent": "Jeśli adres {email} ma konto w WeatherHub, wysłaliśmy na niego link. Działa przez godzinę."
+    },
+    "confirm": {
+      "title": "Potwierdź adres e-mail",
+      "intro": "Wpisz hasło podane przy zakładaniu konta. Dzięki temu nikt inny nie dokończy rejestracji na twój adres.",
+      "address": "Adres: {email}",
+      "submit": "Potwierdź i zaloguj się",
+      "failed": "Nie udało się potwierdzić adresu",
+      "otherwise": "Gdy link już nie działa, zaloguj się: jeśli adres wciąż czeka na potwierdzenie, wyślemy nowy."
+    },
+    "newPassword": {
+      "title": "Ustaw nowe hasło",
+      "intro": "Po zmianie wylogujemy to konto na wszystkich urządzeniach.",
+      "submit": "Zapisz hasło",
+      "busy": "Zapisuję…",
+      "failed": "Nie udało się zmienić hasła",
+      "done": "Hasło zostało zmienione. Zaloguj się nowym.",
+      "another": "Wyślij nowy link"
     }
   },
   "meta": {

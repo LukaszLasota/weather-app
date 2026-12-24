@@ -41,6 +41,7 @@ describe('privacy page', () => {
       expect(main.text()).toContain('Open-Meteo')
       expect(main.text()).toContain('NASA POWER')
       expect(main.text()).toContain('cyber_Folks')
+      expect(main.text()).toMatch(/skrócie adresu|hash of the address/)
       expect(main.findAll('h2').length).toBe(6)
       await vi.waitFor(() => expect(document.title).toBe(`${title} · WeatherHub`))
       await expectNoAxeViolations(document.body)

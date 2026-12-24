@@ -56,6 +56,8 @@ useHead({ title: () => `${t('privacy.title')} · WeatherHub` })
         <p>{{ t('privacy.account.what') }}</p>
         <p>{{ t('privacy.account.why') }}</p>
         <p>{{ t('privacy.account.providers') }}</p>
+        <p>{{ t('privacy.account.mail') }}</p>
+        <p>{{ t('privacy.account.guard') }}</p>
         <i18n-t keypath="privacy.account.cookies" tag="p" scope="global">
           <template #session><code>__Host-weatherhub.session_token</code></template>
           <template #start><code>__Host-weatherhub.oauth_state</code></template>
