@@ -51,3 +51,11 @@ export class SessionNotFreshError extends Error {
     this.name = 'SessionNotFreshError'
   }
 }
+
+/** The only way to sign in that an account has cannot be removed. */
+export class LastSignInMethodError extends Error {
+  constructor() {
+    super('Last sign-in method')
+    this.name = 'LastSignInMethodError'
+  }
+}

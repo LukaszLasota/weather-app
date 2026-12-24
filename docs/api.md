@@ -28,6 +28,12 @@ The front end only talks to our API, at `/api` on the same address. Every reques
 | `PUT /api/account/data` | saves them over the version named in the body, or 409 |
 | `GET /api/account/export` | the account's data as a file |
 | `DELETE /api/account?accountId=` | deletes the account, after a sign-in from the last 10 minutes |
+| `GET /api/account/avatar` | the account's photo, our own copy |
+| `GET /api/account/sign-in-methods` | the ways to sign in to the account |
+| `POST /api/account/sign-in-methods/:provider` | starts adding Google or GitHub to the account, after a sign-in from the last 10 minutes |
+| `DELETE /api/account/sign-in-methods/:provider` | removes one of them, never the last way to sign in |
+| `POST /api/auth/sign-in/:provider` | starts a sign-in with `google` or `github`: answers with the page to open |
+| `GET /api/auth/callback/:provider` | where Google and GitHub send people back to; opens a page of the site |
 | `POST /api/auth/sign-out` | ends the session on this device |
 | `POST /api/auth/sign-out-everywhere` | ends every session of the account |
 | `GET /api/health` | `ok` or `degraded` (database down, 503), for the watchdog and the deploy check |
@@ -56,7 +62,8 @@ Every error has the shape `{ statusCode, error, message }` (except the health ch
 - `not_signed_in` (401): the session was checked, and there is none;
 - `accounts_unavailable` (503): accounts are switched off, or the session could not be checked;
 - `cross_site_request` (403): a request that changes something did not come from the site itself;
-- `session_not_fresh` (403): deleting the account needs a sign-in from the last 10 minutes;
+- `session_not_fresh` (403): deleting the account and changing the ways to sign in need a sign-in from the last 10 minutes;
+- `last_sign_in_method` (409): the account has no other way to sign in;
 - `account_mismatch` (409): the page shows another account than the one signed in;
 - `version_conflict` (409, with `current`): another device saved first.
 
@@ -132,13 +139,18 @@ Open-Meteo's free tier allows 600 calls a minute, 5,000 an hour, 10,000 a day an
 
 ## Accounts
 
-Accounts are being built (stage 5): the core is here, the ways to sign in come next, and production keeps them switched off until then. [Better Auth](https://better-auth.com) handles sessions, on our own tables.
+Accounts are being built (stage 5): signing in with Google and GitHub works, a password and the pages come next, and production keeps accounts switched off until then. [Better Auth](https://better-auth.com) handles sessions, on our own tables.
 
 - **Off by default.** Accounts need `APP_ORIGIN` and `AUTH_SECRET` (see `apps/api/.env.example`). Without them, or with a wrong value, the weather works as before, `GET /api/account` and signing out answer 503, `GET /api/account/options` answers 200 with every way to sign in `false`, and `/api/status` shows `accounts: "off"` or `"misconfigured"`; the log names the variable, never its value.
 - **401 and 503 differ on purpose.** Only `not_signed_in` tells the front end that no one is signed in. When the database is down the answer is `accounts_unavailable`, so an outage never signs anyone out. Signing out answers 204 only once the row is gone; otherwise it is a 503 too, and the cookie stays.
 - **Session.** A random token in a cookie, 30 days, renewed at most once a day; the row in the database is what counts, so signing out works at once. The cookie is `HttpOnly`, `Secure`, `SameSite=Lax` and named `__Host-…`: the parent domain is shared with strangers, and browsers refuse such a cookie from any other host.
 - **Requests from other sites.** Anything that changes something needs `Sec-Fetch-Site: same-origin`, or our own `Origin` in browsers without that header. `same-site` is refused, for the same reason.
+- **Google and GitHub.** Each needs its own credentials ([how to get them](sign-in-providers.md)); without them `GET /api/account/options` says `false` and starting a sign-in is a 503. The start is a `POST` from our own page and answers with the address to open; an encrypted cookie, valid for 10 minutes, ties the way back to the same browser, and PKCE ties the code to the request. The first visit opens an account.
+- **The way back always ends on a page of ours**, never on JSON: `/{lang}/account/`, or, when something went wrong, the page the person started from with one of our own codes in `?error=` (`SIGN_IN_ERRORS` in `packages/shared`). What the provider or the address says is never shown.
+- **Only confirmed addresses.** Without an address, or with one the provider has not confirmed, nothing is written. A registration with a password that still waits for that address to be confirmed is removed when its owner signs in, so nobody can prepare a password for someone else's account.
+- **No joining by itself.** An address that already has an account is `email_taken`: the person signs in the way they did before and links the other provider in the settings. Linking needs a fresh sign-in, a live session until the end and the same address there. The last way to sign in cannot be removed, also by two requests at once.
+- **Photo.** Copied once per sign-in, 96 pixels wide, from the image hosts of Google and GitHub only: no redirects, 3 seconds, 100 KB at most, and the type read from the first bytes. Pages load it from us, so neither provider learns who opens them. The first provider with a photo keeps the place; removing it removes the photo. A photo that cannot be copied never stops a sign-in.
 - **Places and settings.** `GET /api/account/data` answers with `{ accountId, version, places, settings, saves }`, at most 20 places; `PUT` takes the first four and a new `saveId`. A save names the version it changes and goes through only over that one; the check and the write are one statement. The second of two devices gets a 409 `version_conflict` with what the first one saved in `current`, joins the two (`mergePlaces` and `mergeSettings` in `packages/shared`) and sends again. When an answer gets lost, `saves` tells the device whether its save went through: it holds the ids of the last 20, whoever saved since. A save for another account than the one signed in is a 409 `account_mismatch`: a tab left open by someone else writes nothing.
-- **Export and deletion.** `GET /api/account/export` is a JSON file with the profile, the ways to sign in, the sessions, the places and the settings; never the password hash or a session token. `DELETE /api/account?accountId=…` needs a sign-in from the last 10 minutes (else a 403 `session_not_fresh`) and removes every row of the person at once; a test searches all tables for what is left.
+- **Export and deletion.** `GET /api/account/export` is a JSON file with the profile, the photo, the ways to sign in, the sessions, the places and the settings; never the password hash or a session token. `DELETE /api/account?accountId=…` needs a sign-in from the last 10 minutes (else a 403 `session_not_fresh`) and removes every row of the person at once; a test searches all tables for what is left.
 - **Only written-out routes.** Better Auth brings about thirty routes. None is mounted; our controllers call the library, and a test checks that no route of its own answers. Its router would also check where a request comes from, so a second test sends every changing route of ours a request without `Origin` and expects a 403.
-- **What is stored.** Name, e-mail, the id at Google or GitHub, a password hash (scrypt) and the sessions. The tables have no columns for the client's address, the browser or the tokens of Google and GitHub, so these cannot be kept even by mistake.
+- **What is stored.** Name, e-mail, the photo, the id at Google or GitHub, a password hash (scrypt) and the sessions. The tables have no columns for the client's address, the browser or the tokens of Google and GitHub, so these cannot be kept even by mistake.

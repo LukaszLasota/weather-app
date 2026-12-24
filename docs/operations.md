@@ -29,7 +29,7 @@ Logs, live counters and how the setup would grow. Back to the [README](../README
 
 ## Restoring a backup of the database
 
-Only `users`, `auth_accounts`, `sessions` and `account_data` hold something that cannot be fetched again. After a restore, end every session before the API starts:
+Only `users`, `user_avatars`, `auth_accounts`, `sessions` and `account_data` hold something that cannot be fetched again. After a restore, end every session before the API starts:
 
 ```sql
 DELETE FROM sessions;

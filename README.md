@@ -90,6 +90,7 @@ Lighthouse on the live site (2026-12-24, the start, place and climate pages, the
 
 - [API](docs/api.md): routes, errors, caching and the call budget, climate normals
 - [Operations](docs/operations.md): logs, live counters, scaling
+- [Sign-in providers](docs/sign-in-providers.md): setting up Google and GitHub
 - [Deployment](docs/deployment.md): CI deploy, migrations, GeoNames, server layout
 - [Development](docs/development.md): setup, DDEV, front-end structure, languages
 - [Accessibility](docs/accessibility.md): how WCAG 2.1 AA is checked, and the audit

@@ -27,6 +27,9 @@ import {
   placeSchema,
   placeSearchResponseSchema,
   riversResponseSchema,
+  signInMethodsSchema,
+  signInRedirectSchema,
+  signInStartSchema,
   statusResponseSchema,
   warningsResponseSchema
 } from '@weatherhub/shared'
@@ -60,6 +63,9 @@ const components = {
   PlaceSearchResponse: placeSearchResponseSchema,
   Place: placeSchema,
   RiversResponse: riversResponseSchema,
+  SignInMethods: signInMethodsSchema,
+  SignInRedirect: signInRedirectSchema,
+  SignInStart: signInStartSchema,
   StatusResponse: statusResponseSchema,
   WarningsResponse: warningsResponseSchema,
   ApiError: apiErrorSchema
@@ -73,6 +79,17 @@ function ref(name: ComponentName): { $ref: string } {
 /** A 200 response with a body from the shared schemas. */
 export function ApiOkBody(name: ComponentName, description: string): MethodDecorator {
   return ApiOkResponse({ description, schema: ref(name) })
+}
+
+/** The photo of an account, or a 404 without one. */
+export function ApiAvatar(): MethodDecorator {
+  return applyDecorators(
+    ApiOkResponse({
+      description: 'The photo',
+      content: { 'image/*': { schema: { type: 'string', format: 'binary' } } }
+    }),
+    ApiResponse({ status: 404, description: 'The account has none', schema: ref('ApiError') })
+  )
 }
 
 /** A JSON body checked against a shared schema, with the errors of a bad one. */
@@ -181,6 +198,15 @@ export function ApiOtherAccount(conflict?: ComponentName): MethodDecorator {
           schema: { oneOf: [ref('ApiError'), ref(conflict)] }
         }
       : { description: mismatch, schema: ref('ApiError') })
+  })
+}
+
+/** The 409 of removing the only way to sign in. */
+export function ApiLastSignInMethod(): MethodDecorator {
+  return ApiResponse({
+    status: 409,
+    description: 'The account has no other way to sign in (`last_sign_in_method`)',
+    schema: ref('ApiError')
   })
 }
 

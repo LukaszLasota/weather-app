@@ -1,11 +1,15 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common'
-import type { Account, AccountOptions } from '@weatherhub/shared'
+import type { Account, AccountOptions, SignInProvider } from '@weatherhub/shared'
 import { isAPIError } from 'better-auth/api'
 import type { IncomingHttpHeaders } from 'node:http'
 import { errorCode } from '../db/error-code.js'
 import type { AuthSetup } from './auth-config.js'
-import { AccountsUnavailableError } from './auth-errors.js'
-import type { Auth } from './auth.js'
+import { AccountsUnavailableError, NotSignedInError } from './auth-errors.js'
+import { logAuth } from './auth-log.js'
+import { type Auth, COOKIE_PREFIX } from './auth.js'
+import type { Picture } from './avatar-store.js'
+import { type SignInFlow, signInFlow } from './sign-in-flow.js'
+import { type Language, linkPages, returnAddress, signInPages } from './sign-in-pages.js'
 
 /** What Better Auth gets to see of a request; the rest has no use there. */
 const PASSED_HEADERS = ['cookie', 'origin', 'referer', 'sec-fetch-site', 'sec-fetch-mode'] as const
@@ -21,6 +25,18 @@ export interface Person {
   /** When this session began; renewing it does not change that. */
   signedInAt: Date
 }
+
+/** How a return from Google or GitHub ended. */
+export interface Returned {
+  /** The page of ours to open now. */
+  location: string
+  picture: Picture | null
+}
+
+/** What a provider sends people back with; anything else in the address is ignored. */
+const RETURN_PARAMETERS = ['code', 'state', 'error', 'iss'] as const
+/** Better Auth sets no limit on its calls to a provider. */
+const PROVIDER_TIMEOUT_MS = 15_000
 
 type SessionStore = Pick<
   Awaited<Auth['$context']>['internalAdapter'],
@@ -47,9 +63,104 @@ export class AuthService implements OnModuleInit {
     return this.setup.state === 'on' ? this.setup.config.origin : null
   }
 
-  /** The ways to sign in that work now. None is built yet (tasks 2 and 3 of stage 5a). */
+  /** The ways to sign in that work now. A password is not built yet (task 2 of stage 5a). */
   options(): AccountOptions {
-    return { password: false, google: false, github: false }
+    return { password: false, google: this.offers('google'), github: this.offers('github') }
+  }
+
+  private offers(provider: SignInProvider): boolean {
+    return this.setup.state === 'on' && this.setup.config[provider] !== null
+  }
+
+  /** The provider's page to open, and the cookie that ties the way back to this browser. */
+  async startSignIn(provider: SignInProvider, lang: Language): Promise<WithCookies<string>> {
+    const { auth, origin } = this.requiredFor(provider)
+    try {
+      const { response, headers } = await auth.api.signInSocial({
+        body: { provider, ...signInPages(origin, lang), disableRedirect: true },
+        returnHeaders: true
+      })
+      return started(response.url, headers)
+    } catch (error) {
+      throw unavailable(error)
+    }
+  }
+
+  /** The same for adding a provider to the account of the person signed in. */
+  async startLinking(
+    requestHeaders: IncomingHttpHeaders,
+    provider: SignInProvider,
+    lang: Language
+  ): Promise<WithCookies<string>> {
+    const { auth, origin } = this.requiredFor(provider)
+    try {
+      const { response, headers } = await auth.api.linkSocialAccount({
+        headers: passed(requestHeaders),
+        body: { provider, ...linkPages(origin, lang, provider), disableRedirect: true },
+        returnHeaders: true
+      })
+      return started(response.url, headers)
+    } catch (error) {
+      // Its 401 can also be a failed query (see session).
+      if (isAPIError(error) && error.statusCode === 401) {
+        const { value } = await this.session(requestHeaders, { disableRefresh: true })
+        if (!value) throw new NotSignedInError()
+      }
+      throw unavailable(error)
+    }
+  }
+
+  /**
+   * Ends a sign-in or a link after the provider. Always gives a page to open:
+   * the person arrives here by themselves, and an error in JSON would leave
+   * them nowhere.
+   */
+  async finishAtProvider(
+    provider: SignInProvider,
+    query: Record<string, unknown>,
+    requestHeaders: IncomingHttpHeaders
+  ): Promise<WithCookies<Returned>> {
+    const { auth, origin } = this.requiredFor(provider)
+    const flow: SignInFlow = {}
+    let answer: Response | undefined
+    try {
+      answer = await within(
+        PROVIDER_TIMEOUT_MS,
+        signInFlow.run(flow, () =>
+          auth.api.callbackOAuth({
+            method: 'GET',
+            params: { id: provider },
+            query: returnParameters(query),
+            headers: passed(requestHeaders),
+            asResponse: true
+          })
+        )
+      )
+    } catch (error) {
+      logAuth('error', 'A return from a provider failed', error)
+    }
+    const cookies = answer?.headers.getSetCookie() ?? []
+    if (cookies.some((cookie) => cookie.startsWith(`${COOKIE_PREFIX}.session_token=`)))
+      await this.endReplaced(requestHeaders)
+    const redirect = answer?.headers.get('location') ?? null
+    const { userId, picture, unconfirmed } = flow
+    return {
+      value: {
+        location: returnAddress(origin, redirect, requestHeaders, unconfirmed),
+        picture: userId && picture ? { userId, provider, url: picture } : null
+      },
+      cookies
+    }
+  }
+
+  /** Ends the session the browser had before; its new cookie has just replaced the old one. */
+  private async endReplaced(headers: IncomingHttpHeaders): Promise<void> {
+    try {
+      const { value } = await this.session(headers, { disableRefresh: true })
+      if (value) await this.store((store) => store.deleteSession(value.session.token))
+    } catch (error) {
+      logAuth('warn', 'A replaced session was not ended', error)
+    }
   }
 
   /**
@@ -133,6 +244,38 @@ export class AuthService implements OnModuleInit {
   private required(): Auth {
     if (!this.auth) throw new AccountsUnavailableError()
     return this.auth
+  }
+
+  private requiredFor(provider: SignInProvider): { auth: Auth; origin: string } {
+    const { origin } = this
+    if (!this.offers(provider) || origin === null) throw new AccountsUnavailableError()
+    return { auth: this.required(), origin }
+  }
+}
+
+function started(url: string | undefined, headers: Headers): WithCookies<string> {
+  if (!url) throw new Error('No address to open')
+  return { value: url, cookies: headers.getSetCookie() }
+}
+
+function returnParameters(query: Record<string, unknown>): Record<string, string> {
+  const result: Record<string, string> = {}
+  for (const name of RETURN_PARAMETERS) {
+    const value = query[name]
+    if (typeof value === 'string') result[name] = value
+  }
+  return result
+}
+
+async function within<T>(ms: number, work: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error(), { code: 'timeout' })), ms)
+  })
+  try {
+    return await Promise.race([work, limit])
+  } finally {
+    clearTimeout(timer)
   }
 }
 

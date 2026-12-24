@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { logAuth } from './auth.js'
+import { logAuth } from './auth-log.js'
 
 afterEach(() => vi.restoreAllMocks())
 

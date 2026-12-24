@@ -2,7 +2,8 @@ import { z } from 'zod'
 import type { SavedPlace } from './account-data.js'
 import { apiErrorSchema } from './errors.js'
 import { MAX_SAVED_PLACES } from './limits.js'
-import { MAX_PLACE_ID } from './places.js'
+import { MAX_PLACE_ID, languageSchema } from './places.js'
+import { SIGN_IN_PROVIDERS } from './sign-in.js'
 
 /** The body of GET /api/account: the person who is signed in. */
 export const accountSchema = z.object({
@@ -22,6 +23,27 @@ export const accountOptionsSchema = z.object({
   github: z.boolean()
 })
 export type AccountOptions = z.infer<typeof accountOptionsSchema>
+
+/** The path of the routes about one provider. */
+export const signInProviderParamsSchema = z.object({ provider: z.enum(SIGN_IN_PROVIDERS) })
+export type SignInProviderParams = z.infer<typeof signInProviderParamsSchema>
+
+/** The body that starts a sign-in or a link: the language of the page to come back to. */
+export const signInStartSchema = z.object({ lang: languageSchema })
+export type SignInStart = z.infer<typeof signInStartSchema>
+
+/** The page of Google or GitHub to open next. */
+export const signInRedirectSchema = z.object({ url: z.url() })
+export type SignInRedirect = z.infer<typeof signInRedirectSchema>
+
+const signInMethod = {
+  method: z.enum(['password', ...SIGN_IN_PROVIDERS]),
+  addedAt: z.iso.datetime()
+}
+
+/** The body of GET /api/account/sign-in-methods. */
+export const signInMethodsSchema = z.object({ methods: z.array(z.object(signInMethod)) })
+export type SignInMethods = z.infer<typeof signInMethodsSchema>
 
 /** Half of a surrogate pair is no character: a database cannot keep it. */
 const placeText = z
@@ -114,12 +136,13 @@ export type DeleteAccountQuery = z.infer<typeof deleteAccountQuerySchema>
 export const accountExportSchema = z.object({
   exportedAt: z.iso.datetime(),
   account: accountSchema,
+  /** The photo itself, as a `data:` address. */
+  photo: z.string().nullable(),
   signInMethods: z.array(
     z.object({
-      method: z.enum(['password', 'google', 'github']),
+      ...signInMethod,
       /** The person's id at Google or GitHub; null for a password. */
-      providerAccountId: z.string().nullable(),
-      addedAt: z.iso.datetime()
+      providerAccountId: z.string().nullable()
     })
   ),
   sessions: z.array(z.object({ signedInAt: z.iso.datetime(), expiresAt: z.iso.datetime() })),
