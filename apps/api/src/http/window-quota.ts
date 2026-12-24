@@ -1,0 +1,121 @@
+import { windowEnd, windowStart } from '../budget/budget-windows.js'
+
+/** How many a client may take in each window; no number is no limit. */
+export interface WindowLimits {
+  minute?: number
+  hour?: number
+  day?: number
+}
+
+type Kind = keyof WindowLimits
+const KINDS: readonly Kind[] = ['minute', 'hour', 'day']
+/** More clients than this are counted together in one shared entry. */
+export const MAX_TRACKED_CLIENTS = 10_000
+/** The key of that shared entry; neither an IP nor an e-mail address, so no client has it. */
+const OVERFLOW = 'overflow'
+const SWEEP_EVERY_MS = 60_000
+
+interface Window {
+  start: number
+  count: number
+}
+type Entry = Record<Kind, Window>
+
+/**
+ * Counts what each client (or any other key) took in the current UTC minute,
+ * hour and day, the same windows as the call budget.
+ *
+ * Memory is bounded: past MAX_TRACKED_CLIENTS clients, new ones share one
+ * entry with the minute and hour limits only, so every quota needs one of
+ * these two. A flood of addresses then limits its newcomers together, and new
+ * visitors get through again within an hour after it stops, instead of being
+ * locked out for the rest of the day. A restart forgets the counts.
+ */
+export abstract class WindowQuota {
+  private readonly entries = new Map<string, Entry>()
+  private lastSweep = Number.NEGATIVE_INFINITY
+  /** The UTC day the last sweep ran in. */
+  private sweptDay = Number.NaN
+
+  constructor(
+    private readonly limits: WindowLimits,
+    private readonly clock: () => number = () => Date.now()
+  ) {}
+
+  /** The error for a client whose window is full until `retryAt`. */
+  protected abstract refusal(retryAt: Date): Error
+
+  /**
+   * Takes one for `client`. Throws the refusal when a window is full, with
+   * the end of the full window that ends last. A refused one is not counted.
+   */
+  take(client: string): void {
+    const now = this.clock()
+    this.sweep(now)
+    const [key, entry] = this.entryFor(client, now)
+
+    let retryAt: number | undefined
+    for (const kind of KINDS) {
+      const start = windowStart(kind, new Date(now)).getTime()
+      if (entry[kind].start !== start) entry[kind] = { start, count: 0 }
+      else if (
+        entry[kind].count >= (this.limits[kind] ?? Infinity) &&
+        !(kind === 'day' && key === OVERFLOW)
+      ) {
+        const end = windowEnd(kind, new Date(now)).getTime()
+        if (retryAt === undefined || end > retryAt) retryAt = end
+      }
+    }
+    if (retryAt !== undefined) throw this.refusal(new Date(retryAt))
+    for (const kind of KINDS) entry[kind].count++
+  }
+
+  /** Gives one back that turned out not to count. */
+  refund(client: string): void {
+    const entry = this.entries.get(client) ?? this.entries.get(OVERFLOW)
+    if (!entry) return
+    for (const kind of KINDS) if (entry[kind].count > 0) entry[kind].count--
+  }
+
+  /** Starts counting anew for one client. */
+  forget(client: string): void {
+    this.entries.delete(client)
+  }
+
+  /** How many entries are tracked, the shared one included (for tests and the status page). */
+  get size(): number {
+    return this.entries.size
+  }
+
+  /** The entry `client` counts in, and its key: its own, or the shared one past the cap. */
+  private entryFor(client: string, now: number): [string, Entry] {
+    const known = this.entries.get(client)
+    if (known) return [client, known]
+    if (this.entries.size >= MAX_TRACKED_CLIENTS) {
+      // A day may have ended since the last sweep: make room before sharing.
+      if (windowStart('day', new Date(now)).getTime() !== this.sweptDay) this.sweep(now, true)
+      if (this.entries.size >= MAX_TRACKED_CLIENTS)
+        return [OVERFLOW, this.entries.get(OVERFLOW) ?? this.add(OVERFLOW, now)]
+    }
+    return [client, this.add(client, now)]
+  }
+
+  private add(key: string, now: number): Entry {
+    const entry: Entry = {
+      minute: { start: windowStart('minute', new Date(now)).getTime(), count: 0 },
+      hour: { start: windowStart('hour', new Date(now)).getTime(), count: 0 },
+      day: { start: windowStart('day', new Date(now)).getTime(), count: 0 }
+    }
+    this.entries.set(key, entry)
+    return entry
+  }
+
+  /** Drops entries from an earlier UTC day, at most once a minute unless forced. */
+  private sweep(now: number, force = false): void {
+    if (!force && now - this.lastSweep < SWEEP_EVERY_MS) return
+    this.lastSweep = now
+    const today = windowStart('day', new Date(now)).getTime()
+    this.sweptDay = today
+    for (const [key, entry] of this.entries) if (entry.day.start !== today) this.entries.delete(key)
+  }
+}

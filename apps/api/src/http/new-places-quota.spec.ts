@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
-  MAX_TRACKED_CLIENTS,
   NewPlacesQuota,
   SearchQuota,
   TooManyNewPlacesError,
   onceForRequest
 } from './new-places-quota.js'
+import { MAX_TRACKED_CLIENTS } from './window-quota.js'
 
 const T0 = Date.parse('2026-12-17T12:00:00.000Z')
 const MIDNIGHT = new Date('2026-12-18T00:00:00.000Z')
