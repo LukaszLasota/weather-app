@@ -27,6 +27,11 @@ export const budgetWindowSchema = z.object({
 /** The body of GET /api/status: counters since the process started and the call budget. */
 export const statusResponseSchema = z.object({
   version: z.string(),
+  /**
+   * Whether people can sign in: `off` without the settings for it,
+   * `misconfigured` when some are missing or wrong (the log names them).
+   */
+  accounts: z.enum(['on', 'off', 'misconfigured']),
   uptimeSeconds: count,
   memoryRssMb: z.number().nonnegative(),
   cache: z.object({

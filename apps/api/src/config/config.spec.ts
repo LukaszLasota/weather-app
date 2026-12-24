@@ -11,6 +11,13 @@ describe('loadConfig', () => {
     expect(config.version).toMatch(/^\d+\.\d+\.\d+/)
   })
 
+  it('starts with wrong account settings: accounts stay off', () => {
+    const config = loadConfig({ DATABASE_URL, APP_ORIGIN: 'nonsense', GOOGLE_CLIENT_ID: 'x' })
+    expect(config.databaseUrl).toBe(DATABASE_URL)
+    expect(config.auth.state).toBe('misconfigured')
+    expect(loadConfig({ DATABASE_URL }).auth).toEqual({ state: 'off' })
+  })
+
   it('accepts a percent-encoded password', () => {
     const url = 'mysql://user:Zp4%23pw@db:3306/weather'
     expect(loadConfig({ DATABASE_URL: url }).databaseUrl).toBe(url)

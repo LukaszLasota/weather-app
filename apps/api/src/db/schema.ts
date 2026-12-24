@@ -1,7 +1,9 @@
 // Read by drizzle-kit as well as by the API: no relative imports here, because
 // drizzle-kit loads this file without NodeNext's `.js` resolution.
 import {
+  boolean,
   char,
+  customType,
   datetime,
   decimal,
   index,
@@ -11,7 +13,9 @@ import {
   mysqlTable,
   primaryKey,
   smallint,
+  text,
   tinyint,
+  uniqueIndex,
   varchar
 } from 'drizzle-orm/mysql-core'
 
@@ -129,4 +133,97 @@ export const gaugeReadings = mysqlTable(
     level: smallint('level_cm').notNull()
   },
   (table) => [primaryKey({ columns: [table.measuredAt, table.gaugeId] })]
+)
+
+/**
+ * Text compared character by character. The database's own collation takes
+ * "josé@example.com" and "jose@example.com" for one address, which would let
+ * one person into the other's account; a token must match exactly as well.
+ */
+const exactText = customType<{ data: string; config: { length: number } }>({
+  dataType: (config) => `varchar(${config!.length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`
+})
+
+const ACCOUNT_ID_LENGTH = 36
+const time = (name: string) => datetime(name, { mode: 'date', fsp: 3 }).notNull()
+
+/**
+ * People with an account. The four tables below belong to Better Auth, which
+ * finds the columns by their property names; the columns it also knows but we
+ * do not want (client address, browser, tokens of Google and GitHub) are left
+ * out, so they cannot be stored even by mistake (see src/auth/auth.ts).
+ */
+export const users = mysqlTable(
+  'users',
+  {
+    id: exactText('id', { length: ACCOUNT_ID_LENGTH }).primaryKey(),
+    name: varchar('name', { length: 255 }).notNull(),
+    /** Lower case: Better Auth lowers it before every write and lookup. */
+    email: exactText('email', { length: 255 }).notNull(),
+    emailVerified: boolean('email_verified').notNull().default(false),
+    image: varchar('image', { length: 255 }),
+    createdAt: time('created_at'),
+    updatedAt: time('updated_at')
+  },
+  (table) => [uniqueIndex('users_email_idx').on(table.email)]
+)
+
+const userId = () =>
+  exactText('user_id', { length: ACCOUNT_ID_LENGTH })
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' })
+
+/** Who is signed in; the cookie holds the token with a signature. */
+export const sessions = mysqlTable(
+  'sessions',
+  {
+    id: exactText('id', { length: ACCOUNT_ID_LENGTH }).primaryKey(),
+    userId: userId(),
+    token: exactText('token', { length: 64 }).notNull(),
+    expiresAt: time('expires_at'),
+    createdAt: time('created_at'),
+    updatedAt: time('updated_at')
+  },
+  (table) => [
+    uniqueIndex('sessions_token_idx').on(table.token),
+    index('sessions_user_id_idx').on(table.userId),
+    index('sessions_expires_at_idx').on(table.expiresAt)
+  ]
+)
+
+/** How a person signs in: `google`, `github` or `credential` (a password). */
+export const authAccounts = mysqlTable(
+  'auth_accounts',
+  {
+    id: exactText('id', { length: ACCOUNT_ID_LENGTH }).primaryKey(),
+    userId: userId(),
+    providerId: exactText('provider_id', { length: 32 }).notNull(),
+    /** The person's id at the provider; for a password, our own user id. */
+    accountId: exactText('account_id', { length: 255 }).notNull(),
+    /** scrypt, with its salt; null for Google and GitHub. */
+    password: varchar('password', { length: 255 }),
+    createdAt: time('created_at'),
+    updatedAt: time('updated_at')
+  },
+  (table) => [
+    uniqueIndex('auth_accounts_provider_idx').on(table.providerId, table.accountId),
+    index('auth_accounts_user_id_idx').on(table.userId)
+  ]
+)
+
+/** One-time values with a time limit, such as a password reset. */
+export const authVerifications = mysqlTable(
+  'auth_verifications',
+  {
+    id: exactText('id', { length: ACCOUNT_ID_LENGTH }).primaryKey(),
+    identifier: exactText('identifier', { length: 255 }).notNull(),
+    value: text('value').notNull(),
+    expiresAt: time('expires_at'),
+    createdAt: time('created_at'),
+    updatedAt: time('updated_at')
+  },
+  (table) => [
+    index('auth_verifications_identifier_idx').on(table.identifier),
+    index('auth_verifications_expires_at_idx').on(table.expiresAt)
+  ]
 )

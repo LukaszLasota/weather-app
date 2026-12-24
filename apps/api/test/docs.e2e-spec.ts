@@ -75,6 +75,10 @@ describe('OpenAPI docs', () => {
         '/api/map/cities',
         '/api/warnings',
         '/api/counties',
+        '/api/account',
+        '/api/account/options',
+        '/api/auth/sign-out',
+        '/api/auth/sign-out-everywhere',
         '/api/health',
         '/api/status'
       ])
@@ -107,6 +111,14 @@ describe('OpenAPI docs', () => {
     expect(responseRef(get, '200')).toBe('#/components/schemas/WarningsResponse')
     expect(Object.keys(get!.responses).sort()).toEqual(['200', '429', '502', '503'])
     for (const sentence of IMGW_CREDIT) expect(get!.description).toContain(sentence)
+  })
+
+  it('documents the account and why its two refusals differ', () => {
+    const get = doc.paths['/api/account']?.get
+    expect(responseRef(get, '200')).toBe('#/components/schemas/Account')
+    expect(Object.keys(get!.responses).sort()).toEqual(['200', '401', '429', '503'])
+    const post = doc.paths['/api/auth/sign-out']?.post
+    expect(Object.keys(post!.responses).sort()).toEqual(['204', '403', '429', '503'])
   })
 
   it('documents the counties query and its responses', () => {

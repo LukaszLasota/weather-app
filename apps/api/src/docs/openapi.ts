@@ -1,6 +1,8 @@
 import { applyDecorators, type INestApplication } from '@nestjs/common'
 import { ApiOkResponse, ApiResponse, DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import {
+  accountOptionsSchema,
+  accountSchema,
   airResponseSchema,
   airStationsResponseSchema,
   apiErrorSchema,
@@ -28,6 +30,8 @@ import { NO_STORE } from '../http/cache-headers.js'
  * docs cannot drift from what the API checks and returns.
  */
 const components = {
+  Account: accountSchema,
+  AccountOptions: accountOptionsSchema,
   AirResponse: airResponseSchema,
   AirStationsResponse: airStationsResponseSchema,
   ForecastResponse: forecastResponseSchema,
@@ -105,6 +109,38 @@ export function ApiStorageErrors(): MethodDecorator {
       schema: ref('ApiError')
     })
   )
+}
+
+/** The error responses of a route for the person who is signed in. */
+export function ApiAccountErrors(): MethodDecorator {
+  return applyDecorators(
+    ApiThrottled(),
+    ApiResponse({
+      status: 401,
+      description: 'No one is signed in (`not_signed_in`)',
+      schema: ref('ApiError')
+    }),
+    ApiAccountsUnavailable()
+  )
+}
+
+/** The 503 of the account routes: never a 401, so the front keeps what it has. */
+export function ApiAccountsUnavailable(): MethodDecorator {
+  return ApiResponse({
+    status: 503,
+    description:
+      'Accounts are switched off, or the session could not be checked (`accounts_unavailable`)',
+    schema: ref('ApiError')
+  })
+}
+
+/** The 403 of a route that changes something. */
+export function ApiSameOrigin(): MethodDecorator {
+  return ApiResponse({
+    status: 403,
+    description: 'The request does not come from the site itself (`cross_site_request`)',
+    schema: ref('ApiError')
+  })
 }
 
 /** The 404 of the place lookup. */

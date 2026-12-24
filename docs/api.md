@@ -22,6 +22,10 @@ The front end only talks to our API, at `/api` on the same address. Every reques
 | `GET /api/rivers/nearest?lat=&lon=` | the gauge nearest to a point, or `null` when there is none within 20 km |
 | `GET /api/air?lat=&lon=` | the air quality model for this hour, anywhere in the world, and the nearest GIOŚ station in Poland (see [Air quality](#air-quality)) |
 | `GET /api/air/stations` | every GIOŚ station with its index |
+| `GET /api/account` | the person who is signed in, or 401 (see [Accounts](#accounts)) |
+| `GET /api/account/options` | the ways to sign in that work now |
+| `POST /api/auth/sign-out` | ends the session on this device |
+| `POST /api/auth/sign-out-everywhere` | ends every session of the account |
 | `GET /api/health` | `ok` or `degraded` (database down, 503), for the watchdog and the deploy check |
 | `GET /api/status` | counters of the running process (see [Operations](operations.md#observability)) |
 
@@ -44,7 +48,10 @@ Every error has the shape `{ statusCode, error, message }` (except the health ch
 - `budget_exhausted` (503, with `Retry-After`);
 - `source_error` (502): Open-Meteo or IMGW sent something unusable;
 - `too_many_new_places` (429, with `Retry-After`): the new-places or the search quota is used up;
-- `place_not_found` (404): no place has this id.
+- `place_not_found` (404): no place has this id;
+- `not_signed_in` (401): the session was checked, and there is none;
+- `accounts_unavailable` (503): accounts are switched off, or the session could not be checked;
+- `cross_site_request` (403): a request that changes something did not come from the site itself.
 
 The per-address request limit answers 429 with `error: "Too Many Requests"` and `Retry-After`.
 
@@ -115,3 +122,14 @@ Open-Meteo's free tier allows 600 calls a minute, 5,000 an hour, 10,000 a day an
 - **Archive.** For the cells of the map's 21 cities the table `climate_years` keeps a summary of every full year from 1940: the mean temperature, the warmest, the coldest and the wettest day with their dates, and the precipitation of the year. `dist/climate-fill.js` adds the missing years at night, five years a call (about 52 each, four variables) and 2,800 calls a night at most, about three cities; each call is saved at once, so a run that ends early goes on from there. A past year counts from 10 January, when ERA5 has its last days, and a year with more than five days without a value, or without its last day, is not summed up but asked for again the next night.
 - **Archive routes.** `/api/climate/archive` lists the map's cities and whether each has every year, `/api/climate/archive/:id` has one: its years, the trend and the records, or `pending` with how many years are there. Both only read the table, so nobody waits for the source, and they need no quota. The trend is the least-squares slope of the yearly means, in °C a decade, next to the mean of the last ten years and that of 1961–1990, WMO's reference period for the change of the climate. In January a city keeps its archive up to the year before until the night adds the new one.
 - **Nightly fill.** With what the archive leaves of those 2,800 calls, `dist/climate-fill.js` prepares the ERA5 cells of places in Poland, the cell of the most populous place first (populations from GeoNames, in `geo_places`), skipping cells already done. A run takes 5 cells, half of a day's 4,000, and waits out a full hour instead of stopping. Cron runs it once a night with `ensure-api.sh climate-fill`, which writes its one line (`climate-fill: archive 21 of 21 cells, 0 years added; prepared 5 cells, 723 left`) to the API log. Without populations (a failed import) it skips the night; a second failed cell ends the run. Poland has about 730 cells: the largest cities are done within a month, the whole country in about five. By hand, locally: `ddev exec "cd apps/api && node dist/climate-fill.js --archive-calls 0 --cells 1"`. On the server a second run on the same day would take most of what the night left to visitors: give it `--archive-calls 0`.
+
+## Accounts
+
+Accounts are being built (stage 5): the core is here, the ways to sign in come next, and production keeps them switched off until then. [Better Auth](https://better-auth.com) handles sessions, on our own tables.
+
+- **Off by default.** Accounts need `APP_ORIGIN` and `AUTH_SECRET` (see `apps/api/.env.example`). Without them, or with a wrong value, the weather works as before, `GET /api/account` and signing out answer 503, `GET /api/account/options` answers 200 with every way to sign in `false`, and `/api/status` shows `accounts: "off"` or `"misconfigured"`; the log names the variable, never its value.
+- **401 and 503 differ on purpose.** Only `not_signed_in` tells the front end that no one is signed in. When the database is down the answer is `accounts_unavailable`, so an outage never signs anyone out. Signing out answers 204 only once the row is gone; otherwise it is a 503 too, and the cookie stays.
+- **Session.** A random token in a cookie, 30 days, renewed at most once a day; the row in the database is what counts, so signing out works at once. The cookie is `HttpOnly`, `Secure`, `SameSite=Lax` and named `__Host-…`: the parent domain is shared with strangers, and browsers refuse such a cookie from any other host.
+- **Requests from other sites.** Anything that changes something needs `Sec-Fetch-Site: same-origin`, or our own `Origin` in browsers without that header. `same-site` is refused, for the same reason.
+- **Only written-out routes.** Better Auth brings about thirty routes. None is mounted; our controllers call the library, and a test checks that no route of its own answers. Its router would also check where a request comes from, so a second test sends every changing route of ours a request without `Origin` and expects a 403.
+- **What is stored.** Name, e-mail, the id at Google or GitHub, a password hash (scrypt) and the sessions. The tables have no columns for the client's address, the browser or the tokens of Google and GitHub, so these cannot be kept even by mistake.

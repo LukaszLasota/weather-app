@@ -20,6 +20,7 @@ Logs, live counters and how the setup would grow. Back to the [README](../README
 - **`X-Request-Id`.** Every response carries this header with that `requestId`.
 - **`GET /api/status`.** It shows counters kept in memory since the process started:
   - `version`, `uptimeSeconds` and `memoryRssMb`;
+  - `accounts`: `on`, `off` or `misconfigured` (the log says which variable);
   - per kind of cache entry (`current`, `forecast`, `search`, `place`, `warnings`, `rivers`, `air`, `airStations`), how many requests were served `hit`, `stale` or `miss` (loaded from the source, an unknown place included), `refused` (by the budget, a 429, the new-places limit or the map's limit) or `error` (the source or the database failed); one request for the map cities counts as 21 of `forecast`, and one for the warnings as two;
   - `upstream`: calls to Open-Meteo, the ones that failed, and the ones the budget stopped before they went out;
   - the budget `used` and its `limit` in each window, and `blockedUntil` after a 429.
