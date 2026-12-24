@@ -148,6 +148,33 @@ describe('AuthService', () => {
     expect(row!.expiresAt.getTime()).toBeGreaterThan(almost.getTime() + DAY_MS / 2)
   })
 
+  // Better Auth answers 401 when the row is gone after the renewal; a failed
+  // query must stay apart from that, or an outage would sign people out.
+  describe('when the renewal does not go through', () => {
+    async function renew(execute: () => Promise<unknown>) {
+      const { headers, token } = await signIn((await addUser()).id)
+      const almost = new Date(Date.now() + (SESSION_DAYS - 2) * DAY_MS)
+      await testDb.db.update(sessions).set({ expiresAt: almost }).where(eq(sessions.token, token))
+      const update = () => ({ set: () => ({ where: () => ({ execute }) }) })
+      const db = new Proxy(testDb.db, {
+        get: (target, key) => (key === 'update' ? update : (Reflect.get(target, key) as unknown))
+      })
+      return new AuthService({ state: 'on', config }, createAuth(config, db)).account(headers)
+    }
+
+    it('says unavailable when the query fails', async () => {
+      const deadlock = Object.assign(new Error(), { code: 'ER_LOCK_DEADLOCK' })
+      await expect(renew(() => Promise.reject(deadlock))).rejects.toMatchObject({
+        name: 'AccountsUnavailableError',
+        code: 'ER_LOCK_DEADLOCK'
+      })
+    })
+
+    it('says signed out when the session has gone meanwhile', async () => {
+      expect((await renew(async () => testDb.db.delete(sessions))).value).toBeNull()
+    })
+  })
+
   it('clears the cookie of a session that has ended, and its row', async () => {
     const { headers, token } = await signIn((await addUser()).id)
     await testDb.db
