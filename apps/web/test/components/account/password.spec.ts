@@ -84,8 +84,7 @@ describe('signing in with a password', () => {
   })
 
   it.each([
-    [403, 'wrong_credentials', /się nie zgadza/],
-    [403, 'email_not_confirmed', /czeka jeszcze na potwierdzenie/],
+    [403, 'wrong_credentials', /się nie zgadza\. Nowe konto działa dopiero po otwarciu linku/],
     [429, 'too_many_attempts', /Za dużo prób/],
     [503, 'accounts_unavailable', /chwilowo nie działają/]
   ])('stays, and says why: %i %s', async (status, code, text) => {

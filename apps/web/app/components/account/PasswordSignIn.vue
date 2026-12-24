@@ -23,6 +23,10 @@ const state = useAccountForm(
     :submit="t('account.signIn.submit')"
     :busy="t('account.signIn.busy')"
   >
+    <!-- The API does not say that an address waits to be confirmed. -->
+    <template v-if="state.failure.value?.code === 'wrong_credentials'" #advice>{{
+      t('account.signIn.maybeNew')
+    }}</template>
     <UiField
       v-model="email"
       :label="t('account.field.email')"

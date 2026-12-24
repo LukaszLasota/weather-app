@@ -743,7 +743,8 @@
       "busy": "Signing in…",
       "failed": "You could not be signed in",
       "forgot": "Forgot your password?",
-      "noAccount": "No account yet?"
+      "noAccount": "No account yet?",
+      "maybeNew": "A new account works only after the link in our mail is opened; when the password is right, we send it again."
     },
     "signInError": {
       "cancelled": "Signing in was cancelled. Nothing has changed.",
@@ -761,7 +762,6 @@
       "lastMethod": "This is the only way to sign in that works. Add another one first.",
       "otherAccount": "This browser is signed in to another account by now.",
       "wrongPassword": "The e-mail address or the password is not right.",
-      "notConfirmed": "This address still waits to be confirmed. Open the link in the latest mail from us; if you cannot see it, look in the spam folder.",
       "link": "This link no longer works: it is too old, has been used, or a newer one replaced it.",
       "attempts": "Too many tries. Try again in {wait}, or set a new password.",
       "attemptsSoon": "Too many tries. Try again later, or set a new password.",

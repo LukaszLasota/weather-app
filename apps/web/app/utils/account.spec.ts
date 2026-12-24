@@ -42,7 +42,6 @@ describe('accountFailureText', () => {
 
   it.each([
     ['unknown', 'wrong_credentials', null, 'account.failure.wrongPassword'],
-    ['unknown', 'email_not_confirmed', null, 'account.failure.notConfirmed'],
     ['invalid', 'invalid_token', null, 'account.failure.link'],
     ['unavailable', 'mail_limited', 3600, 'account.failure.mailLimited'],
     ['rate_limited', 'too_many_attempts', null, 'account.failure.attemptsSoon'],
@@ -63,7 +62,15 @@ describe('what is wrong with a field', () => {
   it('takes any address that could be one', () => {
     for (const good of ['jan@example.com', 'jan+a.b@sub.example.co', "o'neil@example.com"])
       expect(emailProblem(good, t), good).toBe('')
-    for (const bad of ['', 'jan', 'jan@example', 'jan@example.', 'a b@example.com', 'a@b@c.pl'])
+    for (const bad of [
+      '',
+      'jan',
+      '-jan@example.com',
+      'jan@example',
+      'jan@example.',
+      'a b@example.com',
+      'a@b@c.pl'
+    ])
       expect(emailProblem(bad, t), bad).toBe('account.field.emailWrong')
   })
 

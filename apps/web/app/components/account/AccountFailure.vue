@@ -18,5 +18,6 @@ const { t } = useI18n()
       class="underline underline-offset-2"
       >{{ t('account.signInAgain') }}</NuxtLinkLocale
     >
+    <slot />
   </UiAlert>
 </template>

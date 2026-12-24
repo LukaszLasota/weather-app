@@ -25,7 +25,9 @@ async function onSubmit() {
 <template>
   <!-- Our own messages, in the language of the page, instead of the browser's. -->
   <form ref="form" novalidate class="flex flex-col gap-4" @submit.prevent="onSubmit">
-    <AccountFailure v-if="state.failure.value" :title="failed" :failure="state.failure.value" />
+    <AccountFailure v-if="state.failure.value" :title="failed" :failure="state.failure.value">
+      <slot name="advice" />
+    </AccountFailure>
     <slot />
     <UiButton type="submit" variant="primary" :disabled="!hydrated">{{ submit }}</UiButton>
     <p role="status" class="min-h-lh text-sm text-muted">{{ state.busy.value ? busy : '' }}</p>

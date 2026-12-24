@@ -36,7 +36,6 @@ export function accountFailureText(failure: ApiFailure, t: Translate): string {
   if (failure.code === 'account_mismatch') return t('account.failure.otherAccount')
   if (failure.code === 'last_sign_in_method') return t('account.failure.lastMethod')
   if (failure.code === 'wrong_credentials') return t('account.failure.wrongPassword')
-  if (failure.code === 'email_not_confirmed') return t('account.failure.notConfirmed')
   if (failure.code === 'invalid_token') return t('account.failure.link')
   if (failure.kind === 'blocked') return t('account.failure.blocked')
   return failureText(failure, t)
@@ -44,7 +43,7 @@ export function accountFailureText(failure: ApiFailure, t: Translate): string {
 
 /** What is wrong with the address; the API has the last word. */
 export const emailProblem = (email: string, t: Translate): string =>
-  /^[^\s@]+@[^\s@]+\.[^\s@.]+$/.test(email) ? '' : t('account.field.emailWrong')
+  /^[^\s@-][^\s@]*@[^\s@]+\.[^\s@.]+$/.test(email) ? '' : t('account.field.emailWrong')
 
 export const requiredProblem = (value: string, t: Translate): string =>
   value.trim() ? '' : t('account.field.required')

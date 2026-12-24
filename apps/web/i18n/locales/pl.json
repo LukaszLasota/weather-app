@@ -743,7 +743,8 @@
       "busy": "Loguję…",
       "failed": "Nie udało się zalogować",
       "forgot": "Nie pamiętasz hasła?",
-      "noAccount": "Nie masz konta?"
+      "noAccount": "Nie masz konta?",
+      "maybeNew": "Nowe konto działa dopiero po otwarciu linku z maila; gdy hasło jest dobre, wysyłamy go ponownie."
     },
     "signInError": {
       "cancelled": "Logowanie zostało przerwane. Nic się nie zmieniło.",
@@ -761,7 +762,6 @@
       "lastMethod": "To jedyny działający sposób logowania. Najpierw dodaj inny.",
       "otherAccount": "W tej przeglądarce zalogowano się już na inne konto.",
       "wrongPassword": "Adres e-mail albo hasło się nie zgadza.",
-      "notConfirmed": "Ten adres czeka jeszcze na potwierdzenie. Otwórz link z najnowszego maila od nas; jeśli go nie widać, zajrzyj do spamu.",
       "link": "Ten link już nie działa: jest za stary, był użyty albo zastąpił go nowszy.",
       "attempts": "Za dużo prób. Spróbuj ponownie za {wait} albo ustaw nowe hasło.",
       "attemptsSoon": "Za dużo prób. Spróbuj ponownie później albo ustaw nowe hasło.",
