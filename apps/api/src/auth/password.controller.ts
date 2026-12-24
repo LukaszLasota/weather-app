@@ -87,12 +87,15 @@ export class PasswordController {
   /** POST /api/auth/password/sign-in */
   @Post('sign-in')
   @HttpCode(204)
-  @ApiOperation({ operationId: 'signInWithPassword', summary: 'Signs in with a password' })
+  @ApiOperation({
+    operationId: 'signInWithPassword',
+    summary: 'Signs in with a password',
+    description:
+      'An account whose address is not confirmed yet gets the answer of a wrong password; with the right one a new link is on its way.'
+  })
   @ApiJsonBody('PasswordSignIn')
   @ApiNoContentResponse({ description: 'Signed in' })
-  @ApiSameOrigin(
-    `${WRONG}, or the address is not confirmed yet and a new link is on its way (\`email_not_confirmed\`)`
-  )
+  @ApiSameOrigin(WRONG)
   @ApiTooManyAttempts()
   @ApiAccountsUnavailable()
   @Header('Cache-Control', NO_STORE)

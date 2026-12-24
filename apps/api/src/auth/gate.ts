@@ -1,3 +1,5 @@
+import { AccountsUnavailableError } from './auth-errors.js'
+
 /** Runs at most so many jobs at once; the others wait in line, up to a limit. */
 export class Gate {
   private running = 0
@@ -11,8 +13,7 @@ export class Gate {
   async run<T>(job: () => Promise<T>): Promise<T> {
     if (this.running < this.atOnce) this.running++
     else {
-      if (this.waiting.length >= this.maxWaiting)
-        throw Object.assign(new Error('Too many jobs waiting'), { code: 'busy' })
+      if (this.waiting.length >= this.maxWaiting) throw new AccountsUnavailableError('busy')
       // Whoever finishes hands its place over, so `running` stays as it is.
       await new Promise<void>((resolve) => this.waiting.push(resolve))
     }

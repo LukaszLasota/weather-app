@@ -1,4 +1,5 @@
 import { createTransport } from 'nodemailer'
+import { within } from '../db/within.js'
 import type { MailConfig } from './auth-config.js'
 
 export interface Mail {
@@ -12,8 +13,10 @@ export interface Mail {
 export type MailSender = (mail: Mail) => Promise<void>
 
 const WAIT_MS = 10_000
+/** For the whole of it, because the program of the machine has no limit of its own. */
+const ALL_MS = 30_000
 
-export function createMailSender({ route, from }: MailConfig): MailSender {
+export function createMailSender({ route, from }: MailConfig, allMs = ALL_MS): MailSender {
   const transport =
     'smtpUrl' in route
       ? createTransport({
@@ -24,7 +27,7 @@ export function createMailSender({ route, from }: MailConfig): MailSender {
         })
       : createTransport({ sendmail: true, path: route.sendmailPath, newline: 'unix' })
   return async (mail) => {
-    await transport.sendMail({
+    const sent = transport.sendMail({
       ...mail,
       from: { name: 'WeatherHub', address: from },
       // Nobody's out-of-office reply should come back.
@@ -32,5 +35,6 @@ export function createMailSender({ route, from }: MailConfig): MailSender {
       disableFileAccess: true,
       disableUrlAccess: true
     })
+    await within(allMs, sent)
   }
 }

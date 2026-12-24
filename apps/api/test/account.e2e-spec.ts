@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common'
 import { apiErrorSchema, statusResponseSchema } from '@weatherhub/shared'
+import { createEmailVerificationToken } from 'better-auth/api'
 import { drizzle } from 'drizzle-orm/mysql2'
 import request from 'supertest'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -83,8 +84,12 @@ describe('accounts switched on', () => {
     const config = { ...authConfig, mail }
     const server = await start({ state: 'on', config }, () => Promise.resolve())
     const [email, password, token] = ['jan@example.com', 'long enough', 'x'.repeat(24)]
+    const link = await createEmailVerificationToken(authConfig.secret, email, undefined, 60, {
+      userId: 'someone'
+    })
     for (const [action, body] of Object.entries({
       'sign-up': { lang: 'pl', name: 'Jan', email, password },
+      confirm: { token: link, password },
       'sign-in': { lang: 'pl', email, password },
       forgot: { lang: 'pl', email },
       reset: { token, password }

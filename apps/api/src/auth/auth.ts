@@ -82,7 +82,6 @@ export function createAuth(config: AuthConfig, db: MySql2Database) {
       sendResetPassword: ({ token }) => noteReset({ token }),
       onPasswordReset: ({ user }) => noteReset({ user })
     },
-    emailVerification: { autoSignInAfterVerification: true },
     // The token of a reset link is worth a password: the table keeps a hash of it.
     verification: { storeIdentifier: 'hashed' },
     socialProviders: socialProviders(config, db),

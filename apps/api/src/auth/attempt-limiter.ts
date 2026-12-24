@@ -18,7 +18,7 @@ export class AttemptLimiter extends WindowQuota {
 export class PasswordLimits {
   /** By client: passwords tried, signing in or confirming an address. */
   readonly tries: AttemptLimiter
-  /** By client: accounts opened. */
+  /** By client: accounts opened. One client must not use up the mail of everyone in a day. */
   readonly signUps: AttemptLimiter
   /** By client: new passwords asked for. */
   readonly resets: AttemptLimiter
@@ -31,8 +31,8 @@ export class PasswordLimits {
 
   constructor(clock?: () => number) {
     this.tries = new AttemptLimiter({ minute: 5, hour: 30 }, clock)
-    this.signUps = new AttemptLimiter({ hour: 5 }, clock)
-    this.resets = new AttemptLimiter({ hour: 5 }, clock)
+    this.signUps = new AttemptLimiter({ hour: 5, day: 10 }, clock)
+    this.resets = new AttemptLimiter({ hour: 5, day: 10 }, clock)
     this.failures = new AttemptLimiter({ hour: 100, day: 100 }, clock)
   }
 }

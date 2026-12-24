@@ -21,6 +21,7 @@ import type { App } from '../../test/api-test-app.js'
 import { clearTables, openTestDb, testDatabaseUrl, type TestDb } from '../../test/int-db.js'
 import { stubProviders } from '../../test/providers.js'
 import { accountMails, authAccounts, authVerifications, sessions, users } from '../db/schema.js'
+import { AccountsUnavailableError } from './auth-errors.js'
 import type { Mail } from './mail-sender.js'
 import { PasswordService } from './password.service.js'
 
@@ -147,7 +148,7 @@ describe('signing up', () => {
     ['a huge password', { password: 'x'.repeat(129) }],
     ['a wrong address', { email: 'jan' }],
     ['two addresses', { email: 'jan@example.com, ola@example.com' }],
-    ['an option for the mail program', { email: '-bs' }],
+    ['an option for the mail program', { email: '-bs@example.com' }],
     ['no name', { name: '  ' }],
     ['no language', { lang: 'de' }]
   ])('refuses %s', async (_, wrong) => {
@@ -174,7 +175,7 @@ describe('signing up', () => {
 
 it('answers 503, not 500, while too many passwords wait to be hashed', async () => {
   const context = await app.get(PasswordService)['auth']!.$context
-  const busy = Object.assign(new Error('Too many jobs waiting'), { code: 'busy' })
+  const busy = new AccountsUnavailableError('busy')
   const hash = vi.spyOn(context.password, 'hash').mockRejectedValue(busy)
   const verify = vi.spyOn(context.password, 'verify').mockRejectedValue(busy)
   try {
@@ -185,6 +186,30 @@ it('answers 503, not 500, while too many passwords wait to be hashed', async () 
     verify.mockRestore()
   }
   expect(await testDb.db.$count(users)).toBe(0)
+})
+
+it('hashes two passwords at once, and lets 40 wait', async () => {
+  const { password } = await app.get(PasswordService)['auth']!.$context
+  const hashed = await Promise.allSettled(Array.from({ length: 43 }, () => password.hash(PASSWORD)))
+  const refused = hashed.filter(({ status }) => status === 'rejected')
+  expect(refused).toMatchObject([{ reason: { code: 'busy' } }])
+})
+
+it('answers no sooner for an address with an account, or without one', async () => {
+  await open()
+  const service = app.get(PasswordService)
+  const evenMs = 600
+  Object.assign(service, { evenMs })
+  try {
+    for (const ask of [signUp, forgot])
+      for (const email of [JAN, 'nobody@example.com']) {
+        const start = performance.now()
+        await (ask === signUp ? signUp(PASSWORD, email) : forgot(email)).expect(204)
+        expect(performance.now() - start).toBeGreaterThanOrEqual(evenMs - 5)
+      }
+  } finally {
+    Object.assign(service, { evenMs: 0 })
+  }
 })
 
 describe('confirming the address', () => {
@@ -216,12 +241,17 @@ describe('confirming the address', () => {
     expect(await sessionCount()).toBe(1)
   })
 
-  it('sends a new link to someone who signs in before it', async () => {
+  it('sends a new link to someone who signs in before it, and says nothing of it', async () => {
     await signUp().expect(204)
-    expect(errorOf(await signIn().expect(403))).toBe('email_not_confirmed')
-    expect(mails).toHaveLength(2)
-    expect(errorOf(await signIn(OTHER).expect(403))).toBe('wrong_credentials')
-    expect(mails).toHaveLength(2)
+    const wrong = await signIn(OTHER).expect(403)
+    expect(mails).toHaveLength(1)
+    const right = await signIn().expect(403)
+    expect(right.body).toEqual(wrong.body)
+    await vi.waitFor(() => expect(mails).toHaveLength(2))
+    // Nor does the number of tries left tell: both count as wrong ones.
+    for (let i = 0; i < 98; i++) limits().failures.take(JAN)
+    expect(() => limits().failures.take(JAN)).toThrow()
+    limits().failures.forget(JAN)
     expect(await sessionCount()).toBe(0)
     await confirm(tokenIn()).expect(204)
   })
@@ -252,6 +282,38 @@ describe('a stranger who signs up with the address of someone else', () => {
     await reset(tokenIn(), PASSWORD).expect(204)
     await signIn().expect(204)
     expect(errorOf(await signIn(STRANGER).expect(403))).toBe('wrong_credentials')
+  })
+
+  it('cannot tell by it whether the address has an account', async () => {
+    await open(PASSWORD, 'ola@example.com')
+    const answers = []
+    for (const email of [JAN, 'ola@example.com']) {
+      await signUp(STRANGER, email).expect(204)
+      const answer = await post('sign-in', { lang: 'pl', email, password: STRANGER })
+      answers.push([answer.status, errorOf(answer)])
+    }
+    expect(answers[0]).toEqual(answers[1])
+  })
+
+  it('gets no confirmed account by replacing the one being confirmed', async () => {
+    await signUp().expect(204)
+    const own = tokenIn()
+    const context = await app.get(PasswordService)['auth']!.$context
+    const { verify } = context.password
+    // Right after the password of the owner was found to be the right one.
+    const slow = vi.spyOn(context.password, 'verify').mockImplementationOnce(async (data) => {
+      const right = await verify(data)
+      await signUp(STRANGER).expect(204)
+      return right
+    })
+    try {
+      expect(errorOf(await confirm(own).expect(400))).toBe('invalid_token')
+    } finally {
+      slow.mockRestore()
+    }
+    const done = await testDb.db.select({ done: users.emailVerified }).from(users)
+    expect(done).toEqual([{ done: false }])
+    expect(await sessionCount()).toBe(0)
   })
 
   it('changes nothing in an account that is confirmed', async () => {
@@ -354,7 +416,19 @@ describe('a new password', () => {
     await signUp().expect(204)
     await forgot().expect(204)
     await reset(tokenIn()).expect(204)
-    await signIn(OTHER).expect(204)
+    const cookie = cookieOf(await signIn(OTHER).expect(204))
+    // Whoever typed the name may be someone else, so it is not kept.
+    const account = await from('/account', cookie).get().expect(200)
+    expect(accountSchema.parse(account.body).name).toBe('jan')
+  })
+
+  it('keeps the name of an account that was confirmed before', async () => {
+    await open()
+    await forgot().expect(204)
+    await reset(tokenIn()).expect(204)
+    const cookie = cookieOf(await signIn(OTHER).expect(204))
+    const account = await from('/account', cookie).get().expect(200)
+    expect(accountSchema.parse(account.body).name).toBe('Jan Kowalski')
   })
 
   it('is also the first one of an account opened with Google', async () => {

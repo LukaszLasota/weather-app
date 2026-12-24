@@ -71,6 +71,16 @@ describe('mails to one address', () => {
     expect(await atOnce(10, 'account', () => 'jan@example.com')).toBe(MAILS_PER_HOUR)
   })
 
+  it('are no more when two processes ask at once, as during a deployment', async () => {
+    const other = new MailLimits(testDb.db, 'secret', () => new Date(now))
+    const granted = await Promise.all(
+      Array.from({ length: 10 }, (_, i) =>
+        (i % 2 ? other : limits).reserve('jan@example.com', 'account')
+      )
+    )
+    expect(granted.filter(Boolean)).toHaveLength(MAILS_PER_HOUR)
+  })
+
   it('leave no address in the table', async () => {
     await limits.reserve('jan@example.com', 'account')
     const [row] = await testDb.db.select().from(accountMails)

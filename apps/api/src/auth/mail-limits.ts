@@ -16,6 +16,8 @@ export const ALL_MAILS_PER_DAY = 100
 /** Of these for signing up; the rest is always left for new passwords. */
 export const ACCOUNT_MAILS_PER_DAY = 60
 
+/** More than so many mails waiting to be counted means that the database hangs. */
+const MAX_WAITING = 20
 const HOUR = 60 * 60_000
 const DAY = 24 * HOUR
 
@@ -25,7 +27,7 @@ const DAY = 24 * HOUR
  */
 export class MailLimits {
   /** Two at once would lock each other out in the database, and one would have to go again. */
-  private readonly oneByOne = new Gate(1, ALL_MAILS_PER_DAY)
+  private readonly oneByOne = new Gate(1, MAX_WAITING)
 
   constructor(
     private readonly db: MySql2Database,

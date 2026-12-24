@@ -18,10 +18,10 @@ import { PasswordLimits } from './attempt-limiter.js'
 import type { AuthSetup } from './auth-config.js'
 import {
   AccountsUnavailableError,
-  EmailNotConfirmedError,
   InvalidTokenError,
   WrongCredentialsError
 } from './auth-errors.js'
+import { logAuth } from './auth-log.js'
 import { unavailable } from './auth.service.js'
 import { type Auth, CONFIRMATION_SECONDS } from './auth.js'
 import { type ResetFlow, resetFlow } from './reset-flow.js'
@@ -64,7 +64,7 @@ export class PasswordService {
     this.limits.signUps.take(client)
     await mailer.assertOpen('account')
     await this.evenly(async () => {
-      const { password: hashing } = await auth.$context
+      const { password: hashing } = await known(auth.$context)
       const hash = await known(hashing.hash(password))
       // First the mail: without one, a sign-up that waits must stay as it is.
       if (!(await mailer.reserve(email, 'account'))) return
@@ -76,23 +76,19 @@ export class PasswordService {
 
   /** The cookies of the new session. */
   async signIn({ lang, email, password }: PasswordSignIn, client: string): Promise<string[]> {
-    const { auth, mailer } = this.required()
-    try {
-      return await this.guarded(client, email, async () => {
-        const { headers } = await auth.api.signInEmail({
-          body: { email, password },
-          returnHeaders: true
-        })
-        return headers.getSetCookie()
-      })
-    } catch (error) {
-      if (codeOf(error) !== 'EMAIL_NOT_VERIFIED') throw error
-      // The password is right, so another link says nothing new to anyone.
-      const waiting = await this.waiting(eq(users.email, email))
-      if (waiting && (await mailer.reserve(email, 'account')))
-        await this.askToConfirm(waiting.id, email, lang)
-      throw new EmailNotConfirmedError()
-    }
+    this.required()
+    return this.guarded(client, email, async () => {
+      try {
+        return await this.openSession(email, password)
+      } catch (error) {
+        if (codeOf(error) !== 'EMAIL_NOT_VERIFIED') throw error
+        // The same answer as to a wrong password. Otherwise signing up with
+        // someone else's address, and then signing in, would tell whether it
+        // has an account: only without one does the new password work.
+        this.askAgain(email, lang)
+        throw new WrongCredentialsError()
+      }
+    })
   }
 
   /**
@@ -113,8 +109,16 @@ export class PasswordService {
     return this.guarded(client, email, async () => {
       const context = await auth.$context
       if (!(await context.password.verify({ hash, password }))) throw new WrongCredentialsError()
-      const { headers } = await auth.api.verifyEmail({ query: { token }, returnHeaders: true })
-      return headers.getSetCookie()
+      // By id, and not by address as Better Auth does it: the row may have made
+      // way for the sign-up of a stranger since.
+      const [{ affectedRows }] = await query(() =>
+        this.db
+          .update(users)
+          .set({ emailVerified: true })
+          .where(and(eq(users.id, userId), eq(users.emailVerified, false)))
+      )
+      if (affectedRows === 0) throw new InvalidTokenError()
+      return this.openSession(email, password)
     })
   }
 
@@ -146,12 +150,19 @@ export class PasswordService {
     const { user } = flow
     if (!user) throw new AccountsUnavailableError()
     this.limits.failures.forget(user.email)
-    await query(() =>
-      this.db.transaction(async (tx) => {
-        await tx.update(users).set({ emailVerified: true }).where(eq(users.id, user.id))
-        // Other links sent before the change must not change it back.
-        await tx.delete(authVerifications).where(eq(authVerifications.value, user.id))
-      })
+    // A sign-up that waited may be a stranger's: the name they typed goes too.
+    const name = user.email.slice(0, user.email.lastIndexOf('@'))
+    await retried(() =>
+      query(() =>
+        this.db.transaction(async (tx) => {
+          await tx
+            .update(users)
+            .set({ emailVerified: true, name })
+            .where(and(eq(users.id, user.id), eq(users.emailVerified, false)))
+          // Other links sent before the change must not change it back.
+          await tx.delete(authVerifications).where(eq(authVerifications.value, user.id))
+        })
+      )
     )
   }
 
@@ -199,6 +210,25 @@ export class PasswordService {
     return found?.hash ? { id: found.id, hash: found.hash } : null
   }
 
+  /** The cookies of a new session; throws Better Auth's error when there is none. */
+  private async openSession(email: string, password: string): Promise<string[]> {
+    const { headers } = await this.required().auth.api.signInEmail({
+      body: { email, password },
+      returnHeaders: true
+    })
+    return headers.getSetCookie()
+  }
+
+  /** Sends another link to a sign-up that waits, without holding up the answer: its time would tell. */
+  private askAgain(email: string, lang: Language): void {
+    const again = async () => {
+      const waiting = await this.waiting(eq(users.email, email))
+      if (waiting && (await this.required().mailer.reserve(email, 'account')))
+        await this.askToConfirm(waiting.id, email, lang)
+    }
+    again().catch((error: unknown) => logAuth('error', 'A link was not sent again', error))
+  }
+
   private async askToConfirm(userId: string, email: string, lang: Language): Promise<void> {
     const { mailer, secret } = this.required()
     const token = await createEmailVerificationToken(
@@ -225,7 +255,6 @@ export class PasswordService {
       const wrong = codeOf(error) === 'INVALID_EMAIL_OR_PASSWORD'
       if (wrong || error instanceof WrongCredentialsError) throw new WrongCredentialsError()
       failures.refund(email)
-      if (codeOf(error) === 'EMAIL_NOT_VERIFIED') throw error
       throw refusal(error)
     }
   }
@@ -247,6 +276,7 @@ const BAD_LINK = new Set(['INVALID_TOKEN', 'TOKEN_EXPIRED', 'USER_NOT_FOUND'])
 const codeOf = (error: unknown) => (isAPIError(error) ? error.body?.code : undefined)
 
 function refusal(error: unknown): Error {
+  if (error instanceof InvalidTokenError) return error
   return BAD_LINK.has(codeOf(error) ?? '') ? new InvalidTokenError() : unavailable(error)
 }
 

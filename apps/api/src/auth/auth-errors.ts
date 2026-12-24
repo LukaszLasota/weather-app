@@ -60,14 +60,6 @@ export class WrongCredentialsError extends Error {
   }
 }
 
-/** The password is right, but nobody has shown yet that the address is theirs. */
-export class EmailNotConfirmedError extends Error {
-  constructor() {
-    super('E-mail not confirmed')
-    this.name = 'EmailNotConfirmedError'
-  }
-}
-
 /** The link from a mail is too old, was used or never came from us. */
 export class InvalidTokenError extends Error {
   constructor() {

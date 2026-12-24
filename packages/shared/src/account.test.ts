@@ -41,6 +41,7 @@ describe('the forms about a password', () => {
 
   it('take an address in lower case and a name without the spaces around it', () => {
     expect(signUpSchema.parse(form)).toEqual({ ...form, name: 'Jan', email: 'jan@example.com' })
+    expect(signUpSchema.safeParse({ ...form, email: '-jan@example.com' }).success).toBe(false)
     expect(passwordForgottenSchema.parse({ lang: 'en', email: 'A@B.example' }).email).toBe(
       'a@b.example'
     )

@@ -15,7 +15,6 @@ export const apiErrorCodeSchema = z.enum([
   'session_not_fresh',
   'last_sign_in_method',
   'wrong_credentials',
-  'email_not_confirmed',
   'too_many_attempts',
   'invalid_token',
   'mail_limited'

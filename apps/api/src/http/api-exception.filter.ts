@@ -13,7 +13,6 @@ import {
   AccountMismatchError,
   AccountsUnavailableError,
   CrossSiteRequestError,
-  EmailNotConfirmedError,
   InvalidTokenError,
   LastSignInMethodError,
   MailLimitedError,
@@ -95,8 +94,6 @@ export class ApiExceptionFilter implements ExceptionFilter {
       return ours(403, 'session_not_fresh', 'Sign in again first')
     if (exception instanceof WrongCredentialsError)
       return ours(403, 'wrong_credentials', 'Wrong address or password')
-    if (exception instanceof EmailNotConfirmedError)
-      return ours(403, 'email_not_confirmed', 'Confirm the address first')
     if (exception instanceof InvalidTokenError)
       return ours(400, 'invalid_token', 'The link is too old or was used')
     if (exception instanceof TooManyAttemptsError)

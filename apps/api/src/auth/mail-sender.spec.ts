@@ -42,6 +42,13 @@ describe('createMailSender', () => {
     await expect(missing(mail)).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
+  it('gives up on a program that hangs', async () => {
+    const path = join(folder, 'slow')
+    await writeFile(path, '#!/bin/sh\nexec sleep 2\n', { mode: 0o700 })
+    const send = createMailSender({ route: { sendmailPath: path }, from }, 100)
+    await expect(send(mail)).rejects.toMatchObject({ code: 'timeout' })
+  })
+
   it('never lets an address become an option of the program', async () => {
     const path = await program('careful', 0)
     const send = createMailSender({ route: { sendmailPath: path }, from })

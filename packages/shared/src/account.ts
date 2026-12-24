@@ -40,8 +40,11 @@ export type SignInProviderParams = z.infer<typeof signInProviderParamsSchema>
 export const signInStartSchema = z.object({ lang: languageSchema })
 export type SignInStart = z.infer<typeof signInStartSchema>
 
-/** In lower case from here on: people type their address either way. */
-const email = z.email().max(254).toLowerCase()
+/**
+ * In lower case from here on: people type their address either way. Mail
+ * programs would read a dash in front as an option, so none gets such an address.
+ */
+const email = z.email().max(254).regex(/^[^-]/).toLowerCase()
 const newPassword = z.string().min(PASSWORD_LENGTH.min).max(PASSWORD_LENGTH.max)
 const password = z.string().min(1).max(PASSWORD_LENGTH.max)
 /** From a link in a mail. */
