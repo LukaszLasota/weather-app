@@ -54,8 +54,8 @@ function seed(value: unknown, fetchedAt = T0): void {
 }
 
 const loader = (temp: number) => vi.fn(() => Promise.resolve<Value>({ temp }))
-const get = (load: () => Promise<Value>, beforeLoad?: () => void) =>
-  fetcher.get(KEY, schema, policy, load, { beforeLoad, label: 'current' })
+const get = (load: () => Promise<Value>, beforeLoad?: () => void, waitMs?: number) =>
+  fetcher.get(KEY, schema, policy, load, { beforeLoad, label: 'current', waitMs })
 
 describe('CachedFetcher', () => {
   it('serves a fresh entry without loading', async () => {
@@ -85,6 +85,62 @@ describe('CachedFetcher', () => {
     expect(load).toHaveBeenCalledTimes(1)
     expect(beforeLoad).toHaveBeenCalledTimes(1)
     expect(await get(load)).toMatchObject({ value: { temp: 2 }, stale: false, outcome: 'hit' })
+  })
+
+  it('waits for the refresh of a stale entry when asked to, once for all callers', async () => {
+    seed({ temp: 1 })
+    now = T0 + policy.freshMs + 1
+    const load = loader(2)
+    const results = await Promise.all([get(load, undefined, 1000), get(load, undefined, 1000)])
+    for (const result of results)
+      expect(result).toMatchObject({
+        value: { temp: 2 },
+        fetchedAt: new Date(now),
+        stale: false,
+        outcome: 'miss'
+      })
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it('serves the stale entry when its refresh takes too long, and keeps the newer one', async () => {
+    vi.useFakeTimers()
+    try {
+      seed({ temp: 1 })
+      now = T0 + policy.freshMs + 1
+      const load = vi.fn(
+        () => new Promise<Value>((resolve) => setTimeout(() => resolve({ temp: 2 }), 1500))
+      )
+      const served = vi.fn()
+      const waiting = get(load, undefined, 1000).then(served)
+      await vi.advanceTimersByTimeAsync(999)
+      expect(served).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      await waiting
+      expect(served.mock.calls[0]![0]).toMatchObject({ value: { temp: 1 }, stale: true })
+      await vi.advanceTimersByTimeAsync(500)
+      expect(await get(load)).toMatchObject({ value: { temp: 2 }, outcome: 'hit' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not wait when there is no refresh: it failed, was refused or is held off', async () => {
+    seed({ temp: 1 })
+    now = T0 + policy.freshMs + 1
+    const old = { value: { temp: 1 }, stale: true, outcome: 'stale' }
+    // An hour: a wait would run into the test's own time limit.
+    const refuse = () => {
+      throw new Error('quota')
+    }
+    expect(await get(loader(2), refuse, 3_600_000)).toMatchObject(old)
+    const load = vi.fn(() => Promise.reject(new Error('down')))
+    const both = await Promise.all([
+      get(load, undefined, 3_600_000),
+      get(load, undefined, 3_600_000)
+    ])
+    for (const result of both) expect(result).toMatchObject(old)
+    expect(await get(load, undefined, 3_600_000)).toMatchObject(old)
+    expect(load).toHaveBeenCalledTimes(1)
   })
 
   it('does not refresh a key in the background for 60 s after a failed refresh', async () => {

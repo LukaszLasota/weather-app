@@ -96,9 +96,10 @@ describe('request log', () => {
   it('reports the worse cache outcome, refused for our limits and error for failures', async () => {
     await get('/api/forecast?lat=50.06&lon=19.94').expect(200)
     await get('/api/forecast?lat=50.06&lon=19.94').expect(200)
-    // One entry stale, the other fresh: the line says stale.
+    // One entry stale with a silent source, the other fresh: the line says stale.
     for (const [key, entry] of store.entries)
       if (key.startsWith('current:')) entry.freshUntil = new Date(Date.now() - 1000)
+    client.current.mockRejectedValueOnce(new UpstreamError('unavailable'))
     await get('/api/forecast?lat=50.06&lon=19.94').expect(200)
     await fetcher.idle()
     client.forecast.mockRejectedValueOnce(new BudgetExhaustedError(new Date(Date.now() + 60_000)))

@@ -61,6 +61,9 @@ export function useFormat() {
     tag,
     temperature: (celsius: number | null) =>
       formatTemperature(celsius, settings.temperatureUnit, tag.value),
+    /** For a large number: its unit may go to the next line when text is enlarged. */
+    largeTemperature: (celsius: number | null) =>
+      formatTemperature(celsius, settings.temperatureUnit, tag.value).replace('\u00a0', ' '),
     degrees: (celsius: number | null) =>
       formatDegrees(celsius, settings.temperatureUnit, tag.value),
     temperatureDelta: (celsius: number | null) =>

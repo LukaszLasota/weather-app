@@ -56,7 +56,7 @@ const columns = computed(() => [
       {{ t('place.hourly.title') }}
     </h2>
     <p v-if="hours">{{ summary }}</p>
-    <UiSkeleton v-else class="h-lh w-full" />
+    <UiSkeleton v-else class="h-11 w-full sm:h-lh" />
     <!-- A fixed height, so nothing moves when the chart's code arrives. -->
     <div class="h-56 sm:h-60">
       <LazyHourlyChart

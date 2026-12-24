@@ -54,14 +54,16 @@ const rows = computed(() => [
     <h2 :id="titleId" class="font-display text-lg font-bold sm:text-xl">
       {{ t('climate.records.title', { date: dayMonth }) }}
     </h2>
-    <dl class="grid grid-label-value gap-x-4 gap-y-2">
-      <template v-for="row in rows" :key="row.key">
-        <dt>{{ t(`climate.records.${row.key}`) }}</dt>
-        <dd class="text-right font-semibold" :class="row.tone">
-          {{ t('climate.records.value', { value: row.value, year: row.year }) }}
-        </dd>
-      </template>
-    </dl>
+    <div class="@container">
+      <dl class="grid grid-label-value gap-x-4 gap-y-2 @max-label-value:grid-cols-1">
+        <template v-for="row in rows" :key="row.key">
+          <dt>{{ t(`climate.records.${row.key}`) }}</dt>
+          <dd class="text-right font-semibold @max-label-value:text-left" :class="row.tone">
+            {{ t('climate.records.value', { value: row.value, year: row.year }) }}
+          </dd>
+        </template>
+      </dl>
+    </div>
     <p class="text-caption text-muted">{{ t('climate.records.note', period) }}</p>
   </section>
 </template>

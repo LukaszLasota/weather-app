@@ -24,6 +24,11 @@ export interface CachedGetOptions {
    * stale entry is served without refreshing.
    */
   beforeLoad?: () => void
+  /**
+   * How long a stale entry waits for its refresh, whose value is then served
+   * instead; by default not at all.
+   */
+  waitMs?: number
   /** The kind of entry (`forecast`) for logs, which never carry the key. */
   label?: string
 }
@@ -59,7 +64,7 @@ export class CachedFetcher {
 
   /**
    * The value for `key`: fresh from the store, stale from the store (and
-   * refreshed in the background), or loaded now. `load` must settle in
+   * refreshed in the background, for which `waitMs` can wait), or loaded now. `load` must settle in
    * bounded time (the Open-Meteo client gives up after about 8 s): every caller of
    * the key waits for the load in progress. `schema` checks both a loaded
    * value and, later, the stored copy of its output, so it must accept its own
@@ -85,8 +90,9 @@ export class CachedFetcher {
           freshUntil: entry.freshUntil
         }
         if (now < entry.freshUntil) return { ...cached, stale: false, outcome: 'hit' }
-        this.refreshInBackground(key, schema, policy, load, options, now)
-        return { ...cached, stale: true, outcome: 'stale' }
+        const refresh = this.refreshInBackground(key, schema, policy, load, options, now)
+        const newer = options.waitMs ? await within(refresh, options.waitMs) : undefined
+        return newer ?? { ...cached, stale: true, outcome: 'stale' }
       }
     }
     const pending = this.inFlight.get(key) as Promise<CachedResult<T>> | undefined
@@ -100,6 +106,7 @@ export class CachedFetcher {
     while (this.inFlight.size > 0) await Promise.allSettled([...this.inFlight.values()])
   }
 
+  /** The refresh in progress, started now if need be. Never rejects; undefined: no newer value. */
   private refreshInBackground<T>(
     key: string,
     schema: z.ZodType<T>,
@@ -107,21 +114,24 @@ export class CachedFetcher {
     load: () => Promise<T>,
     options: CachedGetOptions,
     now: Date
-  ): void {
-    if (this.inFlight.has(key)) return
+  ): Promise<CachedResult<T> | undefined> {
+    const none = Promise.resolve(undefined)
+    const pending = this.inFlight.get(key) as Promise<CachedResult<T>> | undefined
+    if (pending) return pending.catch(() => undefined)
     const until = this.noRefreshUntil.get(key)
     if (until !== undefined) {
-      if (now.getTime() < until) return
+      if (now.getTime() < until) return none
       this.noRefreshUntil.delete(key)
     }
     try {
       options.beforeLoad?.()
     } catch {
-      return
+      return none
     }
-    this.startLoad(key, schema, policy, load, options.label).catch((err: unknown) => {
+    return this.startLoad(key, schema, policy, load, options.label).catch((err: unknown) => {
       this.logger.warn(`Background refresh of ${labelOf(options)} failed: ${errorName(err)}`)
       this.blockRefresh(key)
+      return undefined
     })
   }
 
@@ -173,6 +183,15 @@ export class CachedFetcher {
     }
     this.noRefreshUntil.set(key, now + REFRESH_BACKOFF_MS)
   }
+}
+
+/** What `promise` gives within `ms`, or undefined. */
+function within<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: NodeJS.Timeout
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), ms)
+  })
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer))
 }
 
 const labelOf = (options: CachedGetOptions) => options.label ?? 'cache'

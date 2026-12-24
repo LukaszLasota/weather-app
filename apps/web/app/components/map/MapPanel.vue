@@ -40,7 +40,7 @@ defineExpose({ show, focus })
           <template v-if="heading">{{ heading }}</template>
           <template v-else>
             <span class="sr-only">{{ t('map.point.loading') }}</span>
-            <UiSkeleton class="h-lh w-40 max-w-full" />
+            <UiSkeleton class="h-lh w-40" />
           </template>
         </h2>
         <p v-if="where" class="text-caption text-muted">{{ where }}</p>

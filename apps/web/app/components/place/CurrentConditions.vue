@@ -42,9 +42,11 @@ const details = computed<Detail[]>(() => [
 <template>
   <section
     :aria-labelledby="titleId"
-    class="flex flex-wrap items-center gap-6 rounded-2xl border border-border bg-surface p-5 sm:p-6"
+    class="@container flex flex-wrap items-center gap-6 rounded-2xl border border-border bg-surface p-5 sm:p-6"
   >
-    <div class="flex grow basis-64 items-center gap-4">
+    <div
+      class="flex grow basis-64 items-center gap-4 @max-icon-beside:min-w-0 @max-icon-beside:flex-wrap"
+    >
       <WeatherIcon v-if="current" :kind="kind" :size="72" />
       <UiSkeleton v-else round class="size-18" />
       <div class="flex min-w-0 flex-col">
@@ -53,24 +55,28 @@ const details = computed<Detail[]>(() => [
           <span v-if="current && dataTime" class="text-muted">
             · {{ t('place.dataFrom', { time: dataTime }) }}
           </span>
-          <UiSkeleton v-else-if="!current" class="h-lh w-24" />
+          <UiSkeleton v-else-if="!current" class="h-lh w-24 self-start" />
         </div>
         <p
           v-if="current"
-          class="font-display text-display leading-none font-bold sm:text-display-lg"
+          class="font-display text-display leading-none font-bold whitespace-nowrap @max-icon-beside:whitespace-normal sm:text-display-lg"
         >
-          {{ f.temperature(current.temperature) }}
+          {{ f.largeTemperature(current.temperature) }}
         </p>
         <UiSkeleton
           v-else
           class="h-lh w-32 font-display text-display leading-none sm:text-display-lg"
         />
         <p v-if="current" class="mt-1.5">{{ t(`weather.${kind}`) }}</p>
-        <UiSkeleton v-else class="mt-1.5 h-lh w-48 max-w-full" />
+        <UiSkeleton v-else class="mt-1.5 h-lh w-40" />
       </div>
     </div>
-    <dl class="grid grow basis-80 grid-cols-2 gap-x-6 gap-y-3">
-      <div v-for="item in details" :key="item.key" :class="{ 'max-sm:col-span-2': item.wide }">
+    <dl class="grid grow basis-80 grid-cols-2 gap-x-6 gap-y-3 @max-details:grid-cols-1">
+      <div
+        v-for="item in details"
+        :key="item.key"
+        :class="{ 'max-sm:@details:col-span-2': item.wide }"
+      >
         <dt class="text-caption text-muted">{{ t(`place.now.${item.key}`) }}</dt>
         <dd v-if="item.value !== undefined" class="font-semibold">
           {{ item.value }}

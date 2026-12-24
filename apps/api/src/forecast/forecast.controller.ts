@@ -16,7 +16,7 @@ export class ForecastController {
     operationId: 'getForecast',
     summary: 'Current weather, 48 hours and 16 days for a point',
     description:
-      'Coordinates are rounded to a 0.1° grid. `Cache-Control` is `public, max-age=<seconds until the data expires>`, or `no-cache` while stale data is served; `meta.stale` is then true (the source was down and cached data was served).'
+      'Coordinates are rounded to a 0.1° grid. `Cache-Control` is `public, max-age=<seconds until the data expires>`, or `no-cache` while stale data is served; `meta.stale` is then true (newer data could not be fetched in time).'
   })
   @ApiOkBody('ForecastResponse', 'The forecast')
   @ApiSourceErrors()
