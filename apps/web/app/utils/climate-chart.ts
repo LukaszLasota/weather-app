@@ -11,8 +11,6 @@ export interface ClimateChartOptions {
   /** BCP 47 tag of the page (pl-PL, en-GB). */
   locale: string
   colors: ChartColors
-  /** What a screen reader hears for the chart. */
-  description: string
   /** False when the user prefers reduced motion. */
   animation: boolean
   fontFamily?: string
@@ -72,13 +70,14 @@ export function deltaToUnit(celsius: number | null, unit: TemperatureUnit): numb
 }
 
 function base(
-  { colors, description, animation, fontFamily = 'sans-serif' }: ClimateChartOptions,
+  { colors, animation, fontFamily = 'sans-serif' }: ClimateChartOptions,
   lines: string[][]
 ) {
   return {
     animation,
     textStyle: { fontFamily },
-    aria: { enabled: true, label: { description }, decal: { show: true } },
+    // Patterns besides colours; UiChartBox says what the chart shows.
+    aria: { enabled: true, label: { enabled: false }, decal: { show: true } },
     tooltip: {
       trigger: 'axis',
       backgroundColor: colors.surface,

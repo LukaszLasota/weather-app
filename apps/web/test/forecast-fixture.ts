@@ -6,8 +6,7 @@ import {
   type Place
 } from '@weatherhub/shared'
 
-/** Kraków as the API sends it. */
-/** One of the map's cities: the app knows where it is without asking. */
+/** Kraków as the API sends it: a city of the map, so the app knows where it is without asking. */
 export const krakow: Place = {
   id: 3094802,
   name: 'Kraków',

@@ -74,6 +74,17 @@ describe('usePlacesStore', () => {
     expect(places.places[0]!.names.en).toBe('Krakow')
   })
 
+  it('moves a saved place to where it is now', () => {
+    const places = usePlacesStore()
+    places.add(place(1))
+    places.add(place(2))
+    const other = places.places[1]
+    const now = { latitude: 49.3, longitude: 19.95 }
+    places.remember({ slug: '1-a', id: 1, lang: 'pl', name: 'A', ...now })
+    expect(places.places[0]).toMatchObject(now)
+    expect(places.places[1]).toEqual(other)
+  })
+
   it('keeps no name for a place gone meanwhile, and none across places', () => {
     const places = usePlacesStore()
     places.remember({ slug: '1-a', id: 1, lang: 'pl', name: 'A', latitude: 1, longitude: 2 })

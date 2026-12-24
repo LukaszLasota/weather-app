@@ -21,8 +21,6 @@ export interface HourlyChartLabels {
   now: string
   temperature: string
   precipitation: string
-  /** What a screen reader hears for the chart: its title and the summary. */
-  description: string
 }
 
 export interface HourlyChartOptions {
@@ -93,7 +91,8 @@ export function buildHourlyOption(
   return {
     animation,
     textStyle: { fontFamily },
-    aria: { enabled: true, label: { description: labels.description }, decal: { show: true } },
+    // Patterns besides colours; UiChartBox says what the chart shows.
+    aria: { enabled: true, label: { enabled: false }, decal: { show: true } },
     grid: { left: 44, right: 52, top: 48, bottom: 28 },
     tooltip: {
       trigger: 'axis',

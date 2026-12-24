@@ -185,7 +185,10 @@ export const usePlacesStore = defineStore('places', () => {
     return last?.slug === slug && last.id === null && last.own !== false
   }
 
-  /** Called when a place page has loaded; keeps names learnt in the other language. */
+  /**
+   * Called when a place page has loaded; keeps names learnt in the other
+   * language, and moves a saved place to where it is now.
+   */
   function remember(place: {
     slug: string
     id: number | null
@@ -204,7 +207,12 @@ export const usePlacesStore = defineStore('places', () => {
       longitude: place.longitude,
       ...(place.id === null && !isOwnPosition(place.slug) ? { own: false } : {})
     } satisfies LastPlace
-    if (place.id !== null) setName(place.id, place.lang, place.name)
+    if (place.id === null) return
+    setName(place.id, place.lang, place.name)
+    const { latitude, longitude } = place
+    storedPlaces.value = places.value.map((saved) =>
+      saved.id === place.id ? { ...saved, latitude, longitude } : saved
+    )
   }
 
   return {

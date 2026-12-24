@@ -9,8 +9,8 @@ import { expectNoAxeViolations } from '../../axe'
 
 // ECharts needs a canvas, which happy-dom does not have.
 mockComponent('ClimateCompareChart', {
-  props: ['points', 'description'],
-  template: '<div data-compare :data-count="points.length" :data-description="description" />'
+  props: ['points'],
+  template: '<div data-compare :data-count="points.length" />'
 })
 
 const WARSAW = 756135
@@ -74,7 +74,7 @@ describe('the comparison of two cities', () => {
     // Each city once, and no other.
     expect(asked).toEqual([KRAKOW, WARSAW])
     expect(page.get('[data-compare]').attributes('data-count')).toBe('86')
-    expect(page.get('[data-compare]').attributes('data-description')).toContain('Kraków i Warszawa')
+    expect(page.get('[role="img"]').attributes('aria-label')).toContain('Kraków i Warszawa')
 
     const [years, numbers] = page.findAll('main section')
     await years!.get('button[aria-expanded]').trigger('click')

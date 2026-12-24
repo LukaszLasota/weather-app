@@ -69,6 +69,16 @@ describe('usePlaceForecast', () => {
     stop()
   })
 
+  it('knows where a city of the map is, until the API says there is no such place', async () => {
+    answers.delete('/api/places/3094802')
+    const { point, status, stop } = start('3094802-krakow')
+    expect(point.value).toEqual({ latitude: 50.06143, longitude: 19.93658 })
+    await settled(status)
+    expect(status.value).toBe('not_found')
+    expect(point.value).toBeNull()
+    stop()
+  })
+
   it('asks for the forecast of a city of the map at once, and only once', async () => {
     let answer!: (place: unknown) => void
     answers.set('/api/places/3094802', () => new Promise((resolve) => (answer = resolve)))

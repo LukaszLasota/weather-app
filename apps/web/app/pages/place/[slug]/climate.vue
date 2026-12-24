@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useClimate } from '~/composables/useClimate'
 import { MAP_CITIES } from '@weatherhub/shared'
-import { useKnownPoint } from '~/composables/useKnownPoint'
 import { usePlaceForecast } from '~/composables/usePlaceForecast'
 import { pastOf, pastTotals, todayOf } from '~/utils/climate'
 import { failureText } from '~/utils/failure-text'
@@ -20,12 +19,8 @@ const f = useFormat()
 const slug = computed(() => String(route.params.slug ?? ''))
 const language = computed(() => (locale.value === 'pl' ? 'pl' : 'en'))
 const placeState = usePlaceForecast(slug, language)
-const { place, status: placeStatus } = placeState
-// Often known before the API says so: then the climate does not wait for the name.
-const knownPoint = useKnownPoint()
-const { climate, status, failure, stalled, retry } = useClimate(
-  () => place.value ?? knownPoint(slug.value)
-)
+const { place, point, status: placeStatus } = placeState
+const { climate, status, failure, stalled, retry } = useClimate(() => point.value)
 
 /** A city with an archive since 1940; from the address, so nothing waits for the place. */
 const city = computed(() => {
@@ -40,8 +35,8 @@ const normals = computed(() => climate.value?.normals ?? null)
 const ready = computed(() => (normals.value?.status === 'ready' ? normals.value : null))
 const today = computed(() => (climate.value ? todayOf(climate.value) : null))
 const totals = computed(() => (climate.value ? pastTotals(pastOf(climate.value)) : null))
-/** The place could not be had at all: nothing to ask the climate for. */
-const placeFailed = computed(() => placeStatus.value === 'error' && !place.value)
+/** Nobody knows where the place is: nothing to ask the climate for. */
+const placeFailed = computed(() => placeStatus.value === 'error' && !point.value)
 
 const subtitle = computed(() => {
   if (!ready.value) return null
@@ -90,7 +85,7 @@ useHead({
       <div class="flex min-w-0 flex-col gap-1.5">
         <h1 class="font-display text-title font-bold break-words sm:text-title-lg">
           <template v-if="name">{{ t('climate.pageTitle', { place: name }) }}</template>
-          <template v-else-if="placeFailed">{{ t('climate.title') }}</template>
+          <template v-else-if="placeStatus === 'error'">{{ t('climate.title') }}</template>
           <template v-else>
             <span class="sr-only">{{ t('climate.title') }}</span>
             <UiSkeleton class="h-lh w-72" />

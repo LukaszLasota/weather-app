@@ -80,7 +80,7 @@ const rows = computed(() =>
       {{ change }} {{ t('climate.archive.perDecade', { value: perDecade, ...archive.period }) }}
     </p>
     <UiChartBox :description="description" class="h-60 sm:h-64">
-      <LazyClimateYearsChart :points="points" :description="description" />
+      <LazyClimateYearsChart :points="points" />
     </UiChartBox>
     <UiChartTable
       :caption="t('climate.archive.caption', archive.period)"

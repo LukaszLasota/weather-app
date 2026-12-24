@@ -1,9 +1,10 @@
 import type { ForecastResponse, Place } from '@weatherhub/shared'
-import { onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { usePlacesStore } from '~/stores/places'
 import { ApiFailure, apiGet } from '~/utils/api'
 import { parsePlaceSlug } from '~/utils/place-slug'
 import { formatCoordinates } from '~/utils/units'
+import type { Coordinates } from './useForecast'
 import { useKnownPoint } from './useKnownPoint'
 
 /**
@@ -77,6 +78,13 @@ export function usePlaceForecast(
   const { t, localeProperties } = useNuxtApp().$i18n
   const places = usePlacesStore()
   const knownPoint = useKnownPoint()
+  /**
+   * Where the place is, often known before the API says so: then what goes by
+   * the position waits for no name, and stays when the place cannot be loaded.
+   */
+  const point = computed<Coordinates | null>(() =>
+    status.value === 'not_found' ? null : (place.value ?? knownPoint(slug.value))
+  )
 
   let controller: AbortController | undefined
   let disposed = false
@@ -100,10 +108,10 @@ export function usePlaceForecast(
       return
     }
     status.value = 'loading'
-    // Where the place is may be known already: then the forecast need not wait
-    // for its name. A failure waits until the forecast is awaited below.
-    const point = knownPoint(slug.value)
-    const early = point && getForecast(point.latitude, point.longitude, current.signal)
+    // The forecast does not wait for the name either, when it can. A failure
+    // waits until the forecast is awaited below.
+    const known = knownPoint(slug.value)
+    const early = known && getForecast(known.latitude, known.longitude, current.signal)
     early?.catch(() => {})
     try {
       let view: PlaceView
@@ -140,7 +148,7 @@ export function usePlaceForecast(
       // The header can show the name while the forecast is on its way.
       place.value = view
       // A place kept in this browser may have moved in GeoNames since.
-      const same = point?.latitude === view.latitude && point.longitude === view.longitude
+      const same = known?.latitude === view.latitude && known.longitude === view.longitude
       const body = await (early && same
         ? early
         : getForecast(view.latitude, view.longitude, current.signal))
@@ -228,5 +236,5 @@ export function usePlaceForecast(
     controller?.abort()
   })
 
-  return { place, forecast, status, failure, retry: () => void load() }
+  return { place, point, forecast, status, failure, retry: () => void load() }
 }

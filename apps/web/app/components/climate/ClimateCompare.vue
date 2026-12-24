@@ -146,7 +146,7 @@ const CELL = 'border-b border-border px-2 py-2 align-top sm:px-3'
         {{ t('climate.archive.title', comparison.period) }}
       </h2>
       <UiChartBox :description="description" class="h-60 sm:h-72">
-        <LazyClimateCompareChart :points="points" :description="description" />
+        <LazyClimateCompareChart :points="points" />
       </UiChartBox>
       <UiChartTable
         :caption="t('climate.archive.caption', comparison.period)"

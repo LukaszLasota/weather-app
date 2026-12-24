@@ -11,9 +11,8 @@ afterEach(() => {
 // ECharts draws on a canvas, which happy-dom does not have; the chart's
 // option is tested in app/utils/hourly-chart.spec.ts.
 mockComponent('HourlyChart', {
-  props: ['hours', 'utcOffsetSeconds', 'description'],
-  template:
-    '<div data-chart :data-hours="hours.length" :data-offset="utcOffsetSeconds" :data-description="description" />'
+  props: ['hours', 'utcOffsetSeconds'],
+  template: '<div data-chart :data-hours="hours.length" :data-offset="utcOffsetSeconds" />'
 })
 
 const nb = (text: string) => text.replaceAll('\u00a0', ' ')
@@ -34,7 +33,7 @@ describe('HourlySection', () => {
     const chart = wrapper.get('[data-chart]')
     expect(chart.attributes('data-hours')).toBe('48')
     expect(chart.attributes('data-offset')).toBe('32400')
-    expect(nb(chart.attributes('data-description')!)).toBe(
+    expect(nb(wrapper.get('[role="img"]').attributes('aria-label')!)).toBe(
       'Next 48 hours. From 5 °C (Thu 17, 15:00) to 9 °C (Thu 17, 19:00), 0 mm of precipitation in total.'
     )
 

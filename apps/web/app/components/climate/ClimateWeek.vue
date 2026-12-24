@@ -121,7 +121,7 @@ const tableRows = computed(() =>
       </div>
     </div>
     <UiChartBox :description="description" class="h-60 sm:h-64">
-      <LazyClimateWeekChart :points="points" :description="description" />
+      <LazyClimateWeekChart :points="points" />
     </UiChartBox>
     <UiChartTable
       :caption="t('climate.week.caption', { name, ...period })"

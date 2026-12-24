@@ -60,12 +60,7 @@ const columns = computed(() => [
     <p v-if="hours">{{ summary }}</p>
     <UiSkeleton v-else class="h-11 w-full sm:h-lh" />
     <UiChartBox :description="description" class="h-56 sm:h-60">
-      <LazyHourlyChart
-        v-if="hours && description"
-        :hours="hours"
-        :utc-offset-seconds="utcOffsetSeconds"
-        :description="description"
-      />
+      <LazyHourlyChart v-if="hours" :hours="hours" :utc-offset-seconds="utcOffsetSeconds" />
     </UiChartBox>
     <UiChartTable
       :caption="t('place.hourly.caption', { place: placeName ?? t('place.title') })"

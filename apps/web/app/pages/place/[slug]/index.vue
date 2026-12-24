@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useAir } from '~/composables/useAir'
 import { useClimate } from '~/composables/useClimate'
-import { useKnownPoint } from '~/composables/useKnownPoint'
 import { useNearestGauge } from '~/composables/useNearestGauge'
 import { usePlaceForecast } from '~/composables/usePlaceForecast'
 import {
@@ -25,12 +24,7 @@ const f = useFormat()
 
 const slug = computed(() => String(route.params.slug ?? ''))
 const language = computed(() => (locale.value === 'pl' ? 'pl' : 'en'))
-const { place, forecast, status, failure, retry } = usePlaceForecast(slug, language)
-
-// Where the place is, often known before the API says so: then nothing below
-// waits for its name, nor goes missing when the place cannot be loaded.
-const knownPoint = useKnownPoint()
-const point = computed(() => place.value ?? knownPoint(slug.value))
+const { place, point, forecast, status, failure, retry } = usePlaceForecast(slug, language)
 
 // "Against the normal".
 const climateState = useClimate(() => point.value)

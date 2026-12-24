@@ -68,7 +68,7 @@ const tableRows = computed(() =>
     </h2>
     <p class="text-muted">{{ t('climate.past.text', period) }}</p>
     <UiChartBox :description="description" class="h-56 sm:h-60">
-      <LazyClimatePastChart :bars="bars" :description="description" />
+      <LazyClimatePastChart :bars="bars" />
     </UiChartBox>
     <UiChartTable :caption="t('climate.past.caption')" :columns="columns" :rows="tableRows">
       <ul class="flex flex-wrap gap-x-5 gap-y-2 text-caption text-muted" aria-hidden="true">

@@ -186,8 +186,12 @@ describe('place page', () => {
     wrapper.unmount()
   })
 
-  it('waits for nothing of a city of the map, whose place it knows', async () => {
-    registerEndpoint('/api/places/3094802', () => new Promise<Response>(() => {}))
+  it('waits for nothing of a city of the map, and asks for each thing once', async () => {
+    let answer!: (response: Response) => void
+    const later = new Promise<Response>((resolve) => (answer = resolve))
+    registerEndpoint('/api/places/3094802', () => later)
+    const asked = { climate: vi.fn(climate), air: vi.fn(air), warnings: vi.fn(warnings) }
+    ;({ climate, air, warnings } = asked)
     const wrapper = await open('/en/place/3094802-krakow')
     const main = wrapper.get('main')
     expect(wrapper.findAll('main h2').map((h) => h.text())).toEqual(
@@ -197,6 +201,10 @@ describe('place page', () => {
       expect(main.text()).toContain('No weather warnings from IMGW (city of Kraków).')
     )
     await vi.waitFor(() => expect(main.text()).toContain('Wisłoka'))
+    answer(json(krakow))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-bar]')).toHaveLength(16))
+    for (const ask of [...Object.values(asked), river]) expect(ask).toHaveBeenCalledOnce()
+    expect(countyCalls).toHaveLength(1)
     wrapper.unmount()
   })
 

@@ -33,7 +33,7 @@ describe('UiChartBox', () => {
       slots: { default: () => 'the chart' }
     })
 
-  it('brings the chart when the visitor gets near it, and says what it shows until then', async () => {
+  it('says what the chart shows, and brings it when the visitor gets near', async () => {
     const box = await open('From 5 to 9 °C')
     expect(margin).toBe('300px 0px')
     report(false)
@@ -43,8 +43,7 @@ describe('UiChartBox', () => {
     report(true)
     await nextTick()
     expect(box.text()).toBe('the chart')
-    // The chart says it itself now.
-    expect(box.find('[role], [aria-label]').exists()).toBe(false)
+    expect(box.get('[role="img"]').attributes('aria-label')).toBe('From 5 to 9 °C')
     expect(disconnect).toHaveBeenCalledOnce()
   })
 
