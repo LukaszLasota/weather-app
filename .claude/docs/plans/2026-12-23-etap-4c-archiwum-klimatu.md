@@ -79,5 +79,6 @@
 
 ## Zadanie 4: Wydanie `v2.3.0`
 
+- [ ] **Krok 0:** angielska strona miejsca w Polsce przeskakuje przy ładowaniu na komputerze (CLS ok. 0,35: ostrzeżenia i rzeka wchodzą, gdy okaże się, że to Polska); LCP strony klimatu na telefonie 3,9 s; wysokość szkieletu zdania w `compare.vue`.
 - [ ] **Krok 1:** audyt ręczny, Lighthouse na produkcji, README, `docs/accessibility.md`, „Źródła danych”, wersje, `master-plan.md`.
 - [ ] **Krok 2:** gate, Fable, PR, merge, produkcja, tag i GitHub Release.
