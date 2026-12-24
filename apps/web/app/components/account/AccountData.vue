@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Account } from '@weatherhub/shared'
+import type { Account, AccountExport } from '@weatherhub/shared'
 import { useAccountStore } from '~/stores/account'
 import { useAccountSyncStore } from '~/stores/account-sync'
 import { isRefused } from '~/utils/account'
@@ -20,9 +20,12 @@ async function save() {
   busy.value = 'export'
   exportFailure.value = null
   try {
-    const data = await apiGet<{ exportedAt?: unknown } | null>('/api/account/export', {})
-    // Not a page of the host's in place of the data.
-    if (typeof data?.exportedAt !== 'string') throw new ApiFailure('unknown')
+    const data = await apiGet<Partial<AccountExport> | null>('/api/account/export', {})
+    // Not a page of the host's in place of the data, nor the data of someone
+    // who has signed in here since, in another tab.
+    if (!data?.account) throw new ApiFailure('unknown')
+    if (data.account.id !== account.id)
+      throw new ApiFailure('unknown', null, { code: 'account_mismatch' })
     const file = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
     const link = document.createElement('a')
     link.href = URL.createObjectURL(file)

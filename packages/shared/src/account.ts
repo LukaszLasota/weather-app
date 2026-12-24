@@ -28,9 +28,23 @@ export type AccountOptions = z.infer<typeof accountOptionsSchema>
 export const signInProviderParamsSchema = z.object({ provider: z.enum(SIGN_IN_PROVIDERS) })
 export type SignInProviderParams = z.infer<typeof signInProviderParamsSchema>
 
-/** The body that starts a sign-in or a link: the language of the page to come back to. */
+/** The body that starts a sign-in: the language of the page to come back to. */
 export const signInStartSchema = z.object({ lang: languageSchema })
 export type SignInStart = z.infer<typeof signInStartSchema>
+
+/** An account's id, as its own answers and requests carry it. */
+const accountId = z.string().min(1).max(36)
+
+/**
+ * Whose account the page shows, in every request that changes the account
+ * itself: the cookie may be someone else's by now, after a sign-in in another tab.
+ */
+export const accountRefSchema = z.object({ accountId })
+export type AccountRef = z.infer<typeof accountRefSchema>
+
+/** The body of POST /api/account/sign-in-methods/:provider. */
+export const linkStartSchema = signInStartSchema.extend({ accountId })
+export type LinkStart = z.infer<typeof linkStartSchema>
 
 /** The page of Google or GitHub to open next. */
 export const signInRedirectSchema = z.object({ url: z.url() })
@@ -85,7 +99,7 @@ export const REMEMBERED_SAVES = 20
 
 const accountContent = {
   /** Whose data this is; a save for anyone but the person signed in is refused. */
-  accountId: z.string().min(1).max(36),
+  accountId,
   places: savedPlacesSchema,
   settings: accountSettingsSchema.nullable()
 }
@@ -127,10 +141,6 @@ export const accountDataConflictSchema = apiErrorSchema.extend({
   current: accountDataSchema
 })
 export type AccountDataConflict = z.infer<typeof accountDataConflictSchema>
-
-/** DELETE /api/account query: whose account the page shows, so a second tab cannot delete another. */
-export const deleteAccountQuerySchema = z.object({ accountId: accountContent.accountId })
-export type DeleteAccountQuery = z.infer<typeof deleteAccountQuerySchema>
 
 /** The file of GET /api/account/export. */
 export const accountExportSchema = z.object({

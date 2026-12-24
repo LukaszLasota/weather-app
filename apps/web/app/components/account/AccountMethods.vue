@@ -7,6 +7,7 @@ import { focusPage } from '~/utils/focus'
 
 // The ways to sign in to this account. Read from the API each time: neither
 // the address someone comes back to nor another tab says what is linked.
+const { accountId } = defineProps<{ accountId: string }>()
 const { t, d } = useI18n()
 const account = useAccountStore()
 const { options, failure: optionsFailure, load: loadOptions } = useSignInOptions()
@@ -22,8 +23,15 @@ const removing = ref<SignInProvider | null>(null)
 const removed = ref<SignInProvider | null>(null)
 const removeFailure = shallowRef<ApiFailure | null>(null)
 
-const isMethods = (value: unknown): value is SignInMethods =>
-  Array.isArray((value as Partial<SignInMethods> | null | undefined)?.methods)
+const isMethods = (value: unknown): value is SignInMethods => {
+  const { methods } = (value ?? {}) as Partial<SignInMethods>
+  return (
+    Array.isArray(methods) &&
+    methods.every(
+      (one) => typeof one?.method === 'string' && !Number.isNaN(Date.parse(one.addedAt))
+    )
+  )
+}
 
 async function load() {
   loadFailure.value = null
@@ -55,20 +63,18 @@ async function onClick(provider: SignInProvider, linked: boolean) {
   if (removing.value || leavingFor.value) return
   removed.value = null
   removeFailure.value = null
-  if (!linked) return link(provider)
+  if (!linked) return link(provider, accountId)
   startFailure.value = null
   removing.value = provider
-  // The browser may have changed hands in another tab: only from the account on the page.
-  const id = account.id
-  await account.load()
-  if (account.id === id) await remove(provider)
+  await remove(provider)
   removing.value = null
 }
 
 async function remove(provider: SignInProvider) {
   let why: ApiFailure | null = null
   try {
-    await apiSend('DELETE', `/api/account/sign-in-methods/${provider}`)
+    const query = { accountId }
+    await apiSend('DELETE', `/api/account/sign-in-methods/${provider}`, { query })
     methods.value = methods.value?.filter(({ method }) => method !== provider) ?? null
   } catch (error) {
     why = account.explain(error)

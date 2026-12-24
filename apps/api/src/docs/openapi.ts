@@ -30,6 +30,8 @@ import {
   signInMethodsSchema,
   signInRedirectSchema,
   signInStartSchema,
+  accountRefSchema,
+  linkStartSchema,
   statusResponseSchema,
   warningsResponseSchema
 } from '@weatherhub/shared'
@@ -66,6 +68,8 @@ const components = {
   SignInMethods: signInMethodsSchema,
   SignInRedirect: signInRedirectSchema,
   SignInStart: signInStartSchema,
+  LinkStart: linkStartSchema,
+  AccountRef: accountRefSchema,
   StatusResponse: statusResponseSchema,
   WarningsResponse: warningsResponseSchema,
   ApiError: apiErrorSchema

@@ -77,8 +77,8 @@ useSeoMeta({ robots: 'noindex' })
         <p class="mt-4">{{ t('account.synced') }}</p>
       </UiCard>
       <AccountFailure v-if="sync.failure" :title="t('account.notSynced')" :failure="sync.failure" />
-      <AccountMethods :key="store.account.id" />
-      <AccountSignOut />
+      <AccountMethods :key="store.account.id" :account-id="store.account.id" />
+      <AccountSignOut :account-id="store.account.id" />
       <AccountData :account="store.account" />
     </template>
     <UiAlert v-else-if="store.failure" tone="error">

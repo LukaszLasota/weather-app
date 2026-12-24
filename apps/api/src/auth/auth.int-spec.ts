@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { DAY_MS, authConfig as config, sessionCookie } from '../../test/accounts.js'
 import { clearTables, openTestDb, type TestDb } from '../../test/int-db.js'
 import { authAccounts, authVerifications, sessions, users } from '../db/schema.js'
+import { AccountMismatchError } from './auth-errors.js'
 import { AuthService } from './auth.service.js'
 import { type Auth, SESSION_DAYS, createAuth } from './auth.js'
 
@@ -195,12 +196,17 @@ describe('AuthService', () => {
       await signIn(jan.id),
       await signIn(ola.id)
     ]
-    const { cookies } = await service.signOutEverywhere(phone.headers)
+    // Their own page, in a browser where someone else has signed in since.
+    await expect(service.signOutEverywhere(other.headers, jan.id)).rejects.toThrow(
+      AccountMismatchError
+    )
+    expect((await service.person(other.headers)).value?.account.id).toBe(ola.id)
+    const { cookies } = await service.signOutEverywhere(phone.headers, jan.id)
     expect(cookies.join()).toMatch(/__Host-weatherhub\.session_token=;.*Max-Age=0/)
     expect((await service.person(phone.headers)).value).toBeNull()
     expect((await service.person(laptop.headers)).value).toBeNull()
     expect((await service.person(other.headers)).value?.account.id).toBe(ola.id)
-    expect((await service.signOutEverywhere(phone.headers)).value).toBe(false)
+    expect((await service.signOutEverywhere(phone.headers, jan.id)).value).toBe(false)
   })
 
   it('stores nothing about the browser', async () => {

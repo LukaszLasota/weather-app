@@ -7,6 +7,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Query,
   Req,
   Res,
   UseGuards
@@ -17,9 +18,11 @@ import {
   type SignInMethods,
   type SignInProviderParams,
   type SignInRedirect,
-  type SignInStart,
+  type AccountRef,
+  type LinkStart,
   signInProviderParamsSchema,
-  signInStartSchema
+  accountRefSchema,
+  linkStartSchema
 } from '@weatherhub/shared'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
@@ -28,10 +31,12 @@ import {
   ApiJsonBody,
   ApiLastSignInMethod,
   ApiOkBody,
+  ApiOtherAccount,
   ApiSameOrigin
 } from '../docs/openapi.js'
 import { NO_STORE } from '../http/cache-headers.js'
 import { AccountStore } from './account-store.js'
+import { AccountMismatchError } from './auth-errors.js'
 import { AuthService } from './auth.service.js'
 import { SameOriginGuard } from './same-origin.guard.js'
 import { FreshSessionGuard, SessionGuard, SignedIn, setCookies } from './session.guard.js'
@@ -68,23 +73,26 @@ export class SignInMethodsController {
     description:
       'Needs a sign-in from the last 10 minutes, and the same e-mail address at the provider. Open the `url` of the answer in the same browser within 10 minutes.'
   })
-  @ApiJsonBody('SignInStart')
+  @ApiJsonBody('LinkStart')
   @ApiOkBody('SignInRedirect', 'The page of the provider to open')
   @ApiSameOrigin(NOT_FRESH)
+  @ApiOtherAccount()
   @ApiAccountErrors()
   @Header('Cache-Control', NO_STORE)
   async link(
+    @SignedIn() account: Account,
     @Param({ schema: signInProviderParamsSchema }) { provider }: SignInProviderParams,
-    @Body({ schema: signInStartSchema }) { lang }: SignInStart,
+    @Body({ schema: linkStartSchema }) { lang, accountId }: LinkStart,
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse
   ): Promise<SignInRedirect> {
+    if (accountId !== account.id) throw new AccountMismatchError()
     const { value: url, cookies } = await this.auth.startLinking(request.headers, provider, lang)
     setCookies(response, cookies)
     return { url }
   }
 
-  /** DELETE /api/account/sign-in-methods/:provider */
+  /** DELETE /api/account/sign-in-methods/:provider?accountId= */
   @Delete(':provider')
   @HttpCode(204)
   @UseGuards(FreshSessionGuard)
@@ -101,8 +109,10 @@ export class SignInMethodsController {
   @Header('Cache-Control', NO_STORE)
   remove(
     @SignedIn() account: Account,
-    @Param({ schema: signInProviderParamsSchema }) { provider }: SignInProviderParams
+    @Param({ schema: signInProviderParamsSchema }) { provider }: SignInProviderParams,
+    @Query({ schema: accountRefSchema }) { accountId }: AccountRef
   ): Promise<void> {
+    if (accountId !== account.id) throw new AccountMismatchError()
     return this.store.removeProvider(account.id, provider, this.auth.options())
   }
 }

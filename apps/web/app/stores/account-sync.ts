@@ -101,9 +101,14 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
   async function round(read: boolean): Promise<boolean> {
     let lost = 0
     while (lost < MAX_LOST) {
-      account.reread()
+      const { copy: before } = account.reread()
       const accountId = account.id
       if (accountId === null) return true
+      if (!before) {
+        // A tab was closed halfway through clearing the browser: done here.
+        account.forget(accountId)
+        read = true
+      }
       try {
         if (read) {
           const remote = readData(await apiGet<unknown>('/api/account/data', {}))
@@ -245,21 +250,37 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
     window.removeEventListener('pageshow', onPageShow)
   })
 
-  /** Asks the API to end something, then clears the browser. Gives why it did not work. */
+  const refusal = (code: 'account_mismatch' | 'unsaved_changes') =>
+    new ApiFailure('unknown', null, { code })
+
+  /**
+   * Asks the API to end something of the account `id`, then clears the
+   * browser. Gives why it did not: `unsaved_changes` when that would lose
+   * changes the person has not agreed to lose.
+   */
   async function leave(
+    id: string,
     ask: () => Promise<unknown>,
     how: AccountEnd,
-    tellOfLost: boolean
+    losing: boolean
   ): Promise<ApiFailure | null> {
+    /** null when another tab has signed out here meanwhile. */
+    const changedHands = () => (account.id === null ? null : refusal('account_mismatch'))
     const why = await locked(async () => {
+      const { copy, local } = account.reread()
+      if (account.id !== id) return changedHands()
+      if (!losing && copy && isUnsaved(copy, local)) return refusal('unsaved_changes')
       try {
         // The API answers with nothing: a page of the host's is no yes.
         if (await ask()) throw new ApiFailure('unknown')
       } catch (error) {
         return asFailure(error)
       }
+      account.reread()
+      // Not the list of whoever has signed in meanwhile.
+      if (account.id !== id) return changedHands()
       ended.value = how
-      account.forget(null, { tellOfLost })
+      account.forget(null, { tellOfLost: !losing })
       return null
     })
     if (why && how === 'deleted' && !isRefused(why)) perhapsDeleted = true
@@ -270,26 +291,29 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
 
   /**
    * Signs out here, or on every device; the last changes are saved first.
-   * When they cannot be, gives 'unsaved' and does nothing, unless `losing` them.
+   * When they cannot be, gives `unsaved_changes` and does nothing, unless `losing` them.
    */
-  async function signOut(
-    everywhere = false,
-    losing = false
-  ): Promise<ApiFailure | 'unsaved' | null> {
-    const id = account.id
+  async function signOut(accountId: string, { everywhere = false, losing = false } = {}) {
     // The read finds out whether the session is still this account's.
-    if (account.account) await sync(true)
-    if (account.id !== null && account.id !== id)
-      return new ApiFailure('unknown', null, { code: 'account_mismatch' })
-    const { copy, local } = account.reread()
-    if (!losing && copy && isUnsaved(copy, local)) return 'unsaved'
-    const path = everywhere ? '/api/auth/sign-out-everywhere' : '/api/auth/sign-out'
-    return leave(() => apiSend('POST', path), everywhere ? 'everywhere' : 'signedOut', !losing)
+    await sync(true)
+    return everywhere
+      ? leave(
+          accountId,
+          () => apiSend('POST', '/api/auth/sign-out-everywhere', { body: { accountId } }),
+          'everywhere',
+          losing
+        )
+      : leave(accountId, () => apiSend('POST', '/api/auth/sign-out'), 'signedOut', losing)
   }
 
   /** Deletes the account on the page, with all it has. */
-  const deleteAccount = (accountId: string): Promise<ApiFailure | null> =>
-    leave(() => apiSend('DELETE', '/api/account', { query: { accountId } }), 'deleted', false)
+  const deleteAccount = (accountId: string) =>
+    leave(
+      accountId,
+      () => apiSend('DELETE', '/api/account', { query: { accountId } }),
+      'deleted',
+      true
+    )
 
   return { syncing, failure, ended, start, sync, signOut, deleteAccount }
 })

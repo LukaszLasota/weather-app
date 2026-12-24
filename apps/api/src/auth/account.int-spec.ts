@@ -23,6 +23,7 @@ beforeEach(() => clearTables(testDb.db, 'users'))
 
 /** Someone with a session that ends in so many days; returns their cookie. */
 const signedIn = async (days: number) => (await addSignedIn(testDb.db, { days })).cookie
+const ANYONE = { accountId: 'someone' }
 
 const account = (cookie: string) =>
   request(app.getHttpServer()).get('/api/account').set('Cookie', cookie)
@@ -58,17 +59,33 @@ describe('the account over HTTP', () => {
       .post('/api/auth/sign-out-everywhere')
       .set('Origin', ORIGIN)
       .set('Cookie', await signedIn(-1))
+      .send(ANYONE)
       .expect(401)
     expect(apiErrorSchema.parse(response.body).error).toBe('not_signed_in')
     expect(setCookies(response).some((cookie) => CLEARED.test(cookie))).toBe(true)
   })
 
-  it.each(['sign-out', 'sign-out-everywhere'])('is gone after %s', async (action) => {
+  it('keeps the sessions of someone else than the page shows', async () => {
     const cookie = await signedIn(SESSION_DAYS)
+    const send = (body: object) =>
+      request(app.getHttpServer())
+        .post('/api/auth/sign-out-everywhere')
+        .set('Origin', ORIGIN)
+        .set('Cookie', cookie)
+        .send(body)
+    const response = await send(ANYONE).expect(409)
+    expect(apiErrorSchema.parse(response.body).error).toBe('account_mismatch')
+    await send({}).expect(400)
+    await account(cookie).expect(200)
+  })
+
+  it.each(['sign-out', 'sign-out-everywhere'])('is gone after %s', async (action) => {
+    const { id: accountId, cookie } = await addSignedIn(testDb.db, { days: SESSION_DAYS })
     const response = await request(app.getHttpServer())
       .post(`/api/auth/${action}`)
       .set('Origin', ORIGIN)
       .set('Cookie', cookie)
+      .send({ accountId })
       .expect(204)
     expect(setCookies(response).some((value) => CLEARED.test(value))).toBe(true)
     expect(await testDb.db.select().from(sessions)).toEqual([])

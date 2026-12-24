@@ -64,6 +64,7 @@ describe('accounts switched on', () => {
         .post(`/api/auth/${action}`)
         .set('Origin', ORIGIN)
         .set('Cookie', sessionCookie('some-token'))
+        .send({ accountId: 'someone' })
         .expect(503)
       expect(errorOf(response)).toBe('accounts_unavailable')
       expect(response.headers['set-cookie']).toBeUndefined()

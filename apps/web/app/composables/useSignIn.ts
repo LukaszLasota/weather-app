@@ -21,13 +21,13 @@ export function useSignIn() {
   // Whoever has gone to another page meanwhile stays there.
   const gone = new AbortController()
 
-  async function leave(provider: SignInProvider, path: string) {
+  async function leave(provider: SignInProvider, path: string, more: { accountId?: string } = {}) {
     if (leavingFor.value) return
     leavingFor.value = provider
     startFailure.value = null
     try {
       const body = await apiSend<unknown>('POST', `${path}/${provider}`, {
-        body: { lang: locale.value },
+        body: { lang: locale.value, ...more },
         signal: gone.signal
       })
       if (!isRedirect(body)) throw new ApiFailure('unknown')
@@ -52,6 +52,7 @@ export function useSignIn() {
     leavingFor,
     startFailure,
     start: (provider: SignInProvider) => leave(provider, '/api/auth/sign-in'),
-    link: (provider: SignInProvider) => leave(provider, '/api/account/sign-in-methods')
+    link: (provider: SignInProvider, accountId: string) =>
+      leave(provider, '/api/account/sign-in-methods', { accountId })
   }
 }

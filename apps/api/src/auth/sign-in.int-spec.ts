@@ -75,8 +75,8 @@ const kept = (response: { headers: Record<string, unknown> }) =>
     .join('; ')
 
 /** Presses the button of a provider, for a new sign-in or a link; the browser is then there. */
-async function leave(path: string, cookie = '', lang = 'pl') {
-  const response = await send('post', path, cookie).send({ lang }).expect(200)
+async function leave(path: string, cookie = '', body: object = { lang: 'pl' }) {
+  const response = await send('post', path, cookie).send(body).expect(200)
   const url = new URL(signInRedirectSchema.parse(response.body).url)
   const browser = [cookie, kept(response)].filter(Boolean).join('; ')
   return { url, browser, state: url.searchParams.get('state')! }
@@ -86,12 +86,22 @@ const comeBack = (provider: SignInProvider, query: object, cookie: string) =>
   send('get', `/auth/callback/${provider}`, cookie).query(query).expect(302)
 
 async function signIn(provider: SignInProvider, { cookie = '', lang = 'pl' } = {}) {
-  const { browser, state } = await leave(`/auth/sign-in/${provider}`, cookie, lang)
+  const { browser, state } = await leave(`/auth/sign-in/${provider}`, cookie, { lang })
   return comeBack(provider, { code: 'code', state }, browser)
 }
 
+/** The account that a page opened with this cookie shows. */
+const shown = async (cookie: string) =>
+  accountSchema.parse((await send('get', '/account', cookie).expect(200)).body).id
+
+const leaveToLink = async (provider: SignInProvider, cookie: string) =>
+  leave(`/account/sign-in-methods/${provider}`, cookie, {
+    lang: 'pl',
+    accountId: await shown(cookie)
+  })
+
 async function link(provider: SignInProvider, cookie: string) {
-  const { browser, state } = await leave(`/account/sign-in-methods/${provider}`, cookie)
+  const { browser, state } = await leaveToLink(provider, cookie)
   return comeBack(provider, { code: 'code', state }, browser)
 }
 
@@ -237,7 +247,7 @@ describe('coming back without being signed in', () => {
   })
 
   it('says so when the person changed their mind at the provider', async () => {
-    const { browser, state } = await leave('/auth/sign-in/github', '', 'en')
+    const { browser, state } = await leave('/auth/sign-in/github', '', { lang: 'en' })
     const refusal = { error: 'access_denied', error_description: 'The user said no', state }
     const response = await comeBack('github', refusal, browser)
     expect(response.headers.location).toBe(signInPage('cancelled', 'en'))
@@ -246,7 +256,7 @@ describe('coming back without being signed in', () => {
 
   it('refuses a state from another sign-in, and a way back without its cookie', async () => {
     providers.google(JAN)
-    const mine = await leave('/auth/sign-in/google', '', 'en')
+    const mine = await leave('/auth/sign-in/google', '', { lang: 'en' })
     const other = await leave('/auth/sign-in/google')
     const swapped = await comeBack('google', { code: 'code', state: other.state }, mine.browser)
     expect(swapped.headers.location).toBe(signInPage('expired', 'en'))
@@ -496,8 +506,8 @@ describe('linking a second provider', () => {
   it('needs a person signed in a moment ago, from our own page', async () => {
     const path = '/account/sign-in-methods/github'
     await send('post', path).send({ lang: 'pl' }).expect(401)
-    const { cookie } = await addSignedIn(testDb.db, { minutesAgo: 11 })
-    const response = await send('post', path, cookie).send({ lang: 'pl' }).expect(403)
+    const { id: accountId, cookie } = await addSignedIn(testDb.db, { minutesAgo: 11 })
+    const response = await send('post', path, cookie).send({ lang: 'pl', accountId }).expect(403)
     expect(errorOf(response)).toBe('session_not_fresh')
     await send('delete', path, cookie).expect(403)
     await send('post', path, cookie).set('Origin', 'https://evil.example').expect(403)
@@ -551,7 +561,7 @@ describe('linking a second provider', () => {
   it('does nothing once the session that started it has ended', async () => {
     const { cookie } = await addSignedIn(testDb.db)
     providers.github(JAN_GITHUB)
-    const { browser, state } = await leave('/account/sign-in-methods/github', cookie)
+    const { browser, state } = await leaveToLink('github', cookie)
     await send('post', '/auth/sign-out', cookie).expect(204)
     const response = await comeBack('github', { code: 'code', state }, browser)
     expect(response.headers.location).toBe(`${ORIGIN}/pl/account/?error=failed`)
@@ -559,17 +569,36 @@ describe('linking a second provider', () => {
   })
 })
 
+describe('a page of another account than the one signed in', () => {
+  it('adds and removes no way to sign in', async () => {
+    const { id, cookie } = await addSignedIn(testDb.db)
+    await addMethod(id, 'google')
+    await addMethod(id, 'github')
+    const path = '/account/sign-in-methods/github'
+    const accountId = 'someone'
+    const added = await send('post', path, cookie).send({ lang: 'pl', accountId }).expect(409)
+    expect(errorOf(added)).toBe('account_mismatch')
+    expect(setCookies(added)).toEqual([])
+    const removed = await send('delete', path, cookie).query({ accountId }).expect(409)
+    expect(errorOf(removed)).toBe('account_mismatch')
+    await send('post', path, cookie).send({ lang: 'pl' }).expect(400)
+    await send('delete', path, cookie).expect(400)
+    expect(await testDb.db.$count(authAccounts)).toBe(2)
+  })
+})
+
 describe('removing a way to sign in', () => {
-  const remove = (provider: string, cookie: string) =>
-    send('delete', `/account/sign-in-methods/${provider}`, cookie)
+  const remove = (provider: string, cookie: string, accountId: string) =>
+    send('delete', `/account/sign-in-methods/${provider}`, cookie).query({ accountId })
 
   it('takes its photo along, and succeeds for one that is not there', async () => {
     providers.google(JAN)
     const cookie = kept(await signIn('google'))
     providers.github(JAN_GITHUB)
     await link('github', cookie)
-    await remove('google', cookie).expect(204)
-    await remove('google', cookie).expect(204)
+    const id = await shown(cookie)
+    await remove('google', cookie, id).expect(204)
+    await remove('google', cookie, id).expect(204)
     expect(await methodsOf(cookie)).toEqual(['github'])
     await send('get', '/account/avatar', cookie).expect(404)
     const [row] = await testDb.db.select().from(users).where(eq(users.email, 'jan@example.com'))
@@ -597,7 +626,10 @@ describe('removing a way to sign in', () => {
       const { id, cookie } = await addSignedIn(testDb.db, { email })
       await addMethod(id, 'google')
       await addMethod(id, 'github')
-      const answers = await Promise.all([remove('google', cookie), remove('github', cookie)])
+      const answers = await Promise.all([
+        remove('google', cookie, id),
+        remove('github', cookie, id)
+      ])
       expect(answers.map(({ status }) => status).sort()).toEqual([204, 409])
       expect(errorOf(answers.find(({ status }) => status === 409)!)).toBe('last_sign_in_method')
       expect(await methodsOf(cookie)).toHaveLength(1)

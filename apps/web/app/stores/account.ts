@@ -173,10 +173,10 @@ export const useAccountStore = defineStore('account', () => {
     loading.value = false
   }
 
-  /** Why a request about the account did not work. The session may be over: then asks who is signed in. */
+  /** Why a request about the account did not work. When it is not signed in any more, asks who is. */
   function explain(error: unknown): ApiFailure {
     const why = asFailure(error)
-    if (why.code === 'not_signed_in') void load()
+    if (why.code === 'not_signed_in' || why.code === 'account_mismatch') void load()
     return why
   }
 

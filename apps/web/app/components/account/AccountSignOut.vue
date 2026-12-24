@@ -3,6 +3,7 @@ import { useAccountSyncStore } from '~/stores/account-sync'
 import type { ApiFailure } from '~/utils/api'
 import { focusPage } from '~/utils/focus'
 
+const { accountId } = defineProps<{ accountId: string }>()
 const { t } = useI18n()
 const sync = useAccountSyncStore()
 
@@ -18,8 +19,8 @@ async function signOut(everywhere: boolean, anyway = false) {
   losing.value = null
   // Its button has just gone away.
   if (anyway) focusPage()
-  const why = await sync.signOut(everywhere, anyway)
-  if (why === 'unsaved') losing.value = { everywhere }
+  const why = await sync.signOut(accountId, { everywhere, losing: anyway })
+  if (why?.code === 'unsaved_changes') losing.value = { everywhere }
   else failure.value = why
   busy.value = false
 }

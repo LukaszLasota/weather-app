@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
 import App from '~/app.vue'
 import { ACCOUNT_KEY, useAccountStore } from '~/stores/account'
-import { accountFixture, apiError, sentTo } from '../../account-fixture'
+import { accountFixture, apiError, askedFor, sentTo } from '../../account-fixture'
 import { expectNoAxeViolations } from '../../axe'
 
 const { left } = vi.hoisted(() => ({ left: vi.fn() }))
@@ -28,14 +28,20 @@ registerEndpoint('/api/account/data', {
   method: 'PUT',
   handler: () => refuse.save?.() ?? { version: 2 }
 })
-registerEndpoint('/api/account/sign-in-methods', () => ({
-  methods: methods.map((method) => ({ method, addedAt: '2026-12-24T12:00:00.000Z' }))
-}))
+registerEndpoint(
+  '/api/account/sign-in-methods',
+  () =>
+    refuse.methods?.() ?? {
+      methods: methods.map((method) => ({ method, addedAt: '2026-12-24T12:00:00.000Z' }))
+    }
+)
 registerEndpoint('/api/account/sign-in-methods/github', {
   method: 'DELETE',
-  handler: () => {
+  handler: (event) => {
     const refused = refuse.unlink?.()
     if (refused) return refused
+    if (askedFor(event) !== (account() as { id?: string }).id)
+      return apiError(409, 'account_mismatch')
     methods = methods.filter((method) => method !== 'github')
     return done()
   }
@@ -47,7 +53,7 @@ registerEndpoint('/api/account/sign-in-methods/google', {
     return refuse.link?.() ?? { url: 'https://accounts.google.com/o/oauth2/v2/auth?state=link' }
   }
 })
-registerEndpoint('/api/account/export', () => refuse.export?.() ?? { exportedAt: 'now' })
+registerEndpoint('/api/account/export', () => refuse.export?.() ?? { account: account() })
 /** Ends the session, unless it is told not to. */
 const ending = (name: string) => () => {
   const refused = refuse[name]?.()
@@ -79,6 +85,8 @@ beforeEach(() => {
 })
 afterEach(async () => {
   const store = useAccountStore()
+  // Nor may a request still on its way sign anyone in again.
+  account = () => apiError(401, 'not_signed_in')
   localStorage.clear()
   window.dispatchEvent(new StorageEvent('storage', { key: null, newValue: null }))
   await vi.waitFor(() => expect(store.account).toBeNull())
@@ -273,10 +281,21 @@ describe('the account page', () => {
   it('disconnects nothing from someone else who signed in here meanwhile', async () => {
     const { wrapper, main, click } = await openSignedIn()
     account = () => accountFixture({ id: 'account-2', name: 'Ada' })
+    data = { ...data, accountId: 'account-2' }
     await click('Odłącz GitHub')
     await vi.waitFor(() => expect(main.get('h2').text()).toBe('Ada'))
     await vi.waitFor(() => expect(main.findAll('li').length).toBeGreaterThan(0))
     expect(methods).toEqual(['google', 'github'])
+    wrapper.unmount()
+  })
+
+  it('does not show a list it cannot read', async () => {
+    refuse.methods = () => ({ methods: [{ method: 'google' }] })
+    account = () => accountFixture()
+    const { wrapper, main } = await open('/account')
+    await vi.waitFor(() =>
+      expect(main.text()).toContain('Nie udało się wczytać sposobów logowania')
+    )
     wrapper.unmount()
   })
 
@@ -300,7 +319,7 @@ describe('the account page', () => {
     await vi.waitFor(() =>
       expect(left).toHaveBeenCalledWith('https://accounts.google.com/o/oauth2/v2/auth?state=link')
     )
-    expect(sent).toEqual(['{"lang":"pl"}'])
+    expect(sent).toEqual(['{"lang":"pl","accountId":"account-1"}'])
     wrapper.unmount()
   })
 
@@ -414,14 +433,15 @@ describe('the account page', () => {
     const { wrapper, click } = await openSignedIn()
     await click('Pobierz dane')
     await vi.waitFor(() => expect(clicked).toHaveBeenCalled())
-    expect(JSON.parse(await files[0]!.text())).toEqual({ exportedAt: 'now' })
+    expect(JSON.parse(await files[0]!.text())).toEqual({ account: accountFixture() })
     vi.restoreAllMocks()
     wrapper.unmount()
   })
 
   it.each([
     ['an error', () => apiError(503, 'accounts_unavailable')],
-    ['a page of the host', () => new Response('<h1>Host</h1>')]
+    ['a page of the host', () => new Response('<h1>Host</h1>')],
+    ['the data of someone else', () => ({ account: accountFixture({ id: 'account-2' }) })]
   ])('makes no file of %s', async (_, reply) => {
     refuse.export = reply
     const made = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x')

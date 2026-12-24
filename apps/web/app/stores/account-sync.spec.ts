@@ -2,10 +2,11 @@ import type { AccountData, SavedPlace } from '@weatherhub/shared'
 import { registerEndpoint } from '@nuxt/test-utils/runtime'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { accountFixture, apiError, sentTo } from '../../test/account-fixture'
+import { accountFixture, apiError, askedFor, sentTo } from '../../test/account-fixture'
 import { withLocks } from '../../test/fake-locks'
 import { ACCOUNT_KEY, useAccountStore } from './account'
 import { useAccountSyncStore } from './account-sync'
+import { locked } from '../utils/locked'
 import { LAST_PLACE_KEY, PLACES_KEY, usePlacesStore } from './places'
 import { SETTINGS_KEY, useSettingsStore } from './settings'
 
@@ -45,11 +46,11 @@ function route(method: 'GET' | 'PUT' | 'POST' | 'DELETE', path: string, answer: 
       const failing = server.fail[name]?.shift()
       if (failing) return failing()
       if (server.who === null) return apiError(401, 'not_signed_in')
-      return answer(server.who, await sentTo(event))
+      return answer(server.who, await sentTo(event), askedFor(event))
     }
   })
 }
-type Answer = (who: string, body: string) => unknown
+type Answer = (who: string, body: string, asked: string | null) => unknown
 function put(who: string, body: string) {
   const { accountId, saveId, version, places, settings } = JSON.parse(body) as AccountData & {
     saveId: string
@@ -69,8 +70,14 @@ route('GET', '/api/account', (who) => accountFixture({ id: who }))
 route('GET', '/api/account/data', (who) => has(who))
 route('PUT', '/api/account/data', put)
 route('POST', '/api/auth/sign-out', ended)
-route('POST', '/api/auth/sign-out-everywhere', ended)
-route('DELETE', '/api/account', ended)
+route('POST', '/api/auth/sign-out-everywhere', (who, body) =>
+  (JSON.parse(body) as { accountId: string }).accountId === who
+    ? ended()
+    : apiError(409, 'account_mismatch')
+)
+route('DELETE', '/api/account', (who, _, asked) =>
+  asked === who ? ended() : apiError(409, 'account_mismatch')
+)
 
 const stored = (key: string) => JSON.parse(localStorage.getItem(key) ?? 'null') as unknown
 const storedPlaces = () => (stored(PLACES_KEY) as SavedPlace[]).map(({ id }) => id)
@@ -95,6 +102,15 @@ function open() {
 let page: ReturnType<typeof open>
 const close = () => {
   for (const store of Object.values(page)) store.$dispose()
+}
+const signOut = (options: { everywhere?: boolean; losing?: boolean } = {}) =>
+  page.sync.signOut('account-1', options)
+/** What another tab writes when someone signs in there; its storage events come later. */
+function signInElsewhere(id: string, ...ids: number[]) {
+  const shared = { version: 0, places: [], settings: null }
+  localStorage.setItem(PLACES_KEY, JSON.stringify(ids.map(place)))
+  localStorage.setItem(ACCOUNT_KEY, JSON.stringify({ id, copy: { shared, sent: null } }))
+  server.who = id
 }
 const show = (state: 'visible' | 'hidden') => {
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
@@ -363,10 +379,10 @@ describe('signing out', () => {
     await signedIn(1)
     server.fail['PUT /api/account/data'] = [() => hostPage(403), () => hostPage(403)]
     page.places.add(place(2))
-    expect(await page.sync.signOut(all)).toBe('unsaved')
+    expect(await signOut({ everywhere: all })).toMatchObject({ code: 'unsaved_changes' })
     expect(storedPlaces()).toEqual([1, 2])
     expect(server.log.filter((name) => name.startsWith('POST'))).toEqual([])
-    expect(await page.sync.signOut(all, true)).toBeNull()
+    expect(await signOut({ everywhere: all, losing: true })).toBeNull()
     isCleared()
     // It has been said already.
     expect(page.account.notice).toBeNull()
@@ -375,7 +391,7 @@ describe('signing out', () => {
   it('does not sign out someone else who signed in here meanwhile', async () => {
     await signedIn(1)
     server.who = 'account-2'
-    expect(await page.sync.signOut(true)).toMatchObject({ code: 'account_mismatch' })
+    expect(await signOut({ everywhere: true })).toMatchObject({ code: 'account_mismatch' })
     expect(server.who).toBe('account-2')
     await vi.waitFor(() => expect(page.account.account?.id).toBe('account-2'))
   })
@@ -395,7 +411,7 @@ describe('signing out', () => {
       page.settings.theme = 'dark'
       remember()
       page.places.add(place(2))
-      expect(await page.sync.signOut(all)).toBeNull()
+      expect(await signOut({ everywhere: all })).toBeNull()
       expect(listOf('account-1')).toEqual([1, 2])
       isCleared()
       expect(stored(SETTINGS_KEY)).toMatchObject({ theme: 'dark' })
@@ -403,10 +419,58 @@ describe('signing out', () => {
     }
   )
 
+  it.each([false, true])(
+    'does not end the session of whoever signed in before its turn (everywhere: %s)',
+    async (everywhere) => {
+      await signedIn(1)
+      server.fail['GET /api/account/data'] = [
+        () => {
+          // Another tab has asked for the lock before the sign-out does.
+          void locked(() => signInElsewhere('account-2', 7))
+          return has('account-1')
+        }
+      ]
+      expect(await signOut({ everywhere })).toMatchObject({ code: 'account_mismatch' })
+      expect(server.who).toBe('account-2')
+      expect(storedPlaces()).toEqual([7])
+    }
+  )
+
+  it('looks for unsaved changes once more when it is its turn', async () => {
+    await signedIn(1)
+    server.fail['GET /api/account/data'] = [
+      () => {
+        // Another tab has asked for the lock before the sign-out does.
+        void locked(() => localStorage.setItem(PLACES_KEY, JSON.stringify([place(1), place(2)])))
+        return has('account-1')
+      }
+    ]
+    expect(await signOut()).toMatchObject({ code: 'unsaved_changes' })
+    expect(storedPlaces()).toEqual([1, 2])
+    expect(server.who).toBe('account-1')
+  })
+
+  it.each([
+    ['a sign-out', 'POST /api/auth/sign-out', () => signOut()],
+    ['a deletion', 'DELETE /api/account', () => page.sync.deleteAccount('account-1')]
+  ])('leaves the list of whoever signed in during %s', async (_, path, go) => {
+    await signedIn(1)
+    server.fail[path] = [
+      () => {
+        signInElsewhere('account-2', 7, 8)
+        return new Response(null, { status: 204 })
+      }
+    ]
+    expect(await go()).toMatchObject({ code: 'account_mismatch' })
+    await vi.waitFor(() => expect(listOf('account-2')).toEqual([7, 8]))
+    expect(storedPlaces()).toEqual([7, 8])
+    expect(page.sync.ended).toBeNull()
+  })
+
   it('that did not work changes nothing', async () => {
     await signedIn(1)
     server.fail['POST /api/auth/sign-out'] = [() => apiError(503, 'accounts_unavailable')]
-    expect(await page.sync.signOut()).toMatchObject({ kind: 'unavailable' })
+    expect(await signOut()).toMatchObject({ kind: 'unavailable' })
     expect(page.account.signedIn).toBe(true)
     expect(storedPlaces()).toEqual([1])
   })
@@ -467,7 +531,7 @@ describe('signing out', () => {
     await signedIn(1)
     server.fail['POST /api/auth/sign-out'] = [() => hostPage(200)]
     server.fail['DELETE /api/account'] = [() => hostPage(200)]
-    expect(await page.sync.signOut()).toMatchObject({ kind: 'unknown' })
+    expect(await signOut()).toMatchObject({ kind: 'unknown' })
     expect(await page.sync.deleteAccount('account-1')).toMatchObject({ kind: 'unknown' })
     expect(page.account.signedIn).toBe(true)
     expect(storedPlaces()).toEqual([1])
@@ -534,14 +598,7 @@ describe('someone else signs in', () => {
     await signedIn(1)
     server.fail['GET /api/account/data'] = [
       () => {
-        // Another tab, without a lock, and before its storage events come.
-        const shared = { version: 0, places: [], settings: null }
-        localStorage.setItem(PLACES_KEY, '[]')
-        localStorage.setItem(
-          ACCOUNT_KEY,
-          JSON.stringify({ id: 'account-2', copy: { shared, sent: null } })
-        )
-        server.who = 'account-2'
+        signInElsewhere('account-2')
         return has('account-1')
       }
     ]
@@ -550,6 +607,17 @@ describe('someone else signs in', () => {
     await vi.waitFor(() => expect(page.sync.syncing).toBe(false))
     expect(listOf('account-2')).toEqual([7])
     expect(listOf('account-1')).toEqual([1])
+  })
+
+  it('clearing cut short in another tab is finished in this one', async () => {
+    await signedIn(1)
+    localStorage.setItem(PLACES_KEY, JSON.stringify([place(9)]))
+    localStorage.setItem(ACCOUNT_KEY, '{"id":"account-1","copy":null}')
+    await page.sync.sync()
+    expect(storedPlaces()).toEqual([1])
+    page.places.add(place(2))
+    await page.sync.sync()
+    expect(listOf('account-1')).toEqual([1, 2])
   })
 
   it.each([
