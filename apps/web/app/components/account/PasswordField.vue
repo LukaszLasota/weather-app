@@ -15,8 +15,8 @@ const hide = () => (shown.value = false)
 const button = useTemplateRef<ComponentPublicInstance>('button')
 // Browsers remember what is sent as plain text, and offer it to the next person.
 onMounted(() => {
-  const { form } = button.value?.$el as HTMLButtonElement
-  form?.addEventListener('submit', hide)
+  const element = button.value?.$el as HTMLButtonElement | undefined
+  element?.form?.addEventListener('submit', hide)
 })
 usePageShownAgain(hide)
 </script>
