@@ -4,7 +4,7 @@
 
 **Cel:** opcjonalne konto (Google, GitHub albo e-mail i hasło), które przenosi zapisane miejsca i ustawienia między urządzeniami, z eksportem i usunięciem danych. Wydanie `v2.4.0`. Pulpit (5b, `v2.5.0`) dostaje osobny plan.
 
-**Architektura:** Better Auth działa w procesie NestJS pod `/api/auth/*`, za naszą listą dozwolonych ścieżek, z tabelami w Drizzle. Własne trasy `/api/account*` trzymają dane konta. Front zostaje statyczny: stan logowania zna tylko przeglądarka, a gość nie wysyła żadnego zapytania o konto.
+**Architektura:** Better Auth działa w procesie NestJS jako biblioteka: nasze kontrolery pod `/api/auth/*` i `/api/account*` wołają jej funkcje, a jej własne trasy nie są wystawione. Tabele są w Drizzle. Front zostaje statyczny: stan logowania zna tylko przeglądarka, a gość nie wysyła żadnego zapytania o konto.
 
 **Stos:** `better-auth` 1.7 (zgoda z 2026-12-24) i `nodemailer` 11 z `@types/nodemailer` (**czeka na zgodę**), oba tylko w `apps/api`. Front bez nowych zależności.
 
@@ -47,7 +47,7 @@ Rozstrzygnięcia Claude'a (do korekty):
 - **Google i GitHub tylko z adresem potwierdzonym u nich.** Inaczej powstałoby konto z cudzym adresem i trwałym dostępem.
 - **Zajęty adres:** formularz zawsze odpowiada tak samo („sprawdź pocztę”), a właściciel dostaje mail, że konto już ma.
 - **Synchronizacja:** dane konta mają numer wersji i identyfikator konta; zapis dla innego konta niż zalogowane serwer odrzuca. Przy innej wersji front łączy zmiany trójstronnie (ostatnia wspólna lista, lokalna, z konta); w ustawieniach wygrywa pole zmienione lokalnie od ostatniej wspólnej wersji. Scalanie gościa to ten sam algorytm z pustą wspólną listą, a ustawienia bierze z konta.
-- **Bez wtyczki społecznościowej Better Auth dla NestJS i bez klienta Better Auth na froncie:** wystarczy montaż jednej funkcji i zwykłe `fetch`.
+- **Bez wtyczki społecznościowej Better Auth dla NestJS i bez klienta Better Auth na froncie:** wystarczą własne kontrolery i zwykłe `fetch`.
 
 ## Fakty (sprawdzone 2026-12-24)
 
@@ -92,7 +92,7 @@ Rozstrzygnięcia Claude'a (do korekty):
 
 **Gałąź:** `feat/auth-core`.
 
-**Zmiany wobec pierwszej wersji planu (2026-12-24):** biblioteki nie montujemy wcale. Trasy piszemy sami w kontrolerach, które wołają jej funkcje, więc nie ma listy dozwolonych ścieżek do pilnowania. Tabele nie mają kolumn na adres IP, przeglądarkę i tokeny dostawców, więc nie da się ich zapisać nawet przez pomyłkę. Stan logowania u dostawcy trzyma zaszyfrowane ciasteczko zamiast wiersza w bazie. `AttemptLimiter` i pole `mail` w `options` powstają w zadaniu 2, `onAPIError.errorURL` w zadaniu 3, bo tam są pierwszy raz potrzebne.
+**Zmiany wobec pierwszej wersji planu (2026-12-24):** biblioteki nie montujemy wcale. Trasy piszemy sami w kontrolerach, które wołają jej funkcje, więc nie ma listy dozwolonych ścieżek do pilnowania. Skutki, o których trzeba pamiętać w zadaniach 2–4 (z review Fable): (a) router biblioteki sprawdzał pochodzenie i adresy powrotu, więc `SameOriginGuard` jest jedyną ochroną, a `callbackURL`, `errorCallbackURL`, `newUserCallbackURL` i `redirectTo` są stałymi po stronie serwera, nigdy wartością od klienta; (b) funkcje dla zalogowanych biorą błąd bazy za brak sesji i dają 401, więc przed każdą pytamy najpierw `AuthService.session()`, które odróżnia 503; (c) wylogowanie biblioteki zgłasza sukces także wtedy, gdy zapytanie się nie udało, więc sesje usuwamy sami. Tabele nie mają kolumn na adres IP, przeglądarkę i tokeny dostawców, więc nie da się ich zapisać nawet przez pomyłkę. Stan logowania u dostawcy trzyma zaszyfrowane ciasteczko zamiast wiersza w bazie. `AttemptLimiter` i pole `mail` w `options` powstają w zadaniu 2, `onAPIError.errorURL` w zadaniu 3, bo tam są pierwszy raz potrzebne.
 
 **Pliki:** `apps/api/src/auth/{auth-config,auth,auth.module,auth.service,auth.controller,account.controller,same-origin.guard,session.guard}.ts`, `apps/api/src/db/schema.ts`, `apps/api/drizzle/0006_accounts.sql`, `apps/api/src/config/config.ts`, `packages/shared/src/{account,status}.ts`, `apps/api/test/account.e2e-spec.ts`.
 
@@ -123,7 +123,7 @@ Rozstrzygnięcia Claude'a (do korekty):
 **Gałąź:** `feat/auth-social`.
 
 - [ ] **Krok 1:** własne `getUserInfo` obu dostawców: niepotwierdzony adres albo jego brak kończy logowanie bez żadnego wiersza w bazie; potwierdzony usuwa oczekującą rejestrację hasłem z tym adresem (tylko wiersz z `email_verified = false`, adres małymi literami), zanim biblioteka szuka konta. `disableIdTokenSignIn: true`, bo logowanie samym `idToken` omija `state`; testy obu.
-- [ ] **Krok 2:** logowanie, pierwszy raz zakłada konto; testy z podstawionymi odpowiedziami dostawców: zły `state`, odmowa użytkownika, brak e-maila, e-mail niepotwierdzony.
+- [ ] **Krok 2:** logowanie, start tylko przez POST za `SameOriginGuard`, powrót przez `callbackOAuth` z `asResponse: true` (biblioteka kończy go rzuconym przekierowaniem; przenosimy `Location` i każde `Set-Cookie`); pierwszy raz zakłada konto. `GET /api/account` ze starą sesją w trakcie logowania kasuje też ciasteczko stanu: strona pokazuje „spróbuj ponownie”. `users.image` nie dostaje adresu zdjęcia od dostawcy; testy z podstawionymi odpowiedziami dostawców: zły `state`, odmowa użytkownika, brak e-maila, e-mail niepotwierdzony.
 - [ ] **Krok 3:** adres zajęty przez inne konto: powrót na stronę logowania z wyjaśnieniem (kod błędu, nigdy tekst dostawcy); łączenie i odłączanie w ustawieniach po świeżym logowaniu, nigdy ostatniej metody; łączenie z innym adresem e-mail kończy się zrozumiałym komunikatem.
 - [ ] **Krok 4:** zdjęcie: tabela `user_avatars`, pobranie 96 px tylko z `lh3.googleusercontent.com` i `avatars.githubusercontent.com`, bez przekierowań, z limitem czasu i 100 KB liczonymi w strumieniu, typ sprawdzony po zawartości; `GET /api/account/avatar` tylko dla właściciela, z `nosniff` i `Cross-Origin-Resource-Policy: same-origin`. Błąd pobrania nie przerywa logowania.
 - [ ] **Krok 5:** dokumentacja (też instrukcja zakładania klientów), gate, Fable, PR, merge, produkcja.
@@ -155,13 +155,13 @@ Rozstrzygnięcia Claude'a (do korekty):
 
 - [ ] **Krok 1:** `/account`: profil, metody logowania (połącz, odłącz, ustaw hasło), eksport, wyloguj, wyloguj wszędzie, usuń konto z potwierdzeniem; prośba o ponowne logowanie, gdy sesja nie jest świeża.
 - [ ] **Krok 2:** `useAccountSync`: scalenie przy pierwszym logowaniu z informacją, ile miejsc doszło i ile się nie zmieściło; potem zapis po każdej zmianie, odczyt przy starcie i powrocie do karty; bez sieci zmiany czekają. `stores/places.ts` czyta `localStorage` przed każdą zmianą i po `pageshow`, a każda runda synchronizacji (odczyt, zapis, znacznik) bierze `navigator.locks` tylko na swój czas; bez tego API działa bez blokady.
-- [ ] **Krok 3:** wylogowanie i 401 `not_signed_in`: lista i ostatnie miejsce znikają, jednostki i motyw zostają. Inny identyfikator konta: najpierw czyszczenie (lista, dopiero potem znacznik), potem dane z konta, bez scalania. Znacznik bez wspólnej kopii oznacza przerwane czyszczenie: też dane z konta. 403, 404, 429, 5xx, brak sieci i odpowiedź zapory nikogo nie wylogowują. Jeśli przy 401 czekały niewysłane zmiany, użytkownik widzi, że nie zdążyły się zapisać; nie zostają w przeglądarce, bo sesję mógł zakończyć właściciel zgubionego urządzenia. Nieudane wylogowanie mówi, że się nie udało.
+- [ ] **Krok 3:** wylogowanie i 401 `not_signed_in`: lista i ostatnie miejsce znikają, jednostki i motyw zostają. Inny identyfikator konta: najpierw czyszczenie (lista, dopiero potem znacznik), potem dane z konta, bez scalania. Znacznik bez wspólnej kopii oznacza przerwane czyszczenie: też dane z konta. 403, 404, 429, 5xx, brak sieci i odpowiedź zapory nikogo nie wylogowują. Jeśli przy 401 czekały niewysłane zmiany, użytkownik widzi, że nie zdążyły się zapisać (bez wymieniania ich, bo przy urządzeniu może być już ktoś inny); nie zostają w przeglądarce, bo sesję mógł zakończyć właściciel zgubionego urządzenia. Nieudane wylogowanie mówi, że się nie udało.
 - [ ] **Krok 4:** e2e z prawdziwym API i bazą: rejestracja z mailem, dwa urządzenia, konflikt, wylogowanie, usunięcie konta, osoba B po wygasłej sesji A, dwie karty z dwoma kontami, usunięte miejsce nie wraca z nieświeżej karty.
 - [ ] **Krok 5:** gate, Fable, PR, merge, produkcja.
 
 ## Zadanie 7: Włączenie i wydanie `v2.4.0`
 
-- [ ] **Krok 0 (wymaga zgody, osobny PR, warunek włączenia kont):** produkcja przechodzi na rozwiązanie sprawdzone w zadaniu 0: nasłuch API na gnieździe uniksowym, proxy w `.htaccess`, `ensure-api.sh`, `remote.sh`, `smoke.sh` i `docs/deployment.md`, z powrotem do portu jedną zmianą. Jeśli gniazdo się nie uda, konta czekają na decyzję Łukasza: sekretny nagłówek chroni limity, ale nie hasła wysłane do obcego procesu na naszym porcie.
+- [ ] **Krok 0 (wymaga zgody, osobny PR, warunek włączenia kont):** produkcja przechodzi na rozwiązanie sprawdzone w zadaniu 0: nasłuch API na gnieździe uniksowym (`main.ts`, uprawnienia i sprzątanie pliku gniazda, wiersz „Listening on…”, na który czekają `ensure-api.sh` i `ci.yml`), `client-ip.ts` (na gnieździe nie ma adresu połączenia, więc bez zmiany wszyscy wpadliby w jeden wspólny limit), proxy w `.htaccess`, `remote.sh`, `smoke.sh` i `docs/deployment.md`, z powrotem do portu jedną zmianą. Jeśli gniazdo się nie uda, konta czekają na decyzję Łukasza: sekretny nagłówek chroni limity, ale nie hasła wysłane do obcego procesu na naszym porcie.
 - [ ] **Krok 1:** przegląd bezpieczeństwa całości (Fable i DeepSeek), zanim ktokolwiek założy konto.
 - [ ] **Krok 2 (wymaga zgody):** Łukasz wpisuje sekrety do `shared/.env` na serwerze; restart API; próba na stronach `/account/*` otwartych z adresu: trzy metody, maile, synchronizacja, usunięcie konta. Potem osobny PR włącza flagę `accounts`.
 - [ ] **Krok 3:** `smoke.sh` sprawdza nazwę ciasteczka od początku (`__Host-`), `Secure`, `HttpOnly`, `no-store` i `accounts` w `/api/status`.
