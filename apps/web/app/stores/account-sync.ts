@@ -59,8 +59,12 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
 
   /** False: meanwhile the browser is someone else's, or no one's. */
   function join(remote: AccountData): boolean {
+    const cutShort = !account.reread().copy
+    if (account.id !== remote.accountId) return false
+    // A tab was closed halfway through clearing the browser: done here.
+    if (cutShort) account.forget(remote.accountId)
     const { copy, local } = account.reread()
-    if (!copy || account.id !== remote.accountId) return false
+    if (!copy) return false
     const first = copy.shared.version === 0 && !told
     const joined = receive(copy, local, remote)
     // The list first: cut short, the join is simply done again.
@@ -104,11 +108,7 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
       const { copy: before } = account.reread()
       const accountId = account.id
       if (accountId === null) return true
-      if (!before) {
-        // A tab was closed halfway through clearing the browser: done here.
-        account.forget(accountId)
-        read = true
-      }
+      if (!before) read = true
       try {
         if (read) {
           const remote = readData(await apiGet<unknown>('/api/account/data', {}))
@@ -255,7 +255,7 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
 
   /**
    * Asks the API to end something of the account `id`, then clears the
-   * browser. Gives why it did not: `unsaved_changes` when that would lose
+   * browser. Gives why it was not done: `unsaved_changes` when that would lose
    * changes the person has not agreed to lose.
    */
   async function leave(
@@ -264,23 +264,21 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
     how: AccountEnd,
     losing: boolean
   ): Promise<ApiFailure | null> {
-    /** null when another tab has signed out here meanwhile. */
-    const changedHands = () => (account.id === null ? null : refusal('account_mismatch'))
     const why = await locked(async () => {
       const { copy, local } = account.reread()
-      if (account.id !== id) return changedHands()
+      // Another tab has signed out here meanwhile, or someone else in.
+      if (account.id !== id) return account.id === null ? null : refusal('account_mismatch')
       if (!losing && copy && isUnsaved(copy, local)) return refusal('unsaved_changes')
       try {
-        // The API answers with nothing: a page of the host's is no yes.
-        if (await ask()) throw new ApiFailure('unknown')
+        // The API answers with a 204: anything in it is not from there.
+        if ((await ask()) !== undefined) throw new ApiFailure('unknown')
       } catch (error) {
         return asFailure(error)
       }
+      ended.value = how
       account.reread()
       // Not the list of whoever has signed in meanwhile.
-      if (account.id !== id) return changedHands()
-      ended.value = how
-      account.forget(null, { tellOfLost: !losing })
+      if (account.id === id) account.forget(null, { tellOfLost: !losing })
       return null
     })
     if (why && how === 'deleted' && !isRefused(why)) perhapsDeleted = true

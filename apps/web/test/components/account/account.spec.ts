@@ -289,6 +289,18 @@ describe('the account page', () => {
     wrapper.unmount()
   })
 
+  it('takes the list of someone else for no answer about its own', async () => {
+    const { wrapper, main, click } = await openSignedIn()
+    // Signed in is someone without GitHub, and who it is cannot be read now.
+    account = () => apiError(503, 'accounts_unavailable')
+    methods = ['google']
+    await click('Odłącz GitHub')
+    await vi.waitFor(() => expect(main.find('[role="alert"]').exists()).toBe(true))
+    expect(main.text()).not.toContain('Odłączono GitHub')
+    expect(main.find('button[aria-label="Odłącz GitHub"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
   it('does not show a list it cannot read', async () => {
     refuse.methods = () => ({ methods: [{ method: 'google' }] })
     account = () => accountFixture()
@@ -391,6 +403,23 @@ describe('the account page', () => {
     await vi.waitFor(() =>
       expect(main.get('[role="alert"]').text()).toBe('Konto i jego dane zostały usunięte.')
     )
+    wrapper.unmount()
+  })
+
+  it('takes no yes meant for another account', async () => {
+    refuse.save = () => new Response('<h1>403</h1>', { status: 403 })
+    const { wrapper, main, click } = await openSignedIn()
+    await click('Wyloguj')
+    await vi.waitFor(() => expect(main.text()).toContain('nie zapisały się na koncie'))
+    await click('Usuń konto…')
+    await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).not.toBeNull())
+    // Someone else signs in, in another tab.
+    account = () => accountFixture({ id: 'account-2', name: 'Ada' })
+    data = { ...data, accountId: 'account-2' }
+    await useAccountStore().load()
+    await vi.waitFor(() => expect(main.get('h2').text()).toBe('Ada'))
+    expect(main.text()).not.toContain('nie zapisały się na koncie')
+    await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).toBeNull())
     wrapper.unmount()
   })
 

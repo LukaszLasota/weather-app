@@ -78,6 +78,11 @@ async function remove(provider: SignInProvider) {
     methods.value = methods.value?.filter(({ method }) => method !== provider) ?? null
   } catch (error) {
     why = account.explain(error)
+    if (why.code === 'account_mismatch') {
+      // The list would be someone else's.
+      removeFailure.value = why
+      return
+    }
   }
   // The list knows better than an answer that never came.
   await load()

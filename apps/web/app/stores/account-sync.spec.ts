@@ -461,10 +461,24 @@ describe('signing out', () => {
         return new Response(null, { status: 204 })
       }
     ]
-    expect(await go()).toMatchObject({ code: 'account_mismatch' })
+    expect(await go()).toBeNull()
     await vi.waitFor(() => expect(listOf('account-2')).toEqual([7, 8]))
     expect(storedPlaces()).toEqual([7, 8])
     expect(page.sync.ended).toBeNull()
+  })
+
+  it('tells of a deletion also when another tab has cleared the browser first', async () => {
+    await signedIn(1)
+    server.fail['DELETE /api/account'] = [
+      () => {
+        localStorage.clear()
+        server.who = null
+        return new Response(null, { status: 204 })
+      }
+    ]
+    expect(await page.sync.deleteAccount('account-1')).toBeNull()
+    await vi.waitFor(() => expect(page.account.account).toBeNull())
+    expect(page.sync.ended).toBe('deleted')
   })
 
   it('that did not work changes nothing', async () => {
@@ -527,10 +541,14 @@ describe('signing out', () => {
     expect(page.sync.ended).toBeNull()
   })
 
-  it('a page of the host is not taken for a sign-out or a deletion', async () => {
+  it.each([
+    ['a page of the host', () => hostPage(200)],
+    ['a no in JSON', () => Response.json(false)],
+    ['an empty page', () => new Response('', { status: 200 })]
+  ])('%s is not taken for a sign-out or a deletion', async (_, answer) => {
     await signedIn(1)
-    server.fail['POST /api/auth/sign-out'] = [() => hostPage(200)]
-    server.fail['DELETE /api/account'] = [() => hostPage(200)]
+    server.fail['POST /api/auth/sign-out'] = [answer]
+    server.fail['DELETE /api/account'] = [answer]
     expect(await signOut()).toMatchObject({ kind: 'unknown' })
     expect(await page.sync.deleteAccount('account-1')).toMatchObject({ kind: 'unknown' })
     expect(page.account.signedIn).toBe(true)
@@ -618,6 +636,22 @@ describe('someone else signs in', () => {
     page.places.add(place(2))
     await page.sync.sync()
     expect(listOf('account-1')).toEqual([1, 2])
+  })
+
+  it.each([
+    ['its session has ended', null, []],
+    ['someone else is signed in', 'account-2', [7]]
+  ])('clearing cut short tells of no lost changes when %s', async (_, who, list) => {
+    await signedIn(1)
+    server.who = who
+    localStorage.setItem(PLACES_KEY, JSON.stringify([place(9)]))
+    localStorage.setItem(ACCOUNT_KEY, '{"id":"account-1","copy":null}')
+    await page.sync.sync()
+    await vi.waitFor(() => expect(page.account.id).toBe(who))
+    await vi.waitFor(() => expect(page.account.account?.id ?? null).toBe(who))
+    await vi.waitFor(() => expect(storedPlaces()).toEqual(list))
+    expect(page.account.notice).toBeNull()
+    expect(listOf('account-1')).toEqual([1])
   })
 
   it.each([
