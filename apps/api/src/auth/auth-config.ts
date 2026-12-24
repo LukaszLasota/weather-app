@@ -3,8 +3,11 @@ export interface ProviderCredentials {
   clientSecret: string
 }
 
+/** Where mail goes out: an SMTP server, or the machine's own `sendmail`. */
+export type MailRoute = { smtpUrl: string } | { sendmailPath: string }
+
 export interface MailConfig {
-  smtpUrl: string
+  route: MailRoute
   from: string
 }
 
@@ -15,6 +18,7 @@ export interface AuthConfig {
   secret: string
   google: ProviderCredentials | null
   github: ProviderCredentials | null
+  /** Without it there is no signing in with a password: addresses could not be confirmed. */
   mail: MailConfig | null
 }
 
@@ -34,7 +38,7 @@ const NAMES = [
   'GOOGLE_CLIENT_SECRET',
   'GITHUB_CLIENT_ID',
   'GITHUB_CLIENT_SECRET',
-  'SMTP_URL',
+  'MAIL_URL',
   'MAIL_FROM'
 ] as const
 type Name = (typeof NAMES)[number]
@@ -74,16 +78,10 @@ export function loadAuthSetup(env: Record<string, string | undefined>): AuthSetu
 
   const google = provider('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET')
   const github = provider('GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET')
-  const mail = pair('SMTP_URL', 'MAIL_FROM')
-  if (mail && !isSmtpUrl(mail[0])) problems.push('SMTP_URL must be smtp://host:port or smtps://…')
-  if (mail && !/^[^\s@<>]+@[^\s@<>]+$/.test(mail[1]))
-    problems.push('MAIL_FROM must be a plain e-mail address')
+  const mail = mailConfig(pair('MAIL_URL', 'MAIL_FROM'), problems)
 
   if (problems.length > 0) return { state: 'misconfigured', problems }
-  return {
-    state: 'on',
-    config: { origin, secret, google, github, mail: mail && { smtpUrl: mail[0], from: mail[1] } }
-  }
+  return { state: 'on', config: { origin, secret, google, github, mail } }
 }
 
 /** An exact origin: https, or http on this computer (the end-to-end tests). */
@@ -95,8 +93,20 @@ function isOrigin(value: string): boolean {
   return secure && url.origin === value
 }
 
-function isSmtpUrl(value: string): boolean {
-  if (!URL.canParse(value)) return false
-  const url = new URL(value)
-  return (url.protocol === 'smtp:' || url.protocol === 'smtps:') && url.hostname !== ''
+function mailConfig(pair: [string, string] | null, problems: string[]): MailConfig | null {
+  if (!pair) return null
+  const [url, from] = pair
+  const route = mailRoute(url)
+  if (!route) problems.push('MAIL_URL must be smtp://host:port, smtps://… or sendmail:/path')
+  const plain = /^[^\s@<>]+@[^\s@<>]+$/.test(from)
+  if (!plain) problems.push('MAIL_FROM must be a plain e-mail address')
+  return route && plain ? { route, from } : null
+}
+
+function mailRoute(value: string): MailRoute | null {
+  const url = URL.parse(value)
+  if (url?.protocol === 'sendmail:' && /^\/[^/]/.test(url.pathname) && url.host === '')
+    return { sendmailPath: url.pathname }
+  const smtp = url?.protocol === 'smtp:' || url?.protocol === 'smtps:'
+  return smtp && url.hostname !== '' ? { smtpUrl: value } : null
 }

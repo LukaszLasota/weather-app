@@ -27,6 +27,7 @@ import { LastSignInMethodError } from './auth-errors.js'
 import { AuthService } from './auth.service.js'
 import { createAuth } from './auth.js'
 import { AvatarStore } from './avatar-store.js'
+import { MailLimits } from './mail-limits.js'
 
 const google = { clientId: 'google-id', clientSecret: 'google-secret' }
 const github = { clientId: 'github-id', clientSecret: 'github-secret' }
@@ -287,7 +288,8 @@ describe('coming back without being signed in', () => {
     /** Comes back within `limitMs`, or is told that it failed. */
     async function comeBackLate(limitMs: number, cookie: string, link = false) {
       const config = { ...authConfig, google, github }
-      const slow = new AuthService({ state: 'on', config }, createAuth(config, testDb.db), limitMs)
+      const auth = createAuth(config, testDb.db)
+      const slow = new AuthService({ state: 'on', config }, auth, null, limitMs)
       const { value, cookies } = link
         ? await slow.startLinking({ cookie }, 'github', 'pl')
         : await slow.startSignIn('github', 'pl')
@@ -612,7 +614,11 @@ describe('removing a way to sign in', () => {
     const { id } = await addSignedIn(testDb.db)
     await addMethod(id, 'google')
     await addMethod(id, 'github')
-    const store = new AccountStore(testDb.db, new AvatarStore(testDb.db))
+    const store = new AccountStore(
+      testDb.db,
+      new AvatarStore(testDb.db),
+      new MailLimits(testDb.db, 'x')
+    )
     const noGitHub = { password: false, google: true, github: false }
     const attempt = store.removeProvider(id, 'google', noGitHub)
     await expect(attempt).rejects.toThrow(LastSignInMethodError)

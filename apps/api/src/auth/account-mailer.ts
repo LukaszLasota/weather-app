@@ -1,0 +1,59 @@
+import type { AccountOptions } from '@weatherhub/shared'
+import { type AccountMail, composeMail } from './account-mail.js'
+import { MailLimitedError } from './auth-errors.js'
+import { logAuth } from './auth-log.js'
+import type { MailLimits, MailPurpose } from './mail-limits.js'
+import type { MailSender } from './mail-sender.js'
+
+/** How long a failed mail is taken as a sign that the next one fails too. */
+const FAILING_MS = 60 * 60_000
+
+/** The mails of accounts, within their limits. */
+export class AccountMailer {
+  private limitedUntil = 0
+  private failingUntil = 0
+
+  constructor(
+    private readonly send: MailSender,
+    private readonly limits: MailLimits,
+    private readonly origin: string,
+    private readonly clock: () => number = () => Date.now()
+  ) {}
+
+  /** What is known without asking anyone. Never about one address. */
+  get state(): AccountOptions['mail'] {
+    const now = this.clock()
+    if (now < this.limitedUntil) return 'limited'
+    return now < this.failingUntil ? 'failing' : 'ok'
+  }
+
+  /**
+   * Throws when no mail of this kind can go to anyone. Ask before looking for
+   * the address, so that the answer says nothing about it.
+   */
+  async assertOpen(purpose: MailPurpose): Promise<void> {
+    const until = await this.limits.fullUntil(purpose)
+    if (!until) return
+    this.limitedUntil = until.getTime()
+    throw new MailLimitedError(until)
+  }
+
+  /** Counts one mail to the address; false, and nothing to send, when it has had enough. */
+  reserve(email: string, purpose: MailPurpose): Promise<boolean> {
+    return this.limits.reserve(email, purpose)
+  }
+
+  /**
+   * Sends without holding up the answer to the person, which must not depend
+   * on this one mail. A failure goes to the log, and to `state` for an hour.
+   */
+  post(mail: AccountMail): void {
+    this.send(composeMail(mail, this.origin)).then(
+      () => (this.failingUntil = 0),
+      (error: unknown) => {
+        this.failingUntil = this.clock() + FAILING_MS
+        logAuth('error', `A mail was not sent (${mail.kind})`, error)
+      }
+    )
+  }
+}

@@ -1,9 +1,15 @@
 import { z } from 'zod'
 import type { SavedPlace } from './account-data.js'
 import { apiErrorSchema } from './errors.js'
-import { MAX_SAVED_PLACES } from './limits.js'
+import { MAX_NAME_LENGTH, MAX_SAVED_PLACES, PASSWORD_LENGTH } from './limits.js'
 import { MAX_PLACE_ID, languageSchema } from './places.js'
 import { SIGN_IN_PROVIDERS } from './sign-in.js'
+
+/** Half of a surrogate pair is no character: a database cannot keep it. */
+const wellFormed = [
+  (text: string) => text.isWellFormed(),
+  { message: 'Must be valid Unicode' }
+] as const
 
 /** The body of GET /api/account: the person who is signed in. */
 export const accountSchema = z.object({
@@ -20,7 +26,9 @@ export type Account = z.infer<typeof accountSchema>
 export const accountOptionsSchema = z.object({
   password: z.boolean(),
   google: z.boolean(),
-  github: z.boolean()
+  github: z.boolean(),
+  /** Whether our mail gets through: used up for today, or the last one failed. */
+  mail: z.enum(['ok', 'limited', 'failing'])
 })
 export type AccountOptions = z.infer<typeof accountOptionsSchema>
 
@@ -31,6 +39,42 @@ export type SignInProviderParams = z.infer<typeof signInProviderParamsSchema>
 /** The body that starts a sign-in: the language of the page to come back to. */
 export const signInStartSchema = z.object({ lang: languageSchema })
 export type SignInStart = z.infer<typeof signInStartSchema>
+
+/** In lower case from here on: people type their address either way. */
+const email = z.email().max(254).toLowerCase()
+const newPassword = z.string().min(PASSWORD_LENGTH.min).max(PASSWORD_LENGTH.max)
+const password = z.string().min(1).max(PASSWORD_LENGTH.max)
+/** From a link in a mail. */
+const token = z.string().min(1).max(1000)
+
+/** The body of POST /api/auth/password/sign-up. */
+export const signUpSchema = signInStartSchema.extend({
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(MAX_NAME_LENGTH)
+    .refine(...wellFormed),
+  email,
+  password: newPassword
+})
+export type SignUp = z.infer<typeof signUpSchema>
+
+/** The body of POST /api/auth/password/sign-in; the language is for a mail to confirm the address. */
+export const passwordSignInSchema = signInStartSchema.extend({ email, password })
+export type PasswordSignIn = z.infer<typeof passwordSignInSchema>
+
+/** The body of POST /api/auth/password/confirm: the password shows who signed up. */
+export const emailConfirmationSchema = z.object({ token, password })
+export type EmailConfirmation = z.infer<typeof emailConfirmationSchema>
+
+/** The body of POST /api/auth/password/forgot. */
+export const passwordForgottenSchema = signInStartSchema.extend({ email })
+export type PasswordForgotten = z.infer<typeof passwordForgottenSchema>
+
+/** The body of POST /api/auth/password/reset. */
+export const passwordResetSchema = z.object({ token, password: newPassword })
+export type PasswordReset = z.infer<typeof passwordResetSchema>
 
 /** An account's id, as its own answers and requests carry it. */
 const accountId = z.string().min(1).max(36)
@@ -59,11 +103,10 @@ const signInMethod = {
 export const signInMethodsSchema = z.object({ methods: z.array(z.object(signInMethod)) })
 export type SignInMethods = z.infer<typeof signInMethodsSchema>
 
-/** Half of a surrogate pair is no character: a database cannot keep it. */
 const placeText = z
   .string()
   .max(200)
-  .refine((text) => text.isWellFormed(), { message: 'Must be valid Unicode' })
+  .refine(...wellFormed)
 const placeName = placeText.min(1).optional()
 
 /** A place on the "my places" list. */

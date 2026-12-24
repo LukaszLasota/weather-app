@@ -1,23 +1,55 @@
 import { type DynamicModule, Module } from '@nestjs/common'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { DRIZZLE } from '../db/database.module.js'
+import { AccountCleanup } from './account-cleanup.js'
+import { AccountMailer } from './account-mailer.js'
 import { AccountStore } from './account-store.js'
 import { AccountController } from './account.controller.js'
 import type { AuthSetup } from './auth-config.js'
 import { AuthController } from './auth.controller.js'
 import { AuthService } from './auth.service.js'
 import { AvatarStore } from './avatar-store.js'
+import { MailLimits } from './mail-limits.js'
+import { type MailSender, createMailSender } from './mail-sender.js'
+import { PasswordController } from './password.controller.js'
+import { EVEN_MS, EVEN_MS_DEFAULT, PasswordService } from './password.service.js'
 import { SignInMethodsController } from './sign-in-methods.controller.js'
-import { createAuth } from './auth.js'
+import { type Auth, createAuth } from './auth.js'
+
+const AUTH = Symbol('AUTH')
+/** How mail leaves, or null without the settings for it. */
+export const MAIL_SENDER = Symbol('MAIL_SENDER')
 
 /** Accounts. The routes are always there; while accounts are off they answer 503. */
 @Module({})
 export class AuthModule {
   static forRoot(setup: AuthSetup): DynamicModule {
+    const config = setup.state === 'on' ? setup.config : null
     return {
       module: AuthModule,
-      controllers: [AccountController, AuthController, SignInMethodsController],
+      controllers: [AccountController, AuthController, PasswordController, SignInMethodsController],
       providers: [
+        {
+          provide: AUTH,
+          inject: [DRIZZLE],
+          useFactory: (db: MySql2Database) => config && createAuth(config, db)
+        },
+        {
+          provide: MAIL_SENDER,
+          useFactory: () => (config?.mail ? createMailSender(config.mail) : null)
+        },
+        { provide: EVEN_MS, useValue: EVEN_MS_DEFAULT },
+        {
+          provide: MailLimits,
+          inject: [DRIZZLE],
+          useFactory: (db: MySql2Database) => new MailLimits(db, config?.secret ?? '')
+        },
+        {
+          provide: AccountMailer,
+          inject: [MAIL_SENDER, MailLimits],
+          useFactory: (send: MailSender | null, limits: MailLimits) =>
+            config && send && new AccountMailer(send, limits, config.origin)
+        },
         {
           provide: AvatarStore,
           inject: [DRIZZLE],
@@ -25,17 +57,33 @@ export class AuthModule {
         },
         {
           provide: AccountStore,
-          inject: [DRIZZLE, AvatarStore],
-          useFactory: (db: MySql2Database, avatars: AvatarStore) => new AccountStore(db, avatars)
+          inject: [DRIZZLE, AvatarStore, MailLimits],
+          useFactory: (db: MySql2Database, avatars: AvatarStore, limits: MailLimits) =>
+            new AccountStore(db, avatars, limits)
+        },
+        {
+          provide: AccountCleanup,
+          inject: [DRIZZLE],
+          useFactory: (db: MySql2Database) => new AccountCleanup(db)
         },
         {
           provide: AuthService,
-          inject: [DRIZZLE],
-          useFactory: (db: MySql2Database) =>
-            new AuthService(setup, setup.state === 'on' ? createAuth(setup.config, db) : null)
+          inject: [AUTH, AccountMailer],
+          useFactory: (auth: Auth | null, mailer: AccountMailer | null) =>
+            new AuthService(setup, auth, mailer)
+        },
+        {
+          provide: PasswordService,
+          inject: [AUTH, DRIZZLE, AccountMailer, EVEN_MS],
+          useFactory: (
+            auth: Auth | null,
+            db: MySql2Database,
+            mailer: AccountMailer | null,
+            evenMs: number
+          ) => new PasswordService(setup, auth, db, mailer, evenMs)
         }
       ],
-      exports: [AuthService]
+      exports: [AuthService, AccountCleanup]
     }
   }
 }

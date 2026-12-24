@@ -52,6 +52,38 @@ export class SessionNotFreshError extends Error {
   }
 }
 
+/** The address or the password is wrong; which of the two is never said. */
+export class WrongCredentialsError extends Error {
+  constructor() {
+    super('Wrong credentials')
+    this.name = 'WrongCredentialsError'
+  }
+}
+
+/** The password is right, but nobody has shown yet that the address is theirs. */
+export class EmailNotConfirmedError extends Error {
+  constructor() {
+    super('E-mail not confirmed')
+    this.name = 'EmailNotConfirmedError'
+  }
+}
+
+/** The link from a mail is too old, was used or never came from us. */
+export class InvalidTokenError extends Error {
+  constructor() {
+    super('Invalid token')
+    this.name = 'InvalidTokenError'
+  }
+}
+
+/** All mail of a day has been sent, whoever asks; the next one can go at `retryAt`. */
+export class MailLimitedError extends Error {
+  constructor(readonly retryAt: Date) {
+    super('Mail limit reached')
+    this.name = 'MailLimitedError'
+  }
+}
+
 /** The only way to sign in that an account has cannot be removed. */
 export class LastSignInMethodError extends Error {
   constructor() {

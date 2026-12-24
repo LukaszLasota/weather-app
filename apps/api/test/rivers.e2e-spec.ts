@@ -233,7 +233,7 @@ describe('GET /api/rivers/nearest', () => {
 describe('RiversService.collect', () => {
   it('is one of the tasks done every hour', async () => {
     const tasks = app.get<HourlyTask[]>(HOURLY_TASKS)
-    await Promise.all(tasks.map(({ run }) => run()))
+    await tasks.find(({ name }) => name === 'river levels')?.run()
     expect(readings.rows).toEqual([{ gaugeId: '150210120', measuredAt: ago(0.25), level: 232 }])
   })
 

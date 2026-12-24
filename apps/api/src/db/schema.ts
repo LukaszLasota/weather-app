@@ -228,6 +228,24 @@ export const authVerifications = mysqlTable(
   ]
 )
 
+/**
+ * Mail sent in the last 24 hours, for its limits. No address: an HMAC of it,
+ * so the row says nothing to someone who has only the database.
+ */
+export const accountMails = mysqlTable(
+  'account_mails',
+  {
+    id: int('id', { unsigned: true }).autoincrement().primaryKey(),
+    addressHash: char('address_hash', { length: 64 }).notNull(),
+    purpose: mysqlEnum('purpose', ['account', 'reset']).notNull(),
+    reservedAt: time('reserved_at')
+  },
+  (table) => [
+    index('account_mails_address_hash_idx').on(table.addressHash),
+    index('account_mails_reserved_at_idx').on(table.reservedAt)
+  ]
+)
+
 /** What an account keeps for its devices, one row for each from the first save on. */
 export const accountData = mysqlTable('account_data', {
   userId: userId().primaryKey(),

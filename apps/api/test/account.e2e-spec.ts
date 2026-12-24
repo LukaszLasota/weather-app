@@ -5,7 +5,10 @@ import request from 'supertest'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AuthSetup } from '../src/auth/auth-config.js'
 import { createAuth } from '../src/auth/auth.js'
-import { ORIGIN, authConfig, sessionCookie, startAccountApp } from './accounts.js'
+import type { MailSender } from '../src/auth/mail-sender.js'
+import { HOURLY_TASKS, type HourlyTask } from '../src/collector/hourly-collector.js'
+import { StorageUnavailableError } from '../src/db/storage-error.js'
+import { ORIGIN, authConfig, mail, sessionCookie, startAccountApp } from './accounts.js'
 import type { App } from './api-test-app.js'
 
 /** The code of an error answer. */
@@ -17,8 +20,8 @@ let app: INestApplication<App>
 afterEach(() => app.close())
 
 /** The whole API with a database that does not answer. */
-async function start(auth?: AuthSetup): Promise<App> {
-  app = await startAccountApp('mysql://x:y@127.0.0.1:1/none', auth)
+async function start(auth?: AuthSetup, send?: MailSender): Promise<App> {
+  app = await startAccountApp('mysql://x:y@127.0.0.1:1/none', auth, send)
   return app.getHttpServer()
 }
 
@@ -34,7 +37,12 @@ describe('accounts switched off or misconfigured', () => {
     await request(server).post('/api/auth/sign-out').set('Origin', ORIGIN).expect(503)
 
     const options = await request(server).get('/api/account/options').expect(200)
-    expect(options.body).toEqual({ password: false, google: false, github: false })
+    expect(options.body).toEqual({
+      password: false,
+      google: false,
+      github: false,
+      mail: 'ok'
+    })
     const status = await request(server).get('/api/status').expect(200)
     expect(statusResponseSchema.parse(status.body).accounts).toBe(setup.state)
   })
@@ -70,6 +78,43 @@ describe('accounts switched on', () => {
       expect(response.headers['set-cookie']).toBeUndefined()
     }
   )
+
+  it('answer 503 to everything about passwords, when the database is down', async () => {
+    const config = { ...authConfig, mail }
+    const server = await start({ state: 'on', config }, () => Promise.resolve())
+    const [email, password, token] = ['jan@example.com', 'long enough', 'x'.repeat(24)]
+    for (const [action, body] of Object.entries({
+      'sign-up': { lang: 'pl', name: 'Jan', email, password },
+      'sign-in': { lang: 'pl', email, password },
+      forgot: { lang: 'pl', email },
+      reset: { token, password }
+    })) {
+      const response = await request(server)
+        .post(`/api/auth/password/${action}`)
+        .set('Origin', ORIGIN)
+        .send(body)
+      expect([action, response.status]).toEqual([action, 503])
+      expect(errorOf(response)).toBe('accounts_unavailable')
+    }
+  })
+
+  it('are cleaned of what has ended every hour, also while they are off', async () => {
+    await start({ state: 'off' })
+    const task = app
+      .get<HourlyTask[]>(HOURLY_TASKS)
+      .find(({ name }) => name === 'ended sessions and sign-ups')
+    // The database is down here; for the collector that means: try again.
+    await expect(task?.run()).rejects.toThrow(StorageUnavailableError)
+  })
+
+  it('answer 503 to everything about passwords without the settings for mail', async () => {
+    const response = await request(await start())
+      .post('/api/auth/password/forgot')
+      .set('Origin', ORIGIN)
+      .send({ lang: 'pl', email: 'jan@example.com' })
+      .expect(503)
+    expect(errorOf(response)).toBe('accounts_unavailable')
+  })
 
   it('refuse every change that does not say it comes from the site', async () => {
     const server = await start()
