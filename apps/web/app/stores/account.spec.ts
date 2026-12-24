@@ -1,0 +1,126 @@
+import { registerEndpoint } from '@nuxt/test-utils/runtime'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accountFixture, apiError } from '../../test/account-fixture'
+import { ACCOUNT_KEY, useAccountStore } from './account'
+
+let answer: () => unknown
+let asked = 0
+registerEndpoint('/api/account', () => {
+  asked++
+  return answer()
+})
+
+const marker = () => JSON.parse(localStorage.getItem(ACCOUNT_KEY) ?? 'null') as unknown
+/** What another tab leaves in the storage they share. */
+function fromAnotherTab(value: unknown) {
+  const newValue = JSON.stringify(value)
+  localStorage.setItem(ACCOUNT_KEY, newValue)
+  window.dispatchEvent(new StorageEvent('storage', { key: ACCOUNT_KEY, newValue }))
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  setActivePinia(createPinia())
+  asked = 0
+  answer = () => accountFixture()
+})
+
+// Or it would go on following the storage in the tests after its own.
+afterEach(() => useAccountStore().$dispose())
+
+describe('account store', () => {
+  it('asks nothing in a browser nobody signed in to', async () => {
+    const store = useAccountStore()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(asked).toBe(0)
+    expect(store.signedIn).toBe(false)
+  })
+
+  it('knows the person after a sign-in, and leaves a marker for the next visit', async () => {
+    const store = useAccountStore()
+    await store.load()
+    expect(store.account).toEqual(accountFixture())
+    expect(store.signedIn).toBe(true)
+    expect(marker()).toEqual({ id: 'account-1' })
+    expect(asked).toBe(1)
+  })
+
+  it('asks who it is when there is a marker, once', async () => {
+    localStorage.setItem(ACCOUNT_KEY, '{"id":"account-1"}')
+    const store = useAccountStore()
+    expect(store.signedIn).toBe(true)
+    await store.load()
+    expect(store.account?.name).toBe('Jan Kowalski')
+    expect(asked).toBe(1)
+  })
+
+  it.each(['{"id":7}', '7', '{', '[]'])('takes a broken marker for none: %s', (value) => {
+    localStorage.setItem(ACCOUNT_KEY, value)
+    expect(useAccountStore().signedIn).toBe(false)
+  })
+
+  it('is a guest again once the session has ended', async () => {
+    localStorage.setItem(ACCOUNT_KEY, '{"id":"account-1"}')
+    answer = () => apiError(401, 'not_signed_in')
+    const store = useAccountStore()
+    await store.load()
+    expect(store.signedIn).toBe(false)
+    expect(store.failure).toBeNull()
+    expect(marker()).toBeNull()
+  })
+
+  it.each([
+    ['accounts are down', () => apiError(503, 'accounts_unavailable'), 'unavailable'],
+    ['the limit of requests', () => apiError(429, 'Too Many Requests'), 'rate_limited'],
+    ['a 401 that is not ours', () => new Response('<p>No</p>', { status: 401 }), 'blocked'],
+    ['the firewall', () => new Response('<p>No</p>', { status: 403 }), 'blocked'],
+    ['a page in place of the answer', () => '<!doctype html>', 'unknown']
+  ])('signs no one out for %s', async (_, reply, kind) => {
+    localStorage.setItem(ACCOUNT_KEY, '{"id":"account-1"}')
+    answer = reply
+    const store = useAccountStore()
+    await store.load()
+    expect(store.signedIn).toBe(true)
+    expect(store.failure?.kind).toBe(kind)
+    expect(marker()).toEqual({ id: 'account-1' })
+
+    answer = () => accountFixture()
+    await store.load()
+    expect(store.failure).toBeNull()
+    expect(store.account?.id).toBe('account-1')
+  })
+
+  it.each([
+    ['a sign-out', { id: 'account-1' }, null, () => apiError(401, 'not_signed_in'), null],
+    ['a sign-in', null, { id: 'account-1' }, () => accountFixture(), 'Jan Kowalski']
+  ])('asks again after %s in another tab while it waits', async (_, was, now, reply, name) => {
+    localStorage.setItem(ACCOUNT_KEY, JSON.stringify(was))
+    let arrive = () => {}
+    const early = was ? accountFixture() : apiError(401, 'not_signed_in')
+    answer = () => new Promise((resolve) => (arrive = () => resolve(early)))
+    const store = useAccountStore()
+    const loaded = store.load()
+    await vi.waitFor(() => expect(asked).toBe(1))
+    fromAnotherTab(now)
+    answer = reply
+    arrive()
+    await loaded
+    expect(store.account?.name ?? null).toBe(name)
+    expect(marker()).toEqual(now)
+    expect(asked).toBe(2)
+  })
+
+  it('follows a sign-out and a sign-in in another tab', async () => {
+    const store = useAccountStore()
+    await store.load()
+    fromAnotherTab(null)
+    await vi.waitFor(() => expect(store.account).toBeNull())
+    expect(store.signedIn).toBe(false)
+
+    answer = () => accountFixture({ id: 'account-2', name: 'Ada' })
+    fromAnotherTab({ id: 'account-2' })
+    await vi.waitFor(() => expect(store.account?.name).toBe('Ada'))
+    expect(asked).toBe(2)
+  })
+})

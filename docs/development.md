@@ -35,13 +35,15 @@ The site is at https://weatherhub.ddev.site. If ports 80 and 443 are taken on yo
 
 ## End-to-end tests
 
-`apps/web/e2e` runs Playwright (Chromium, a desktop and a phone viewport) against what production serves: the static build behind a small server with the rewrite rules of `scripts/deploy/htaccess`, and the API from its build on its own database. `fetch` in the API answers for Open-Meteo (the recorded Kraków responses, moved to today), NASA POWER (a made-up seasonal series), IMGW and GIOŚ, so the tests need no network. Every run empties the database first.
+`apps/web/e2e` runs Playwright (Chromium, a desktop and a phone viewport) against what production serves: the static build behind a small server with the rewrite rules of `scripts/deploy/htaccess`, and the API from its build on its own database. `fetch` in the API answers for Open-Meteo (the recorded Kraków responses, moved to today), NASA POWER (a made-up seasonal series), IMGW, GIOŚ and the sign-ins of Google and GitHub, so the tests need no network. Every run empties the database first.
 
 ```sh
-pnpm build
+NUXT_PUBLIC_ACCOUNTS=true pnpm build   # the tests sign in too
 pnpm --filter @weatherhub/web exec playwright install chromium   # once
 E2E_DATABASE_URL="mysql://db:db@127.0.0.1:$(ddev describe -j | jq -r .raw.dbinfo.published_port)/weatherhub_e2e" pnpm test:e2e
 ```
+
+`NUXT_PUBLIC_ACCOUNTS` decides, when the site is built, whether it speaks of accounts: the button in the header and the text of the privacy page. The released build does not yet; its pages under `/account/` are there, but nothing links to them.
 
 DDEV creates the `weatherhub_e2e` database on start. The tests take ports 3100 (the site) and 3101 (the API), so stop anything else on them first. A failed test keeps a trace in `apps/web/e2e/test-results/` (`pnpm --filter @weatherhub/web exec playwright show-trace <file>`).
 
@@ -49,7 +51,7 @@ DDEV creates the `weatherhub_e2e` database on start. The tests take ports 3100 (
 
 `apps/web` is Nuxt 4 with Vue 3 (Composition API, `<script setup>`, TypeScript), generated as static pages (`nuxt generate`) and served next to the API.
 
-- **Pages:** start (search, the current weather for your first saved place or the one you viewed last, your saved places), a place (warnings, now, the next 48 hours as a chart, 16 days, sun, air quality, the nearest river gauge), climate (the last 30 days and the week ahead against the 1991–2020 normal, and for the cities of the map every year since 1940), the climate of two of those cities side by side (`/en/climate/compare?a=<id>&b=<id>`), the map (one layer at a time: the weather in 21 Polish cities at an hour picked with a slider, IMGW's warnings by county, the GIOŚ air stations, the IMGW river gauges; each also as a list or a table), the data sources and privacy. A place's address is its GeoNames id plus a readable name (`/en/place/3094802-krakow`), or coordinates for your own position and for a point picked on the map.
+- **Pages:** start (search, the current weather for your first saved place or the one you viewed last, your saved places), a place (warnings, now, the next 48 hours as a chart, 16 days, sun, air quality, the nearest river gauge), climate (the last 30 days and the week ahead against the 1991–2020 normal, and for the cities of the map every year since 1940), the climate of two of those cities side by side (`/en/climate/compare?a=<id>&b=<id>`), the map (one layer at a time: the weather in 21 Polish cities at an hour picked with a slider, IMGW's warnings by county, the GIOŚ air stations, the IMGW river gauges; each also as a list or a table), the data sources, privacy, signing in and the account. A place's address is its GeoNames id plus a readable name (`/en/place/3094802-krakow`), or coordinates for your own position and for a point picked on the map.
 - **Design system:** our own components (`components/ui`) on [Reka UI](https://reka-ui.com/) primitives and Tailwind CSS 4, with colour, spacing and type tokens in `assets/css/tokens.css`, a light and a dark theme, and self-hosted fonts (Inter, Space Grotesk). No component library on top.
 - **Languages:** Polish and English through `@nuxtjs/i18n`, every page under `/pl/` or `/en/`; the messages of each language load as their own chunk.
 - **State:** saved places (up to 20) and the last place you looked at live in the browser (`localStorage`, Pinia), with no account; other tabs follow changes. Units (°C/°F, km/h, mph, m/s) and the theme are stored the same way.

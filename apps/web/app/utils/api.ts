@@ -1,16 +1,27 @@
 export type ApiFailureKind =
-  'rate_limited' | 'unavailable' | 'not_found' | 'invalid' | 'network' | 'unknown'
+  | 'rate_limited'
+  | 'unavailable'
+  | 'not_found'
+  | 'invalid'
+  /** Refused on the way by something else than our API, as the host's firewall. */
+  | 'blocked'
+  | 'network'
+  | 'unknown'
 
 /** A failed call to our API, sorted into what the page can tell the user. */
 export class ApiFailure extends Error {
+  /** What our API calls it (`not_signed_in`); null for an answer that is not from it. */
+  readonly code: string | null
+
   constructor(
     readonly kind: ApiFailureKind,
     /** From Retry-After (429, and 503 budget_exhausted); null without one. */
     readonly retryAfterSeconds: number | null = null,
-    options?: ErrorOptions
+    { code = null, ...options }: ErrorOptions & { code?: string | null } = {}
   ) {
     super(kind, options)
     this.name = 'ApiFailure'
+    this.code = code
   }
 }
 
@@ -24,24 +35,58 @@ function retryAfter(header: string | null | undefined): number | null {
   return Number.isNaN(at) ? null : Math.max(0, Math.ceil((at - Date.now()) / 1000))
 }
 
-function kindOf(status: number): ApiFailureKind {
+/** The `error` that every error of our API carries. */
+function codeOf(body: unknown): string | null {
+  const code = (body as { error?: unknown } | null | undefined)?.error
+  return typeof code === 'string' ? code : null
+}
+
+function kindOf(status: number, code: string | null): ApiFailureKind {
   if (status === 429) return 'rate_limited'
   if (status === 502 || status === 503 || status === 504) return 'unavailable'
   if (status === 404) return 'not_found'
+  if (code === null && status >= 400 && status < 500) return 'blocked'
   if (status === 400) return 'invalid'
   return 'unknown'
 }
 
-/**
- * GET from our API (same address, `/api/...`). Gives up after 10 s, never
- * retries (each retry may cost a call to the source), and throws ApiFailure.
- * An abort by the caller's `signal` is passed through as it is, so callers
- * can tell "cancelled" from "failed".
- */
-export async function apiGet<T>(
+interface CallOptions {
+  query?: Record<string, string | number>
+  body?: object
+  signal?: AbortSignal
+}
+
+/** GET from our API (same address, `/api/...`). */
+export function apiGet<T>(
   path: string,
   query: Record<string, string | number>,
   signal?: AbortSignal
+): Promise<T> {
+  return call<T>('GET', path, { query, signal })
+}
+
+/**
+ * A request to our API that changes something, with JSON. After a `network`
+ * or `unavailable` failure it may have been done all the same.
+ */
+export function apiSend<T = void>(
+  method: 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  options: CallOptions = {}
+): Promise<T> {
+  return call<T>(method, path, options)
+}
+
+/**
+ * Gives up after 10 s, never retries (each retry may cost a call to the
+ * source, or save something twice), and throws ApiFailure. An abort by the
+ * caller's `signal` is passed through as it is, so callers can tell
+ * "cancelled" from "failed".
+ */
+async function call<T>(
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  { query, body, signal }: CallOptions
 ): Promise<T> {
   // One signal for both the caller and the time limit (AbortSignal.any is
   // too new for the browsers the build supports).
@@ -62,18 +107,19 @@ export async function apiGet<T>(
     )
     if (controller.signal.aborted) throw controller.signal.reason
     return await Promise.race([
-      $fetch<T>(path, { query, signal: controller.signal, retry: 0 }),
+      $fetch<T>(path, { method, query, body, signal: controller.signal, retry: 0 }),
       stopped
     ])
   } catch (error) {
     if (signal?.aborted) throw error
     // $fetch's FetchError carries the response; read it by shape, as `ofetch`
     // is Nuxt's dependency, not ours.
-    const response = (error as { response?: Response } | null)?.response
+    const { response, data } = (error ?? {}) as { response?: Response; data?: unknown }
     const status = response?.status
     if (status === undefined) throw new ApiFailure('network', null, { cause: error })
     const seconds = retryAfter(response?.headers.get('retry-after'))
-    throw new ApiFailure(kindOf(status), seconds, { cause: error })
+    const code = codeOf(data)
+    throw new ApiFailure(kindOf(status, code), seconds, { cause: error, code })
   } finally {
     clearTimeout(timer)
     signal?.removeEventListener('abort', onAbort)

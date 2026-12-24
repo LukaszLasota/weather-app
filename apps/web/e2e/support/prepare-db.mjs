@@ -1,5 +1,5 @@
 // Before the API starts for the end-to-end tests (after its migrations):
-// empties the tables, so every run starts with no cache, budget or normals,
+// empties the tables, so every run starts with no cache, budget, normals or accounts,
 // and adds Kraków to the place table, so "My location" near it has a name,
 // what its river gauge showed a day ago and a whole climate archive. Of the
 // archive of Warsaw only the first years are there.
@@ -21,7 +21,10 @@ try {
     'climate_normals',
     'climate_years',
     'gauge_readings',
-    'geo_places'
+    'geo_places',
+    // With them everything else about an account.
+    'users',
+    'auth_verifications'
   ])
     await db.query(`DELETE FROM \`${table}\``)
   await db.query(

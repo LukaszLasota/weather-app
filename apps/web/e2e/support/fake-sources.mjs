@@ -1,6 +1,6 @@
 // Loaded into the API with `node --import` for the end-to-end tests: the real
 // API, database and HTTP stack, with `fetch` answering for Open-Meteo, NASA
-// POWER, IMGW and GIOŚ instead of the network. Forecasts are the recorded Kraków
+// POWER, IMGW, GIOŚ and the sign-ins of Google and GitHub instead of the network. Forecasts are the recorded Kraków
 // responses moved to today; climate series are made up but plausible (a
 // seasonal curve, the recent days a little warmer than the normal).
 import { readFileSync } from 'node:fs'
@@ -29,6 +29,14 @@ globalThis.fetch = async (input, init) => {
       return imgw(url)
     case 'power.larc.nasa.gov':
       return power(url)
+    case 'oauth2.googleapis.com':
+      return googleTokens(init)
+    case 'github.com':
+      return json({ access_token: codeOf(init), token_type: 'bearer', scope: 'user:email' })
+    case 'api.github.com':
+      return github(url, init)
+    case 'lh3.googleusercontent.com':
+      return new Response(PHOTO)
     case '127.0.0.1':
     case 'localhost':
       return realFetch(input, init)
@@ -42,6 +50,30 @@ const json = (body, status = 200) =>
     status,
     headers: { 'content-type': 'application/json' }
   })
+
+// Who signs in is written in the one-time code: { sub, name, email, picture? }
+// as base64url JSON (see personCode in e2e/tests/account.e2e.ts).
+const PHOTO = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgSHnyHwADvAIwo8Ur7QAAAABJRU5ErkJggg==',
+  'base64'
+)
+const codeOf = (init) => new URLSearchParams(String(init.body)).get('code')
+const personOf = (code) => JSON.parse(Buffer.from(code, 'base64url').toString())
+
+function googleTokens(init) {
+  const claims = { ...personOf(codeOf(init)), email_verified: true }
+  const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
+  // Better Auth has it from Google itself, so it reads the token unsigned.
+  const idToken = `${part({ alg: 'none' })}.${part(claims)}.x`
+  return json({ access_token: 'e2e', token_type: 'Bearer', expires_in: 3600, id_token: idToken })
+}
+
+function github(url, init) {
+  const token = new Headers(init.headers).get('authorization').replace(/^\w+ /, '')
+  const { sub, name, email } = personOf(token)
+  if (url.pathname === '/user/emails') return json([{ email, verified: true, primary: true }])
+  return json({ id: Number(sub), login: 'e2e', name, email: null })
+}
 
 /** Today in Kraków, as YYYY-MM-DD. */
 function today() {

@@ -23,6 +23,10 @@ const PAGES = [
   '/en/sources',
   '/pl/privacy',
   '/en/privacy',
+  '/pl/account/sign-in',
+  '/en/account/sign-in?error=email_taken',
+  '/pl/account',
+  '/en/account',
   '/pl/place/999999999-nowhere'
 ]
 

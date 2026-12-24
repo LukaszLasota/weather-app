@@ -26,6 +26,7 @@ const AREAS = [
   'climate',
   'map',
   'privacy',
+  'account',
   'meta'
 ]
 

@@ -145,11 +145,15 @@ Rozstrzygnięcia Claude'a (do korekty):
 
 **Gałąź:** `feat/web-sign-in`.
 
-- [ ] **Krok 1:** flaga `runtimeConfig.public.accounts` (domyślnie wyłączona: bez przycisku i linków; w e2e włączona, jeden test z wyłączoną); `stores/account.ts`, `utils/api.ts` (`apiSend`, odpowiedź HTML z zapory to osobny błąd). Znacznik `weatherhub:account:v1`: identyfikator konta, wersja i ostatnia wspólna kopia listy i ustawień; bez niego żadnego zapytania o konto (test e2e liczy zapytania gościa), a `/api/account/options` tylko na stronach `/account/*`.
+- [x] **Krok 1:** flaga `runtimeConfig.public.accounts` (domyślnie wyłączona: bez przycisku i linków; w e2e włączona, jeden test z wyłączoną); `stores/account.ts`, `utils/api.ts` (`apiSend`, odpowiedź HTML z zapory to osobny błąd). Znacznik `weatherhub:account:v1`: identyfikator konta, wersja i ostatnia wspólna kopia listy i ustawień; bez niego żadnego zapytania o konto (test e2e liczy zapytania gościa), a `/api/account/options` tylko na stronach `/account/*`.
 - [ ] **Krok 2:** strony `/account/sign-in`, `/account/sign-up`, `/account/forgot`, `/account/reset`, `/account/verify` (`noindex`; token znika z adresu po odczytaniu): etykiety, `autocomplete`, błędy przy polach i w podsumowaniu, pokazywanie hasła, menedżery haseł działają; komunikat, gdy poczta nie działa. Strona logowania pokazuje `?error=` także osobie już zalogowanej (łączenie po 15 s kończy się tam).
-- [ ] **Krok 3:** przycisk konta w nagłówku (44 px, zdjęcie albo inicjały, także gdy zdjęcie się nie wczyta, to samo miejsce w obu stanach, bez przesunięć od 320 px).
-- [ ] **Krok 4:** polityka prywatności PL i EN: co zapisujemy, po co, jak długo, liczniki maili, kopie zapasowe, Google i GitHub, ciasteczka, usunięcie i eksport; HSTS na rok. **Oba przed włączeniem kont.**
+- [x] **Krok 3:** przycisk konta w nagłówku (44 px, zdjęcie albo inicjały, także gdy zdjęcie się nie wczyta, to samo miejsce w obu stanach, bez przesunięć od 320 px).
+- [ ] **Krok 4:** polityka prywatności PL i EN: co zapisujemy, po co, jak długo, liczniki maili, kopie zapasowe, Google i GitHub, ciasteczka, usunięcie i eksport; HSTS na rok. **Oba przed włączeniem kont.** Zrobione poza hasłem i licznikami maili (dochodzą z zadaniem 2); przed włączeniem: liczba dni kopii zapasowych (zadanie 0, krok 4) i nowa data w `privacy.vue`.
 - [ ] **Krok 5:** Storybook, axe, klawiatura, zrzuty dla Łukasza do wglądu; gate, Fable, PR, merge, produkcja.
+
+**Podział (2026-12-24):** zadanie 2 czeka na zgodę na `nodemailer` i próbę na serwerze, więc pierwszy PR ma logowanie przez Google i GitHub (`/account/sign-in`), stronę konta z samym profilem, przycisk, politykę prywatności i HSTS. Strony z hasłem (`sign-up`, `forgot`, `reset`, `verify`) i formularz na stronie logowania powstają razem z zadaniem 2.
+
+**Ustalone przy budowie:** flaga to `NUXT_PUBLIC_ACCOUNTS=true` przy budowaniu; chowa przycisk i zmienia tekst prywatności, a strony `/account/*` są zawsze (próba w zadaniu 7). Znacznik ma na razie samo `id`; kopię wspólną i wersję dodaje zadanie 6. Odpowiedź „kto jest zalogowany” sprzed zmiany znacznika w innej karcie jest odrzucana i pytamy jeszcze raz. Chromium przyjmuje ciasteczka `__Host-` na `http://127.0.0.1`, więc e2e nie potrzebują https.
 
 ## Zadanie 6: Strona konta i synchronizacja
 
