@@ -44,5 +44,8 @@ watch(token, state.reset)
     <NuxtLinkLocale to="/account/sign-in" class="self-start underline underline-offset-2">{{
       t('account.toSignIn')
     }}</NuxtLinkLocale>
+    <NuxtLinkLocale to="/account/sign-up" class="self-start underline underline-offset-2">{{
+      t('account.signUp.title')
+    }}</NuxtLinkLocale>
   </AccountPage>
 </template>

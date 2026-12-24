@@ -744,7 +744,7 @@
       "failed": "Nie udało się zalogować",
       "forgot": "Nie pamiętasz hasła?",
       "noAccount": "Nie masz konta?",
-      "maybeNew": "Nowe konto działa dopiero po otwarciu linku z maila; gdy hasło jest dobre, wysyłamy go ponownie.",
+      "maybeNew": "Nowe konto działa dopiero po otwarciu linku z maila. Nie masz go? Załóż konto jeszcze raz albo ustaw nowe hasło.",
       "locked": "Jeśli konto zablokowały cudze próby, odblokuje je ustawienie nowego hasła."
     },
     "signInError": {
@@ -881,7 +881,7 @@
       "address": "Adres: {email}",
       "submit": "Potwierdź i zaloguj się",
       "failed": "Nie udało się potwierdzić adresu",
-      "otherwise": "Gdy link już nie działa, zaloguj się: jeśli adres wciąż czeka na potwierdzenie, wyślemy nowy.",
+      "otherwise": "Link już nie działa? Zaloguj się, a jeśli się nie da, załóż konto jeszcze raz: przyślemy nowy.",
       "otherPassword": "Nie pamiętasz go albo wybrał je ktoś inny? Ustaw nowe hasło: to też potwierdzi adres."
     },
     "newPassword": {

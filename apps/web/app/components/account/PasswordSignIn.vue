@@ -2,7 +2,7 @@
 import { emailProblem, passwordProblem } from '~/utils/account'
 import { apiSend } from '~/utils/api'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const email = ref('')
 const password = ref('')
 const state = useAccountForm({
@@ -11,7 +11,7 @@ const state = useAccountForm({
     password: () => passwordProblem(password.value, t)
   },
   send: (signal) => {
-    const body = { lang: locale.value, email: email.value, password: password.value }
+    const body = { email: email.value, password: password.value }
     return apiSend('POST', '/api/auth/password/sign-in', { body, signal })
   },
   password

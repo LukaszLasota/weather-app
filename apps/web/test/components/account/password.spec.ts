@@ -71,7 +71,7 @@ describe('signing in with a password', () => {
     await submit()
     expect(main.find('[aria-invalid]').exists()).toBe(false)
     expect(main.text()).toContain('Loguję…')
-    const body = { lang: 'pl', email: 'jan@example.com', password: PASSWORD }
+    const body = { email: 'jan@example.com', password: PASSWORD }
     expect(sent).toEqual([['sign-in', body]])
   })
 

@@ -744,7 +744,7 @@
       "failed": "You could not be signed in",
       "forgot": "Forgot your password?",
       "noAccount": "No account yet?",
-      "maybeNew": "A new account works only after the link in our mail is opened; when the password is right, we send it again.",
+      "maybeNew": "A new account works only after the link in our mail is opened. No mail? Create the account once more or set a new password.",
       "locked": "If someone else’s tries locked the account, setting a new password unlocks it."
     },
     "signInError": {
@@ -881,7 +881,7 @@
       "address": "Address: {email}",
       "submit": "Confirm and sign in",
       "failed": "The address could not be confirmed",
-      "otherwise": "If the link no longer works, sign in: when the address still waits to be confirmed, we will send a new one.",
+      "otherwise": "The link no longer works? Sign in, and if you cannot, create the account once more: we will send a new one.",
       "otherPassword": "Forgot it, or did someone else choose it? Set a new password: that confirms the address too."
     },
     "newPassword": {
