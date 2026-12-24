@@ -128,7 +128,7 @@ jobs:
           [ "$code" = 503 ]
 
   # The static build and the API from its build, in Chromium on a desktop and a
-  # phone viewport, with Open-Meteo and NASA POWER faked (apps/web/e2e).
+  # phone viewport, with the data sources faked (apps/web/e2e).
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 15

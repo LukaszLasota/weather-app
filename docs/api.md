@@ -40,7 +40,7 @@ curl 'https://weatherhub.ddev.site/api/places/3094802?lang=pl'
 ```
 
 Every error has the shape `{ statusCode, error, message }` (except the health check's 503, which keeps its usual body). Our own conditions carry a code in `error`:
-- `source_unavailable` (503): Open-Meteo, IMGW or the database does not answer;
+- `source_unavailable` (503): Open-Meteo, IMGW, GIOŚ or the database does not answer;
 - `budget_exhausted` (503, with `Retry-After`);
 - `source_error` (502): Open-Meteo or IMGW sent something unusable;
 - `too_many_new_places` (429, with `Retry-After`): the new-places or the search quota is used up;
