@@ -28,6 +28,12 @@ The target is WCAG 2.1 AA. Back to the [README](../README.md).
   - **Without the map:** the warnings are also a list with the names of their counties, the stations and gauges a table with a choice of voivodeship.
   - **Reflow and text resize:** nothing scrolls sideways at 320 px, nor with text at 200% at 768 and 1280 px. At 390 px with text at 200% seven pages did (the 16-day forecast, the weather now, the records, long words), and the start page with a saved place; the units menu was cut off. Fixed, and tested since.
   - **Lighthouse** (2026-12-24, after the fixes, the median of three runs each): accessibility, best practices and SEO 100 on every page and layer; performance on a phone 100 on the start page, 87 on a place, 82 on its climate and 96 to 100 on the map's layers; 99 or 100 everywhere on a desktop.
+- **Audit of the climate since 1940 and the comparison of two cities (2026-12-24, on the build of the release with the live site's data):**
+  - **Keyboard:** the climate page, a city's climate, and the comparison both with its data and with a city still being downloaded, at 390 px, in both themes. Every stop has a visible focus ring, a name, and is in view. A choice of a city keeps focus on its list, and the new comparison is announced.
+  - **Without colour:** the two cities' lines differ in their dashes too, and the legend, the sentence above the chart and the tables name them.
+  - **Charts:** each has a text summary from the start, also while its code is loading, and a table behind a button.
+  - **Reflow and text resize:** no page scrolls sideways at 320 px, nor with text at 200% at 390, 768 and 1280 px; the table of the two cities scrolls inside its own frame, which the keyboard reaches.
+  - **Lighthouse** (2026-12-24, on production, the median of three runs each): accessibility, best practices and SEO 100; performance on a phone 92 on the comparison, 92 on a city's climate (82 before its data stopped waiting for the city's name) and 95 on a place (87 before); 99 or 100 on a desktop.
 
 ## Not covered
 

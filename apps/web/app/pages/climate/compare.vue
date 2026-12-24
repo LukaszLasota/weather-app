@@ -103,8 +103,8 @@ useHead({ title: () => `${title.value} · WeatherHub` })
       </UiAlert>
       <ClimateCompare v-else-if="ready" :a="ready.a" :b="ready.b" :names="names" />
       <div v-else class="flex flex-col gap-6" aria-hidden="true">
-        <UiSkeleton class="h-20 w-full" />
-        <UiSkeleton class="h-96 w-full" />
+        <UiSkeleton class="h-33 w-full sm:h-29 md:h-23 xl:h-17" />
+        <UiSkeleton class="h-108 w-full" />
         <UiSkeleton class="h-96 w-full" />
       </div>
     </div>
