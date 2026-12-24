@@ -1,18 +1,67 @@
-import type { Account } from '@weatherhub/shared'
+import type { Account, SavedPlace } from '@weatherhub/shared'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
-import { usePersistedRef } from '~/composables/usePersistedRef'
-import { ApiFailure, apiGet } from '~/utils/api'
+import { usePersisted } from '~/composables/usePersistedRef'
+import { readPlaces, usePlacesStore } from '~/stores/places'
+import { isSettings, useSettingsStore } from '~/stores/settings'
+import { type Content, type Copy, NOTHING_SHARED, isUnsaved } from '~/utils/account-sync'
+import { type ApiFailure, apiGet, asFailure } from '~/utils/api'
+import { locked } from '~/utils/locked'
 
 export const ACCOUNT_KEY = 'weatherhub:account:v1'
 
 /** Left in the browser by a sign-in: the session's cookie is not for scripts to see. */
 interface Marker {
   id: string
+  /**
+   * What the browser and the account last had in common. null while the
+   * browser is being cleared of an account: if that was cut short, the list
+   * here is nobody's change and must not reach any account.
+   */
+  copy: Copy | null
 }
 
-const isMarker = (value: unknown): value is Marker | null =>
-  value === null || typeof (value as Partial<Marker> | undefined)?.id === 'string'
+/** What to tell the person about their list, until they close it. */
+export type AccountNotice =
+  /** A first sign-in here joined the two lists; `dropped` did not fit. */
+  | { kind: 'joined'; added: number; dropped: SavedPlace[] }
+  /** The session had ended before the last changes could be saved. */
+  | { kind: 'lost' }
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+const isVersion = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+
+function readCopy(value: unknown): Copy | null {
+  if (!isObject(value) || !isObject(value.shared) || !isVersion(value.shared.version)) return null
+  const { version, places, settings } = value.shared
+  const { sent } = value
+  return {
+    shared: {
+      version,
+      places: readPlaces(places),
+      settings: isSettings(settings) ? settings : null
+    },
+    sent:
+      isObject(sent) &&
+      typeof sent.saveId === 'string' &&
+      isVersion(sent.version) &&
+      isSettings(sent.settings)
+        ? {
+            saveId: sent.saveId,
+            version: sent.version,
+            places: readPlaces(sent.places),
+            settings: sent.settings
+          }
+        : null
+  }
+}
+
+const readMarker = (value: unknown): Marker | null =>
+  isObject(value) && typeof value.id === 'string'
+    ? { id: value.id, copy: readCopy(value.copy) }
+    : null
 
 function isAccount(value: unknown): value is Account {
   const v = value as Partial<Record<keyof Account, unknown>> | null | undefined
@@ -25,19 +74,60 @@ function isAccount(value: unknown): value is Account {
   )
 }
 
+const anything = (value: unknown): value is unknown => (void value, true)
+
 /**
  * Who is signed in. Only the browser knows: the pages are the same for
  * everyone. Without the marker (weatherhub:account:v1) nothing asks the API,
  * so a guest sends no request about an account.
  */
 export const useAccountStore = defineStore('account', () => {
-  const marker = usePersistedRef<Marker | null>(ACCOUNT_KEY, null, isMarker)
+  const places = usePlacesStore()
+  const settings = useSettingsStore()
+  const stored = usePersisted<unknown>(ACCOUNT_KEY, null, anything)
+  const marker = computed(() => readMarker(stored.state.value))
   const account = shallowRef<Account | null>(null)
   const loading = ref(false)
   /** Why it is not known who is signed in; says nothing about being signed out. */
   const failure = shallowRef<ApiFailure | null>(null)
-  /** Someone signed in here and has not signed out since, as far as this browser knows. */
-  const signedIn = computed(() => marker.value !== null)
+  const notice = shallowRef<AccountNotice | null>(null)
+  /** Whose places and settings these are, as far as this browser knows. */
+  const id = computed(() => marker.value?.id ?? null)
+  /** Someone signed in here and has not signed out since. */
+  const signedIn = computed(() => id.value !== null)
+
+  /** Everything as the storage has it now, whatever this tab has missed. */
+  function reread(): { copy: Copy | null; local: Content } {
+    stored.reread()
+    places.reread()
+    settings.reread()
+    return {
+      copy: marker.value?.copy ?? null,
+      local: { places: places.places, settings: settings.current }
+    }
+  }
+
+  function setCopy(copy: Copy) {
+    if (marker.value) stored.state.value = { id: marker.value.id, copy }
+  }
+
+  /**
+   * Takes everything of an account out of this browser but the units and the
+   * theme, for `next` or for a guest. Call it inside `locked`.
+   */
+  function forget(next: string | null, { tellOfLost = false } = {}) {
+    const { copy, local } = reread()
+    if (copy) notice.value = tellOfLost && isUnsaved(copy, local) ? { kind: 'lost' } : null
+    if (marker.value) stored.state.value = { id: marker.value.id, copy: null }
+    places.clear()
+    begin(next)
+  }
+
+  /** From here on the list belongs to `next`; what is on it is new to the account. */
+  function begin(next: string | null) {
+    stored.state.value =
+      next === null ? null : { id: next, copy: { shared: NOTHING_SHARED, sent: null } }
+  }
 
   let asking: Promise<void> | null = null
 
@@ -50,39 +140,78 @@ export const useAccountStore = defineStore('account', () => {
   async function ask(again = false): Promise<void> {
     loading.value = true
     failure.value = null
-    const before = marker.value?.id
+    const before = id.value
     const answer = await apiGet<unknown>('/api/account', {}).catch((error: unknown) => error)
     // Another tab signed in or out meanwhile: this answer may be from before that.
-    if (marker.value?.id !== before) return ask(again)
-    loading.value = false
-    if (isAccount(answer)) {
-      // One address serves everyone's photo: named after the account, or the
-      // browser may show the last person's from its memory.
-      const image = answer.image && `${answer.image}?of=${answer.id}`
-      account.value = { ...answer, image }
-      marker.value = { id: answer.id }
+    if (id.value !== before) return ask(again)
+
+    if (!isAccount(answer)) {
+      const why = asFailure(answer)
+      // Only this answer means signed out; an outage or a firewall must not.
+      const signedOut = why.code === 'not_signed_in'
+      // The same person may have signed in again in another tab while this one
+      // waited, which leaves the marker as it was: only a second no counts.
+      if (signedOut && before !== null && !again) return ask(true)
+      if (!signedOut) failure.value = why
+      else if (before !== null && !(await settle(before, () => forget(null, { tellOfLost: true }))))
+        return ask(again)
+      loading.value = false
       return
     }
-    const why = answer instanceof ApiFailure ? answer : new ApiFailure('unknown')
-    // Only this answer means signed out; an outage or a firewall must not.
-    if (why.code !== 'not_signed_in') failure.value = why
-    // The same person may have signed in again in another tab while this one
-    // waited, which leaves the marker as it was: only a second no counts.
-    else if (marker.value && !again) return ask(true)
-    else marker.value = null
+
+    if (answer.id !== before || !marker.value?.copy) {
+      const settled = await settle(before, () => {
+        if (before === null) begin(answer.id)
+        else forget(answer.id, { tellOfLost: answer.id !== before })
+      })
+      if (!settled) return ask(again)
+    }
+    // One address serves everyone's photo: named after the account, or the
+    // browser may show the last person's from its memory.
+    const image = answer.image && `${answer.image}?of=${answer.id}`
+    account.value = { ...answer, image }
+    loading.value = false
   }
+
+  /** Why a request about the account did not work. When it is not signed in any more, asks who is. */
+  function explain(error: unknown): ApiFailure {
+    const why = asFailure(error)
+    if (why.code === 'not_signed_in' || why.code === 'account_mismatch') void load()
+    return why
+  }
+
+  /** Changes whose list this is, unless another tab was first. */
+  const settle = (before: string | null, change: () => void): Promise<boolean> =>
+    locked(() => {
+      stored.reread()
+      if (id.value !== before) return false
+      change()
+      return true
+    })
 
   // The marker is read once the page has hydrated, and follows other tabs.
   watch(
-    () => marker.value?.id,
-    (id) => {
+    id,
+    (now) => {
       failure.value = null
-      if (id === account.value?.id) return
+      if (now === (account.value?.id ?? null)) return
       account.value = null
-      if (id !== undefined) void load()
+      if (now !== null) void load()
     },
     { immediate: true }
   )
 
-  return { account, signedIn, loading, failure, load }
+  return {
+    account,
+    id,
+    signedIn,
+    loading,
+    failure,
+    notice,
+    load,
+    explain,
+    reread,
+    setCopy,
+    forget
+  }
 })

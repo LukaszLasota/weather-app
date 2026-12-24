@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 import { useNuxtApp } from '#imports'
-import { usePersistedRef } from './usePersistedRef'
+import { usePersisted, usePersistedRef } from './usePersistedRef'
 
 const KEY = 'weatherhub:test:v1'
 const isCount = (value: unknown): value is { count: number } =>
@@ -67,16 +67,31 @@ describe('usePersistedRef', () => {
 
   it('follows changes from other tabs, and only for its key', () => {
     const { state, stop } = create()
-    window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: '{"count":7}' }))
+    const elsewhere = (key: string, newValue: string) => {
+      localStorage.setItem(key, newValue)
+      window.dispatchEvent(new StorageEvent('storage', { key, newValue }))
+    }
+    elsewhere(KEY, '{"count":7}')
     expect(state.value).toEqual({ count: 7 })
-    window.dispatchEvent(new StorageEvent('storage', { key: 'other', newValue: '{"count":9}' }))
+    elsewhere('other', '{"count":9}')
     expect(state.value).toEqual({ count: 7 })
-    window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: 'broken' }))
+    elsewhere(KEY, 'broken')
     expect(state.value).toEqual({ count: 0 })
+    elsewhere(KEY, '{"count":8}')
+    expect(state.value).toEqual({ count: 8 })
     // Another tab cleared all storage.
-    window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: '{"count":8}' }))
+    localStorage.clear()
     window.dispatchEvent(new StorageEvent('storage', { key: null, newValue: null }))
     expect(state.value).toEqual({ count: 0 })
+    stop()
+  })
+
+  it('a late event does not bring back what this tab has changed since', () => {
+    const { state, stop } = create()
+    // Another tab wrote 7; this one changed it to 8 before the event came.
+    state.value = { count: 8 }
+    window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: '{"count":7}' }))
+    expect(state.value).toEqual({ count: 8 })
     stop()
   })
 
@@ -98,7 +113,47 @@ describe('usePersistedRef', () => {
   it('stops listening when its scope ends', () => {
     const { state, stop } = create()
     stop()
+    localStorage.setItem(KEY, '{"count":4}')
     window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: '{"count":4}' }))
     expect(state.value).toEqual({ count: 0 })
+  })
+})
+
+describe('usePersisted', () => {
+  function createWithReread() {
+    const scope = effectScope()
+    const kept = scope.run(() => usePersisted(KEY, { count: 0 }, isCount))!
+    return { ...kept, stop: () => scope.stop() }
+  }
+
+  it('reads again what another tab wrote, before its event comes', () => {
+    const { state, reread, stop } = createWithReread()
+    localStorage.setItem(KEY, '{"count":5}')
+    expect(state.value).toEqual({ count: 0 })
+    reread()
+    expect(state.value).toEqual({ count: 5 })
+    stop()
+  })
+
+  it('keeps its own value when the storage is full: what is there is older', () => {
+    localStorage.setItem(KEY, '{"count":1}')
+    const { state, reread, stop } = createWithReread()
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+    state.value = { count: 2 }
+    reread()
+    expect(state.value).toEqual({ count: 2 })
+    stop()
+  })
+
+  it('reads again when "back" shows a frozen page, which got no events', () => {
+    const { state, stop } = createWithReread()
+    localStorage.setItem(KEY, '{"count":5}')
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }))
+    expect(state.value).toEqual({ count: 0 })
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+    expect(state.value).toEqual({ count: 5 })
+    stop()
   })
 })

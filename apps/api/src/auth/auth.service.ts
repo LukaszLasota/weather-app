@@ -6,7 +6,7 @@ import { errorCode } from '../db/error-code.js'
 import { STORAGE_TIMEOUT_MS } from '../db/storage-timeout.js'
 import { within } from '../db/within.js'
 import type { AuthSetup } from './auth-config.js'
-import { AccountsUnavailableError, NotSignedInError } from './auth-errors.js'
+import { AccountMismatchError, AccountsUnavailableError, NotSignedInError } from './auth-errors.js'
 import { logAuth } from './auth-log.js'
 import { type Auth, COOKIE_PREFIX } from './auth.js'
 import type { Picture } from './avatar-store.js'
@@ -196,11 +196,15 @@ export class AuthService implements OnModuleInit {
     return { value: undefined, cookies: await this.clearCookies() }
   }
 
-  /** Ends every session of the person signed in, on all devices; false when no one is. */
-  async signOutEverywhere(headers: IncomingHttpHeaders): Promise<WithCookies<boolean>> {
+  /** Ends every session of the account, on all devices; false when no one is signed in. */
+  async signOutEverywhere(
+    headers: IncomingHttpHeaders,
+    accountId: string
+  ): Promise<WithCookies<boolean>> {
     const { value, cookies } = await this.session(headers, { disableRefresh: true })
     if (!value) return { value: false, cookies }
-    await this.store((store) => store.deleteUserSessions(value.user.id))
+    if (value.user.id !== accountId) throw new AccountMismatchError()
+    await this.store((store) => store.deleteUserSessions(accountId))
     return { value: true, cookies: await this.clearCookies() }
   }
 

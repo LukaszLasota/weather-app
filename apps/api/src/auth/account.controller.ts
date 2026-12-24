@@ -20,9 +20,9 @@ import {
   type AccountOptions,
   type AccountSave,
   type AccountSaved,
-  type DeleteAccountQuery,
+  type AccountRef,
   accountSaveSchema,
-  deleteAccountQuerySchema
+  accountRefSchema
 } from '@weatherhub/shared'
 import type { ServerResponse } from 'node:http'
 import {
@@ -95,7 +95,7 @@ export class AccountController {
   @Header('Cache-Control', NO_STORE)
   async remove(
     @SignedIn() account: Account,
-    @Query({ schema: deleteAccountQuerySchema }) { accountId }: DeleteAccountQuery,
+    @Query({ schema: accountRefSchema }) { accountId }: AccountRef,
     @Res({ passthrough: true }) response: ServerResponse
   ): Promise<void> {
     if (accountId !== account.id) throw new AccountMismatchError()

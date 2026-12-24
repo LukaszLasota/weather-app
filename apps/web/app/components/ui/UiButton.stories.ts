@@ -6,7 +6,7 @@ const meta = {
   component: UiButton,
   args: { variant: 'secondary', type: 'button' },
   argTypes: {
-    variant: { control: 'inline-radio', options: ['primary', 'secondary'] },
+    variant: { control: 'inline-radio', options: ['primary', 'secondary', 'danger'] },
     type: { control: 'inline-radio', options: ['button', 'submit'] }
   },
   render: (args) => ({
@@ -22,6 +22,8 @@ type Story = StoryObj<typeof meta>
 /** The main action of a view. */
 export const Primary: Story = { args: { variant: 'primary' } }
 export const Secondary: Story = {}
+/** What cannot be undone. */
+export const Danger: Story = { args: { variant: 'danger' } }
 export const Disabled: Story = {
   render: (args) => ({
     components: { UiButton },

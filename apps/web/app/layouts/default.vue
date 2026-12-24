@@ -26,6 +26,7 @@ onBeforeUnmount(stop)
   <div class="flex min-h-screen flex-col bg-bg text-text">
     <SkipLink />
     <AppHeader />
+    <AccountNotice />
     <main
       id="main"
       ref="main"

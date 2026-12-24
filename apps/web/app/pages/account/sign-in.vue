@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { SIGN_IN_ERRORS, SIGN_IN_PROVIDERS, type SignInError } from '@weatherhub/shared'
+import { PROVIDER_NAMES } from '~/composables/useSignIn'
 import { useAccountStore } from '~/stores/account'
 import { accountFailureText } from '~/utils/account'
 import { focusPage } from '~/utils/focus'
@@ -7,11 +8,11 @@ import { focusPage } from '~/utils/focus'
 const { t } = useI18n()
 const route = useRoute()
 const store = useAccountStore()
-const { options, failure, leavingFor, startFailure, load, start } = useSignIn()
+const { options, failure, load } = useSignInOptions()
+const { leavingFor, startFailure, start } = useSignIn()
 // The prerendered page knows neither the address's query nor the visitor.
 const hydrated = useHydrated()
 
-const PROVIDER_NAMES = { google: 'Google', github: 'GitHub' } as const
 const providers = computed(() => SIGN_IN_PROVIDERS.filter((name) => options.value?.[name]))
 
 /** Why the provider sent the person back, but for a newer failure of this page. */

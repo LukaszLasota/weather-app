@@ -1,7 +1,7 @@
 import { MAX_SAVED_PLACES, type PlaceNames, type SavedPlace } from '@weatherhub/shared'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { usePersistedRef } from '~/composables/usePersistedRef'
+import { usePersisted, usePersistedRef } from '~/composables/usePersistedRef'
 import { parsePlaceSlug } from '~/utils/place-slug'
 
 export type PlaceLanguage = 'pl' | 'en'
@@ -119,7 +119,9 @@ const anything = (value: unknown): value is unknown => (void value, true)
 /** "My places" and the place viewed last, kept in localStorage and synced across tabs. */
 export const usePlacesStore = defineStore('places', () => {
   // Stored as found and read leniently: one bad entry must not cost the rest.
-  const storedPlaces = usePersistedRef<unknown>(PLACES_KEY, [], anything)
+  // Read again before each change: a tab that missed another's must not write
+  // back a place removed there, which would then count as added to an account.
+  const { state: storedPlaces, reread } = usePersisted<unknown>(PLACES_KEY, [], anything)
   const storedLast = usePersistedRef<unknown>(LAST_PLACE_KEY, null, anything)
 
   // The old format of the last place (one name, no position) is not read.
@@ -137,6 +139,7 @@ export const usePlacesStore = defineStore('places', () => {
   const has = (id: number) => places.value.some((place) => place.id === id)
 
   function add(place: SavedPlace): 'added' | 'exists' | 'full' {
+    reread()
     if (has(place.id)) return 'exists'
     if (places.value.length >= MAX_SAVED_PLACES) return 'full'
     storedPlaces.value = [...places.value, place]
@@ -144,12 +147,14 @@ export const usePlacesStore = defineStore('places', () => {
   }
 
   function remove(id: number) {
+    reread()
     storedPlaces.value = places.value.filter((place) => place.id !== id)
   }
 
   /** A name learnt in another language, for the saved place and the last one. */
   function setName(id: number, lang: PlaceLanguage, name: string) {
     if (!isText(name)) return
+    reread()
     if (has(id)) {
       storedPlaces.value = places.value.map((place) =>
         place.id === id ? { ...place, names: { ...place.names, [lang]: name } } : place
@@ -205,8 +210,23 @@ export const usePlacesStore = defineStore('places', () => {
     )
   }
 
+  /** The whole list, as an account has it. */
+  const replace = (list: SavedPlace[]) => {
+    storedPlaces.value = list
+  }
+
+  /** Nothing of the person stays: for signing out. */
+  function clear() {
+    storedPlaces.value = []
+    storedLast.value = null
+    ownPosition.value = null
+  }
+
   return {
     places,
+    reread,
+    replace,
+    clear,
     lastPlace,
     has,
     add,

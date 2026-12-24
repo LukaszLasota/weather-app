@@ -28,6 +28,7 @@
       "title": "Twoje miejsca",
       "count": "Zapisane w tej przeglądarce ({count} z {max}).",
       "empty": "Nie masz jeszcze zapisanych miejsc. Wyszukaj miejsce i na jego stronie wybierz „Dodaj do moich miejsc”. Lista zostaje w tej przeglądarce.",
+      "emptyAccount": "Nie masz jeszcze zapisanych miejsc. Wyszukaj miejsce i na jego stronie wybierz „Dodaj do moich miejsc”. Lista zapisuje się na twoim koncie.",
       "add": "Dodaj miejsce",
       "remove": "Usuń {place} z moich miejsc",
       "removed": "Usunięto {place} z moich miejsc.",
@@ -702,13 +703,13 @@
     "account": {
       "title": "Konto (opcjonalne)",
       "intro": "WeatherHub to projekt portfolio, bez reklam i analityki. Konto jest opcjonalne. Tu piszemy dokładnie, co dzieje się z danymi, gdy z niego korzystasz.",
-      "storage": "W pamięci przeglądarki (localStorage) zapisujemy ustawienia (jednostki, motyw), listę „Moje miejsca” i miejsce oglądane ostatnio, a po zalogowaniu także identyfikator konta i ostatnią kopię listy i ustawień wspólną z kontem. Bez konta zostają tylko na tym urządzeniu. Żeby pokazać pogodę, przeglądarka pyta nasze API o prognozę po współrzędnych albo identyfikatorze miejsca. Usuniesz te dane, czyszcząc dane strony w przeglądarce; po wylogowaniu lista i ostatnie miejsce znikają same. Storybook pod /storybook/ zapisuje tam tylko własny układ panelu i ostatnio oglądane historie; nie zmienia ustawień ani listy aplikacji.",
+      "storage": "W pamięci przeglądarki (localStorage) zapisujemy ustawienia (jednostki, motyw), listę „Moje miejsca” i miejsce oglądane ostatnio, a po zalogowaniu także identyfikator konta, ostatnią kopię listy i ustawień wspólną z kontem oraz zapis, który czeka na potwierdzenie. Bez konta zostają tylko na tym urządzeniu. Żeby pokazać pogodę, przeglądarka pyta nasze API o prognozę po współrzędnych albo identyfikatorze miejsca. Usuniesz te dane, czyszcząc dane strony w przeglądarce; po wylogowaniu lista i ostatnie miejsce znikają same. Storybook pod /storybook/ zapisuje tam tylko własny układ panelu i ostatnio oglądane historie; nie zmienia ustawień ani listy aplikacji.",
       "cookie": "Ciasteczko {cookie} zapamiętuje ostatnio używany język strony, żeby strona główna otwierała się w nim; ważne przez rok. Nie służy do śledzenia ani statystyk. Ciasteczka logowania opisujemy niżej, przy koncie.",
       "what": "Konto pozwala mieć te same miejsca i ustawienia na kilku urządzeniach. Zapisujemy w bazie: imię lub nazwę, adres e-mail i identyfikator z Google albo GitHuba, małą kopię zdjęcia profilowego, listę „Moje miejsca” i ustawienia, a do tego daty: założenia konta, początku, przedłużenia i końca każdej sesji, dodania i ostatniego użycia każdego sposobu logowania oraz ostatniego zapisu listy i zdjęcia. Nie zapisujemy przy koncie adresu IP, nazwy przeglądarki ani kluczy dostępu do Google i GitHuba.",
       "why": "Robimy to tylko po to, żeby prowadzić konto, które zakładasz (art. 6 ust. 1 lit. b RODO). Tych danych nikomu nie przekazujemy i nie używamy do reklam ani statystyk; leżą na serwerze firmy cyber_Folks.",
       "providers": "Logowanie odbywa się na stronie Google albo GitHuba. Ten serwis dowiaduje się, że logujesz się do WeatherHub, i podaje nam identyfikator, imię lub nazwę, adres e-mail i adres zdjęcia. Reszty, którą przy tym przesyła (np. publicznego profilu i pozostałych adresów e-mail z GitHuba), nie zapisujemy. Zdjęcie pobiera nasz serwer przy każdym logowaniu, a strony wczytują je od nas, więc Google i GitHub nie widzą, kiedy je oglądasz.",
       "cookies": "Zalogowanie pamięta ciasteczko {session}: losowy klucz sesji, ważny 30 dni i przedłużany, gdy korzystasz ze strony. Na czas samego logowania, najwyżej 10 minut, pojawia się też {start}. Oba są niezbędne do logowania i nie służą do niczego innego; bez logowania ich nie ma.",
-      "keep": "Dane trzymamy, dopóki istnieje konto. Na stronie konta pobierzesz je w pliku i usuniesz konto: dane znikają z bazy od razu, a z kopii zapasowych hostingu wtedy, gdy hosting usunie te kopie. Log dostępu serwera WWW może zawierać identyfikator usuwanego konta i jednorazowy kod logowania, który po użyciu jest bezwartościowy.",
+      "keep": "Dane trzymamy, dopóki istnieje konto. Na stronie konta pobierzesz je w pliku i usuniesz konto: dane znikają z bazy od razu, a z kopii zapasowych hostingu wtedy, gdy hosting usunie te kopie. Log dostępu serwera WWW może zawierać identyfikator konta, które usuwasz albo od którego odłączasz sposób logowania, i jednorazowy kod logowania, który po użyciu jest bezwartościowy.",
       "rights": "Masz prawa z RODO, m.in. do informacji o danych, ich sprostowania, przeniesienia i usunięcia. Dane konta pobierzesz i usuniesz na stronie konta; w każdej innej sprawie napisz do nas. Bez konta nie przechowujemy danych, które da się powiązać z tobą. Możesz też złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych."
     }
   },
@@ -739,7 +740,7 @@
     "signInError": {
       "cancelled": "Logowanie zostało przerwane. Nic się nie zmieniło.",
       "email_not_verified": "Ten serwis nie podał nam potwierdzonego adresu e-mail. Potwierdź adres w ustawieniach tamtego konta i spróbuj ponownie.",
-      "email_taken": "Konto z tym adresem e-mail już istnieje. Zaloguj się tak jak poprzednio.",
+      "email_taken": "Konto z tym adresem e-mail już istnieje. Zaloguj się tak jak poprzednio; drugi sposób dodasz potem na stronie konta.",
       "email_mismatch": "Tamto konto ma inny adres e-mail niż twoje konto w WeatherHub, więc nie można ich połączyć.",
       "already_linked": "Tamto konto jest już połączone z innym kontem w WeatherHub.",
       "expired": "Logowanie trwało za długo albo zaczęło się w innej przeglądarce. Spróbuj jeszcze raz.",
@@ -747,7 +748,68 @@
     },
     "failure": {
       "unavailable": "Konta chwilowo nie działają. Spróbuj ponownie za kilka minut.",
-      "blocked": "Zabezpieczenia serwera zatrzymały to zapytanie. Spróbuj ponownie, a jeśli to się powtarza, napisz do nas (adres jest na stronie „Prywatność”)."
+      "blocked": "Zabezpieczenia serwera zatrzymały to zapytanie. Spróbuj ponownie, a jeśli to się powtarza, napisz do nas (adres jest na stronie „Prywatność”).",
+      "notFresh": "Ta zmiana wymaga logowania z ostatnich 10 minut.",
+      "lastMethod": "To jedyny działający sposób logowania. Najpierw dodaj inny.",
+      "otherAccount": "W tej przeglądarce zalogowano się już na inne konto."
+    },
+    "synced": "Lista „Moje miejsca” i ustawienia są takie same na każdym urządzeniu, na którym się zalogujesz.",
+    "notSynced": "Synchronizacja teraz nie działa; zmiany czekają w tej przeglądarce",
+    "signInAgain": "Zaloguj się ponownie",
+    "methods": {
+      "title": "Sposoby logowania",
+      "since": "Połączono {date}",
+      "notLinked": "Niepołączone",
+      "only": "Jedyny sposób logowania",
+      "link": "Połącz",
+      "linkOne": "Połącz {provider}",
+      "remove": "Odłącz",
+      "removeOne": "Odłącz {provider}",
+      "removed": "Odłączono {provider}. Urządzenia zalogowane przez {provider} pozostają zalogowane; żeby to zakończyć, użyj „Wyloguj wszędzie”.",
+      "loadFailed": "Nie udało się wczytać sposobów logowania",
+      "linkFailed": "Nie udało się rozpocząć łączenia",
+      "removeFailed": "Nie udało się odłączyć",
+      "removing": "Odłączam {provider}…"
+    },
+    "signOut": {
+      "title": "Wylogowanie",
+      "text": "Po wylogowaniu lista miejsc zniknie z tej przeglądarki, a zostanie na koncie. Jednostki i motyw zostaną bez zmian.",
+      "here": "Wyloguj",
+      "everywhere": "Wyloguj wszędzie",
+      "busy": "Wylogowuję…",
+      "failed": "Nie udało się wylogować",
+      "unsaved": "Ostatnie zmiany na liście lub w ustawieniach nie zapisały się na koncie. Jeśli się teraz wylogujesz, przepadną.",
+      "anyway": "Wyloguj mimo to"
+    },
+    "data": {
+      "title": "Twoje dane",
+      "export": "Pobierz wszystko, co mamy na koncie, w jednym pliku JSON.",
+      "exportButton": "Pobierz dane",
+      "exportFailed": "Nie udało się pobrać danych",
+      "delete": "Usunięcie konta kasuje je od razu razem ze wszystkimi danymi. Lista miejsc zniknie też z tej przeglądarki.",
+      "deleteButton": "Usuń konto…",
+      "confirmTitle": "Usunąć konto?",
+      "confirmText": "Usuniemy konto {email}, listę miejsc, ustawienia i zdjęcie. Tego nie da się cofnąć.",
+      "confirm": "Usuń konto",
+      "cancel": "Anuluj",
+      "deleteFailed": "Konto nie zostało usunięte",
+      "deleteUnknown": "Nie wiemy, czy konto zostało usunięte",
+      "busy": {
+        "export": "Przygotowuję plik…",
+        "delete": "Usuwam konto…"
+      }
+    },
+    "left": {
+      "signedOut": "Wylogowano. Lista miejsc zniknęła z tej przeglądarki.",
+      "everywhere": "Wylogowano na wszystkich urządzeniach.",
+      "deleted": "Konto i jego dane zostały usunięte.",
+      "unknown": "Sesja w tej przeglądarce już się skończyła i nie wiemy, czy konto zostało usunięte. Zaloguj się, żeby to sprawdzić; jeśli konta już nie ma, powstanie nowe, puste."
+    },
+    "notice": {
+      "joined": "Miejsca dodane do konta z tej przeglądarki: {count}.",
+      "dropped": "Na liście mieści się {max} miejsc. Nie zmieściły się: {places}.",
+      "lost": "Sesja skończyła się, zanim ostatnie zmiany na liście lub w ustawieniach zapisały się na koncie. Zaloguj się i zrób je jeszcze raz.",
+      "close": "Zamknij"
     }
   },
   "meta": {

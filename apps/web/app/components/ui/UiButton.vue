@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const { variant = 'secondary', type = 'button' } = defineProps<{
-  variant?: 'primary' | 'secondary'
+  /** `danger`: for what cannot be undone. */
+  variant?: 'primary' | 'secondary' | 'danger'
   type?: 'button' | 'submit'
 }>()
 </script>
@@ -10,9 +11,11 @@ const { variant = 'secondary', type = 'button' } = defineProps<{
     :type="type"
     class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 font-semibold disabled:cursor-not-allowed disabled:opacity-60"
     :class="
-      variant === 'primary'
-        ? 'bg-accent text-on-accent'
-        : 'border border-border bg-surface text-text hover:bg-accent-soft'
+      {
+        primary: 'bg-accent text-on-accent',
+        secondary: 'border border-border bg-surface text-text hover:bg-accent-soft',
+        danger: 'border border-error-border bg-error-bg text-error-text'
+      }[variant]
     "
   >
     <slot />

@@ -36,7 +36,7 @@ describe('signing out', () => {
         })
       } as unknown as Auth
       const service = new AuthService(setup, auth)
-      const error: unknown = await service[action]({}).catch((reason: unknown) => reason)
+      const error: unknown = await service[action]({}, 'user').catch((reason: unknown) => reason)
       expect(error).toBeInstanceOf(AccountsUnavailableError)
       expect(error).toMatchObject({ code: 'ECONNRESET' })
       expect(signOut).not.toHaveBeenCalled()

@@ -14,9 +14,11 @@ import {
 } from '@nestjs/common'
 import { ApiFoundResponse, ApiNoContentResponse, ApiOperation, ApiTags } from '@nestjs/swagger'
 import {
+  type AccountRef,
   type SignInProviderParams,
   type SignInRedirect,
   type SignInStart,
+  accountRefSchema,
   signInProviderParamsSchema,
   signInStartSchema
 } from '@weatherhub/shared'
@@ -27,6 +29,7 @@ import {
   ApiInvalidQuery,
   ApiJsonBody,
   ApiOkBody,
+  ApiOtherAccount,
   ApiSameOrigin,
   ApiThrottled
 } from '../docs/openapi.js'
@@ -121,15 +124,21 @@ export class AuthController {
   @Post('sign-out-everywhere')
   @HttpCode(204)
   @ApiOperation({ operationId: 'signOutEverywhere', summary: 'Signs out on every device' })
+  @ApiJsonBody('AccountRef')
   @ApiNoContentResponse({ description: 'Every session of this account has ended' })
   @ApiSameOrigin()
+  @ApiOtherAccount()
   @ApiAccountErrors()
   @Header('Cache-Control', NO_STORE)
   async signOutEverywhere(
+    @Body({ schema: accountRefSchema }) { accountId }: AccountRef,
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse
   ): Promise<void> {
-    const { value: signedIn, cookies } = await this.auth.signOutEverywhere(request.headers)
+    const { value: signedIn, cookies } = await this.auth.signOutEverywhere(
+      request.headers,
+      accountId
+    )
     setCookies(response, cookies)
     if (!signedIn) throw new NotSignedInError()
   }
