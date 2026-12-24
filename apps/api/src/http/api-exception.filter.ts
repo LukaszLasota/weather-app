@@ -12,6 +12,7 @@ import {
   AccountMismatchError,
   AccountsUnavailableError,
   CrossSiteRequestError,
+  LastSignInMethodError,
   NotSignedInError,
   SessionNotFreshError,
   VersionConflictError
@@ -44,8 +45,8 @@ interface Mapped {
  * `Cache-Control: no-store`. Our errors carry a code in `error`
  * (source_unavailable, budget_exhausted, source_error, too_many_new_places,
  * place_not_found, not_signed_in, cross_site_request, accounts_unavailable,
- * account_mismatch, version_conflict, session_not_fresh),
- * HTTP errors the status name. Logs carry error names, kinds, codes and
+ * account_mismatch, version_conflict, session_not_fresh,
+ * last_sign_in_method), HTTP errors the status name. Logs carry error names, kinds, codes and
  * statuses only, never messages or causes: those can hold the cache key,
  * the source URL or a piece of its body.
  */
@@ -92,6 +93,8 @@ export class ApiExceptionFilter implements ExceptionFilter {
       return ours(403, 'session_not_fresh', 'Sign in again first')
     if (exception instanceof AccountMismatchError)
       return ours(409, 'account_mismatch', 'Another account is signed in')
+    if (exception instanceof LastSignInMethodError)
+      return ours(409, 'last_sign_in_method', 'The account needs another way to sign in first')
     if (exception instanceof VersionConflictError) {
       const { status, body } = ours(409, 'version_conflict', 'Another device saved first')
       return { status, body: { ...body, current: exception.current } }

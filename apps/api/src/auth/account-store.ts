@@ -3,15 +3,30 @@ import type {
   Account,
   AccountData,
   AccountExport,
+  AccountOptions,
   AccountSave,
-  AccountSaved
+  AccountSaved,
+  SignInMethods,
+  SignInProvider
 } from '@weatherhub/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { accountData, authAccounts, authVerifications, sessions, users } from '../db/schema.js'
-import { StorageUnavailableError } from '../db/storage-error.js'
-import { withStorageTimeout } from '../db/storage-timeout.js'
-import { AccountsUnavailableError, NotSignedInError, VersionConflictError } from './auth-errors.js'
+import {
+  accountData,
+  authAccounts,
+  authVerifications,
+  sessions,
+  userAvatars,
+  users
+} from '../db/schema.js'
+import { query } from './account-query.js'
+import {
+  AccountsUnavailableError,
+  LastSignInMethodError,
+  NotSignedInError,
+  VersionConflictError
+} from './auth-errors.js'
+import type { AvatarStore } from './avatar-store.js'
 
 /**
  * How long deleting an account may take. Past the limit the database would
@@ -19,10 +34,11 @@ import { AccountsUnavailableError, NotSignedInError, VersionConflictError } from
  */
 const REMOVE_TIMEOUT_MS = 10_000
 
-/** What we keep for a person besides signing in: places and settings, the export, the end of it all. */
+/** What we keep for a person: places and settings, the ways to sign in, the export, the end of it all. */
 export class AccountStore {
   constructor(
     private readonly db: MySql2Database,
+    private readonly avatars: AvatarStore,
     private readonly clock: () => Date = () => new Date()
   ) {}
 
@@ -74,20 +90,72 @@ export class AccountStore {
     return result.affectedRows === 1
   }
 
+  async signInMethods(accountId: string): Promise<SignInMethods> {
+    const methods = await this.methodRows(accountId)
+    return { methods: methods.map(({ method, addedAt }) => ({ method, addedAt })) }
+  }
+
+  /**
+   * Removes a provider and the photo that came from it, but never the last
+   * way to sign in that works now (`usable`). Succeeds for one that is not
+   * there.
+   */
+  async removeProvider(
+    accountId: string,
+    provider: SignInProvider,
+    usable: AccountOptions
+  ): Promise<void> {
+    const removed = await query(() =>
+      this.db.transaction(async (tx) => {
+        // One removal at a time: two at once would each count on the other's
+        // method. New methods wait too: their foreign key needs this row.
+        await tx.select({ id: users.id }).from(users).where(eq(users.id, accountId)).for('update')
+        const methods = await tx
+          .select({ provider: authAccounts.providerId })
+          .from(authAccounts)
+          .where(eq(authAccounts.userId, accountId))
+        if (methods.every((method) => method.provider !== provider)) return true
+        const others = methods.filter((method) => method.provider !== provider)
+        if (!others.some((method) => usable[methodOf(method.provider)])) return false
+        await tx
+          .delete(authAccounts)
+          .where(and(eq(authAccounts.userId, accountId), eq(authAccounts.providerId, provider)))
+        const [photo] = await tx
+          .delete(userAvatars)
+          .where(and(eq(userAvatars.userId, accountId), eq(userAvatars.providerId, provider)))
+        if (photo.affectedRows > 0)
+          await tx.update(users).set({ image: null }).where(eq(users.id, accountId))
+        return true
+      })
+    )
+    if (!removed) throw new LastSignInMethodError()
+  }
+
+  private async methodRows(accountId: string) {
+    const rows = await query(() =>
+      this.db
+        .select({
+          provider: authAccounts.providerId,
+          accountId: authAccounts.accountId,
+          addedAt: authAccounts.createdAt
+        })
+        .from(authAccounts)
+        .where(eq(authAccounts.userId, accountId))
+        .orderBy(authAccounts.createdAt)
+    )
+    return rows.map(({ provider, accountId: providerAccountId, addedAt }) => ({
+      method: methodOf(provider),
+      providerAccountId: provider === 'credential' ? null : providerAccountId,
+      addedAt: addedAt.toISOString()
+    }))
+  }
+
   /** Everything we keep about a person, for them to take away. */
   async exportOf(account: Account): Promise<AccountExport> {
-    const [{ places, settings }, methods, signedIn] = await Promise.all([
+    const [{ places, settings }, signInMethods, photo, signedIn] = await Promise.all([
       this.read(account.id),
-      query(() =>
-        this.db
-          .select({
-            method: authAccounts.providerId,
-            accountId: authAccounts.accountId,
-            addedAt: authAccounts.createdAt
-          })
-          .from(authAccounts)
-          .where(eq(authAccounts.userId, account.id))
-      ),
+      this.methodRows(account.id),
+      this.avatars.read(account.id),
       query(() =>
         this.db
           .select({ signedInAt: sessions.createdAt, expiresAt: sessions.expiresAt })
@@ -98,12 +166,8 @@ export class AccountStore {
     return accountExportSchema.parse({
       exportedAt: this.clock().toISOString(),
       account,
-      signInMethods: methods.map(({ method, accountId, addedAt }) => ({
-        ...(method === 'credential'
-          ? { method: 'password', providerAccountId: null }
-          : { method, providerAccountId: accountId }),
-        addedAt: addedAt.toISOString()
-      })),
+      photo: photo && `data:${photo.type};base64,${photo.content.toString('base64')}`,
+      signInMethods,
       sessions: signedIn.map(({ signedInAt, expiresAt }) => ({
         signedInAt: signedInAt.toISOString(),
         expiresAt: expiresAt.toISOString()
@@ -127,13 +191,7 @@ export class AccountStore {
   }
 }
 
-/** A query with a time limit, whose failure says that accounts are unavailable. */
-async function query<T>(run: () => Promise<T>, timeoutMs?: number): Promise<T> {
-  try {
-    return await withStorageTimeout(run, timeoutMs)
-  } catch (error) {
-    throw error instanceof StorageUnavailableError
-      ? new AccountsUnavailableError(error.code)
-      : error
-  }
+/** Better Auth's name for a password is `credential`. */
+function methodOf(providerId: string): keyof AccountOptions {
+  return providerId === 'credential' ? 'password' : (providerId as SignInProvider)
 }

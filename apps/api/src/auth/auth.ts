@@ -1,10 +1,12 @@
-import { Logger } from '@nestjs/common'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { betterAuth } from 'better-auth/minimal'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { errorCode } from '../db/error-code.js'
 import { authAccounts, authVerifications, sessions, users } from '../db/schema.js'
 import type { AuthConfig } from './auth-config.js'
+import { logAuth } from './auth-log.js'
+import { noteInFlow, refuseWhenOver } from './sign-in-flow.js'
+import { unknownPage } from './sign-in-pages.js'
+import { socialProviders } from './social-providers.js'
 
 /** Where Google and GitHub send people back to, below the API's prefix. */
 export const AUTH_PATH = '/api/auth'
@@ -31,6 +33,12 @@ const NO_TOKENS = {
   scope: undefined
 }
 const without = (fields: Record<string, undefined>) => () => Promise.resolve({ data: fields })
+/** Before a new row; an `async` function, so that refusing is a rejection. */
+const newWithout = (fields: Record<string, undefined>) => async () => {
+  refuseWhenOver()
+  return without(fields)()
+}
+const noteWhose = ({ userId }: { userId: string }) => Promise.resolve(noteInFlow({ userId }))
 
 /**
  * We call its functions (`auth.api`) from our own controllers and never mount
@@ -54,6 +62,8 @@ export function createAuth(config: AuthConfig, db: MySql2Database) {
       },
       transaction: true
     }),
+    socialProviders: socialProviders(config, db),
+    onAPIError: { errorURL: unknownPage(config.origin) },
     session: {
       expiresIn: SESSION_DAYS * DAY,
       updateAge: DAY,
@@ -67,8 +77,14 @@ export function createAuth(config: AuthConfig, db: MySql2Database) {
       storeStateStrategy: 'cookie'
     },
     databaseHooks: {
-      session: { create: { before: without(NO_CLIENT) }, update: { before: without(NO_CLIENT) } },
-      account: { create: { before: without(NO_TOKENS) }, update: { before: without(NO_TOKENS) } }
+      session: {
+        create: { before: newWithout(NO_CLIENT), after: noteWhose },
+        update: { before: without(NO_CLIENT) }
+      },
+      account: {
+        create: { before: newWithout(NO_TOKENS), after: noteWhose },
+        update: { before: without(NO_TOKENS) }
+      }
     },
     advanced: {
       cookiePrefix: COOKIE_PREFIX,
@@ -91,27 +107,3 @@ export function createAuth(config: AuthConfig, db: MySql2Database) {
 }
 
 export type Auth = ReturnType<typeof createAuth>
-
-const logger = new Logger('Auth')
-
-/**
- * Better Auth's messages can quote an address, a token or a failed query with
- * its parameters. The log gets the first line without such parts, and of an
- * error only its code.
- */
-export function logAuth(level: string, message: unknown, ...details: unknown[]): void {
-  // Some of its calls pass the error in place of the message.
-  const text = typeof message === 'string' ? redact(message) : 'Error'
-  const code = [message, ...details].map(errorCode).find((found) => found !== undefined)
-  const line = `${text}${code ? ` (${code})` : ''}`
-  if (level === 'error') logger.error(line)
-  else logger.warn(line)
-}
-
-function redact(message: string): string {
-  return (message.split('\n')[0] ?? '')
-    .slice(0, 1000)
-    .replace(/\S+(@|%40)\S+/gi, '<address>')
-    .replace(/[\w.~+/=%-]{24,}/g, '<value>')
-    .slice(0, 200)
-}

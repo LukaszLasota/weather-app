@@ -15,10 +15,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { CLEARED, ORIGIN, addSignedIn, setCookies, startAccountApp } from '../../test/accounts.js'
 import type { App } from '../../test/api-test-app.js'
 import { clearTables, openTestDb, testDatabaseUrl, type TestDb } from '../../test/int-db.js'
-import { accountData, authAccounts, authVerifications, users } from '../db/schema.js'
+import { accountData, authAccounts, authVerifications, userAvatars, users } from '../db/schema.js'
 import { AccountStore } from './account-store.js'
 import { NotSignedInError } from './auth-errors.js'
 import { SESSION_DAYS } from './auth.js'
+import { AvatarStore } from './avatar-store.js'
 
 let testDb: TestDb
 let app: INestApplication<App>
@@ -196,7 +197,7 @@ describe('the places and settings of an account', () => {
   })
 
   it('are not saved for someone deleted since the session was checked', async () => {
-    const store = new AccountStore(testDb.db)
+    const store = new AccountStore(testDb.db, new AvatarStore(testDb.db))
     const nobody = { ...save(0, 1), accountId: randomUUID() }
     await expect(store.write(nobody)).rejects.toThrow(NotSignedInError)
   })
@@ -230,6 +231,8 @@ async function fill(userId: string, email: string) {
   ]
   for (const method of methods)
     await testDb.db.insert(authAccounts).values({ id: randomUUID(), userId, ...method, ...times })
+  const photo = { type: 'image/png', content: Buffer.from('photo'), updatedAt: new Date() }
+  await testDb.db.insert(userAvatars).values({ userId, providerId: 'google', ...photo })
   await testDb.db.insert(authVerifications).values({
     id: randomUUID(),
     identifier: `reset-password:${randomUUID()}`,
@@ -263,7 +266,7 @@ describe('the export', () => {
 
   it('works before the first save', async () => {
     const file = accountExportSchema.parse((await get('/export').expect(200)).body)
-    expect(file).toMatchObject({ signInMethods: [], places: [], settings: null })
+    expect(file).toMatchObject({ signInMethods: [], places: [], settings: null, photo: null })
   })
 })
 
@@ -277,7 +280,14 @@ describe('deleting the account', () => {
       await fill(person.id, email)
       await put({ ...save(0, 1), accountId: person.id }, person.cookie).expect(200)
     }
-    const everywhere = ['account_data', 'auth_accounts', 'auth_verifications', 'sessions', 'users']
+    const everywhere = [
+      'account_data',
+      'auth_accounts',
+      'auth_verifications',
+      'sessions',
+      'user_avatars',
+      'users'
+    ]
     expect(await tablesWith(jan.id)).toEqual(everywhere)
 
     const response = await remove(jan.id).expect(204)

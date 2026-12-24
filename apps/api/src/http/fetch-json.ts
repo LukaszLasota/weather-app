@@ -1,3 +1,4 @@
+import { readBody } from './read-body.js'
 import { SourceError } from './source-error.js'
 
 /** Well above what the sources send (half a megabyte at most), well under our memory. */
@@ -32,23 +33,11 @@ export async function fetchJson(
     throw new SourceError(source, passing ? 'unavailable' : 'bad_response', response.status)
   }
   try {
-    return JSON.parse(await readText(response)) as unknown
+    return JSON.parse(new TextDecoder().decode(await readBody(response, MAX_BODY_BYTES))) as unknown
   } catch (err) {
     // The time limit can cut the body off; that is the source being slow.
     throw signal.aborted
       ? new SourceError(source, 'unavailable', undefined, { cause: err })
       : new SourceError(source, 'bad_response', response.status, { cause: err })
   }
-}
-
-async function readText(response: Response): Promise<string> {
-  const chunks: Uint8Array[] = []
-  let size = 0
-  // Leaving the loop closes the connection.
-  for await (const chunk of (response.body ?? []) as AsyncIterable<Uint8Array>) {
-    size += chunk.byteLength
-    if (size > MAX_BODY_BYTES) throw new Error('The body is too large')
-    chunks.push(chunk)
-  }
-  return new TextDecoder().decode(Buffer.concat(chunks))
 }

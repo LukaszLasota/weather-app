@@ -239,3 +239,16 @@ export const accountData = mysqlTable('account_data', {
   saves: json('saves').notNull(),
   updatedAt: time('updated_at')
 })
+
+/** Up to 16 MB; mysql2 gives it as a Buffer. */
+const bytes = customType<{ data: Buffer }>({ dataType: () => 'mediumblob' })
+
+/** Our own small copy of a person's photo at Google or GitHub, so pages ask neither of them. */
+export const userAvatars = mysqlTable('user_avatars', {
+  userId: userId().primaryKey(),
+  /** Whose photo it is: it goes when this way to sign in goes. */
+  providerId: exactText('provider_id', { length: 32 }).notNull(),
+  type: varchar('type', { length: 32 }).notNull(),
+  content: bytes('content').notNull(),
+  updatedAt: time('updated_at')
+})

@@ -1,4 +1,5 @@
 import { StorageUnavailableError } from './storage-error.js'
+import { within } from './within.js'
 
 /** Every cache and budget query gets this long, like DbHealth's probe. */
 export const STORAGE_TIMEOUT_MS = 2000
@@ -14,16 +15,10 @@ export async function withStorageTimeout<T>(
   query: () => Promise<T>,
   timeoutMs = STORAGE_TIMEOUT_MS
 ): Promise<T> {
-  let timer: NodeJS.Timeout | undefined
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new StorageUnavailableError({ code: 'timeout' })), timeoutMs)
-  })
   try {
     // Promise.resolve().then also turns a synchronous throw into a rejection.
-    return await Promise.race([Promise.resolve().then(query), timeout])
+    return await within(timeoutMs, Promise.resolve().then(query))
   } catch (err) {
     throw err instanceof StorageUnavailableError ? err : new StorageUnavailableError(err)
-  } finally {
-    clearTimeout(timer)
   }
 }

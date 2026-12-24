@@ -6,6 +6,8 @@ import { AccountController } from './account.controller.js'
 import type { AuthSetup } from './auth-config.js'
 import { AuthController } from './auth.controller.js'
 import { AuthService } from './auth.service.js'
+import { AvatarStore } from './avatar-store.js'
+import { SignInMethodsController } from './sign-in-methods.controller.js'
 import { createAuth } from './auth.js'
 
 /** Accounts. The routes are always there; while accounts are off they answer 503. */
@@ -14,12 +16,17 @@ export class AuthModule {
   static forRoot(setup: AuthSetup): DynamicModule {
     return {
       module: AuthModule,
-      controllers: [AccountController, AuthController],
+      controllers: [AccountController, AuthController, SignInMethodsController],
       providers: [
         {
-          provide: AccountStore,
+          provide: AvatarStore,
           inject: [DRIZZLE],
-          useFactory: (db: MySql2Database) => new AccountStore(db)
+          useFactory: (db: MySql2Database) => new AvatarStore(db)
+        },
+        {
+          provide: AccountStore,
+          inject: [DRIZZLE, AvatarStore],
+          useFactory: (db: MySql2Database, avatars: AvatarStore) => new AccountStore(db, avatars)
         },
         {
           provide: AuthService,

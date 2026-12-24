@@ -10,6 +10,8 @@ import type { App } from './api-test-app.js'
 
 /** The code of an error answer. */
 const errorOf = (response: { body: unknown }) => apiErrorSchema.parse(response.body).error
+const messageOf = (response: { body: unknown }) =>
+  String(apiErrorSchema.parse(response.body).message)
 
 let app: INestApplication<App>
 afterEach(() => app.close())
@@ -105,9 +107,13 @@ describe('accounts switched on', () => {
     const open: string[] = []
     for (const [method, path] of paths) {
       const url = `/api/auth${path.replace(/:\w+/g, 'x')}`
-      const call = method === 'GET' ? request(server).get(url) : request(server).post(url)
-      const { status } = await call.set('Origin', ORIGIN)
-      if (status !== 404) open.push(`${method} ${path}`)
+      const call =
+        method === 'GET' ? request(server).get(url) : request(server).post(url).send({ lang: 'pl' })
+      const response = await call.set('Origin', ORIGIN)
+      const { status } = response
+      // Our own routes for a provider take its name from the same place.
+      const unknownProvider = status === 400 && /^provider: /.test(messageOf(response))
+      if (status !== 404 && !unknownProvider) open.push(`${method} ${path}`)
     }
     expect(open).toEqual(['POST /sign-out'])
   })

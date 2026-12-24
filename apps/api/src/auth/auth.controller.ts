@@ -1,15 +1,39 @@
-import { Controller, Header, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common'
-import { ApiNoContentResponse, ApiOperation, ApiTags } from '@nestjs/swagger'
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+  Redirect,
+  Req,
+  Res,
+  UseGuards
+} from '@nestjs/common'
+import { ApiFoundResponse, ApiNoContentResponse, ApiOperation, ApiTags } from '@nestjs/swagger'
+import {
+  type SignInProviderParams,
+  type SignInRedirect,
+  type SignInStart,
+  signInProviderParamsSchema,
+  signInStartSchema
+} from '@weatherhub/shared'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
   ApiAccountErrors,
   ApiAccountsUnavailable,
+  ApiInvalidQuery,
+  ApiJsonBody,
+  ApiOkBody,
   ApiSameOrigin,
   ApiThrottled
 } from '../docs/openapi.js'
 import { NO_STORE } from '../http/cache-headers.js'
 import { NotSignedInError } from './auth-errors.js'
 import { AuthService } from './auth.service.js'
+import { AvatarStore } from './avatar-store.js'
 import { SameOriginGuard } from './same-origin.guard.js'
 import { setCookies } from './session.guard.js'
 
@@ -21,7 +45,61 @@ import { setCookies } from './session.guard.js'
 @UseGuards(SameOriginGuard)
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly avatars: AvatarStore
+  ) {}
+
+  /** POST /api/auth/sign-in/:provider */
+  @Post('sign-in/:provider')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'startSignIn',
+    summary: 'Starts a sign-in with Google or GitHub',
+    description: 'Open the `url` of the answer in the same browser within 10 minutes.'
+  })
+  @ApiJsonBody('SignInStart')
+  @ApiOkBody('SignInRedirect', 'The page of the provider to open')
+  @ApiThrottled()
+  @ApiSameOrigin()
+  @ApiAccountsUnavailable()
+  @Header('Cache-Control', NO_STORE)
+  async startSignIn(
+    @Param({ schema: signInProviderParamsSchema }) { provider }: SignInProviderParams,
+    @Body({ schema: signInStartSchema }) { lang }: SignInStart,
+    @Res({ passthrough: true }) response: ServerResponse
+  ): Promise<SignInRedirect> {
+    const { value: url, cookies } = await this.auth.startSignIn(provider, lang)
+    setCookies(response, cookies)
+    return { url }
+  }
+
+  /** GET /api/auth/callback/:provider: Google and GitHub know this address by heart. */
+  @Get('callback/:provider')
+  @Redirect()
+  @ApiOperation({
+    operationId: 'finishSignIn',
+    summary: 'Where Google and GitHub send people back to',
+    description:
+      'Not for calling from code. Signs in, or links the provider to the account, and opens a page of the site; when that fails, with one of our own codes in `?error=`.'
+  })
+  @ApiFoundResponse({ description: 'To the account page, or back with `?error=`' })
+  @ApiInvalidQuery()
+  @ApiThrottled()
+  @ApiAccountsUnavailable()
+  @Header('Cache-Control', NO_STORE)
+  async finishSignIn(
+    @Param({ schema: signInProviderParamsSchema }) { provider }: SignInProviderParams,
+    @Query() query: Record<string, unknown>,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse
+  ): Promise<{ url: string }> {
+    const { value, cookies } = await this.auth.finishAtProvider(provider, query, request.headers)
+    if (value.picture) await this.avatars.refresh(value.picture)
+    if (value.signedIn) await this.auth.endReplaced(request.headers)
+    setCookies(response, cookies)
+    return { url: value.location }
+  }
 
   /** POST /api/auth/sign-out */
   @Post('sign-out')

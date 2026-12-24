@@ -54,7 +54,7 @@ export async function addSignedIn(
   const createdAt = new Date(now - minutesAgo * 60_000)
   const times = { createdAt, updatedAt: createdAt }
   const [id, token] = [randomUUID(), randomUUID()]
-  await db.insert(users).values({ id, name, email, ...times })
+  await db.insert(users).values({ id, name, email, emailVerified: true, ...times })
   const expiresAt = new Date(now + days * DAY_MS)
   await db.insert(sessions).values({ id, userId: id, token, expiresAt, ...times })
   return { id, cookie: sessionCookie(token) }

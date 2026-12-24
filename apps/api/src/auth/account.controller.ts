@@ -5,9 +5,11 @@ import {
   Get,
   Header,
   HttpCode,
+  NotFoundException,
   Put,
   Query,
   Res,
+  StreamableFile,
   UseGuards
 } from '@nestjs/common'
 import { ApiNoContentResponse, ApiOperation, ApiTags } from '@nestjs/swagger'
@@ -25,6 +27,7 @@ import {
 import type { ServerResponse } from 'node:http'
 import {
   ApiAccountErrors,
+  ApiAvatar,
   ApiJsonBody,
   ApiInvalidQuery,
   ApiOkBody,
@@ -36,6 +39,7 @@ import { NO_STORE } from '../http/cache-headers.js'
 import { AccountStore } from './account-store.js'
 import { AccountMismatchError } from './auth-errors.js'
 import { AuthService } from './auth.service.js'
+import { AvatarStore } from './avatar-store.js'
 import { SameOriginGuard } from './same-origin.guard.js'
 import { FreshSessionGuard, SessionGuard, SignedIn, setCookies } from './session.guard.js'
 
@@ -45,7 +49,8 @@ import { FreshSessionGuard, SessionGuard, SignedIn, setCookies } from './session
 export class AccountController {
   constructor(
     private readonly auth: AuthService,
-    private readonly store: AccountStore
+    private readonly store: AccountStore,
+    private readonly avatars: AvatarStore
   ) {}
 
   /** GET /api/account */
@@ -96,6 +101,26 @@ export class AccountController {
     if (accountId !== account.id) throw new AccountMismatchError()
     await this.store.remove(account.id)
     setCookies(response, await this.auth.clearCookies())
+  }
+
+  /** GET /api/account/avatar */
+  @Get('avatar')
+  @UseGuards(SessionGuard)
+  @ApiOperation({
+    operationId: 'getAccountAvatar',
+    summary: 'The photo of the person who is signed in',
+    description: 'Our own copy of the photo at Google or GitHub, 96 pixels wide.'
+  })
+  @ApiAvatar()
+  @ApiAccountErrors()
+  @Header('Cache-Control', NO_STORE)
+  @Header('X-Content-Type-Options', 'nosniff')
+  @Header('Cross-Origin-Resource-Policy', 'same-origin')
+  async avatar(@SignedIn() account: Account): Promise<StreamableFile> {
+    const avatar = await this.avatars.read(account.id)
+    if (!avatar) throw new NotFoundException()
+    const { type, content } = avatar
+    return new StreamableFile(content, { type, length: content.length })
   }
 
   /** GET /api/account/data */

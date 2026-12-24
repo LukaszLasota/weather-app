@@ -29,7 +29,8 @@ describe('apiErrorCodeSchema', () => {
       'accounts_unavailable',
       'account_mismatch',
       'version_conflict',
-      'session_not_fresh'
+      'session_not_fresh',
+      'last_sign_in_method'
     ])
   })
 })
