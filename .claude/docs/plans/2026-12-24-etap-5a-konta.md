@@ -84,7 +84,7 @@ Rozstrzygnięcia Claude'a (do korekty):
 
 - [ ] **Krok 1:** mail testowy przez `127.0.0.1:25` na adres wskazany przez Łukasza: dociera, SPF i DKIM `pass`, nie w spamie; limit maili pakietu z panelu.
 - [ ] **Krok 2:** próba w osobnym katalogu: proxy `.htaccess` do gniazda uniksowego, a gdy się nie uda, do portu z sekretnym nagłówkiem; wynik i decyzja w `open-questions.md`.
-- [ ] **Krok 3:** w tej samej próbie POST, PUT i DELETE z JSON (dziś API ma same GET, a zapora serwera już raz odrzuciła POST), hasła ze znakami `' OR 1=1 --` i `<script>`, odpowiedź z kilkoma `Set-Cookie`; potem katalog próby usunięty.
+- [ ] **Krok 3:** w tej samej próbie POST, PUT i DELETE z JSON (dziś API ma same GET, a zapora serwera już raz odrzuciła POST), hasła ze znakami `' OR 1=1 --` i `<script>`, odpowiedź z kilkoma `Set-Cookie`; także `DELETE` bez treści z zapytaniem w adresie (zapora odrzucała POST bez `Content-Length`) i `PUT` z nazwami z apostrofem (`Val-d'Or`, `O'Fallon`), bo to wysyła zadanie 4; potem katalog próby usunięty.
 - [ ] **Krok 4:** w panelu: ile dni trzymane są kopie zapasowe bazy (do polityki prywatności).
 - [ ] **Krok 5 (Łukasz):** klienci Google i GitHub według instrukcji ode mnie, od razu, żeby ewentualna odmowa Google wyszła wcześnie. Sekrety zostają u Łukasza do zadania 7.
 
@@ -132,7 +132,7 @@ Rozstrzygnięcia Claude'a (do korekty):
 
 **Gałąź:** `feat/account-data`.
 
-**Interfejsy** (`packages/shared/src/account.ts`): `savedPlaceSchema`, `accountSettingsSchema`, `accountDataSchema` = `{ accountId, version, places, settings | null }`, `mergePlaces(base, local, remote): { places, dropped }`, `mergeSettings(base, local, remote)`. Front korzysta z tego samego typu miejsca co API.
+**Interfejsy** (`packages/shared/src/account.ts`): `savedPlaceSchema`, `accountSettingsSchema`, `accountDataSchema` = `{ accountId, version, places, settings | null }`, a w `account-data.ts` (bez Zoda, dla frontu) `mergePlaces(base, local, remote): { places, dropped }`, `mergeSettings(base, local, remote)`. Front korzysta z tego samego typu miejsca co API.
 
 - [x] **Krok 1:** `mergePlaces` i `mergeSettings` z testami: gość i konto, dodanie i usunięcie po obu stronach, to samo miejsce z różnymi nazwami, ponad 20.
 - [x] **Krok 2:** tabela `account_data` (jeden wiersz na konto); `GET` i `PUT /api/account/data` z `accountId` i `version`. Inne konto: 409 `account_mismatch`; inna wersja: 409 `version_conflict` z aktualnymi danymi; zapis warunkowy w jednym zapytaniu, także pierwszy zapis z dwóch urządzeń naraz.
@@ -153,8 +153,8 @@ Rozstrzygnięcia Claude'a (do korekty):
 
 **Gałąź:** `feat/web-account`.
 
-- [ ] **Krok 1:** `/account`: profil, metody logowania (połącz, odłącz, ustaw hasło), eksport, wyloguj, wyloguj wszędzie, usuń konto z potwierdzeniem; prośba o ponowne logowanie, gdy sesja nie jest świeża.
-- [ ] **Krok 2:** `useAccountSync`: scalenie przy pierwszym logowaniu z informacją, ile miejsc doszło i ile się nie zmieściło; potem zapis po każdej zmianie, odczyt przy starcie i powrocie do karty; bez sieci zmiany czekają. Wersja z serwera niższa niż znana (baza odtworzona z kopii) oznacza scalanie z pustą wspólną listą; inaczej miejsca dodane po kopii wyglądałyby na usunięte. `stores/places.ts` czyta `localStorage` przed każdą zmianą i po `pageshow`, a każda runda synchronizacji (odczyt, zapis, znacznik) bierze `navigator.locks` tylko na swój czas; bez tego API działa bez blokady.
+- [ ] **Krok 1:** `/account`: profil, metody logowania (połącz, odłącz, ustaw hasło), eksport, wyloguj, wyloguj wszędzie, usuń konto z potwierdzeniem; prośba o ponowne logowanie, gdy sesja nie jest świeża. Po nieudanym usunięciu (503, brak sieci) strona pyta `GET /api/account`: 401 znaczy, że baza jednak dokończyła i konta już nie ma.
+- [ ] **Krok 2:** `useAccountSync`: scalenie przy pierwszym logowaniu z informacją, ile miejsc doszło i ile się nie zmieściło; potem zapis po każdej zmianie, odczyt przy starcie i powrocie do karty; bez sieci zmiany czekają. Wersja z serwera niższa niż znana (baza odtworzona z kopii) oznacza scalanie z pustą wspólną listą; inaczej miejsca dodane po kopii wyglądałyby na usunięte. **Zapis, który się udał, choć odpowiedź zginęła** (503 po limicie czasu, zerwana sieć), nie może przywrócić miejsca usuniętego później: front zapisuje połączoną listę u siebie przed wysłaniem i pamięta wysłaną treść z wersją `v`; gdy następny odczyt pokaże `v+1` z tą samą treścią, staje się ona wspólną listą, w każdym innym wypadku zostaje stara. Test na zgubioną odpowiedź. `stores/places.ts` czyta `localStorage` przed każdą zmianą i po `pageshow`, a każda runda synchronizacji (odczyt, zapis, znacznik) bierze `navigator.locks` tylko na swój czas; bez tego API działa bez blokady.
 - [ ] **Krok 3:** wylogowanie i 401 `not_signed_in`: lista i ostatnie miejsce znikają, jednostki i motyw zostają. Inny identyfikator konta: najpierw czyszczenie (lista, dopiero potem znacznik), potem dane z konta, bez scalania. Znacznik bez wspólnej kopii oznacza przerwane czyszczenie: też dane z konta. 403, 404, 429, 5xx, brak sieci i odpowiedź zapory nikogo nie wylogowują. Jeśli przy 401 czekały niewysłane zmiany, użytkownik widzi, że nie zdążyły się zapisać (bez wymieniania ich, bo przy urządzeniu może być już ktoś inny); nie zostają w przeglądarce, bo sesję mógł zakończyć właściciel zgubionego urządzenia. Nieudane wylogowanie mówi, że się nie udało.
 - [ ] **Krok 4:** e2e z prawdziwym API i bazą: rejestracja z mailem, dwa urządzenia, konflikt, wylogowanie, usunięcie konta, osoba B po wygasłej sesji A, dwie karty z dwoma kontami, usunięte miejsce nie wraca z nieświeżej karty.
 - [ ] **Krok 5:** gate, Fable, PR, merge, produkcja.

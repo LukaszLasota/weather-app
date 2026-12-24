@@ -58,7 +58,11 @@ const savedPlacesSchema = z
     message: 'Each place once'
   })
 
-/** What an account keeps for its devices: GET and PUT /api/account/data, both ways. */
+/**
+ * What an account keeps for its devices: GET and PUT /api/account/data, both
+ * ways. Saved rows are checked against it when read, so a new field must be
+ * optional or come with a migration.
+ */
 export const accountDataSchema = z.object({
   /** Whose data this is; a PUT for anyone but the person signed in is refused. */
   accountId: z.string().min(1).max(36),

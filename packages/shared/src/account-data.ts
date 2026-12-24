@@ -85,11 +85,12 @@ export function mergePlaces(
 
 /**
  * Joins the settings field by field: one changed here since `base` counts,
- * any other is the account's. An account without settings takes these.
+ * any other is the account's. What the account does not have yet (all of it,
+ * or a setting newer than its last save) comes from here.
  */
 export function mergeSettings<T extends object>(base: T | null, local: T, remote: T | null): T {
   if (!remote) return { ...local }
-  const merged = { ...remote }
+  const merged = { ...local, ...remote }
   for (const key of Object.keys(remote) as (keyof T)[]) {
     merged[key] = pick(base?.[key], local[key], remote[key])
   }

@@ -17,10 +17,14 @@ import { clearTables, openTestDb, testDatabaseUrl, type TestDb } from '../../tes
 import { accountData, authAccounts, authVerifications, users } from '../db/schema.js'
 import { AccountStore } from './account-store.js'
 import { NotSignedInError } from './auth-errors.js'
+import { SESSION_DAYS } from './auth.js'
 
 let testDb: TestDb
 let app: INestApplication<App>
 let jan: { id: string; cookie: string }
+/** A visitor's address of its own for each test, so they do not share one request limit. */
+let visitor = 0
+const from = () => ({ 'X-Forwarded-For': `203.0.113.${visitor}` })
 beforeAll(async () => {
   testDb = await openTestDb()
   app = await startAccountApp(testDatabaseUrl())
@@ -30,6 +34,7 @@ afterAll(async () => {
   await testDb.close()
 })
 beforeEach(async () => {
+  visitor++
   await clearTables(testDb.db, 'users', 'auth_verifications')
   jan = await addSignedIn(testDb.db)
 })
@@ -51,10 +56,11 @@ const data = (version: number, ...ids: number[]): AccountData => ({
 })
 
 const get = (path: string, cookie = jan.cookie) =>
-  request(app.getHttpServer()).get(`/api/account${path}`).set('Cookie', cookie)
+  request(app.getHttpServer()).get(`/api/account${path}`).set(from()).set('Cookie', cookie)
 const put = (body: object, cookie = jan.cookie) =>
   request(app.getHttpServer())
     .put('/api/account/data')
+    .set(from())
     .set('Origin', ORIGIN)
     .set('Cookie', cookie)
     .send(body)
@@ -62,6 +68,7 @@ const remove = (accountId: string, cookie = jan.cookie) =>
   request(app.getHttpServer())
     .delete('/api/account')
     .query({ accountId })
+    .set(from())
     .set('Origin', ORIGIN)
     .set('Cookie', cookie)
 const errorOf = (response: { body: unknown }) => apiErrorSchema.parse(response.body).error
@@ -249,9 +256,14 @@ describe('deleting the account', () => {
     const ola = await addSignedIn(testDb.db, { email: 'ola@example.com', minutesAgo: 11 })
     const response = await remove(ola.id, ola.cookie).expect(403)
     expect(errorOf(response)).toBe('session_not_fresh')
+    // Renewing a session does not make it a new sign-in.
+    const old = { days: SESSION_DAYS - 2, minutesAgo: 2 * 24 * 60 }
+    const iga = await addSignedIn(testDb.db, { email: 'iga@example.com', ...old })
+    const renewed = await remove(iga.id, iga.cookie).expect(403)
+    expect(setCookies(renewed)).toHaveLength(1)
     const ewa = await addSignedIn(testDb.db, { email: 'ewa@example.com', minutesAgo: 9 })
     await remove(ewa.id, ewa.cookie).expect(204)
-    expect(await testDb.db.$count(users)).toBe(2)
+    expect(await testDb.db.$count(users)).toBe(3)
   })
 
   it('refuses when the page shows another account than the one signed in', async () => {

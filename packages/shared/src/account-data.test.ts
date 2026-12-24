@@ -40,6 +40,12 @@ describe('mergePlaces', () => {
     expect(ids(mergePlaces(base, [place(1)], [place(2)]).places)).toEqual([])
   })
 
+  it('keeps a place removed on one side away, though the other side renamed it', () => {
+    const renamed = [place(1, { names: { pl: 'Nowa nazwa' } })]
+    expect(mergePlaces([place(1)], renamed, []).places).toEqual([])
+    expect(mergePlaces([place(1)], [], renamed).places).toEqual([])
+  })
+
   it('collects the names learnt in both languages', () => {
     const local = place(1, { names: { en: 'Warsaw' } })
     const remote = place(1, { names: { pl: 'Warszawa' } })
@@ -92,6 +98,11 @@ describe('mergeSettings', () => {
 
   it('gives an account without settings these', () => {
     expect(mergeSettings(null, base, null)).toEqual(base)
+  })
+
+  it('keeps a setting the account does not know yet', () => {
+    const remote = { unit: 'f' } as typeof base
+    expect(mergeSettings(null, base, remote)).toEqual({ unit: 'f', theme: 'system' })
   })
 
   it('keeps the field changed here, and takes the others', () => {
