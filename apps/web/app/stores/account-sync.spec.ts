@@ -289,6 +289,15 @@ describe('signing out', () => {
     expect(await page.sync.deleteAccount('account-1')).toBeNull()
     isCleared()
     expect(page.account.notice).toBeNull()
+    expect(page.sync.ended).toBe('deleted')
+  })
+
+  it('a deletion after the session has ended may have worked before', async () => {
+    await signedIn(1)
+    server.who = null
+    expect((await page.sync.deleteAccount('account-1'))?.code).toBe('not_signed_in')
+    isCleared()
+    expect(page.sync.ended).toBe('unknown')
   })
 
   it('a deletion without an answer leaves everything as it was', async () => {

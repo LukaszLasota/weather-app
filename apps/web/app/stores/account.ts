@@ -5,7 +5,7 @@ import { usePersisted } from '~/composables/usePersistedRef'
 import { readPlaces, usePlacesStore } from '~/stores/places'
 import { isSettings, useSettingsStore } from '~/stores/settings'
 import { type Content, type Copy, NOTHING_SHARED, isUnsaved } from '~/utils/account-sync'
-import { ApiFailure, apiGet } from '~/utils/api'
+import { type ApiFailure, apiGet, asFailure } from '~/utils/api'
 import { locked } from '~/utils/locked'
 
 export const ACCOUNT_KEY = 'weatherhub:account:v1'
@@ -146,7 +146,7 @@ export const useAccountStore = defineStore('account', () => {
     if (id.value !== before) return ask(again)
 
     if (!isAccount(answer)) {
-      const why = answer instanceof ApiFailure ? answer : new ApiFailure('unknown')
+      const why = asFailure(answer)
       // Only this answer means signed out; an outage or a firewall must not.
       const signedOut = why.code === 'not_signed_in'
       // The same person may have signed in again in another tab while this one
@@ -171,6 +171,13 @@ export const useAccountStore = defineStore('account', () => {
     const image = answer.image && `${answer.image}?of=${answer.id}`
     account.value = { ...answer, image }
     loading.value = false
+  }
+
+  /** Why a request about the account did not work. The session may be over: then asks who is signed in. */
+  function explain(error: unknown): ApiFailure {
+    const why = asFailure(error)
+    if (why.code === 'not_signed_in') void load()
+    return why
   }
 
   /** Changes whose list this is, unless another tab was first. */
@@ -202,6 +209,7 @@ export const useAccountStore = defineStore('account', () => {
     failure,
     notice,
     load,
+    explain,
     reread,
     setCopy,
     forget

@@ -702,7 +702,7 @@
     "account": {
       "title": "Account (optional)",
       "intro": "WeatherHub is a portfolio project with no ads or analytics. An account is optional. This page says exactly what happens to data when you use it.",
-      "storage": "Browser storage (localStorage) keeps your settings (units, theme), the \"My places\" list and the place viewed last, and once you are signed in also the id of the account and the last copy of the list and settings it shares with the account. Without an account they stay on this device only. To show the weather, the browser asks our API for the forecast by a place’s coordinates or id. Clear the site data in your browser to delete them; when you sign out, the list and the last place go by themselves. Storybook at /storybook/ keeps only its own panel layout and the stories viewed last there; it does not change the app's settings or list.",
+      "storage": "Browser storage (localStorage) keeps your settings (units, theme), the \"My places\" list and the place viewed last, and once you are signed in also the id of the account, the last copy of the list and settings it shares with the account, and a save that waits to be confirmed. Without an account they stay on this device only. To show the weather, the browser asks our API for the forecast by a place’s coordinates or id. Clear the site data in your browser to delete them; when you sign out, the list and the last place go by themselves. Storybook at /storybook/ keeps only its own panel layout and the stories viewed last there; it does not change the app's settings or list.",
       "cookie": "The cookie {cookie} remembers the language you last used the site in, so the start page opens in it; it lasts a year. It is not used for tracking or statistics. The cookies for signing in are described below, with the account.",
       "what": "An account gives you the same places and settings on several devices. The database keeps: your name, e-mail address and id from Google or GitHub, a small copy of your profile photo, the \"My places\" list, your settings, and dates: when the account was opened, when each session began, was extended and ends, when each way to sign in was added and last used, and when the list and the photo were last saved. With an account we do not keep your IP address, the name of your browser, or keys to your Google or GitHub account.",
       "why": "We do this only to run the account you open (Article 6(1)(b) of the GDPR). The data are passed on to no one and not used for ads or statistics; they are on a server of cyber_Folks.",
@@ -739,7 +739,7 @@
     "signInError": {
       "cancelled": "Signing in was cancelled. Nothing has changed.",
       "email_not_verified": "That service gave us no confirmed e-mail address. Confirm the address in the settings of that account and try again.",
-      "email_taken": "An account with this e-mail address already exists. Sign in the way you did before.",
+      "email_taken": "An account with this e-mail address already exists. Sign in the way you did before; you can add the other way on the account page.",
       "email_mismatch": "That account has another e-mail address than your WeatherHub account, so the two cannot be linked.",
       "already_linked": "That account is already linked to another WeatherHub account.",
       "expired": "Signing in took too long or was started in another browser. Please try again.",
@@ -747,7 +747,64 @@
     },
     "failure": {
       "unavailable": "Accounts are not working at the moment. Try again in a few minutes.",
-      "blocked": "The server’s protection stopped this request. Try again, and if it keeps happening, write to us (the address is on the Privacy page)."
+      "blocked": "The server’s protection stopped this request. Try again, and if it keeps happening, write to us (the address is on the Privacy page).",
+      "notFresh": "This change needs a sign-in from the last 10 minutes.",
+      "lastMethod": "This is the only way to sign in that works. Add another one first."
+    },
+    "synced": "Your \"My places\" list and settings are the same on every device you sign in on.",
+    "notSynced": "Synchronising does not work now; changes wait in this browser",
+    "signInAgain": "Sign in again",
+    "methods": {
+      "title": "Ways to sign in",
+      "since": "Connected on {date}",
+      "notLinked": "Not connected",
+      "only": "The only way to sign in",
+      "link": "Connect",
+      "linkOne": "Connect {provider}",
+      "remove": "Disconnect",
+      "removeOne": "Disconnect {provider}",
+      "removed": "{provider} is disconnected. Devices signed in with {provider} stay signed in; to end that, use \"Sign out everywhere\".",
+      "loadFailed": "The ways to sign in could not be loaded",
+      "linkFailed": "Connecting could not be started",
+      "removeFailed": "It could not be disconnected"
+    },
+    "signOut": {
+      "title": "Signing out",
+      "text": "When you sign out, the list of places leaves this browser and stays in the account. Units and theme stay as they are.",
+      "here": "Sign out",
+      "everywhere": "Sign out everywhere",
+      "busy": "Signing out…",
+      "failed": "You could not be signed out"
+    },
+    "data": {
+      "title": "Your data",
+      "export": "Download everything the account holds, in one JSON file.",
+      "exportButton": "Download data",
+      "exportFailed": "The data could not be downloaded",
+      "delete": "Deleting the account removes it at once with all its data. The list of places leaves this browser too.",
+      "deleteButton": "Delete account…",
+      "confirmTitle": "Delete the account?",
+      "confirmText": "The account {email}, its list of places, settings and photo will be deleted. This cannot be undone.",
+      "confirm": "Delete account",
+      "cancel": "Cancel",
+      "deleteFailed": "The account was not deleted",
+      "deleteUnknown": "We do not know whether the account was deleted",
+      "busy": {
+        "export": "Preparing the file…",
+        "delete": "Deleting the account…"
+      }
+    },
+    "left": {
+      "signedOut": "You are signed out. The list of places is in the account and has left this browser.",
+      "everywhere": "You are signed out on every device.",
+      "deleted": "The account and its data are deleted.",
+      "unknown": "The session in this browser is over, and we do not know whether the account was deleted. Sign in to find out; if the account is gone, a new, empty one will be opened."
+    },
+    "notice": {
+      "joined": "Places added to the account from this browser: {count}.",
+      "dropped": "The list holds {max} places. These did not fit: {places}.",
+      "lost": "The session ended before the latest changes to your list or settings were saved in the account. Sign in and make them again.",
+      "close": "Close"
     }
   },
   "meta": {

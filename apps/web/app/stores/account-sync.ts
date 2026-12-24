@@ -5,7 +5,7 @@ import { useAccountStore } from '~/stores/account'
 import { readPlaces, usePlacesStore } from '~/stores/places'
 import { isSettings, useSettingsStore } from '~/stores/settings'
 import { confirm, isUnsaved, nextSave, receive } from '~/utils/account-sync'
-import { ApiFailure, apiGet, apiSend } from '~/utils/api'
+import { ApiFailure, apiGet, apiSend, asFailure } from '~/utils/api'
 import { locked } from '~/utils/locked'
 
 /** A few clicks in a row become one save. */
@@ -29,8 +29,8 @@ function readData(value: unknown): AccountData | null {
   }
 }
 
-const asFailure = (error: unknown) =>
-  error instanceof ApiFailure ? error : new ApiFailure('unknown', null, { cause: error })
+/** How the account last went away in this tab; `unknown`: perhaps deleted. */
+export type AccountEnd = 'signedOut' | 'everywhere' | 'deleted' | 'unknown'
 
 /**
  * Keeps the places and settings of this browser the same as the account's:
@@ -46,6 +46,7 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
   const syncing = ref(false)
   /** Why the last try did not work; the changes are still in the browser. */
   const failure = shallowRef<ApiFailure | null>(null)
+  const ended = ref<AccountEnd | null>(null)
   let readAt = 0
   let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -177,7 +178,9 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
       (id) => {
         cancelTimer()
         failure.value = null
-        if (id !== undefined) void sync(true)
+        if (id === undefined) return
+        ended.value = null
+        void sync(true)
       },
       { immediate: true }
     )
@@ -199,18 +202,22 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
   })
 
   /** Asks the API to end something, then clears the browser. Gives why it did not work. */
-  async function leave(ask: () => Promise<void>, tellOfLost: boolean): Promise<ApiFailure | null> {
+  async function leave(ask: () => Promise<void>, how: AccountEnd): Promise<ApiFailure | null> {
     const why = await locked(async () => {
       try {
         await ask()
       } catch (error) {
         return asFailure(error)
       }
-      account.forget(null, { tellOfLost })
+      ended.value = how
+      account.forget(null, { tellOfLost: how !== 'deleted' })
       return null
     })
-    // It was not this account's session any more: find out whose it is.
-    if (why?.code === 'not_signed_in' || why?.code === 'account_mismatch') await account.load()
+    if (why?.code === 'not_signed_in' || why?.code === 'account_mismatch') {
+      // It was not this account's session any more: find out whose it is.
+      await account.load()
+      if (how === 'deleted' && !account.signedIn) ended.value = 'unknown'
+    }
     return why
   }
 
@@ -218,12 +225,12 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
   async function signOut(everywhere = false): Promise<ApiFailure | null> {
     if (account.account) await sync()
     const path = everywhere ? '/api/auth/sign-out-everywhere' : '/api/auth/sign-out'
-    return leave(() => apiSend('POST', path), true)
+    return leave(() => apiSend('POST', path), everywhere ? 'everywhere' : 'signedOut')
   }
 
   /** Deletes the account on the page, with all it has. */
   const deleteAccount = (accountId: string): Promise<ApiFailure | null> =>
-    leave(() => apiSend('DELETE', '/api/account', { query: { accountId } }), false)
+    leave(() => apiSend('DELETE', '/api/account', { query: { accountId } }), 'deleted')
 
-  return { syncing, failure, start, sync, signOut, deleteAccount }
+  return { syncing, failure, ended, start, sync, signOut, deleteAccount }
 })

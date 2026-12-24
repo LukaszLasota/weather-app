@@ -25,6 +25,10 @@ export class ApiFailure extends Error {
   }
 }
 
+/** Anything thrown on the way, as a failure the page can explain. */
+export const asFailure = (error: unknown): ApiFailure =>
+  error instanceof ApiFailure ? error : new ApiFailure('unknown', null, { cause: error })
+
 const TIMEOUT_MS = 10_000
 
 /** Retry-After as whole seconds or an HTTP date; null when absent or unreadable. */
