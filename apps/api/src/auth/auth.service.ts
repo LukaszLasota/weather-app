@@ -3,6 +3,8 @@ import type { Account, AccountOptions, SignInProvider } from '@weatherhub/shared
 import { isAPIError } from 'better-auth/api'
 import type { IncomingHttpHeaders } from 'node:http'
 import { errorCode } from '../db/error-code.js'
+import { STORAGE_TIMEOUT_MS } from '../db/storage-timeout.js'
+import { within } from '../db/within.js'
 import type { AuthSetup } from './auth-config.js'
 import { AccountsUnavailableError, NotSignedInError } from './auth-errors.js'
 import { logAuth } from './auth-log.js'
@@ -31,6 +33,8 @@ export interface Returned {
   /** The page of ours to open now. */
   location: string
   picture: Picture | null
+  /** Whether the cookies hold a new session (not after a link). */
+  signedIn: boolean
 }
 
 /** What a provider sends people back with; anything else in the address is ignored. */
@@ -140,24 +144,31 @@ export class AuthService implements OnModuleInit {
       logAuth('error', 'A return from a provider failed', error)
     }
     const cookies = answer?.headers.getSetCookie() ?? []
-    if (cookies.some((cookie) => cookie.startsWith(`${COOKIE_PREFIX}.session_token=`)))
-      await this.endReplaced(requestHeaders)
     const redirect = answer?.headers.get('location') ?? null
     const { userId, picture, unconfirmed } = flow
     return {
       value: {
         location: returnAddress(origin, redirect, requestHeaders, unconfirmed),
-        picture: userId && picture ? { userId, provider, url: picture } : null
+        picture: userId && picture ? { userId, provider, url: picture } : null,
+        signedIn: cookies.some((cookie) => cookie.startsWith(`${COOKIE_PREFIX}.session_token=`))
       },
       cookies
     }
   }
 
-  /** Ends the session the browser had before; its new cookie has just replaced the old one. */
-  private async endReplaced(headers: IncomingHttpHeaders): Promise<void> {
-    try {
+  /**
+   * Ends the session a browser had before a new sign-in. Call it last: until
+   * the answer with the new cookie arrives, other tabs still use the old one,
+   * and a 401 in between would sign them out. Never throws; what is left ends
+   * by itself after 30 days.
+   */
+  async endReplaced(headers: IncomingHttpHeaders): Promise<void> {
+    const end = async () => {
       const { value } = await this.session(headers, { disableRefresh: true })
       if (value) await this.store((store) => store.deleteSession(value.session.token))
+    }
+    try {
+      await within(STORAGE_TIMEOUT_MS, end())
     } catch (error) {
       logAuth('warn', 'A replaced session was not ended', error)
     }
@@ -265,18 +276,6 @@ function returnParameters(query: Record<string, unknown>): Record<string, string
     if (typeof value === 'string') result[name] = value
   }
   return result
-}
-
-async function within<T>(ms: number, work: Promise<T>): Promise<T> {
-  let timer: NodeJS.Timeout | undefined
-  const limit = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(Object.assign(new Error(), { code: 'timeout' })), ms)
-  })
-  try {
-    return await Promise.race([work, limit])
-  } finally {
-    clearTimeout(timer)
-  }
 }
 
 function unavailable(error: unknown): AccountsUnavailableError {

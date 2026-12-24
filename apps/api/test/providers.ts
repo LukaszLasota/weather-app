@@ -12,7 +12,7 @@ export interface Person {
   picture?: string
 }
 
-type Reply = () => Response | Promise<Response>
+type Reply = (init: RequestInit) => Response | Promise<Response>
 
 const json = (body: unknown, status = 200) => Response.json(body, { status })
 
@@ -29,12 +29,15 @@ const idToken = (claims: object) =>
 export function stubProviders() {
   const calls: string[] = []
   const replies = new Map<string, Reply>()
-  const fetchStub = vi.fn((input: string | URL | Request) => {
+  const fetchStub = vi.fn(async (input: string | URL | Request, init: RequestInit = {}) => {
     const url = new URL(input instanceof Request ? input.url : input)
     calls.push(url.href)
     const reply = replies.get(`${url.host}${url.pathname}`) ?? replies.get(url.host)
-    if (!reply) return Promise.reject(new Error(`An unexpected call to ${url.host}`))
-    return Promise.resolve().then(reply)
+    if (!reply) throw new Error(`An unexpected call to ${url.host}`)
+    const response = await reply(init)
+    if (!response.headers.has('location') || init.redirect === 'manual') return response
+    if (init.redirect === 'error') throw new TypeError('An unexpected redirect')
+    return new Response(PNG)
   })
   vi.stubGlobal('fetch', fetchStub)
 

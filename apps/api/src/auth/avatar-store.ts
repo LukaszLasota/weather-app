@@ -1,9 +1,9 @@
 import { Logger } from '@nestjs/common'
 import type { SignInProvider } from '@weatherhub/shared'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { errorCode } from '../db/error-code.js'
-import { userAvatars, users } from '../db/schema.js'
+import { authAccounts, userAvatars, users } from '../db/schema.js'
 import { query } from './account-query.js'
 import { type Avatar, fetchAvatar } from './fetch-avatar.js'
 
@@ -57,6 +57,15 @@ export class AvatarStore {
       }
       await query(() =>
         this.db.transaction(async (tx) => {
+          // The same order of locks as in AccountStore.removeProvider. If that
+          // came first, the photo would stay with nothing left to remove it.
+          await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update')
+          const [linked] = await tx
+            .select({ id: authAccounts.id })
+            .from(authAccounts)
+            .where(and(eq(authAccounts.userId, userId), eq(authAccounts.providerId, provider)))
+            .for('update')
+          if (!linked) return
           await tx
             .insert(userAvatars)
             .values({ userId, ...row })

@@ -22,6 +22,8 @@ import type { App } from '../../test/api-test-app.js'
 import { clearTables, openTestDb, testDatabaseUrl, type TestDb } from '../../test/int-db.js'
 import { JPEG, PNG, stubProviders } from '../../test/providers.js'
 import { authAccounts, authVerifications, sessions, userAvatars, users } from '../db/schema.js'
+import { createAuth } from './auth.js'
+import { AvatarStore } from './avatar-store.js'
 
 const google = { clientId: 'google-id', clientSecret: 'google-secret' }
 const github = { clientId: 'github-id', clientSecret: 'github-secret' }
@@ -134,6 +136,14 @@ describe('starting a sign-in', () => {
     expect(errorOf(response)).toBe('cross_site_request')
     await send('post', '/auth/sign-in/facebook').send({ lang: 'pl' }).expect(400)
     await send('post', '/auth/sign-in/google').send({ lang: '//evil.example' }).expect(400)
+  })
+
+  it('has no way around the state', async () => {
+    const auth = createAuth({ ...authConfig, google, github }, testDb.db)
+    for (const provider of ['google', 'github'] as const) {
+      const attempt = auth.api.signInSocial({ body: { provider, idToken: { token: 'x.y.z' } } })
+      await expect(attempt).rejects.toMatchObject({ body: { code: 'ID_TOKEN_NOT_SUPPORTED' } })
+    }
   })
 })
 
@@ -251,6 +261,15 @@ describe('coming back without being signed in', () => {
     expect(await counts()).toEqual(NOTHING)
   })
 
+  it('starts again when an ended session was cleared meanwhile, in another tab', async () => {
+    const { cookie } = await addSignedIn(testDb.db, { days: -1 })
+    const { state } = await leave('/auth/sign-in/google', cookie)
+    const cleared = await send('get', '/account', cookie).expect(401)
+    expect(setCookies(cleared).join()).toMatch(/oauth_state=;[^,]*Max-Age=0/)
+    const response = await comeBack('google', { code: 'code', state }, '')
+    expect(response.headers.location).toBe(signInPage('expired', 'en'))
+  })
+
   it('never shows a text from the address', async () => {
     const { browser, state } = await leave('/auth/sign-in/google')
     const query = { error: 'Call 555-1234', error_description: 'Your account is blocked', state }
@@ -318,12 +337,20 @@ describe('a registration that waits for the same address to be confirmed', () =>
   })
 })
 
+/** A server that never answers, as `fetch` with a time limit sees it. */
+const until = (signal: RequestInit['signal']) =>
+  new Promise<never>((_, reject) => {
+    signal?.addEventListener('abort', () => reject(new Error('Aborted')))
+  })
+
 describe('the photo', () => {
   it.each([
     ['is not there', () => new Response('', { status: 404 })],
     ['cannot be loaded', () => Promise.reject(new TypeError('failed'))],
     ['is a page', () => new Response('<html>', { headers: { 'Content-Type': 'image/png' } })],
-    ['is too big', () => new Response(Buffer.concat([PNG, Buffer.alloc(100_000)]))]
+    ['is too big', () => new Response(Buffer.concat([PNG, Buffer.alloc(100_000)]))],
+    ['is somewhere else', () => Response.redirect('https://evil.example/a.png')],
+    ['never comes', ({ signal }: RequestInit) => until(signal)]
   ])('does not stop a sign-in when it %s', async (_case, reply) => {
     providers.google(JAN)
     providers.reply('lh3.googleusercontent.com', reply)
@@ -345,6 +372,23 @@ describe('the photo', () => {
     const response = await signIn('google')
     expect(response.headers.location).toBe(`${ORIGIN}/pl/account/`)
     expect(providers.calls).toEqual(['https://oauth2.googleapis.com/token'])
+  })
+
+  it('is copied again at the next sign-in', async () => {
+    providers.google(JAN)
+    await signIn('google')
+    providers.reply('lh3.googleusercontent.com', () => new Response(JPEG))
+    const cookie = kept(await signIn('google'))
+    const avatar = await send('get', '/account/avatar', cookie).expect(200)
+    expect(avatar.headers['content-type']).toBe('image/jpeg')
+  })
+
+  it('is not kept for a provider removed while it was on its way', async () => {
+    const { id } = await addSignedIn(testDb.db)
+    await addMethod(id, 'github')
+    await new AvatarStore(testDb.db).refresh({ userId: id, provider: 'google', url: PICTURE })
+    expect(providers.calls).toHaveLength(1)
+    expect(await testDb.db.$count(userAvatars)).toBe(0)
   })
 
   it('is for its owner only, in the export too', async () => {

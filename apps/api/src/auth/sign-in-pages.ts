@@ -42,8 +42,9 @@ const ERRORS = new Map<string, SignInError>([
 
 /**
  * The page to open after the provider, from the redirect Better Auth wants
- * (`null` when it gave none). Its error can be any text from the address the
- * person was sent back to, so the page gets one of our own codes instead.
+ * (`null` when it gave none). Never another site, and its error can be any
+ * text from the address the person was sent back to, so the page gets one of
+ * our own codes instead.
  */
 export function returnAddress(
   origin: string,
@@ -51,14 +52,15 @@ export function returnAddress(
   headers: IncomingHttpHeaders,
   unconfirmed = false
 ): string {
-  const target = new URL(redirect ?? `${unknownPage(origin)}?error=failed`)
-  const code = target.searchParams.get('error')
-  if (code === null) return target.href
+  const target = URL.parse(redirect ?? '')
+  const ours = target?.origin === origin ? target : null
+  const code = ours ? ours.searchParams.get('error') : 'failed'
+  if (ours && code === null) return ours.href
   const page =
-    target.pathname === '/'
-      ? signInPages(origin, languageOf(headers)).errorCallbackURL
-      : `${origin}${target.pathname}`
-  const error = unconfirmed ? 'email_not_verified' : (ERRORS.get(code) ?? 'failed')
+    ours && ours.pathname !== '/'
+      ? `${origin}${ours.pathname}`
+      : signInPages(origin, languageOf(headers)).errorCallbackURL
+  const error = unconfirmed ? 'email_not_verified' : (ERRORS.get(code ?? '') ?? 'failed')
   return `${page}?error=${error}`
 }
 

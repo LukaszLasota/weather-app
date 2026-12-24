@@ -55,7 +55,8 @@ describe('coming back from a provider', () => {
     expect(await answer).toEqual({
       value: {
         location: 'https://weather.example/en/account/sign-in/?error=failed',
-        picture: null
+        picture: null,
+        signedIn: false
       },
       cookies: []
     })
