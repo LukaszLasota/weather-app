@@ -96,7 +96,7 @@
         },
         "purpose": {
           "name": "purpose",
-          "type": "enum('account','reset')",
+          "type": "enum('account','again','reset')",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { MAX_TRACKED_CLIENTS } from '../http/window-quota.js'
 import { AttemptLimiter, PasswordLimits, TooManyAttemptsError } from './attempt-limiter.js'
 
 const START = Date.parse('2026-12-24T12:00:30Z')
@@ -38,17 +39,37 @@ describe('AttemptLimiter', () => {
     }
   })
 
-  it('gives back what did not count, and starts anew for one client', () => {
+  it('gives back what did not count, once, and starts anew for one client', () => {
     const limiter = new AttemptLimiter({ hour: 1 }, () => START)
-    limiter.refund('a')
-    limiter.take('a')
-    limiter.refund('a')
-    limiter.refund('a')
+    const giveBack = limiter.take('a')
+    giveBack()
+    giveBack()
     limiter.take('a')
     limiter.take('b')
     expect(() => limiter.take('a')).toThrow(TooManyAttemptsError)
     limiter.forget('a')
     limiter.take('a')
     expect(() => limiter.take('b')).toThrow(TooManyAttemptsError)
+  })
+
+  it('gives back only to the windows it took from', () => {
+    let now = Date.parse('2026-12-24T23:59:59Z')
+    const limiter = new AttemptLimiter({ hour: 1, day: 1 }, () => now)
+    const giveBack = limiter.take('a')
+    now += 60_000
+    limiter.take('a')
+    giveBack()
+    expect(() => limiter.take('a')).toThrow(TooManyAttemptsError)
+  })
+
+  it('starts anew also for a client that shared an entry with others', () => {
+    const limiter = new AttemptLimiter({ hour: 1 }, () => START)
+    for (let i = 0; i < MAX_TRACKED_CLIENTS; i++) limiter.take(`client ${i}`)
+    limiter.take('a')
+    expect(() => limiter.take('b')).toThrow(TooManyAttemptsError)
+    limiter.forget('b')
+    limiter.take('b')
+    expect(() => limiter.take('b')).toThrow(TooManyAttemptsError)
+    expect(() => limiter.take('c')).toThrow(TooManyAttemptsError)
   })
 })

@@ -44,7 +44,7 @@ const NAMES = [
 type Name = (typeof NAMES)[number]
 
 const MIN_SECRET_LENGTH = 32
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
+export const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1'])
 
 /**
  * Reads the account settings. Never throws, and `problems` name the variables

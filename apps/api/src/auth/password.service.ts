@@ -11,7 +11,7 @@ import { and, eq } from 'drizzle-orm'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
-import { authAccounts, authVerifications, users } from '../db/schema.js'
+import { authAccounts, authVerifications, sessions, users } from '../db/schema.js'
 import type { AccountMailer } from './account-mailer.js'
 import { query, retried } from './account-query.js'
 import { PasswordLimits } from './attempt-limiter.js'
@@ -24,7 +24,7 @@ import {
 import { logAuth } from './auth-log.js'
 import { unavailable } from './auth.service.js'
 import { type Auth, CONFIRMATION_SECONDS } from './auth.js'
-import { type ResetFlow, resetFlow } from './reset-flow.js'
+import { type PasswordFlow, passwordFlow } from './password-flow.js'
 import type { Language } from './sign-in-pages.js'
 
 /**
@@ -128,8 +128,8 @@ export class PasswordService {
     this.limits.resets.take(client)
     await mailer.assertOpen('reset')
     await this.evenly(async () => {
-      const flow: ResetFlow = {}
-      await known(resetFlow.run(flow, () => auth.api.requestPasswordReset({ body: { email } })))
+      const flow: PasswordFlow = {}
+      await known(passwordFlow.run(flow, () => auth.api.requestPasswordReset({ body: { email } })))
       const { token } = flow
       if (token && (await mailer.reserve(email, 'reset')))
         mailer.post({ kind: 'reset', to: email, lang, token })
@@ -143,9 +143,11 @@ export class PasswordService {
    */
   async reset({ token, password }: PasswordReset): Promise<void> {
     const { auth } = this.required()
-    const flow: ResetFlow = {}
+    const flow: PasswordFlow = {}
     await known(
-      resetFlow.run(flow, () => auth.api.resetPassword({ body: { token, newPassword: password } }))
+      passwordFlow.run(flow, () =>
+        auth.api.resetPassword({ body: { token, newPassword: password } })
+      )
     )
     const { user } = flow
     if (!user) throw new AccountsUnavailableError()
@@ -212,10 +214,26 @@ export class PasswordService {
 
   /** The cookies of a new session; throws Better Auth's error when there is none. */
   private async openSession(email: string, password: string): Promise<string[]> {
-    const { headers } = await this.required().auth.api.signInEmail({
-      body: { email, password },
-      returnHeaders: true
-    })
+    const { auth } = this.required()
+    const flow: PasswordFlow = {}
+    const { headers, response } = await passwordFlow.run(flow, () =>
+      auth.api.signInEmail({ body: { email, password }, returnHeaders: true })
+    )
+    // A new password set since the check has ended every session but this one.
+    // The lock waits for a change that is being written.
+    const [now] = await query(() =>
+      this.db
+        .select({ hash: authAccounts.password })
+        .from(authAccounts)
+        .where(
+          and(eq(authAccounts.userId, response.user.id), eq(authAccounts.providerId, 'credential'))
+        )
+        .for('update')
+    )
+    if (now?.hash !== flow.hash) {
+      await query(() => this.db.delete(sessions).where(eq(sessions.token, response.token)))
+      throw new WrongCredentialsError()
+    }
     return headers.getSetCookie()
   }
 
@@ -223,9 +241,7 @@ export class PasswordService {
   private askAgain(email: string, lang: Language): void {
     const again = async () => {
       const waiting = await this.waiting(eq(users.email, email))
-      // Not from the share of sign-ups: whether the next one of those gets its
-      // mail would tell that this one went out.
-      if (waiting && (await this.required().mailer.reserve(email, 'reset')))
+      if (waiting && (await this.required().mailer.reserve(email, 'again')))
         await this.askToConfirm(waiting.id, email, lang)
     }
     again().catch((error: unknown) => logAuth('error', 'A link was not sent again', error))
@@ -253,15 +269,15 @@ export class PasswordService {
     const { tries, failures } = this.limits
     tries.take(client)
     // Counted before, given back after: many at once cannot slip past the limit.
-    failures.take(email)
+    const giveBack = failures.take(email)
     try {
       const result = await check()
-      failures.refund(email)
+      giveBack()
       return result
     } catch (error) {
       const wrong = codeOf(error) === 'INVALID_EMAIL_OR_PASSWORD'
       if (wrong || error instanceof WrongCredentialsError) throw new WrongCredentialsError()
-      failures.refund(email)
+      giveBack()
       throw refusal(error)
     }
   }

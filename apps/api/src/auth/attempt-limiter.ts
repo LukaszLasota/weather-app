@@ -25,7 +25,8 @@ export class PasswordLimits {
   /**
    * By e-mail address: wrong passwords. Many clients can guess together, so
    * this counts across all of them. A stranger can lock an address with it
-   * for the rest of the day; setting a new password unlocks it.
+   * for the rest of the day; setting a new password unlocks it, which the
+   * limits on mail keep rare.
    */
   readonly failures: AttemptLimiter
 

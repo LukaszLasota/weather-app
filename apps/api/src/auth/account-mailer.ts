@@ -34,7 +34,8 @@ export class AccountMailer {
   async assertOpen(purpose: MailPurpose): Promise<void> {
     const until = await this.limits.fullUntil(purpose)
     if (!until) return
-    this.limitedUntil = until.getTime()
+    // The two kinds have room again at different times.
+    this.limitedUntil = Math.max(this.limitedUntil, until.getTime())
     throw new MailLimitedError(until)
   }
 

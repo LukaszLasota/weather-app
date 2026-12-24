@@ -237,7 +237,7 @@ export const accountMails = mysqlTable(
   {
     id: int('id', { unsigned: true }).autoincrement().primaryKey(),
     addressHash: char('address_hash', { length: 64 }).notNull(),
-    purpose: mysqlEnum('purpose', ['account', 'reset']).notNull(),
+    purpose: mysqlEnum('purpose', ['account', 'again', 'reset']).notNull(),
     reservedAt: time('reserved_at')
   },
   (table) => [

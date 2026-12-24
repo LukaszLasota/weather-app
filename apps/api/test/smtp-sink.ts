@@ -1,7 +1,7 @@
 import { type AddressInfo, createServer } from 'node:net'
 
 /** A mail server that keeps what it gets, headers and all, and delivers nothing. */
-export async function startSmtpSink() {
+export async function startSmtpSink(host = '127.0.0.1') {
   const received: { recipients: string[]; message: string }[] = []
   const server = createServer((socket) => {
     let buffer = ''
@@ -26,6 +26,8 @@ export async function startSmtpSink() {
         } else if (/^DATA/i.test(line)) {
           inMessage = true
           say('354 go on')
+        } else if (/^STARTTLS/i.test(line)) {
+          say('502 only in the open')
         } else if (/^QUIT/i.test(line)) {
           say('221 bye')
           socket.end()
@@ -37,9 +39,9 @@ export async function startSmtpSink() {
       }
     })
   })
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  await new Promise<void>((resolve) => server.listen(0, host, resolve))
   return {
-    url: `smtp://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    url: `smtp://${host}:${(server.address() as AddressInfo).port}`,
     received,
     close: () => new Promise((resolve) => server.close(resolve))
   }

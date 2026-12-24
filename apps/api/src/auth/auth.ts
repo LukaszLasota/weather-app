@@ -6,7 +6,7 @@ import { authAccounts, authVerifications, sessions, users } from '../db/schema.j
 import type { AuthConfig } from './auth-config.js'
 import { logAuth } from './auth-log.js'
 import { passwordHashing } from './password-hashing.js'
-import { noteReset } from './reset-flow.js'
+import { noteInPasswordFlow } from './password-flow.js'
 import { noteInFlow, refuseWhenOver } from './sign-in-flow.js'
 import { unknownPage } from './sign-in-pages.js'
 import { socialProviders } from './social-providers.js'
@@ -79,8 +79,8 @@ export function createAuth(config: AuthConfig, db: MySql2Database) {
       password: passwordHashing(),
       resetPasswordTokenExpiresIn: RESET_SECONDS,
       revokeSessionsOnPasswordReset: true,
-      sendResetPassword: ({ token }) => noteReset({ token }),
-      onPasswordReset: ({ user }) => noteReset({ user })
+      sendResetPassword: ({ token }) => noteInPasswordFlow({ token }),
+      onPasswordReset: ({ user }) => noteInPasswordFlow({ user })
     },
     // The token of a reset link is worth a password: the table keeps a hash of it.
     verification: { storeIdentifier: 'hashed' },

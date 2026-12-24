@@ -262,7 +262,11 @@ describe('confirming the address', () => {
     await signUp().expect(204)
     expect(mails).toHaveLength(4)
     expect(await sessionCount()).toBe(0)
-    await confirm(tokenIn()).expect(204)
+    const token = tokenIn()
+    // And the owner of the address every link for a new password.
+    for (let i = 0; i < 3; i++) await forgot().expect(204)
+    expect(mails).toHaveLength(7)
+    await confirm(token).expect(204)
   })
 })
 
@@ -421,6 +425,28 @@ describe('a new password', () => {
       expect(errorOf(await reset(token, PASSWORD).expect(400))).toBe('invalid_token')
   })
 
+  it('leaves no session to someone who signed in with the old one meanwhile', async () => {
+    await open()
+    await forgot().expect(204)
+    const token = tokenIn()
+    const context = await app.get(PasswordService)['auth']!.$context
+    const { verify } = context.password
+    const slow = vi.spyOn(context.password, 'verify').mockImplementationOnce(async (data) => {
+      const right = await verify(data)
+      await reset(token).expect(204)
+      return right
+    })
+    try {
+      const response = await signIn().expect(403)
+      expect(errorOf(response)).toBe('wrong_credentials')
+      expect(setCookies(response)).toEqual([])
+    } finally {
+      slow.mockRestore()
+    }
+    expect(await sessionCount()).toBe(0)
+    await signIn(OTHER).expect(204)
+  })
+
   it('confirms the address of a sign-up that waits', async () => {
     await signUp().expect(204)
     await forgot().expect(204)
@@ -429,6 +455,27 @@ describe('a new password', () => {
     // Whoever typed the name may be someone else, so it is not kept.
     const account = await from('/account', cookie).get().expect(200)
     expect(accountSchema.parse(account.body).name).toBe('jan')
+  })
+
+  it('can still open a waiting account when the confirmation could not be written', async () => {
+    await signUp().expect(204)
+    await forgot().expect(204)
+    const token = tokenIn()
+    const { db } = testDb
+    const real = db.transaction.bind(db)
+    // The first one is Better Auth's: the password itself.
+    const broken = vi
+      .spyOn(app.get(PasswordService)['db'], 'transaction')
+      .mockImplementationOnce(real)
+      .mockRejectedValueOnce(Object.assign(new Error('gone'), { code: 'ECONNRESET' }))
+    try {
+      expect(errorOf(await reset(token).expect(503))).toBe('accounts_unavailable')
+    } finally {
+      broken.mockRestore()
+    }
+    await signIn(OTHER).expect(403)
+    await vi.waitFor(() => expect(mails).toHaveLength(3))
+    await confirm(tokenIn(), OTHER).expect(204)
   })
 
   it('keeps the name of an account that was confirmed before', async () => {

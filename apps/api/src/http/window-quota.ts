@@ -48,8 +48,9 @@ export abstract class WindowQuota {
   /**
    * Takes one for `client`. Throws the refusal when a window is full, with
    * the end of the full window that ends last. A refused one is not counted.
+   * The answer gives this one back, when it turns out not to count.
    */
-  take(client: string): void {
+  take(client: string): () => void {
     const now = this.clock()
     this.sweep(now)
     const [key, entry] = this.entryFor(client, now)
@@ -67,19 +68,21 @@ export abstract class WindowQuota {
       }
     }
     if (retryAt !== undefined) throw this.refusal(new Date(retryAt))
-    for (const kind of KINDS) entry[kind].count++
+    // These very windows: a later one must not lose what it counted itself.
+    let taken = KINDS.map((kind) => entry[kind])
+    for (const window of taken) window.count++
+    return () => {
+      for (const window of taken) window.count--
+      taken = []
+    }
   }
 
-  /** Gives one back that turned out not to count. */
-  refund(client: string): void {
-    const entry = this.entries.get(client) ?? this.entries.get(OVERFLOW)
-    if (!entry) return
-    for (const kind of KINDS) if (entry[kind].count > 0) entry[kind].count--
-  }
-
-  /** Starts counting anew for one client. */
+  /**
+   * Starts counting anew for one client, from now on in an entry of its own
+   * even past the cap. Only for something rare, because the cap is for memory.
+   */
   forget(client: string): void {
-    this.entries.delete(client)
+    this.add(client, this.clock())
   }
 
   /** How many entries are tracked, the shared one included (for tests and the status page). */

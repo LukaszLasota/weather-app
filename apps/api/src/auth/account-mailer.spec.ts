@@ -51,7 +51,12 @@ describe('AccountMailer', () => {
     await expect(refused).rejects.toThrow(MailLimitedError)
     await expect(refused).rejects.toMatchObject({ retryAt: until })
     expect(mailer.state).toBe('limited')
-    later(5 * MINUTE)
+    // The other kind has room sooner; that says nothing about this one.
+    fullUntil.mockResolvedValue(new Date(until.getTime() - 2 * MINUTE))
+    await expect(mailer.assertOpen('reset')).rejects.toThrow(MailLimitedError)
+    later(4 * MINUTE)
+    expect(mailer.state).toBe('limited')
+    later(MINUTE)
     expect(mailer.state).toBe('ok')
   })
 })

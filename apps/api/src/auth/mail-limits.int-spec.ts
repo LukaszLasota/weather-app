@@ -3,6 +3,7 @@ import { clearTables, openTestDb, type TestDb } from '../../test/int-db.js'
 import { accountMails } from '../db/schema.js'
 import {
   ACCOUNT_MAILS_PER_DAY,
+  AGAIN_BELOW,
   ALL_MAILS_PER_DAY,
   MAILS_PER_HOUR,
   MailLimits,
@@ -46,6 +47,7 @@ describe('mails to one address', () => {
     const send = (purpose: MailPurpose) => limits.reserve('jan@example.com', purpose)
     for (let i = 0; i < 3; i++) expect(await send('account')).toBe(true)
     expect(await send('account')).toBe(false)
+    expect(await send('again')).toBe(true)
     expect(await send('reset')).toBe(true)
     now += HOUR + 1
     expect([await send('account'), await send('account'), await send('account')]).toEqual([
@@ -98,6 +100,12 @@ describe('mails to everyone', () => {
     expect(await atOnce(6, 'account', (i) => `a${i}@example.com`)).toBe(2)
     await fill(ALL_MAILS_PER_DAY - ACCOUNT_MAILS_PER_DAY - 2, 'reset')
     expect(await atOnce(6, 'reset', (i) => `r${i}@example.com`)).toBe(2)
+  })
+
+  it('leave a part that a link sent again cannot take', async () => {
+    await fill(AGAIN_BELOW - 2, 'again')
+    expect(await atOnce(6, 'again', (i) => `a${i}@example.com`)).toBe(2)
+    expect(await limits.reserve('jan@example.com', 'reset')).toBe(true)
   })
 
   it('stop sign-ups when new passwords have used up the day', async () => {
