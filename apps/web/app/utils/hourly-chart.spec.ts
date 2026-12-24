@@ -36,7 +36,7 @@ const options = (change: Partial<HourlyChartOptions> = {}): HourlyChartOptions =
     warm: '#c2410c',
     accent: '#1d4ed8'
   },
-  labels: { now: 'teraz', temperature: 'Temperatura', precipitation: 'Opad', description: 'x' },
+  labels: { now: 'teraz', temperature: 'Temperatura', precipitation: 'Opad' },
   animation: true,
   ...change
 })
@@ -123,14 +123,13 @@ describe('buildHourlyOption', () => {
     expect(line(option).data[0]).toBe(44.2)
   })
 
-  it('describes itself for screen readers and can skip animation', () => {
-    const option = buildHourlyOption(
-      hours(),
-      options({ animation: false, labels: { ...options().labels, description: 'Wykres' } })
-    ) as { animation: boolean; aria: { enabled: boolean; label: { description: string } } }
+  it('leaves its description to its box, and can skip animation', () => {
+    const option = buildHourlyOption(hours(), options({ animation: false })) as {
+      animation: boolean
+      aria: object
+    }
     expect(option.animation).toBe(false)
-    expect(option.aria.enabled).toBe(true)
-    expect(option.aria.label.description).toBe('Wykres')
+    expect(option.aria).toMatchObject({ enabled: true, label: { enabled: false } })
   })
 
   it('shows the hour and the values from the API in the tooltip', () => {

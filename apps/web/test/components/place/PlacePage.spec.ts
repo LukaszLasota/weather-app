@@ -6,7 +6,7 @@ import { clearKnownCounties } from '~/composables/usePlaceWarnings'
 import { LAST_PLACE_KEY, MAX_PLACES, PLACES_KEY, usePlacesStore } from '~/stores/places'
 import { airFixture } from '../../air-fixture'
 import { climateFixture } from '../../climate-fixture'
-import { forecastFixture, krakow } from '../../forecast-fixture'
+import { forecastFixture, krakow, zakopane } from '../../forecast-fixture'
 import { gaugeFixture, nearestGaugeFixture } from '../../rivers-fixture'
 import { KRAKOW_COUNTY, riseFixture, warningFixture, warningsFixture } from '../../warnings-fixture'
 import { expectNoAxeViolations } from '../../axe'
@@ -157,16 +157,16 @@ describe('place page', () => {
   it('holds the room for the cards of Poland on the Polish page until the place is known', async () => {
     let answer!: (response: Response) => void
     const later = new Promise<Response>((resolve) => (answer = resolve))
-    registerEndpoint('/api/places/3094802', () => later)
+    registerEndpoint('/api/places/3080866', () => later)
     await useNuxtApp().$i18n.setLocale('pl')
-    const wrapper = await open('/pl/place/3094802-krakow')
+    const wrapper = await open('/pl/place/3080866-zakopane')
     const headings = () => wrapper.findAll('main h2').map((h) => h.text())
     const polish = ['Ostrzeżenia meteorologiczne', 'Stan wody w pobliżu']
     expect(headings()).toEqual(expect.arrayContaining([...polish, 'Jakość powietrza']))
     expect(wrapper.text()).not.toContain('Brak ostrzeżeń')
     expect(countyCalls).toEqual([])
     expect(river).not.toHaveBeenCalled()
-    answer(json({ ...krakow, name: 'Lizbona', latitude: 38.72, longitude: -9.13 }))
+    answer(json({ ...zakopane, name: 'Lizbona', latitude: 38.72, longitude: -9.13 }))
     await vi.waitFor(() => expect(wrapper.get('h1').text()).toBe('Lizbona'))
     for (const heading of polish) expect(headings()).not.toContain(heading)
     expect(headings()).toContain('Jakość powietrza')
@@ -176,13 +176,35 @@ describe('place page', () => {
   it('holds only the room of what every place has on the English page', async () => {
     let answer!: (response: Response) => void
     const later = new Promise<Response>((resolve) => (answer = resolve))
-    registerEndpoint('/api/places/3094802', () => later)
-    const wrapper = await open('/en/place/3094802-krakow')
+    registerEndpoint('/api/places/3080866', () => later)
+    const wrapper = await open('/en/place/3080866-zakopane')
     const headings = () => wrapper.findAll('main h2').map((h) => h.text())
     expect(headings()).toContain('Air quality')
     expect(headings()).not.toContain('Water level nearby')
-    answer(json(krakow))
+    answer(json(zakopane))
     await vi.waitFor(() => expect(headings()).toContain('Water level nearby'))
+    wrapper.unmount()
+  })
+
+  it('waits for nothing of a city of the map, and asks for each thing once', async () => {
+    let answer!: (response: Response) => void
+    const later = new Promise<Response>((resolve) => (answer = resolve))
+    registerEndpoint('/api/places/3094802', () => later)
+    const asked = { climate: vi.fn(climate), air: vi.fn(air), warnings: vi.fn(warnings) }
+    ;({ climate, air, warnings } = asked)
+    const wrapper = await open('/en/place/3094802-krakow')
+    const main = wrapper.get('main')
+    expect(wrapper.findAll('main h2').map((h) => h.text())).toEqual(
+      expect.arrayContaining(['Weather warnings', 'Water level nearby', 'Air quality'])
+    )
+    await vi.waitFor(() =>
+      expect(main.text()).toContain('No weather warnings from IMGW (city of Kraków).')
+    )
+    await vi.waitFor(() => expect(main.text()).toContain('Wisłoka'))
+    answer(json(krakow))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-bar]')).toHaveLength(16))
+    for (const ask of [...Object.values(asked), river]) expect(ask).toHaveBeenCalledOnce()
+    expect(countyCalls).toHaveLength(1)
     wrapper.unmount()
   })
 
@@ -203,15 +225,15 @@ describe('place page', () => {
     wrapper.unmount()
   })
 
-  const KNOWN = { id: 3094802, names: { en: 'Kraków' }, latitude: 50.06143, longitude: 19.93658 }
+  const KNOWN = { id: 3080866, names: { en: 'Kraków' }, latitude: 50.06143, longitude: 19.93658 }
   it.each([
     ['saved', PLACES_KEY, [{ ...KNOWN, admin1: null, country: null }]],
-    ['last viewed', LAST_PLACE_KEY, { ...KNOWN, slug: '3094802-krakow' }]
+    ['last viewed', LAST_PLACE_KEY, { ...KNOWN, slug: '3080866-zakopane' }]
   ])('keeps the warnings of a %s place that cannot be loaded', async (_, key, value) => {
     store(key, value)
-    place = () => json({ error: 'source_unavailable' }, 503)
+    registerEndpoint('/api/places/3080866', () => json({ error: 'source_unavailable' }, 503))
     warnings = () => json(warningsFixture([warningFixture({}, Date.now())], { now: Date.now() }))
-    const wrapper = await open('/en/place/3094802')
+    const wrapper = await open('/en/place/3080866')
     await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
     await vi.waitFor(() =>
       expect(wrapper.get('main summary').text()).toContain('Level 2 warning: Strong wind')
@@ -269,8 +291,9 @@ describe('place page', () => {
   })
 
   it('has no warnings section, and asks for none, outside Poland', async () => {
-    place = () => json({ ...krakow, name: 'Lisbon', latitude: 38.72, longitude: -9.13 })
-    const wrapper = await open('/en/place/3094802')
+    const lisbon = { ...zakopane, name: 'Lisbon', latitude: 38.72, longitude: -9.13 }
+    registerEndpoint('/api/places/3080866', () => json(lisbon))
+    const wrapper = await open('/en/place/3080866')
     await vi.waitFor(() => expect(wrapper.findAll('[data-bar]')).toHaveLength(16))
     expect(wrapper.get('main').text()).not.toMatch(/warning|water level/i)
     expect(countyCalls).toEqual([])

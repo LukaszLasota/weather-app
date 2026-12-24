@@ -10,10 +10,8 @@ import { buildPastOption, type PastBar } from '~/utils/climate-chart'
 // The chart itself, in the browser only and in the charts' lazy chunk.
 use([BarChart, GridComponent, TooltipComponent, AriaComponent, CanvasRenderer])
 
-const { bars, description } = defineProps<{
+const { bars } = defineProps<{
   bars: PastBar[]
-  /** The chart's title and summary, for screen readers. */
-  description: string
 }>()
 const f = useFormat()
 const settings = useSettingsStore()
@@ -24,7 +22,6 @@ const option = computed(() =>
     unit: settings.temperatureUnit,
     locale: f.tag.value,
     colors: colors.value,
-    description,
     animation: !reducedMotion.value,
     narrow: narrow.value,
     fontFamily

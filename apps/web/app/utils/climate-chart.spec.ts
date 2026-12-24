@@ -22,7 +22,6 @@ const options = (change: Partial<ClimateChartOptions> = {}): ClimateChartOptions
   unit: 'c',
   locale: 'pl-PL',
   colors,
-  description: 'Wykres',
   animation: true,
   ...change
 })
@@ -75,12 +74,12 @@ describe('buildWeekOption', () => {
     expect(value!.data[0]).toBe(47.1)
   })
 
-  it('describes itself for screen readers and shows the tooltip of the day', () => {
+  it('leaves its description to its box, and shows the tooltip of the day', () => {
     const option = buildWeekOption(points, options()) as {
-      aria: { label: { description: string } }
+      aria: { enabled: boolean; label: { enabled: boolean } }
       tooltip: { formatter: (p: { dataIndex: number }[]) => string }
     }
-    expect(option.aria.label.description).toBe('Wykres')
+    expect(option.aria).toMatchObject({ enabled: true, label: { enabled: false } })
     expect(option.tooltip.formatter([{ dataIndex: 0 }])).toBe('dziś<br>8,4 °C')
     expect(option.tooltip.formatter([])).toBe('')
   })

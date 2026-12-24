@@ -26,11 +26,9 @@ use([
   CanvasRenderer
 ])
 
-const { hours, utcOffsetSeconds, description } = defineProps<{
+const { hours, utcOffsetSeconds } = defineProps<{
   hours: ForecastHour[]
   utcOffsetSeconds: number
-  /** The chart's title and summary, for screen readers. */
-  description: string
 }>()
 const { t } = useI18n()
 const f = useFormat()
@@ -55,8 +53,7 @@ const option = computed(() =>
     labels: {
       now: t('place.hourly.now'),
       temperature: t('place.hourly.temperature'),
-      precipitation: t('place.hourly.precipitation'),
-      description
+      precipitation: t('place.hourly.precipitation')
     },
     animation: !reducedMotion.value,
     narrow: narrow.value,

@@ -41,7 +41,11 @@ test('a city of the map has its climate since 1940, year by year', async ({ page
     name: `Średnia temperatura rok po roku, 1940–${lastYear}`
   })
   await expect(years.getByText(/były średnio o .* cieplejsze niż lata 1961–1990/)).toBeVisible()
-  await expect(years.getByRole('img', { name: /^Wykres liniowy/ })).toBeVisible()
+  // Named from the start; drawn once the visitor gets near it.
+  const chart = years.getByRole('img', { name: /^Wykres liniowy/ })
+  await expect(chart).toBeVisible()
+  await chart.scrollIntoViewIfNeeded()
+  await expect(chart.locator('canvas')).toBeVisible()
   await years.getByRole('button', { name: /tabel/i }).click()
   await expect(years.getByRole('row')).toHaveCount(lastYear - 1940 + 2)
   const records = page.getByRole('region', { name: /^Rekordy z lat 1940/ })
@@ -68,7 +72,10 @@ test('two cities are compared: chosen on the page, kept in the address', async (
   await expect(
     page.getByText(/^Cieplejsze z dwóch miast w latach .*: Gdańsk, średnio o 0,9\s°C\./)
   ).toBeVisible()
-  await expect(page.getByRole('img', { name: /^Wykres liniowy: .* Gdańsk i Kraków/ })).toBeVisible()
+  const chart = page.getByRole('img', { name: /^Wykres liniowy: .* Gdańsk i Kraków/ })
+  await expect(chart).toBeVisible()
+  await chart.scrollIntoViewIfNeeded()
+  await expect(chart.locator('canvas')).toBeVisible()
   const numbers = page.getByRole('table', { name: 'Liczby obok siebie' })
   await expect(
     numbers.getByRole('rowgroup').filter({ hasText: 'Najwyższa temperatura' })

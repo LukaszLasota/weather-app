@@ -14,15 +14,15 @@ const json = (body: unknown, status = 200) =>
 
 // ECharts needs a canvas, which happy-dom does not have.
 mockComponent('ClimateWeekChart', {
-  props: ['points', 'description'],
-  template: '<div data-week :data-count="points.length" :data-description="description" />'
+  props: ['points'],
+  template: '<div data-week :data-count="points.length" />'
 })
 mockComponent('ClimatePastChart', {
-  props: ['bars', 'description'],
-  template: '<div data-past :data-count="bars.length" :data-description="description" />'
+  props: ['bars'],
+  template: '<div data-past :data-count="bars.length" />'
 })
 mockComponent('ClimateYearsChart', {
-  props: ['points', 'description'],
+  props: ['points'],
   template: '<div data-years :data-count="points.length" />'
 })
 
@@ -100,9 +100,7 @@ describe('climate page', () => {
     expect(high!.attributes('aria-pressed')).toBe('true')
     await low!.trigger('click')
     expect(low!.attributes('aria-pressed')).toBe('true')
-    expect(wrapper.get('[data-week]').attributes('data-description')).toContain(
-      'the low temperature'
-    )
+    expect(wrapper.get('[role="img"]').attributes('aria-label')).toContain('the low temperature')
     const week = wrapper.findAll('section').find((s) => s.find('[data-week]').exists())!
     const toggle = week.findAll('button').find((b) => b.text() === 'Show as a table')!
     await toggle.trigger('click')
@@ -203,16 +201,41 @@ describe('climate page', () => {
     wrapper.unmount()
   })
 
-  it('keeps the archive when the place could not be had', async () => {
+  it('needs nothing of the place for a city of the map', async () => {
     place = () => json({ error: 'source_unavailable' }, 503)
     const wrapper = await open('/en/place/3094802/climate')
+    await vi.waitFor(() => expect(wrapper.find('[data-week]').exists()).toBe(true))
+    await vi.waitFor(() => expect(wrapper.find('[data-years]').exists()).toBe(true))
+    expect(wrapper.get('h1').text()).toBe('Krakow against the normal')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('has the climate of the place viewed last when the place cannot be loaded', async () => {
+    registerEndpoint('/api/places/3080866', () => json({ error: 'source_unavailable' }, 503))
+    const names = { en: 'Zakopane' }
+    const last = { slug: '3080866', id: 3080866, names, latitude: 49.3, longitude: 19.95 }
+    const newValue = JSON.stringify(last)
+    localStorage.setItem(LAST_PLACE_KEY, newValue)
+    window.dispatchEvent(new StorageEvent('storage', { key: LAST_PLACE_KEY, newValue }))
+    const wrapper = await open('/en/place/3080866/climate')
+    await vi.waitFor(() => expect(wrapper.find('[data-week]').exists()).toBe(true))
+    await vi.waitFor(() => expect(wrapper.get('h1').text()).toBe('Climate'))
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    wrapper.unmount()
+    localStorage.removeItem(LAST_PLACE_KEY)
+    window.dispatchEvent(new StorageEvent('storage', { key: LAST_PLACE_KEY, newValue: null }))
+  })
+
+  it('says so when nobody knows where the place is', async () => {
+    registerEndpoint('/api/places/3080866', () => json({ error: 'source_unavailable' }, 503))
+    const wrapper = await open('/en/place/3080866/climate')
     await vi.waitFor(() =>
       expect(wrapper.get('[role="alert"]').text()).toContain('The climate data could not be loaded')
     )
-    await vi.waitFor(() => expect(wrapper.find('[data-years]').exists()).toBe(true))
     expect(wrapper.find('[data-week]').exists()).toBe(false)
-    // The name is known without the place, and nothing seems to be on its way.
-    expect(wrapper.get('h1').text()).toBe('Krakow against the normal')
+    expect(wrapper.get('h1').text()).toBe('Climate')
+    // Nothing seems to be on its way.
     expect(wrapper.get('main p[role="status"]').text()).toBe('')
     wrapper.unmount()
   })
