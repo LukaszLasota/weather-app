@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { CLIMATE_FUTURE_DAYS, CLIMATE_PAST_DAYS } from './limits.js'
 import { latitudeParam, longitudeParam } from './query.js'
 
 /** GET /api/climate query. */
@@ -7,16 +8,6 @@ export const climateQuerySchema = z.object({
   lon: longitudeParam.meta({ description: 'Longitude, -180 to 180', example: '19.94' })
 })
 export type ClimateQuery = z.infer<typeof climateQuerySchema>
-
-/** The reference period of the normals (WMO). */
-export const CLIMATE_PERIOD = { from: 1991, to: 2020 } as const
-
-/** Days around a calendar day whose values make its sample (±7: 15 days a year). */
-export const CLIMATE_WINDOW_DAYS = 7
-
-/** Days before today and after it that GET /api/climate answers for. */
-export const CLIMATE_PAST_DAYS = 30
-export const CLIMATE_FUTURE_DAYS = 7
 
 const value = z.number()
 const year = z.number().int()

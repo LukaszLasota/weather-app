@@ -74,7 +74,8 @@ const rows = computed(() =>
 
 // The wide columns (wind included) follow the list's own width, not the
 // screen's: see --container-daily-wide in main.css.
-const COLUMNS = 'grid grid-daily gap-2 @daily-wide:grid-daily-wide @daily-wide:gap-3'
+const COLUMNS =
+  'grid grid-daily gap-2 @daily-wide:grid-daily-wide @daily-wide:gap-3 @max-daily-narrow:grid-daily-narrow'
 </script>
 
 <template>
@@ -89,7 +90,7 @@ const COLUMNS = 'grid grid-daily gap-2 @daily-wide:grid-daily-wide @daily-wide:g
       <li
         aria-hidden="true"
         :class="COLUMNS"
-        class="border-b border-border pb-2 text-caption text-muted"
+        class="border-b border-border pb-2 text-caption text-muted @max-daily-narrow:hidden"
       >
         <span>{{ t('place.daily.day') }}</span>
         <span />
@@ -104,13 +105,22 @@ const COLUMNS = 'grid grid-daily gap-2 @daily-wide:grid-daily-wide @daily-wide:g
           v-for="row in rows"
           :key="row.date"
           :class="COLUMNS"
-          class="min-h-11.5 items-center border-b border-border last:border-b-0"
+          class="min-h-11.5 items-center border-b border-border last:border-b-0 @max-daily-narrow:py-1"
         >
           <span class="sr-only">{{ row.sentence }}</span>
-          <span aria-hidden="true" class="font-semibold">{{ row.label }}</span>
+          <span
+            aria-hidden="true"
+            class="font-semibold @max-daily-narrow:col-span-2 @max-daily-narrow:whitespace-nowrap"
+            >{{ row.label }}</span
+          >
           <span aria-hidden="true" class="flex"><WeatherIcon :kind="row.kind" /></span>
-          <span aria-hidden="true" class="text-right text-muted">{{ row.min }}</span>
-          <span aria-hidden="true" class="relative h-2 rounded-full bg-track">
+          <span aria-hidden="true" class="text-right text-muted @max-daily-narrow:text-left">{{
+            row.min
+          }}</span>
+          <span
+            aria-hidden="true"
+            class="relative h-2 rounded-full bg-track @max-daily-narrow:hidden"
+          >
             <span
               v-if="row.bar"
               data-bar
@@ -131,7 +141,7 @@ const COLUMNS = 'grid grid-daily gap-2 @daily-wide:grid-daily-wide @daily-wide:g
           v-for="n in FORECAST_DAYS"
           :key="n"
           aria-hidden="true"
-          class="flex min-h-11.5 items-center border-b border-border last:border-b-0"
+          class="flex min-h-11.5 items-center border-b border-border last:border-b-0 @max-daily-narrow:min-h-15.25"
         >
           <UiSkeleton class="h-5 w-full" />
         </li>

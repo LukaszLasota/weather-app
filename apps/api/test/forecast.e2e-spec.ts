@@ -120,14 +120,31 @@ describe('GET /api/forecast', () => {
     expect(response.body).toMatchObject({ error: 'source_error' })
   })
 
-  it('marks the forecast stale when only one entry is stale, and refreshes that one', async () => {
+  it('waits for the newer of an entry past its time, and refreshes only that one', async () => {
     await get('?lat=50.06&lon=19.94').expect(200)
     store.entries.get('current:v2:50.1:19.9')!.freshUntil = new Date(Date.now() - 1000)
     const response = await get('?lat=50.06&lon=19.94').expect(200)
+    expect((response.body as ForecastResponse).meta.stale).toBe(false)
+    expect(response.headers['cache-control']).toMatch(/^public, max-age=/)
+    expect(client.current).toHaveBeenCalledTimes(2)
+    expect(client.forecast).toHaveBeenCalledTimes(1)
+  })
+
+  it('marks the forecast stale when the newer of one entry does not come in time', async () => {
+    await get('?lat=50.06&lon=19.94').expect(200)
+    store.entries.get('current:v2:50.1:19.9')!.freshUntil = new Date(Date.now() - 1000)
+    const newer = await client.current(50.1, 19.9)
+    let answer!: () => void
+    client.current.mockReturnValueOnce(
+      new Promise((resolve) => (answer = () => resolve(newer))) as never
+    )
+    client.current.mockClear()
+    const response = await get('?lat=50.06&lon=19.94').expect(200)
     expect((response.body as ForecastResponse).meta.stale).toBe(true)
     expect(response.headers['cache-control']).toBe('no-cache')
+    answer()
     await fetcher.idle()
-    expect(client.current).toHaveBeenCalledTimes(2)
+    expect(client.current).toHaveBeenCalledTimes(1)
     expect(client.forecast).toHaveBeenCalledTimes(1)
   })
 

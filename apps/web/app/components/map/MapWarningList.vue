@@ -47,7 +47,7 @@ function areasOf(warning: MeteoWarning) {
 <template>
   <section :aria-labelledby="titleId" class="flex flex-col gap-2">
     <h2 :id="titleId" class="font-display text-lg font-bold">{{ t('warnings.title') }}</h2>
-    <UiSkeleton v-if="state.status === 'loading'" class="h-warning w-full" />
+    <UiSkeleton v-if="state.status === 'loading'" class="h-24 w-full" />
     <template v-else>
       <WarningDetails
         v-for="warning in state.warnings"

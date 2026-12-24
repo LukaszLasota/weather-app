@@ -54,7 +54,7 @@ const symbols = computed(
         :aria-label="t('units.dialog')"
         align="end"
         :side-offset="8"
-        class="z-40 flex w-75 flex-col gap-3.5 rounded-xl border border-border bg-surface p-4 text-text shadow-popover"
+        class="z-40 flex max-popover w-75 flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-4 text-text shadow-popover"
       >
         <div v-for="group in groups" :key="group.id" class="flex flex-col gap-1">
           <p :id="group.id" class="font-semibold">{{ group.legend }}</p>

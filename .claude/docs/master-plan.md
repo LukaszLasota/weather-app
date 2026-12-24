@@ -111,7 +111,7 @@ klient wznawia połączenie; dopóki strumień dłuższy niż 5 min nie przejdzi
 - Strategia cache (wzorzec cache-aside):
   - Klucz: współrzędne zaokrąglone do siatki modelu (prognoza ok. 0,1°, archiwum ERA5 0,25°), więc pobliskie miejsca dzielą jeden wpis.
   - Czas ważności według częstotliwości aktualizacji źródła: prognoza 1 h, warunki bieżące 15 min, jakość powietrza 6 h (wpis trzyma 48 godzin prognozy),
-    ostrzeżenia IMGW 10–15 min, pomiary IMGW i GIOŚ 1 h, lista stacji GIOŚ 24 h, wyniki wyszukiwania miejsc 30 dni.
+    ostrzeżenia i stany rzek IMGW 10 min w pamięci procesu, zbieranie pomiarów IMGW i GIOŚ co 1 h, lista stacji GIOŚ 24 h, wyniki wyszukiwania miejsc 30 dni.
   - Dane historyczne (okna „30 lat”, archiwum) się nie zmieniają: zapisywane na stałe w tabelach, nie w cache.
   - Cache w tabeli bazy (przetrwa uśpienie i restart procesu na hostingu), opcjonalnie pamięć procesu dla najczęstszych kluczy.
   - Nieaktualne, ale jeszcze użyteczne dane oddawane od razu, odświeżanie w tle (stale-while-revalidate); przy błędzie źródła
@@ -123,8 +123,8 @@ klient wznawia połączenie; dopóki strumień dłuższy niż 5 min nie przejdzi
 - API nie ufa adresowi `127.0.0.1` ani nagłówkom `X-Forwarded-*`: interfejs loopback na hostingu jest wspólny dla kont
   (A5). Ze względu na Public Suffix List zapytania zmieniające dane przechodzą tylko z `Sec-Fetch-Site: same-origin`
   albo z `Origin` równym dokładnie adresowi WeatherHub (etap 5).
-- Kolejka zadań: prosta tabela w bazie, obsługiwana skryptem z crona (`SELECT … FOR UPDATE SKIP LOCKED`). Wchodzi razem
-  z pierwszymi funkcjami, które jej potrzebują, w etapie 4 (odświeżanie ostrzeżeń IMGW, archiwum klimatu).
+- Kolejka zadań: prosta tabela w bazie, obsługiwana skryptem z crona (`SELECT … FOR UPDATE SKIP LOCKED`). W etapie 4
+  nie była potrzebna (`HourlyCollector` w procesie API i nocny `climate-fill`); wejdzie z pierwszą funkcją, która jej potrzebuje.
 
 ## Etapy
 
@@ -136,7 +136,7 @@ klient wznawia połączenie; dopóki strumień dłuższy niż 5 min nie przejdzi
 | 3 | Klimat i wydanie | „dziś na tle 30 lat” dla każdego miejsca, odchylenia od normy; polityka prywatności; dopracowanie ścieżek z etapów 1–3: audyt WCAG 2.1 AA, Lighthouse, testy e2e (Playwright), publiczny Storybook, README do portfolio (zrzuty, architektura) | **wydanie publiczne** na cyber_Folks jako gotowe portfolio, koniec v1 pod starym adresem |
 | 4a | Mapa | MapLibre na podkładzie OpenFreeMap, 18 miast wojewódzkich oraz Mielec, Dębica i Radomyśl Wielki z temperaturą i opadem od teraz do +48 h (suwak), prognoza po kliknięciu w punkt z nazwą miejsca (tabela GeoNames), tabela miast jako wersja tekstowa mapy | mapa pogody, wydanie `v2.1.0` |
 | 4b | Dane z Polski | ostrzeżenia IMGW (powiat z granic PRG z GUGiK, tych samych co na mapie), jakość powietrza (model CAMS i stacje GIOŚ), wodowskazy: na stronie miejsca i jako warstwy mapy | polskie warstwy, wydanie `v2.2.0` |
-| 4c | Archiwum klimatu | archiwum od 1940 dla stałej listy miast (pobierane partiami przez ok. tydzień), trend, rekordy i porównanie miast, kolejka zadań i cron | archiwum klimatu, wydanie `v2.3.0` |
+| 4c | Archiwum klimatu | archiwum od 1940 dla stałej listy miast (pobierane partiami przez ok. tydzień), trend, rekordy i porównanie miast, cron | archiwum klimatu, wydanie `v2.3.0` |
 | 5 | Konta i pulpit | wybór biblioteki logowania, „Zaloguj przez Google” i „Zaloguj przez GitHub”, lista miejsc i ustawienia w bazie, przeniesienie danych gościa na konto, usunięcie konta i eksport danych, pulpit z kafelkami (układ zapisywany) | synchronizacja między urządzeniami, własny pulpit |
 | 6 | Dopracowanie | audyt WCAG 2.1 AA, Lighthouse i testy e2e dla mapy, kont i pulpitu; README uzupełnione o nowe funkcje | dopracowana wersja |
 
@@ -145,7 +145,7 @@ Etap 0: [plans/2026-12-15-etap-0-fundamenty.md](plans/2026-12-15-etap-0-fundamen
 Etap 1: [plans/2026-12-17-etap-1-backend-rdzen.md](plans/2026-12-17-etap-1-backend-rdzen.md) (zrobiony 2026-12-17: prognoza, wyszukiwanie, cache, budżet, limity, OpenAPI, logi JSON i `/api/status` na produkcji).
 Etap 2: [plans/2026-12-18-etap-2-front-rdzen.md](plans/2026-12-18-etap-2-front-rdzen.md) (zrobiony 2026-12-20: wyszukiwarka, strona miejsca z wykresem i tabelą, moja lokalizacja z nazwą najbliższej miejscowości, zapisane miejsca, jednostki, motyw, PL/EN, strona źródeł danych).
 Etap 4a: [plans/2026-12-21-etap-4a-mapa.md](plans/2026-12-21-etap-4a-mapa.md) (zrobiony 2026-12-23, wydanie `v2.1.0`; etap 4 podzielony na 4a, 4b i 4c po rozmowie 2026-12-21, przed 4b i 4c osobna rozmowa i plan; radar odłożony na później).
-Etap 4b: [plans/2026-12-23-etap-4b-dane-z-polski.md](plans/2026-12-23-etap-4b-dane-z-polski.md) (w toku od 2026-12-23).
+Etap 4b: [plans/2026-12-23-etap-4b-dane-z-polski.md](plans/2026-12-23-etap-4b-dane-z-polski.md) (zrobiony 2026-12-24, wydanie `v2.2.0`: ostrzeżenia IMGW, jakość powietrza, stany rzek, warstwy mapy).
 Etap 4c: [plans/2026-12-23-etap-4c-archiwum-klimatu.md](plans/2026-12-23-etap-4c-archiwum-klimatu.md) (w toku od 2026-12-23; pobieranie danych rusza wcześniej niż widoki, bo trwa ok. tygodnia).
 Etap 3: [plans/2026-12-20-etap-3-klimat-wydanie.md](plans/2026-12-20-etap-3-klimat-wydanie.md) (zrobiony 2026-12-21, wydanie `v2.0.0`; plan po rozmowie 2026-12-20: norma ERA5 per oczko z pulą 4000 wywołań dziennie, zapas NASA POWER, nocne wypełnianie oczek polskich miast).
 Makiety ekranów (Start, Prognoza, Klimat, Mapa) zaakceptowane 2026-12-15: https://claude.ai/artifact/DUydnHSwC4VsaMcYJzQ6kp

@@ -105,7 +105,7 @@
       "zone": "Times are the place's local time: {zone}.",
       "sources": "More about the data sources"
     },
-    "stale": "Showing data from {time}. The source is not responding right now, so we will try to refresh it on your next visit.",
+    "stale": "Showing data from {time}. Newer data could not be loaded just now, so we will try again on your next visit.",
     "error": {
       "title": "The forecast could not be loaded",
       "unavailable": "The data source is not responding right now. Try again in a few minutes.",

@@ -6,7 +6,8 @@ The target is WCAG 2.1 AA. Back to the [README](../README.md).
 
 - **Automated, on every pull request:**
   - axe-core in the component tests (Vitest);
-  - axe-core in the end-to-end tests (Playwright, WCAG 2.1 A and AA rules) on every page, in the light and the dark theme, on a desktop and a phone viewport (`apps/web/e2e/tests/accessibility.e2e.ts`).
+  - axe-core in the end-to-end tests (Playwright, WCAG 2.1 A and AA rules) on every page, in the light and the dark theme, on a desktop and a phone viewport (`apps/web/e2e/tests/accessibility.e2e.ts`);
+  - the same tests check that no page scrolls sideways at 320 px, or at 390 px with text at 200%.
 - **Audit before the release (2026-12-21):**
   - **Keyboard:** every page at 390 px, in both themes. Every stop shows a visible focus ring, the order follows the page, and nothing is reachable only by mouse.
   - **Reflow (1.4.10):** no horizontal scrolling at 320 px on any page.
@@ -21,10 +22,16 @@ The target is WCAG 2.1 AA. Back to the [README](../README.md).
   - **Reflow and text resize:** no horizontal scrolling of the page at 320 px, nor with text at 200% at 390, 768 and 1280 px; the table scrolls sideways inside its own frame at 320 px, and at 390 px with text at 200%.
   - **Screen reader's view:** the map is a named region, each marker a button that says the temperature, the city, the precipitation and the hour; the panel is a region with a heading, and its weather is announced when it loads.
   - **Lighthouse:** accessibility, best practices and SEO 100; performance 100 on a phone, 99 on a desktop.
+- **Audit of the warnings, air, rivers and map layers (2026-12-23, on production, with a level 2 warning announced for the place):**
+  - **Keyboard:** the start page, a place, its climate and the three new layers at 390 px, in both themes. Every stop has a visible focus ring and is in view. The layer switch is one stop (a radio group); the warnings open and close with Enter; the name of a station in the table opens its panel, as a click on its point does.
+  - **Without colour:** a warning says its level in words, a station its index, a gauge its state; the legend counts the counties or stations of each colour.
+  - **Without the map:** the warnings are also a list with the names of their counties, the stations and gauges a table with a choice of voivodeship.
+  - **Reflow and text resize:** nothing scrolls sideways at 320 px, nor with text at 200% at 768 and 1280 px. At 390 px with text at 200% seven pages did (the 16-day forecast, the weather now, the records, long words), and the start page with a saved place; the units menu was cut off. Fixed, and tested since.
+  - **Lighthouse** (2026-12-24, after the fixes, the median of three runs each): accessibility, best practices and SEO 100 on every page and layer; performance on a phone 100 on the start page, 87 on a place, 82 on its climate and 96 to 100 on the map's layers; 99 or 100 everywhere on a desktop.
 
 ## Not covered
 
 - No test with a real screen reader (NVDA, VoiceOver, TalkBack) has been done yet; the accessibility tree above is what they read.
 - Leaving the error page for the start page leaves focus on the document, not on the content: the error page has its own layout, which the app's replaces.
-- At 320 px the bar between the lowest and highest temperature in the 16-day forecast narrows to nothing; the numbers on both sides stay.
+- At 320 px and with enlarged text on a phone, the 16-day forecast takes two lines a day and leaves out the column names and the bar between the lowest and the highest temperature; the numbers stay, and screen readers get a whole sentence a day either way.
 - WCAG 2.2 is not a target. Buttons and navigation are at least 44 px high; links inside text are not.

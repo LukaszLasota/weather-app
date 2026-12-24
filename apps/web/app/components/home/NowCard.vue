@@ -56,9 +56,9 @@ const details = computed(() => {
   <section
     v-if="source"
     :aria-labelledby="titleId"
-    class="flex flex-wrap items-center gap-6 rounded-2xl border border-border bg-surface p-5 sm:p-6"
+    class="@container flex flex-wrap items-center gap-6 rounded-2xl border border-border bg-surface p-5 sm:p-6"
   >
-    <div class="flex grow basis-72 flex-col gap-2.5">
+    <div class="flex min-w-0 grow basis-72 flex-col gap-2.5">
       <h2 :id="titleId" class="font-display text-xl font-bold break-words">
         {{ t('home.now.title', { place: name }) }}
       </h2>
@@ -66,20 +66,26 @@ const details = computed(() => {
         <p>{{ failureText(failure, t) }}</p>
         <UiButton @click="retry()">{{ t('place.error.retry') }}</UiButton>
       </div>
-      <div v-else class="flex items-center gap-4">
+      <div v-else class="flex items-center gap-4 @max-icon-beside:flex-wrap">
         <WeatherIcon v-if="current" :kind="kind" :size="64" />
         <UiSkeleton v-else round class="size-16" />
-        <div class="flex flex-col">
-          <p v-if="current" class="font-display text-5xl leading-none font-bold">
-            {{ f.temperature(current.temperature) }}
+        <div class="flex min-w-0 flex-col">
+          <p
+            v-if="current"
+            class="font-display text-now leading-none font-bold whitespace-nowrap @max-icon-beside:whitespace-normal"
+          >
+            {{ f.largeTemperature(current.temperature) }}
           </p>
-          <UiSkeleton v-else class="h-lh w-32 font-display text-5xl leading-none" />
+          <UiSkeleton v-else class="h-lh w-32 font-display text-now leading-none" />
           <p v-if="current" class="mt-1.5">{{ t(`weather.${kind}`) }}</p>
           <UiSkeleton v-else class="mt-1.5 h-lh w-40" />
         </div>
       </div>
     </div>
-    <dl v-if="status !== 'error'" class="grid grow basis-88 grid-cols-2 gap-x-6 gap-y-3">
+    <dl
+      v-if="status !== 'error'"
+      class="grid grow basis-88 grid-cols-2 gap-x-6 gap-y-3 @max-details:grid-cols-1"
+    >
       <div v-for="item in details" :key="item.key">
         <dt class="text-caption text-muted">{{ t(`place.now.${item.key}`) }}</dt>
         <dd v-if="item.value !== null" class="font-semibold">{{ item.value }}</dd>

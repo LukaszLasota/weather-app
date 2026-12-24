@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/LukaszLasota/weather-app/actions/workflows/ci.yml/badge.svg)](https://github.com/LukaszLasota/weather-app/actions/workflows/ci.yml)
 
-Weather and climate from open public data, in Polish and English: forecasts for anywhere in the world, and how the last days compare with the 1991–2020 normal, and a weather map of Poland. A full-stack portfolio project with the emphasis on the front end.
+Weather and climate from open public data, in Polish and English: forecasts for anywhere in the world, air quality, how the last days compare with the 1991–2020 normal, and, for Poland, official warnings, measured air quality and river levels, also on a map. A full-stack portfolio project with the emphasis on the front end.
 
 **Live:** [weatherhub.darqha.vot.pl](https://weatherhub.darqha.vot.pl/pl/) · [Storybook](https://weatherhub.darqha.vot.pl/storybook/)
 
@@ -20,7 +20,7 @@ Weather and climate from open public data, in Polish and English: forecasts for 
 
 - **Front end:** Nuxt 4 (Vue 3, Composition API, TypeScript) generated as static pages, Pinia, `@nuxtjs/i18n`, Tailwind CSS 4 with its own tokens, Reka UI primitives, ECharts, MapLibre GL.
 - **API:** NestJS on Express, Drizzle with MariaDB, Zod schemas shared with the front end and turned into OpenAPI.
-- **Data:** Open-Meteo (forecasts, search, ERA5 archive), NASA POWER, GeoNames, OpenFreeMap (the map's background). None of them needs an API key.
+- **Data:** Open-Meteo (forecasts, search, air quality, ERA5 archive), IMGW-PIB (Polish warnings and river gauges), GIOŚ (Polish air quality stations), NASA POWER, GeoNames, OpenFreeMap (the map's background). None of them needs an API key.
 - **Repo:** a pnpm workspace: `apps/web`, `apps/api`, `packages/shared`.
 
 ## What it does
@@ -28,7 +28,9 @@ Weather and climate from open public data, in Polish and English: forecasts for 
 - **Forecast** for any place: now, the next 48 hours as a chart, 16 days, sunrise and sunset; search in Polish or English.
 - **My location**, rounded to about 1 km and named after the nearest town or village (about 270,000 places from GeoNames).
 - **Climate:** today and the last 30 days against the 1991–2020 normal of each calendar day, with records and totals. Normals come from 30 years of ERA5 reanalysis, with NASA POWER standing in while a place is being prepared.
-- **Map:** temperature and precipitation in 21 Polish cities hour by hour for two days, with a slider that can play; a click anywhere shows the weather there now. The same numbers are in a table beside the map, which also works without WebGL.
+- **Warnings** of the Polish weather service (IMGW) on the page of a place, by its county, and as a badge on your saved places; the event, level and hours also in English.
+- **Air and rivers:** the European air quality index for any place; in Poland also the nearest measuring station within 10 km and the nearest river gauge within 20 km, with its warning and alarm levels.
+- **Map** of Poland, one layer at a time: the weather in 21 cities hour by hour for two days, with a slider that can play, and a click anywhere shows the weather there now; the warnings by county; 289 air quality stations; 600 river gauges. Each layer is also a list or a table beside the map, and these work without WebGL.
 - **No account:** saved places, units and the light or dark theme live in the browser.
 - **Accessible:** WCAG 2.1 AA as the target: keyboard use everywhere, visible focus, live regions for loading and errors; every chart can be read as a table, and whole pages are checked with axe in tests.
 
@@ -41,6 +43,7 @@ flowchart LR
   W -->|"/api proxy, same origin"| A[NestJS API<br/>one Node process]
   A --> D[(MariaDB<br/>cache, budget,<br/>normals, places)]
   A -->|keyless, cached| OM[Open-Meteo]
+  A -->|keyless, cached| PL[IMGW, GIOŚ]
   A -->|keyless, stored for good| NP[NASA POWER]
   C[cron] -->|watchdog| A
   C -->|nightly| F[climate fill script]
@@ -51,11 +54,11 @@ flowchart LR
   GN[GeoNames dumps] -->|import on first deploy| D
 ```
 
-The front end gets all its data from our own API, at `/api` on the same address, and only the map page loads its background from OpenFreeMap. Our API needs no CORS, and there are no keys in the browser. The API answers from a cache in the database and calls a source only when it has to, within half of Open-Meteo's free limits.
+The front end gets all its data from our own API, at `/api` on the same address, and only the map page loads its background from OpenFreeMap. Our API needs no CORS, and there are no keys in the browser. The API answers from a cache (in the database, or in memory for the lists of IMGW) and calls a source only when it has to, within half of Open-Meteo's free limits.
 
 ## Decisions
 
-- **A modular monolith, not microservices.** The API is one NestJS process with one database and one deploy: code split by area (forecast, places, climate), with the shared parts (cache, call budget, Open-Meteo client, database) as Nest modules; microservices would add network calls, separate deploys and partial failures without a team or a load that needs parts scaled apart.
+- **A modular monolith, not microservices.** The API is one NestJS process with one database and one deploy: code split by area (forecast, places, climate, warnings, air, rivers), with the shared parts (cache, call budget, Open-Meteo client, database) as Nest modules; microservices would add network calls, separate deploys and partial failures without a team or a load that needs parts scaled apart.
 - **Static Nuxt, no SSR.** The site runs on shared hosting next to other sites: static files plus one small Node process are cheap and fast.
 - **Own design system** on Reka UI and Tailwind tokens, no component library: every component is built and tested here, and the base components have Storybook stories, public at `/storybook/` on the live site.
 - **Free sources, used carefully.** A database cache with stale-while-revalidate, a call budget, and per-client limits keep the app within the free tiers.
@@ -78,9 +81,9 @@ Checks: `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build`. Storybook: `p
 
 ## Quality
 
-Every pull request runs lint, type-check, over 1,000 Vitest tests with coverage (shared code, API and front end, axe included, API integration tests against MariaDB 10.6), the build, the Storybook build, a dependency audit, and Playwright end-to-end tests on the static build: search and save a place, My location, the climate page, the map, the language switch, and axe on every page in both themes, on a desktop and a phone viewport. A separate workflow, started by hand for larger changes, adds an advisory AI review. A merge to `main` that changes the app deploys, runs a smoke test against the live site and rolls back if it fails.
+Every pull request runs lint, type-check, over 1,400 Vitest tests with coverage (shared code, API and front end, axe included, API integration tests against MariaDB 10.6), the build, the Storybook build, a dependency audit, and Playwright end-to-end tests on the static build: search and save a place, My location, the climate page, the warnings, air and rivers of a place, every layer of the map, the language switch, and axe on every page in both themes, on a desktop and a phone viewport. A separate workflow, started by hand for larger changes, adds an advisory AI review. A merge to `main` that changes the app deploys, runs a smoke test against the live site and rolls back if it fails.
 
-Lighthouse on the live site (start, place and climate pages 2026-12-21, the map 2026-12-23): accessibility, best practices and SEO 100 everywhere; performance 88–100 on a phone and 99–100 on a desktop. The pre-release audit (keyboard, reflow at 320 px, text at 200%, the accessibility tree) is in [docs/accessibility.md](docs/accessibility.md).
+Lighthouse on the live site (2026-12-24, the start, place and climate pages and every map layer, the median of three runs each): accessibility, best practices and SEO 100 everywhere; performance 82–100 on a phone and 99–100 on a desktop. The pre-release audit (keyboard, reflow at 320 px, text at 200%, the accessibility tree) is in [docs/accessibility.md](docs/accessibility.md).
 
 ## Documentation
 
@@ -96,4 +99,4 @@ The first version (a Vue 3 SPA with Firebase and OpenWeatherMap, 2023) is kept u
 
 ## Data sources
 
-Weather data by [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Climate normals generated using Copernicus Climate Change Service information (ERA5). Stand-in normals obtained from the NASA Langley Research Center (LaRC) POWER Project funded through the NASA Earth Science/Applied Science Program. Place names from [GeoNames](https://www.geonames.org/) (CC BY 4.0). Map background by [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://www.openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright).
+Weather data by [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Air quality forecast generated using Copernicus Atmosphere Monitoring Service information (CAMS), through Open-Meteo. Warnings and river levels: Instytut Meteorologii i Gospodarki Wodnej – Państwowy Instytut Badawczy (IMGW-PIB); the data have been processed. Air quality stations: Główny Inspektorat Ochrony Środowiska (GIOŚ); the measurements are preliminary, not yet verified. County borders: the State Register of Borders (PRG) of GUGiK, simplified. Climate normals generated using Copernicus Climate Change Service information (ERA5). Stand-in normals obtained from the NASA Langley Research Center (LaRC) POWER Project funded through the NASA Earth Science/Applied Science Program. Place names from [GeoNames](https://www.geonames.org/) (CC BY 4.0). Map background by [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://www.openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright).

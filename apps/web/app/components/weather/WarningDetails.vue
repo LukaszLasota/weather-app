@@ -9,7 +9,7 @@
       class="-my-px flex min-h-warning cursor-pointer list-none items-center gap-3 px-4 py-2 [&::-webkit-details-marker]:hidden"
     >
       <WarningIcon />
-      <span class="flex min-w-0 grow flex-wrap gap-x-2"><slot /></span>
+      <span class="flex min-w-0 grow flex-wrap gap-x-2 wrap-anywhere"><slot /></span>
       <svg
         width="16"
         height="16"

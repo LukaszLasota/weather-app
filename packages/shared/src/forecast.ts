@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { FORECAST_DAYS, FORECAST_HOURS } from './limits.js'
 import { latitudeParam, longitudeParam } from './query.js'
 
 /** GET /api/forecast query. */
@@ -66,10 +67,6 @@ export const forecastDaySchema = z.object({
   uvIndexMax: value
 })
 export type ForecastDay = z.infer<typeof forecastDaySchema>
-
-/** Hours in `hourly` and days in `daily` (Open-Meteo `forecast_hours` and `forecast_days`). */
-export const FORECAST_HOURS = 48
-export const FORECAST_DAYS = 16
 
 export const forecastResponseSchema = z.object({
   location: forecastLocationSchema,

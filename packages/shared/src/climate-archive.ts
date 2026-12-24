@@ -1,8 +1,5 @@
 import { z } from 'zod'
 
-/** The first year of the archive: ERA5 begins on 1 January 1940. */
-export const ARCHIVE_FROM = 1940
-
 /** A record and its day; the earliest day when several share the value. */
 const extremeSchema = z.object({ value: z.number(), date: z.iso.date() })
 export type ArchiveExtreme = z.infer<typeof extremeSchema>
@@ -22,11 +19,6 @@ export const climateYearSchema = z.object({
   precipitation: z.number()
 })
 export type ClimateYear = z.infer<typeof climateYearSchema>
-
-/** What the last years are compared with: WMO's reference period for the change of the climate. */
-export const CHANGE_REFERENCE = { from: 1961, to: 1990 } as const
-/** The last years compared with it. */
-export const CHANGE_RECENT_YEARS = 10
 
 const year = z.number().int()
 const spanMeanSchema = z.object({ from: year, to: year, mean: z.number() })

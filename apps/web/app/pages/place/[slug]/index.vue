@@ -3,7 +3,11 @@ import { useAir } from '~/composables/useAir'
 import { useClimate } from '~/composables/useClimate'
 import { useNearestGauge } from '~/composables/useNearestGauge'
 import { usePlaceForecast } from '~/composables/usePlaceForecast'
-import { WARNINGS_LOADING, usePlaceWarnings } from '~/composables/usePlaceWarnings'
+import {
+  RIVER_WARNINGS_LOADING,
+  WARNINGS_LOADING,
+  usePlaceWarnings
+} from '~/composables/usePlaceWarnings'
 import { MAX_PLACES, usePlacesStore } from '~/stores/places'
 import { placeNow } from '~/utils/local-time'
 import { failureText } from '~/utils/failure-text'
@@ -39,24 +43,29 @@ const point = computed(() => {
   return [...places.places, places.lastPlace].find((known) => known?.id === target.id) ?? null
 })
 const warnings = usePlaceWarnings(() => (point.value ? [point.value] : []))
+/** Nobody knows yet where the place is. */
+const unknown = computed(() => !point.value && status.value === 'loading')
 /**
- * Until the place is known, their room is held on the Polish page, where
- * most places are in Poland: else the page would jump when they come.
+ * Until then, the room of what is only for Poland is held on the Polish page,
+ * where most places are in Poland: else the page would jump when it comes.
  */
+const maybePolish = computed(() => unknown.value && locale.value === 'pl')
 const placeWarnings = computed(() =>
-  !point.value && status.value === 'loading' && locale.value === 'pl'
-    ? WARNINGS_LOADING
-    : warnings.at(point.value)
+  maybePolish.value ? WARNINGS_LOADING : warnings.at(point.value)
 )
 
 const airState = useAir(() => point.value)
+const airStatus = computed(() => (unknown.value ? 'loading' : airState.status.value))
 
 // The nearest river gauge, for a place in Poland only.
 const river = useNearestGauge(() => point.value)
-const riverWarnings = computed(() => warnings.riversAt(point.value))
-const riverStatus = computed(() =>
-  riverWarnings.value.status === 'off' ? 'off' : river.status.value
+const riverWarnings = computed(() =>
+  maybePolish.value ? RIVER_WARNINGS_LOADING : warnings.riversAt(point.value)
 )
+const riverStatus = computed(() => {
+  if (maybePolish.value) return 'loading'
+  return riverWarnings.value.status === 'off' ? 'off' : river.status.value
+})
 
 // "Add to my places": only a place with an id (not "my location") can be kept.
 const savable = computed(() => (place.value?.id ?? null) !== null)
@@ -189,7 +198,7 @@ useHead({
           <!-- These two also when the forecast fails, the river with its warnings. -->
           <AirCard
             :air="airState.air.value"
-            :status="airState.status.value"
+            :status="airStatus"
             :stale="airState.stale.value"
             :utc-offset-seconds="forecast?.location.utcOffsetSeconds"
           />

@@ -49,11 +49,14 @@
   /* The rest of the mockups' type: text-lead (17 px, a card's key sentence),
      text-section (22 px, the start page's section headings), and the big
      numbers: text-display-sm (28 px, place tiles, the not-found heading),
-     text-display with sm:text-display-lg (44 and 56 px, the temperature now). */
+     text-display with sm:text-display-lg (44 and 56 px, the temperature now)
+     and text-now (48 px, the same on the start page). The part in vw counts
+     only for text near 200% on a phone, where "-14.2" would not fit. */
   --text-lead: 1.0625rem;
   --text-section: 1.375rem;
   --text-display-sm: 1.75rem;
-  --text-display: 2.75rem;
+  --text-display: min(2.75rem, 22.5vw);
+  --text-now: min(3rem, 22.5vw);
   --text-display-lg: 3.5rem;
   /* Corners beyond Tailwind's scale: form controls and buttons, and tiles. */
   --radius-control: 10px;
@@ -65,6 +68,18 @@
      35rem of list: 30.5rem of columns and six 0.75rem gaps. In rem, so
      enlarged text falls back to the narrow columns. */
   --container-daily-wide: 35rem;
+  /* @max-daily-narrow: less than the narrow columns (grid-daily) need, 13.5rem
+     and five 0.5rem gaps, as on a 320 px phone or with enlarged text on a wider
+     one: two lines a day, no bar. */
+  --container-daily-narrow: 16rem;
+  /* @max-details: too narrow for two columns of the weather now, but only with
+     enlarged text. */
+  --container-details: 14rem;
+  /* @max-icon-beside: narrower than on a 360 px phone, so a long temperature
+     ("-14.2 °C") does not fit beside the weather's icon. */
+  --container-icon-beside: 16rem;
+  /* @max-label-value: too narrow for a label and its value side by side. */
+  --container-label-value: 12rem;
   /* @map-ticks: the room the map slider's four labels need side by side. */
   --container-map-ticks: 12rem;
   --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
@@ -79,10 +94,14 @@
     color: var(--wh-text);
     font-family: var(--font-sans);
     line-height: 1.5;
+    /* The page keeps its place when its scrollbar comes or goes. */
+    scrollbar-gutter: stable;
   }
 
   body {
     font-size: var(--text-body);
+    /* A word longer than its line (an address, enlarged text) breaks. */
+    overflow-wrap: break-word;
   }
 
   /* One visible focus ring for every control (WCAG 2.4.7). */
@@ -127,6 +146,9 @@ html[data-now] .now-slot.reserve:empty {
 @utility grid-daily {
   grid-template-columns: 3.75rem 1.5rem 2.25rem minmax(0, 1fr) 2.25rem 3.75rem;
 }
+@utility grid-daily-narrow {
+  grid-template-columns: minmax(min-content, 2.25rem) minmax(min-content, 2.25rem) 1fr;
+}
 @utility grid-daily-wide {
   grid-template-columns: 5rem 2rem 3.25rem minmax(7.5rem, 1fr) 3.25rem 4.5rem 5rem;
 }
@@ -134,7 +156,7 @@ html[data-now] .now-slot.reserve:empty {
   grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
 }
 @utility grid-place-tiles {
-  grid-template-columns: repeat(auto-fill, minmax(13.75rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.75rem), 1fr));
 }
 @utility grid-cards {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
@@ -159,6 +181,12 @@ html[data-now] .now-slot.reserve:empty {
   @media (width >= 40rem) {
     min-height: 2.75rem;
   }
+}
+
+/* The units menu: with enlarged text no wider or taller than the screen. */
+@utility max-popover {
+  max-width: var(--reka-popover-content-available-width);
+  max-height: var(--reka-popover-content-available-height);
 }
 
 /* The search suggestions: at most 24rem, less when the screen has less room. */

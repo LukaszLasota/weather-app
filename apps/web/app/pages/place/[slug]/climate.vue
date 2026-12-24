@@ -88,7 +88,7 @@ useHead({
           <template v-else-if="placeFailed">{{ t('climate.title') }}</template>
           <template v-else>
             <span class="sr-only">{{ t('climate.title') }}</span>
-            <UiSkeleton class="h-lh w-72 max-w-full" />
+            <UiSkeleton class="h-lh w-72" />
           </template>
         </h1>
         <p v-if="subtitle" class="text-sm text-muted sm:text-body">{{ subtitle }}</p>

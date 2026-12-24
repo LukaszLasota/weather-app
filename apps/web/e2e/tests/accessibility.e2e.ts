@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { type Page, expect, test } from '@playwright/test'
 import { expectNoAxeViolations } from './axe'
 
 const PAGES = [
@@ -43,6 +43,20 @@ const MAP_STYLE = {
   ]
 }
 
+/** Nothing makes the page scroll sideways at 320 px, nor on a phone with text at 200%. */
+async function expectReflow(page: Page) {
+  const sideways = () =>
+    page.evaluate(() => {
+      const { scrollWidth, clientWidth } = document.documentElement
+      return scrollWidth - clientWidth
+    })
+  await page.setViewportSize({ width: 320, height: 800 })
+  await expect.poll(sideways, '320 px').toBe(0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addStyleTag({ content: ':root { font-size: 200% }' })
+  await expect.poll(sideways, 'text at 200%').toBe(0)
+}
+
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`${scheme} theme`, () => {
     test.use({ colorScheme: scheme })
@@ -74,9 +88,72 @@ for (const scheme of ['light', 'dark'] as const) {
           await expect(page.getByRole('button', { name: /Warszawa|Warsaw/ })).toBeVisible()
         }
         await expectNoAxeViolations(page)
+        // The same in both themes and on both screens: once is enough.
+        if (scheme === 'light' && test.info().project.name === 'phone') await expectReflow(page)
       })
   })
 }
+
+test('a long temperature stays on one line at the normal text size', async ({ page }) => {
+  test.skip(test.info().project.name !== 'desktop', 'sets its own widths')
+  await page.route('**/api/forecast?*', async (route) => {
+    const response = await route.fetch()
+    const forecast = await response.json()
+    forecast.current.temperature = -24.6
+    await route.fulfill({ response, json: forecast })
+  })
+  await page.goto('/pl/place/3094802-krakow')
+  const temperature = page.getByText('-24,6 °C', { exact: true })
+  await expect(temperature).toBeVisible()
+  // The card's narrowest, and the widths where the details stand beside it.
+  for (const width of [320, 768, 1080]) {
+    await page.setViewportSize({ width, height: 800 })
+    const lines = () =>
+      temperature.evaluate((element) =>
+        Math.round(element.clientHeight / parseFloat(getComputedStyle(element).lineHeight))
+      )
+    await expect.poll(lines, `${width} px`).toBe(1)
+  }
+})
+
+test('a place that is still loading fits a phone with text at 200%', async ({ page }) => {
+  test.skip(test.info().project.name !== 'phone', 'about a phone only')
+  await page.route('**/api/**', () => {
+    // Never answered: the placeholders stay.
+  })
+  await page.goto('/pl/place/3094802-krakow')
+  await expect(page.getByRole('heading', { name: 'Stan wody w pobliżu' })).toBeVisible()
+  await expectReflow(page)
+})
+
+test('the start page with a saved place, and the units menu, fit a phone with text at 200%', async ({
+  page
+}) => {
+  test.skip(test.info().project.name !== 'phone', 'about a phone only')
+  await page.addInitScript(() => {
+    const place = {
+      id: 3094802,
+      names: { pl: 'Kraków', en: 'Krakow' },
+      admin1: 'Małopolskie',
+      country: 'Polska',
+      latitude: 50.06143,
+      longitude: 19.93658
+    }
+    localStorage.setItem('weatherhub:places:v1', JSON.stringify([place]))
+  })
+  await page.goto('/pl/')
+  // The place's card and the weather now in it.
+  await expect(page.locator('main').getByText('Kraków').first()).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await expectReflow(page)
+  await page.getByRole('button', { name: /^Jednostki/ }).click()
+  const menu = page.getByRole('dialog')
+  await expect(menu).toBeVisible()
+  const { x, width } = (await menu.boundingBox())!
+  expect(x).toBeGreaterThanOrEqual(0)
+  expect(x + width).toBeLessThanOrEqual(390)
+  expect(await menu.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+})
 
 test('the check itself fails on a violation', async ({ page }) => {
   await page.goto('/pl/sources')
