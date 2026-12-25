@@ -40,12 +40,10 @@ Mail (confirming an address, a new password) goes nowhere: DDEV's Mailpit catche
 `apps/web/e2e` runs Playwright (Chromium, a desktop and a phone viewport) against what production serves: the static build behind a small server with the rewrite rules of `scripts/deploy/htaccess`, and the API from its build on its own database. `fetch` in the API answers for Open-Meteo (the recorded Kraków responses, moved to today), NASA POWER (a made-up seasonal series), IMGW, GIOŚ and the sign-ins of Google and GitHub, so the tests need no network. Every run empties the database first.
 
 ```sh
-NUXT_PUBLIC_ACCOUNTS=true pnpm build   # the tests sign in too
+pnpm build
 pnpm --filter @weatherhub/web exec playwright install chromium   # once
 E2E_DATABASE_URL="mysql://db:db@127.0.0.1:$(ddev describe -j | jq -r .raw.dbinfo.published_port)/weatherhub_e2e" pnpm test:e2e
 ```
-
-`NUXT_PUBLIC_ACCOUNTS` decides, when the site is built, whether it speaks of accounts: the button in the header and the text of the privacy page. The released build does not yet; its pages under `/account/` are there, but nothing links to them.
 
 DDEV creates the `weatherhub_e2e` database on start. The tests take ports 3100 (the site), 3101 (the API), 3102 and 3103 (a mail server that delivers nothing, and what it got), so stop anything else on them first. A failed test keeps a trace in `apps/web/e2e/test-results/` (`pnpm --filter @weatherhub/web exec playwright show-trace <file>`).
 

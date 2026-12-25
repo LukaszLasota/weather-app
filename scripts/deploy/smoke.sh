@@ -161,7 +161,7 @@ check_api_docs() {
     has "$r" '"/api/places/{id}"'
 }
 
-# Accounts, once the server has their settings: requests from other sites are
+# Accounts: the server has their settings, requests from other sites are
 # refused, and nothing is cached. The start of a sign-in shows the rest: the
 # provider sends people back to this site, and every cookie is a __Host- one
 # from the first day (the parent domain is shared, and a later change of the
@@ -173,11 +173,8 @@ check_accounts() {
   local json='Content-Type: application/json' body='{"lang":"en"}'
   r=$(fetch "$base/api/status") || { reason="request failed"; return 1; }
   status_is "$r" 200 || return 1
-  if grep -q '"accounts":"off"' <<< "$r"; then
-    return 0
-  fi
   grep -q '"accounts":"on"' <<< "$r" || {
-    reason="accounts are neither on nor off; the log of the API says why"
+    reason="accounts are not on; the log of the API says why"
     return 1
   }
   r=$(fetch "$base/api/account") || { reason="request failed"; return 1; }

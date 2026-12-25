@@ -2,9 +2,8 @@ import { defineConfig, devices } from '@playwright/test'
 
 // The static build (`nuxt generate`) behind a server with the production
 // rules, and the API from its build, on its own database, with Open-Meteo and
-// NASA POWER answered by e2e/support/fake-sources.mjs. Build first, with
-// accounts (`NUXT_PUBLIC_ACCOUNTS=true pnpm build` in the repository root);
-// docs/development.md has the rest.
+// NASA POWER answered by e2e/support/fake-sources.mjs. Build first (`pnpm build`
+// in the repository root); docs/development.md has the rest.
 const DATABASE_URL = process.env.E2E_DATABASE_URL
 if (!DATABASE_URL) throw new Error('E2E_DATABASE_URL is not set: see docs/development.md')
 

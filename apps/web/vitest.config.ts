@@ -3,9 +3,6 @@ import { defineVitestConfig } from '@nuxt/test-utils/config'
 export default defineVitestConfig({
   test: {
     environment: 'nuxt',
-    environmentOptions: {
-      nuxt: { overrides: { runtimeConfig: { public: { accounts: true } } } }
-    },
     setupFiles: ['./test/setup.ts'],
     // Mounting the whole layout and running axe takes seconds under coverage.
     testTimeout: 15_000,

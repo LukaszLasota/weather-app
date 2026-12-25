@@ -669,7 +669,7 @@
   },
   "privacy": {
     "title": "Prywatność",
-    "intro": "WeatherHub to projekt portfolio, bez kont, reklam i analityki. Tu piszemy dokładnie, co dzieje się z danymi, gdy z niego korzystasz.",
+    "intro": "WeatherHub to projekt portfolio, bez reklam i analityki. Konto jest opcjonalne. Tu piszemy dokładnie, co dzieje się z danymi, gdy z niego korzystasz.",
     "updated": "Ostatnia zmiana: {date}",
     "admin": {
       "title": "Kto odpowiada za stronę",
@@ -677,8 +677,8 @@
     },
     "device": {
       "title": "Na twoim urządzeniu",
-      "storage": "W pamięci przeglądarki (localStorage) zapisujemy ustawienia (jednostki, motyw), listę „Moje miejsca” i miejsce oglądane ostatnio. Zostają tylko na tym urządzeniu; serwer nie ma kopii listy ani ustawień. Żeby pokazać pogodę, przeglądarka pyta nasze API o prognozę po współrzędnych albo identyfikatorze miejsca. Usuniesz te dane, czyszcząc dane strony w przeglądarce albo usuwając miejsca z listy. Storybook pod /storybook/ zapisuje tam tylko własny układ panelu i ostatnio oglądane historie; nie zmienia ustawień ani listy aplikacji.",
-      "cookie": "Jedno ciasteczko, {cookie}, zapamiętuje ostatnio używany język strony, żeby strona główna otwierała się w nim; ważne przez rok. Nie służy do śledzenia ani statystyk.",
+      "storage": "W pamięci przeglądarki (localStorage) zapisujemy ustawienia (jednostki, motyw), listę „Moje miejsca” i miejsce oglądane ostatnio, a po zalogowaniu także identyfikator konta, ostatnią kopię listy i ustawień wspólną z kontem oraz zapis, który czeka na potwierdzenie. Bez konta zostają tylko na tym urządzeniu. Żeby pokazać pogodę, przeglądarka pyta nasze API o prognozę po współrzędnych albo identyfikatorze miejsca. Usuniesz te dane, czyszcząc dane strony w przeglądarce; po wylogowaniu lista i ostatnie miejsce znikają same. Storybook pod /storybook/ zapisuje tam tylko własny układ panelu i ostatnio oglądane historie; nie zmienia ustawień ani listy aplikacji.",
+      "cookie": "Ciasteczko {cookie} zapamiętuje ostatnio używany język strony, żeby strona główna otwierała się w nim; ważne przez rok. Nie służy do śledzenia ani statystyk. Ciasteczka logowania opisujemy niżej, przy koncie.",
       "none": "Nie używamy analityki, reklam ani skryptów z innych serwisów; czcionki też przychodzą z naszego serwera."
     },
     "server": {
@@ -698,19 +698,15 @@
     },
     "rights": {
       "title": "Twoje prawa",
-      "text": "Masz prawa z RODO, m.in. do informacji o danych, ich sprostowania i usunięcia. Ponieważ nie przechowujemy danych, które da się powiązać z tobą, zwykle nie mamy czego wydać ani usunąć, ale chętnie odpowiemy na pytania. Możesz też złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych."
+      "text": "Masz prawa z RODO, m.in. do informacji o danych, ich sprostowania, przeniesienia i usunięcia. Dane konta pobierzesz i usuniesz na stronie konta; w każdej innej sprawie napisz do nas. Bez konta nie przechowujemy danych, które da się powiązać z tobą. Możesz też złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych."
     },
     "account": {
       "title": "Konto (opcjonalne)",
-      "intro": "WeatherHub to projekt portfolio, bez reklam i analityki. Konto jest opcjonalne. Tu piszemy dokładnie, co dzieje się z danymi, gdy z niego korzystasz.",
-      "storage": "W pamięci przeglądarki (localStorage) zapisujemy ustawienia (jednostki, motyw), listę „Moje miejsca” i miejsce oglądane ostatnio, a po zalogowaniu także identyfikator konta, ostatnią kopię listy i ustawień wspólną z kontem oraz zapis, który czeka na potwierdzenie. Bez konta zostają tylko na tym urządzeniu. Żeby pokazać pogodę, przeglądarka pyta nasze API o prognozę po współrzędnych albo identyfikatorze miejsca. Usuniesz te dane, czyszcząc dane strony w przeglądarce; po wylogowaniu lista i ostatnie miejsce znikają same. Storybook pod /storybook/ zapisuje tam tylko własny układ panelu i ostatnio oglądane historie; nie zmienia ustawień ani listy aplikacji.",
-      "cookie": "Ciasteczko {cookie} zapamiętuje ostatnio używany język strony, żeby strona główna otwierała się w nim; ważne przez rok. Nie służy do śledzenia ani statystyk. Ciasteczka logowania opisujemy niżej, przy koncie.",
       "what": "Konto pozwala mieć te same miejsca i ustawienia na kilku urządzeniach. Zapisujemy w bazie: imię lub nazwę i adres e-mail (z Google, GitHuba albo z rejestracji), identyfikator z Google albo GitHuba, małą kopię zdjęcia profilowego, hasło w postaci skrótu, z którego nie da się go odczytać, listę „Moje miejsca” i ustawienia, a do tego daty: założenia konta, początku, przedłużenia i końca każdej sesji, dodania i ostatniego użycia każdego sposobu logowania (dla hasła: jego ostatniej zmiany) oraz ostatniego zapisu listy i zdjęcia. Nie zapisujemy przy koncie adresu IP, nazwy przeglądarki ani kluczy dostępu do Google i GitHuba.",
       "why": "Robimy to tylko po to, żeby prowadzić konto, które zakładasz (art. 6 ust. 1 lit. b RODO). Tych danych nikomu nie przekazujemy i nie używamy do reklam ani statystyk; leżą na serwerze firmy cyber_Folks.",
       "providers": "Logowanie przez Google albo GitHub odbywa się na stronie Google albo GitHuba. Ten serwis dowiaduje się, że logujesz się do WeatherHub, i podaje nam identyfikator, imię lub nazwę, adres e-mail i adres zdjęcia. Reszty, którą przy tym przesyła (np. publicznego profilu i pozostałych adresów e-mail z GitHuba), nie zapisujemy. Zdjęcie pobiera nasz serwer przy każdym logowaniu, a strony wczytują je od nas, więc Google i GitHub nie widzą, kiedy je oglądasz.",
       "cookies": "Zalogowanie pamięta ciasteczko {session}: losowy klucz sesji, ważny 30 dni i przedłużany, gdy korzystasz ze strony. Na czas samego logowania, najwyżej 10 minut, pojawia się też {start}. Oba są niezbędne do logowania i nie służą do niczego innego; bez logowania ich nie ma.",
-      "keep": "Dane trzymamy, dopóki istnieje konto. Na stronie konta pobierzesz je w pliku i usuniesz konto: dane znikają z bazy od razu, a z kopii zapasowych hostingu wtedy, gdy hosting usunie te kopie. Log dostępu serwera WWW może zawierać identyfikator konta, które usuwasz albo od którego odłączasz sposób logowania, i jednorazowy kod logowania, który po użyciu jest bezwartościowy.",
-      "rights": "Masz prawa z RODO, m.in. do informacji o danych, ich sprostowania, przeniesienia i usunięcia. Dane konta pobierzesz i usuniesz na stronie konta; w każdej innej sprawie napisz do nas. Bez konta nie przechowujemy danych, które da się powiązać z tobą. Możesz też złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych.",
+      "keep": "Dane trzymamy, dopóki istnieje konto. Na stronie konta pobierzesz je w pliku i usuniesz konto: dane znikają z bazy od razu, a z kopii zapasowych hostingu wtedy, gdy hosting usunie te kopie (według jego dokumentacji trzyma je do 28 dni). Log dostępu serwera WWW może zawierać identyfikator konta, które usuwasz albo od którego odłączasz sposób logowania, i jednorazowy kod logowania, który po użyciu jest bezwartościowy.",
       "mail": "Konto z hasłem zaczyna działać po potwierdzeniu adresu; niepotwierdzona rejestracja znika po 7 dniach. Maile z linkami wysyła serwer poczty firmy cyber_Folks, który prowadzi własne logi. Żeby nikt nie zasypał nimi twojej skrzynki, przez 24 godziny pamiętamy w bazie datę i rodzaj wysłanego maila przy skrócie adresu, a nie przy samym adresie. Link do nowego hasła działa godzinę. Gdy to on potwierdza adres nowego konta, nazwę z rejestracji zastępuje część adresu przed {'@'}, bo mógł ją wpisać ktoś inny.",
       "guard": "Żeby utrudnić zgadywanie haseł, próby logowania, rejestracje i prośby o link liczymy dla adresu IP, a próby hasła także dla adresu e-mail. Te liczniki są tylko w pamięci serwera i znikają po końcu doby UTC przy najbliższym porządkowaniu albo przy restarcie aplikacji."
     }
