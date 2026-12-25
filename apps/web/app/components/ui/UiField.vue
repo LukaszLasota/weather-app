@@ -16,14 +16,14 @@ const describedBy = computed(
 <template>
   <div class="flex flex-col gap-1.5">
     <label :for="id" class="font-semibold">{{ label }}</label>
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
       <input
         v-bind="$attrs"
         :id="id"
         v-model="value"
         :aria-invalid="error ? 'true' : undefined"
         :aria-describedby="describedBy"
-        class="min-h-12 w-full min-w-0 rounded-control border bg-surface px-3.5 text-text"
+        class="min-h-12 min-w-0 flex-1 basis-40 rounded-control border bg-surface px-3.5 text-text"
         :class="error ? 'border-error-text' : 'border-input-border'"
       />
       <slot />

@@ -60,9 +60,9 @@ useSeoMeta({ robots: 'noindex' })
 
     <template v-if="store.account">
       <UiCard>
-        <div class="flex items-center gap-4">
+        <div class="flex flex-wrap items-center gap-4">
           <span class="size-16 shrink-0 text-xl"><AccountAvatar :account="store.account" /></span>
-          <div class="flex min-w-0 flex-col">
+          <div class="flex min-w-0 flex-1 basis-40 flex-col">
             <h2 class="text-lead font-semibold">{{ store.account.name }}</h2>
             <p>{{ store.account.email }}</p>
             <p class="text-sm text-muted">
