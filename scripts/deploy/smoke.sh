@@ -140,7 +140,7 @@ check_health() {
 check_bare_api() {
   local r
   r=$(fetch "$base/api") || { reason="request failed"; return 1; }
-  has "$r" '^content-type: application/json'
+  status_is "$r" 404 && has "$r" '^content-type: application/json'
 }
 
 # The OpenAPI document lists the public routes. It needs no call to the
@@ -163,14 +163,17 @@ check_validation() {
   status_is "$r" 400 && has "$r" '"statusCode":400'
 }
 
+# /api has its own .htaccess: the rule of the document root must reach it too.
 check_https_redirect() {
-  local r
-  r=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code} %{redirect_url}' "http://${base#https://}/") ||
-    { reason="request failed"; return 1; }
-  [ "$r" = "301 $base/" ] || {
-    reason="got: $r"
-    return 1
-  }
+  local r path
+  for path in / /api/health; do
+    r=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code} %{redirect_url}' "http://${base#https://}$path") ||
+      { reason="request failed"; return 1; }
+    [ "$r" = "301 $base$path" ] || {
+      reason="$path got: $r"
+      return 1
+    }
+  done
 }
 
 for check in check_root check_home check_assets check_deep_link check_storybook check_health \

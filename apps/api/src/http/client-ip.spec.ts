@@ -14,7 +14,9 @@ describe('clientIp', () => {
     ['the /64 of an IPv6 client', '2001:db8:1:2:3:4:5:6', undefined, '2001:db8:1:2::/64'],
     ['the /64 of a forwarded IPv6 client', '127.0.0.1', '2001:DB8:1:2::9', '2001:db8:1:2::/64'],
     ['the last line of a repeated header', '127.0.0.1', ['1.1.1.1', '3.3.3.3'], '3.3.3.3'],
-    ['unknown without a socket address', undefined, '1.1.1.1', 'unknown']
+    ['the last forwarded address on a unix socket', undefined, '1.1.1.1, 2.2.2.2', '2.2.2.2'],
+    ['unknown on a unix socket without the header', undefined, undefined, 'unknown'],
+    ['unknown on a unix socket when the last entry is not an IP', undefined, 'evil', 'unknown']
   ])('returns %s', (_name, remote, forwarded, expected) => {
     expect(clientIp(remote, forwarded)).toBe(expected)
   })

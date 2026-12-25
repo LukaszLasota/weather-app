@@ -22,8 +22,11 @@ for (const signal of shutdownSignals) {
   process.once(signal, () => setTimeout(() => process.exit(1), 3000).unref())
 }
 app.enableShutdownHooks([...shutdownSignals])
-// Loopback only: the web server in front of it proxies /api here.
-await app.listen(config.port, '127.0.0.1')
+// Never open to the network: a unix socket on the server, where the loopback
+// interface is shared with other accounts, and the loopback elsewhere.
+if (config.socket) await app.listen(config.socket)
+else await app.listen(config.port, '127.0.0.1')
+const address = config.socket ?? `127.0.0.1:${config.port}`
 // The server's watchdog (scripts/deploy/server/ensure-api.sh) waits for this
-// exact line: only the process that holds the port can log it.
-new Logger('Bootstrap').log(`Listening on 127.0.0.1:${config.port} (pid ${process.pid})`)
+// exact line: only the process that holds the address can log it.
+new Logger('Bootstrap').log(`Listening on ${address} (pid ${process.pid})`)

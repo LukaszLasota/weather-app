@@ -115,6 +115,19 @@ jobs:
           grep -qF "Listening on 127.0.0.1:3999 (pid $pid)" api.log
           # 143: SIGTERM went through Nest's shutdown hooks and ended the process.
           [ "$status" -eq 143 ]
+          # On the server it listens on a unix socket instead.
+          socket=$RUNNER_TEMP/api.sock
+          DATABASE_URL=mysql://ci:ci@127.0.0.1:1/none API_SOCKET=$socket NO_COLOR=1 node apps/api/dist/main.js > socket.log 2>&1 &
+          pid=$!
+          code=000
+          for _ in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --unix-socket "$socket" http://localhost/api/health) && break
+            sleep 0.5
+          done
+          kill "$pid"
+          wait "$pid" || true
+          [ "$code" = 503 ]
+          grep -qF "Listening on $socket (pid $pid)" socket.log
           # A full disk must not end the API: it ignores log write errors.
           DATABASE_URL=mysql://ci:ci@127.0.0.1:1/none PORT=3998 node apps/api/dist/main.js > /dev/full 2>&1 &
           full=$!

@@ -1,16 +1,11 @@
-# WeatherHub on the shared host: the static front plus a proxy to the API.
-# remote.sh replaces __API_PORT__ with PORT from the server's shared/.env on
-# every deploy, so the port lives in one place.
+# WeatherHub on the shared host: the static front. The API has its own rules in
+# api/.htaccess (scripts/deploy/htaccess-api).
 
 RewriteEngine On
 
 # HTTPS only. The server redirects as well, but that rule is not ours to keep.
 RewriteCond %{HTTPS} !=on
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
-
-# /api and everything under it go to the API on the loopback interface. The
-# target is /api$1, not /api/$1: $1 already starts with a slash.
-RewriteRule ^api(/.*)?$ http://127.0.0.1:__API_PORT__/api$1 [P,L]
 
 # The bare root goes to a language, as public/index.html does for servers
 # that skip these rules (and app/utils/pick-locale.ts describes): the saved
@@ -29,6 +24,8 @@ RewriteRule ^$ /en/ [R=302,L,E=ROOT_REDIRECT:1]
 # across a deploy then shows message keys after a language switch until it
 # reloads, which beats parsing the app shell as JSON. Storybook (/storybook/)
 # is a static site of its own: its missing files are a plain 404 as well.
+# Nothing under /api is a file: those requests belong to the API.
+RewriteCond %{REQUEST_URI} !^/api(?:/|$)
 RewriteCond %{REQUEST_URI} !^/_nuxt/
 RewriteCond %{REQUEST_URI} !^/_i18n/
 RewriteCond %{REQUEST_URI} !^/storybook/

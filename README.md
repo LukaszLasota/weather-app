@@ -41,7 +41,7 @@ Weather and climate from open public data, in Polish and English: forecasts for 
 flowchart LR
   B[Browser] --> W[Web server<br/>static Nuxt pages]
   B -->|map page only| OF[OpenFreeMap]
-  W -->|"/api proxy, same origin"| A[NestJS API<br/>one Node process]
+  W -->|"/api, same origin,<br/>over a private socket"| A[NestJS API<br/>one Node process]
   A --> D[(MariaDB<br/>cache, budget,<br/>normals, places)]
   A -->|keyless, cached| OM[Open-Meteo]
   A -->|keyless, cached| PL[IMGW, GIOŚ]

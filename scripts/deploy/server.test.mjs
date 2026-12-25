@@ -6,6 +6,7 @@ import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { once } from 'node:events'
 import {
   appendFileSync,
   copyFileSync,
@@ -19,9 +20,11 @@ import {
   statSync,
   writeFileSync
 } from 'node:fs'
+import { createServer as createHttpServer, get } from 'node:http'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { json } from 'node:stream/consumers'
 
 const here = import.meta.dirname
 const homes = []
@@ -53,7 +56,9 @@ async function makeHome() {
   homes.push(home)
   const port = await freePort()
   const web = join(home, 'public_html')
-  for (const dir of ['bin', 'shared', 'releases', 'run', 'public_html']) mkdirSync(join(home, dir))
+  for (const dir of ['bin', 'shared', 'releases', 'relay', 'run', 'public_html'])
+    mkdirSync(join(home, dir))
+  copyFileSync(join(here, 'server', 'relay', 'app.cjs'), join(home, 'relay', 'app.cjs'))
   for (const script of ['remote.sh', 'ensure-api.sh']) {
     copyFileSync(join(here, 'server', script), join(home, 'bin', script))
   }
@@ -70,14 +75,17 @@ async function makeHome() {
   return { home, port, web }
 }
 
+/** The proxy rule of the releases from before the relay. */
+const PROXY = 'RewriteRule ^api(/.*)?$ http://127.0.0.1:__API_PORT__/api$1 [P,L]\n'
+
 /**
- * A release tarball. `api` replaces the body of dist/main.js after `port` is
- * set. By default it is an HTTP server that reports `tag` from /api/health
- * and, like main.ts, logs "Listening on ..." once it holds the port. It exits
- * at start while run/refuse-<tag> exists, and answers 500 while
- * run/broken-<its pid> exists.
+ * A release tarball. `api` replaces the body of dist/main.js, which has
+ * `where` to listen and the function `listening` to log the line of main.ts.
+ * By default it is an HTTP server that reports `tag` from /api/health. It
+ * exits at start while run/refuse-<tag> exists, and answers 500 while
+ * run/broken-<its pid> exists. `onPort` makes a release from before the relay.
  */
-function makeRelease(tag, { api, files } = {}) {
+function makeRelease(tag, { api, files, onPort } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'weatherhub-release-'))
   try {
     mkdirSync(join(dir, 'api', 'dist'), { recursive: true })
@@ -94,13 +102,15 @@ function makeRelease(tag, { api, files } = {}) {
           res.writeHead(200, { 'content-type': 'application/json' })
           res.end(JSON.stringify({ status: 'ok', tag: '${tag}' }))
         })
-        .listen(port, '127.0.0.1', () =>
-          console.log('Listening on 127.0.0.1:' + port + ' (pid ' + process.pid + ')')
-        )
+        .listen(where, listening)
       process.on('SIGTERM', () => process.exit(0))`
     writeFileSync(
       join(dir, 'api', 'dist', 'main.js'),
-      `const port = Number(process.env.PORT)\n${api ?? server}\n`
+      `const { API_SOCKET, PORT } = process.env
+      const where = API_SOCKET ? { path: API_SOCKET } : { port: Number(PORT), host: '127.0.0.1' }
+      const address = API_SOCKET || '127.0.0.1:' + PORT
+      const listening = () => console.log('Listening on ' + address + ' (pid ' + process.pid + ')')
+      ${api ?? server}\n`
     )
     // Records that it ran, whether it got shared/.env and the API's heap flags,
     // and fails like migrate.js while run/fail-migrate exists.
@@ -121,7 +131,13 @@ function makeRelease(tag, { api, files } = {}) {
     writeFileSync(join(dir, 'web', 'index.html'), `<title>WeatherHub ${tag}</title>`)
     writeFileSync(join(dir, 'web', '200.html'), `<title>WeatherHub ${tag}</title>`)
     writeFileSync(join(dir, 'web', '_nuxt', `${tag}.js`), '')
-    copyFileSync(join(here, 'htaccess'), join(dir, 'web', '.htaccess'))
+    if (onPort) {
+      writeFileSync(join(dir, 'web', '.htaccess'), PROXY)
+    } else {
+      copyFileSync(join(here, 'htaccess'), join(dir, 'web', '.htaccess'))
+      mkdirSync(join(dir, 'web', 'api'))
+      copyFileSync(join(here, 'htaccess-api'), join(dir, 'web', 'api', '.htaccess'))
+    }
     for (const [name, content] of Object.entries(files ?? {})) {
       if (content === null) rmSync(join(dir, name))
       else writeFileSync(join(dir, name), content)
@@ -154,6 +170,19 @@ function deploy(home, tag, n, options) {
   })
 }
 
+/** Like deploy(), without blocking this process. */
+async function deployLater(home, tag, n) {
+  const child = spawn('bash', [join(home, 'bin', 'remote.sh'), 'deploy', commit(n)], {
+    env: { ...process.env, WEATHERHUB_HOME: home, WEATHERHUB_START_TIMEOUT: '10' },
+    stdio: ['pipe', 'ignore', 'pipe']
+  })
+  child.stdin.end(makeRelease(tag))
+  let err = ''
+  child.stderr.on('data', (chunk) => (err += chunk))
+  const code = await new Promise((resolve) => child.on('close', resolve))
+  return { code, err }
+}
+
 /** A deploy that passed smoke.sh, as push.sh records it. */
 function deployChecked(home, tag, n) {
   const result = deploy(home, tag, n)
@@ -165,7 +194,21 @@ function deployChecked(home, tag, n) {
 
 const statusOf = (home) => run(home, 'remote.sh', ['status']).out
 
-async function healthTag(port) {
+const socketOf = (home) => join(home, 'run', 'api.sock')
+
+/** Who answers /api/health on the socket; rejects when no one does. */
+async function healthTag(home) {
+  const answer = await new Promise((resolve, reject) =>
+    get({ socketPath: socketOf(home), path: '/api/health', agent: false }, resolve).on(
+      'error',
+      reject
+    )
+  )
+  return (await json(answer)).tag
+}
+
+/** The same on the port, where a release from before the relay listens. */
+async function portTag(port) {
   const response = await fetch(`http://127.0.0.1:${port}/api/health`)
   return (await response.json()).tag
 }
@@ -201,19 +244,26 @@ async function waitFor(condition) {
   throw new Error('timed out')
 }
 
-test('deploy starts the API, publishes the front with the port and keeps the marker', async () => {
-  const { home, port, web } = await makeHome()
+test('deploy starts the API, publishes the front with the way to it and keeps the marker', async () => {
+  const { home, web } = await makeHome()
   mkdirSync(join(web, 'cgi-bin'))
   mkdirSync(join(web, '.well-known', 'acme-challenge'), { recursive: true })
   writeFileSync(join(web, '.well-known', 'acme-challenge', 'token'), 'x')
   const result = deploy(home, 'A', 1)
   assert.equal(result.code, 0, result.err)
   assert.match(result.out, /^deployed \d{8}T\d{6}\.\d{3}Z-[0-9a-f]{40}$/m)
-  assert.equal(await healthTag(port), 'A')
+  assert.equal(await healthTag(home), 'A')
   assert.match(page(web), /WeatherHub A/)
-  const htaccess = readFileSync(join(web, '.htaccess'), 'utf8')
-  assert.ok(htaccess.includes(`http://127.0.0.1:${port}/api$1 [P,L]`))
-  assert.ok(!htaccess.includes('__API_PORT__'))
+  const way = readFileSync(join(web, 'api', '.htaccess'), 'utf8')
+  assert.match(way, new RegExp(`^PassengerAppRoot "${home}/relay"$`, 'm'))
+  assert.match(way, new RegExp(`^PassengerNodejs "${process.execPath}"$`, 'm'))
+  assert.doesNotMatch(way, /__/)
+  assert.doesNotMatch(readFileSync(join(web, '.htaccess'), 'utf8'), /127\.0\.0\.1|\[P/)
+  // LiteSpeed reads them as another user; the socket is for this account only.
+  assert.equal(statSync(join(web, 'api')).mode & 0o777, 0o755)
+  assert.equal(statSync(join(web, 'api', '.htaccess')).mode & 0o777, 0o644)
+  assert.equal(statSync(join(home, 'run')).mode & 0o777, 0o700)
+  assert.equal(statSync(socketOf(home)).mode & 0o077, 0)
   assert.ok(existsSync(join(web, '.weatherhub-deploy')))
   assert.ok(existsSync(join(web, 'cgi-bin')))
   assert.ok(existsSync(join(web, '.well-known', 'acme-challenge', 'token')))
@@ -223,11 +273,11 @@ test('deploy starts the API, publishes the front with the port and keeps the mar
 })
 
 test('a second deploy publishes its front and replaces the API', async () => {
-  const { home, port, web } = await makeHome()
+  const { home, web } = await makeHome()
   assert.equal(deploy(home, 'A', 1).code, 0)
   const first = pid(home)
   assert.equal(deploy(home, 'B', 2).code, 0)
-  assert.equal(await healthTag(port), 'B')
+  assert.equal(await healthTag(home), 'B')
   assert.match(page(web), /WeatherHub B/)
   assert.ok(!existsSync(join(web, '_nuxt', 'A.js')))
   assert.notEqual(pid(home), first)
@@ -244,13 +294,13 @@ test('the API process does not keep the deploy or ensure-api lock', async () => 
 })
 
 test('a release whose API does not start leaves the previous release running', async () => {
-  const { home, port, web } = await makeHome()
+  const { home, web } = await makeHome()
   deployChecked(home, 'A', 1)
   const before = releases(home)
   const result = deploy(home, 'B', 2, { api: 'process.exit(1)' })
   assert.notEqual(result.code, 0)
   assert.match(result.err, /did not start/)
-  assert.equal(await healthTag(port), 'A')
+  assert.equal(await healthTag(home), 'A')
   assert.match(page(web), /WeatherHub A/)
   assert.deepEqual(releases(home), before)
   assert.ok(!existsSync(join(home, 'previous')))
@@ -259,16 +309,16 @@ test('a release whose API does not start leaves the previous release running', a
 })
 
 test('a start counts only when the API logs that it listens', async () => {
-  const { home, port } = await makeHome()
+  const { home } = await makeHome()
   assert.equal(deploy(home, 'A', 1).code, 0)
   // Answers /api/health like a stranger would, but never logs the line.
   const silent = `
     import http from 'node:http'
-    http.createServer((req, res) => res.end('{"status":"ok","tag":"silent"}')).listen(port, '127.0.0.1')`
+    http.createServer((req, res) => res.end('{"status":"ok","tag":"silent"}')).listen(where)`
   const result = deploy(home, 'B', 2, { api: silent, env: { WEATHERHUB_START_TIMEOUT: '2' } })
   assert.notEqual(result.code, 0)
   assert.match(result.err, /did not start listening/)
-  assert.equal(await healthTag(port), 'A')
+  assert.equal(await healthTag(home), 'A')
   assert.deepEqual(apiProcesses(home), [String(pid(home))])
 })
 
@@ -282,7 +332,7 @@ test('the first release failing leaves nothing behind', async () => {
 })
 
 test('a front that fails to publish brings back the previous API and front', async () => {
-  const { home, port, web } = await makeHome()
+  const { home, web } = await makeHome()
   assert.equal(deploy(home, 'A', 1).code, 0)
   // An rsync that copies everything, then fails once, like a publish that
   // breaks half-way.
@@ -301,20 +351,20 @@ test('a front that fails to publish brings back the previous API and front', asy
   assert.notEqual(result.code, 0)
   assert.match(result.err, /could not publish the new front/)
   assert.ok(!existsSync(flag), 'the publish did not run')
-  assert.equal(await healthTag(port), 'A')
+  assert.equal(await healthTag(home), 'A')
   assert.match(page(web), /WeatherHub A/)
   assert.ok(!existsSync(join(web, '_nuxt', 'B.js')))
   assert.equal(releases(home).length, 1)
 })
 
 test('rollback goes back once to the previous release', async () => {
-  const { home, port, web } = await makeHome()
+  const { home, web } = await makeHome()
   assert.equal(deploy(home, 'A', 1).code, 0)
   assert.equal(deploy(home, 'B', 2).code, 0)
   assert.match(page(web), /WeatherHub B/)
   const result = run(home, 'remote.sh', ['rollback'])
   assert.equal(result.code, 0, result.err)
-  assert.equal(await healthTag(port), 'A')
+  assert.equal(await healthTag(home), 'A')
   assert.match(page(web), /WeatherHub A/)
   assert.equal(releases(home).length, 1)
   const again = run(home, 'remote.sh', ['rollback'])
@@ -323,7 +373,7 @@ test('rollback goes back once to the previous release', async () => {
 })
 
 test('a rollback whose API does not start keeps the current release', async () => {
-  const { home, port, web } = await makeHome()
+  const { home, web } = await makeHome()
   assert.equal(deploy(home, 'A', 1).code, 0)
   assert.equal(deploy(home, 'B', 2).code, 0)
   const current = readlinkSync(join(home, 'current'))
@@ -332,12 +382,12 @@ test('a rollback whose API does not start keeps the current release', async () =
   assert.notEqual(result.code, 0)
   assert.match(result.err, /previous release did not start/)
   assert.equal(readlinkSync(join(home, 'current')), current)
-  assert.equal(await healthTag(port), 'B')
+  assert.equal(await healthTag(home), 'B')
   assert.match(page(web), /WeatherHub B/)
 })
 
 test('keeps the three newest releases and always the current one', async () => {
-  const { home, port } = await makeHome()
+  const { home } = await makeHome()
   for (let n = 1; n <= 5; n++) deployChecked(home, `R${n}`, n)
   let kept = releases(home)
   assert.equal(kept.length, 3)
@@ -347,7 +397,7 @@ test('keeps the three newest releases and always the current one', async () => {
     kept.map((id) => id.split('-')[1]).sort(),
     [commit(3), commit(4), commit(5)].sort()
   )
-  assert.equal(await healthTag(port), 'R5')
+  assert.equal(await healthTag(home), 'R5')
   // Releases dated later than the current one (a clock that went back).
   for (const n of [7, 8, 9]) {
     mkdirSync(join(home, 'releases', `20991231T000000.00${n}Z-${commit(n)}`))
@@ -362,7 +412,7 @@ test('keeps the three newest releases and always the current one', async () => {
     kept.some((id) => id.endsWith(commit(5))),
     'the previous release was pruned'
   )
-  assert.equal(await healthTag(port), 'R6')
+  assert.equal(await healthTag(home), 'R6')
 })
 
 test('refuses a WEB_DIR without the marker and starts nothing', async () => {
@@ -460,15 +510,20 @@ test('status sees the cron line through the forced command', async () => {
 test('version prints the checksums push.sh compares with the repo', async () => {
   const { home } = await makeHome()
   const result = run(home, 'remote.sh', ['version'])
-  const local = spawnSync('sha256sum', ['remote.sh', 'ensure-api.sh'], {
+  const local = spawnSync('sha256sum', ['remote.sh', 'ensure-api.sh', 'relay/app.cjs'], {
     cwd: join(here, 'server'),
     encoding: 'utf8'
   })
   assert.equal(result.out, local.stdout)
+  // Before the relay is installed: another answer, so push.sh asks for it.
+  rmSync(join(home, 'relay'), { recursive: true })
+  const without = run(home, 'remote.sh', ['version'])
+  assert.equal(without.code, 0, without.err)
+  assert.equal(without.out.split('\n').length, 3)
 })
 
 test('check starts the API again after it died', async () => {
-  const { home, port } = await makeHome()
+  const { home } = await makeHome()
   assert.equal(deploy(home, 'A', 1).code, 0)
   const first = pid(home)
   process.kill(first, 'SIGKILL')
@@ -476,7 +531,7 @@ test('check starts the API again after it died', async () => {
   const result = run(home, 'ensure-api.sh', ['check'])
   assert.equal(result.code, 0, result.err)
   assert.notEqual(pid(home), first)
-  assert.equal(await healthTag(port), 'A')
+  assert.equal(await healthTag(home), 'A')
 })
 
 test('check finds the running API without its PID file and starts no second one', async () => {
@@ -490,7 +545,7 @@ test('check finds the running API without its PID file and starts no second one'
 })
 
 test('check restarts the API after three checks without an answer', async () => {
-  const { home, port } = await makeHome()
+  const { home } = await makeHome()
   assert.equal(deploy(home, 'A', 1).code, 0)
   const first = pid(home)
   writeFileSync(join(home, 'run', `broken-${first}`), '')
@@ -502,24 +557,24 @@ test('check restarts the API after three checks without an answer', async () => 
   const result = run(home, 'ensure-api.sh', ['check'])
   assert.equal(result.code, 0, result.err)
   assert.notEqual(pid(home), first)
-  assert.equal(await healthTag(port), 'A')
+  assert.equal(await healthTag(home), 'A')
   assert.ok(!existsSync(join(home, 'run', 'api.failures')))
   assert.match(readFileSync(join(home, 'logs', 'api.log'), 'utf8'), /did not answer 3 times/)
 })
 
 test('check restarts the API when it uses more memory than allowed', async () => {
-  const { home, port } = await makeHome()
+  const { home } = await makeHome()
   assert.equal(deploy(home, 'A', 1).code, 0)
   const first = pid(home)
   const result = run(home, 'ensure-api.sh', ['check'], { env: { WEATHERHUB_MAX_RSS_KB: '1' } })
   assert.equal(result.code, 0, result.err)
   assert.notEqual(pid(home), first)
-  assert.equal(await healthTag(port), 'A')
+  assert.equal(await healthTag(home), 'A')
   assert.match(readFileSync(join(home, 'logs', 'api.log'), 'utf8'), /over 1 kB, restarting/)
 })
 
 test('check starts the API again when it dies during the check', async () => {
-  const { home, port } = await makeHome()
+  const { home } = await makeHome()
   assert.equal(deploy(home, 'A', 1).code, 0)
   const first = pid(home)
   const bin = join(home, 'fake-ps')
@@ -548,7 +603,7 @@ exec "$real" "$@"
   })
   assert.equal(result.code, 0, result.err)
   assert.notEqual(pid(home), first)
-  assert.equal(await healthTag(port), 'A')
+  assert.equal(await healthTag(home), 'A')
   assert.match(readFileSync(join(home, 'logs', 'api.log'), 'utf8'), /API is not running/)
 })
 
@@ -565,19 +620,19 @@ test('check does nothing while another ensure-api run holds the lock', async () 
 
 test('check never starts the API while another process answers on the port', async () => {
   const { home, port } = await makeHome()
-  assert.equal(deploy(home, 'A', 1).code, 0)
+  assert.equal(deploy(home, 'A', 1, { onPort: true }).code, 0)
   assert.equal(run(home, 'ensure-api.sh', ['stop']).code, 0)
   const stranger = spawn(process.execPath, [
     '-e',
     `require('node:http').createServer((q, s) => s.end('{"tag":"stranger"}')).listen(${port}, '127.0.0.1')`
   ])
   strangers.push(stranger)
-  await waitFor(() => healthTag(port).catch(() => null))
+  await waitFor(() => portTag(port).catch(() => null))
   const result = run(home, 'ensure-api.sh', ['check'])
   assert.notEqual(result.code, 0)
   assert.match(result.err, /not from our process/)
   assert.deepEqual(apiProcesses(home), [])
-  assert.equal(await healthTag(port), 'stranger')
+  assert.equal(await portTag(port), 'stranger')
   stranger.kill('SIGKILL')
 })
 
@@ -595,23 +650,26 @@ test('check rotates the log above the size limit', async () => {
 })
 
 test('a failed .htaccess write brings back the previous release', async () => {
-  const { home, port, web } = await makeHome()
+  const { home, web } = await makeHome()
   assert.equal(deploy(home, 'A', 1).code, 0)
-  const before = readFileSync(join(web, '.htaccess'), 'utf8')
-  mkdirSync(join(web, '.htaccess.new'))
-  const result = deploy(home, 'B', 2)
-  assert.notEqual(result.code, 0)
-  assert.match(result.err, /could not publish the new front/)
-  assert.equal(readFileSync(join(web, '.htaccess'), 'utf8'), before)
-  assert.equal(await healthTag(port), 'A')
-  rmSync(join(web, '.htaccess.new'), { recursive: true })
+  for (const file of [join(web, '.htaccess'), join(web, 'api', '.htaccess')]) {
+    const before = readFileSync(file, 'utf8')
+    mkdirSync(`${file}.new`)
+    const result = deploy(home, 'B', 2)
+    assert.notEqual(result.code, 0)
+    assert.match(result.err, /could not publish the new front/)
+    // Never the template, not even for a moment: LiteSpeed would act on it.
+    assert.equal(readFileSync(file, 'utf8'), before)
+    assert.equal(await healthTag(home), 'A')
+    rmSync(`${file}.new`, { recursive: true })
+  }
   assert.equal(deploy(home, 'C', 3).code, 0)
-  assert.equal(await healthTag(port), 'C')
+  assert.equal(await healthTag(home), 'C')
 })
 
 test('restart moves the API and the proxy rule to a new PORT', async () => {
   const { home, web } = await makeHome()
-  assert.equal(deploy(home, 'A', 1).code, 0)
+  assert.equal(deploy(home, 'A', 1, { onPort: true }).code, 0)
   const next = await freePort()
   writeFileSync(
     join(home, 'shared', '.env'),
@@ -621,8 +679,80 @@ test('restart moves the API and the proxy rule to a new PORT', async () => {
   assert.equal(result.code, 0, result.err)
   assert.match(result.out, /^restarted /m)
   assert.ok(readFileSync(join(web, '.htaccess'), 'utf8').includes(`127.0.0.1:${next}/api$1`))
-  assert.equal(await healthTag(next), 'A')
+  assert.equal(await portTag(next), 'A')
   assert.equal(apiProcesses(home).length, 1)
+})
+
+test('the way from the port to the socket and back takes the proxy rule along', async () => {
+  const { home, port, web } = await makeHome()
+  const rules = () => readFileSync(join(web, '.htaccess'), 'utf8')
+  assert.equal(deploy(home, 'A', 1, { onPort: true }).code, 0)
+  assert.ok(rules().includes(`http://127.0.0.1:${port}/api$1 [P,L]`))
+  assert.ok(!existsSync(join(web, 'api')))
+
+  const moved = deploy(home, 'B', 2)
+  assert.equal(moved.code, 0, moved.err)
+  assert.equal(await healthTag(home), 'B')
+  await assert.rejects(portTag(port), 'the port is still open')
+  assert.ok(!rules().includes('127.0.0.1'))
+  assert.ok(existsSync(join(web, 'api', '.htaccess')))
+
+  // As after a red smoke test: the old release answers on the port again.
+  const back = run(home, 'remote.sh', ['rollback'])
+  assert.equal(back.code, 0, back.err)
+  assert.equal(await portTag(port), 'A')
+  await assert.rejects(healthTag(home), 'the socket is still open')
+  assert.ok(rules().includes(`http://127.0.0.1:${port}/api$1 [P,L]`))
+  assert.ok(!existsSync(join(web, 'api')))
+  assert.deepEqual(apiProcesses(home), [String(pid(home))])
+})
+
+test('a release for the socket that does not start brings the port back', async () => {
+  const { home, port, web } = await makeHome()
+  assert.equal(deploy(home, 'A', 1, { onPort: true }).code, 0)
+  const result = deploy(home, 'B', 2, { api: 'process.exit(1)' })
+  assert.notEqual(result.code, 0)
+  assert.match(result.err, /did not start/)
+  assert.equal(await portTag(port), 'A')
+  assert.ok(!existsSync(join(web, 'api')))
+  assert.ok(readFileSync(join(web, '.htaccess'), 'utf8').includes(`127.0.0.1:${port}`))
+})
+
+test('the API starts again over the socket file of a killed one', async () => {
+  const { home } = await makeHome()
+  assert.equal(deploy(home, 'A', 1).code, 0)
+  process.kill(pid(home), 'SIGKILL')
+  await waitFor(() => apiProcesses(home).length === 0)
+  assert.ok(existsSync(socketOf(home)), 'nothing was left behind')
+  const result = run(home, 'ensure-api.sh', ['restart'])
+  assert.equal(result.code, 0, result.err)
+  assert.equal(await healthTag(home), 'A')
+})
+
+test('a stranger on the port does not disturb an API on the socket', async () => {
+  const { home, port } = await makeHome()
+  const stranger = createHttpServer((_req, res) => res.end('{"tag":"stranger"}'))
+  await new Promise((resolve) => stranger.listen(port, '127.0.0.1', resolve))
+  try {
+    // In a process of its own: the stranger answers from this one.
+    const deployed = await deployLater(home, 'A', 1)
+    assert.equal(deployed.code, 0, deployed.err)
+    assert.equal(await healthTag(home), 'A')
+    assert.equal(await portTag(port), 'stranger')
+  } finally {
+    stranger.close().closeAllConnections()
+  }
+})
+
+test('refuses a release for the socket while the relay is not installed', async () => {
+  const { home, port } = await makeHome()
+  assert.equal(deploy(home, 'A', 1, { onPort: true }).code, 0)
+  rmSync(join(home, 'relay'), { recursive: true })
+  const result = deploy(home, 'B', 2)
+  assert.notEqual(result.code, 0)
+  assert.match(result.err, /no relay\/app\.cjs; run install-server\.sh first/)
+  assert.equal(await portTag(port), 'A')
+  assert.equal(releases(home).length, 1)
 })
 
 test('a deploy is refused before the upload when PORT is out of range', async () => {
@@ -654,23 +784,74 @@ test('install-server.sh installs a script only when it arrived whole', () => {
         ...process.env,
         PATH: `${bin}:${process.env.PATH}`,
         FAKE_HOME: home,
+        HOME: home,
         SSH_HOST: 'host',
         SSH_PORT: '22',
         SSH_USER: 'user',
         ...env
       }
     })
-  const installed = (script) => readFileSync(join(home, 'weatherhub', 'bin', script), 'utf8')
-  const source = (script) => readFileSync(join(here, 'server', script), 'utf8')
+  const installed = (file) => readFileSync(join(home, 'weatherhub', file), 'utf8')
+  const source = (file) => readFileSync(join(here, 'server', file), 'utf8')
+  const allInstalled = () => {
+    for (const script of ['remote.sh', 'ensure-api.sh'])
+      assert.equal(installed(`bin/${script}`), source(script))
+    assert.equal(installed('relay/app.cjs'), source('relay/app.cjs'))
+  }
   const first = install()
   assert.equal(first.status, 0, first.stderr)
-  for (const script of ['remote.sh', 'ensure-api.sh'])
-    assert.equal(installed(script), source(script))
+  allInstalled()
+  // What push.sh compares with the repo.
+  assert.match(first.stdout, /^[0-9a-f]{64} {2}relay\/app\.cjs$/m)
   assert.equal(statSync(join(home, 'weatherhub', 'bin', 'remote.sh')).mode & 0o777, 0o700)
   const cut = install({ FAKE_TRUNCATE: '100' })
   assert.notEqual(cut.status, 0)
-  for (const script of ['remote.sh', 'ensure-api.sh'])
-    assert.equal(installed(script), source(script))
+  allInstalled()
+})
+
+test('install-server.sh stops the relay that runs the old file, and nothing else', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'weatherhub-install-'))
+  temps.push(home)
+  const bin = join(home, '.fake-bin')
+  mkdirSync(bin)
+  writeFileSync(
+    join(bin, 'ssh'),
+    '#!/usr/bin/env bash\ncd "$FAKE_HOME" && exec bash -c "${@: -1}"\n',
+    { mode: 0o755 }
+  )
+  // LiteSpeed names a process after the directory of its app.
+  const named = async (title) => {
+    const child = spawn(
+      process.execPath,
+      [
+        '-e',
+        'process.title = process.argv[1]; setInterval(() => {}, 1000); console.log("up")',
+        title
+      ],
+      { stdio: ['ignore', 'pipe', 'ignore'] }
+    )
+    strangers.push(child)
+    await once(child.stdout, 'data')
+    return child
+  }
+  const ours = await named(`lsnode:${home}/weatherhub/relay/`)
+  const other = await named(`lsnode:${home}/another-app/`)
+  const stopped = once(ours, 'exit')
+  const result = spawnSync('bash', [join(here, 'install-server.sh')], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      FAKE_HOME: home,
+      HOME: home,
+      SSH_HOST: 'host',
+      SSH_PORT: '22',
+      SSH_USER: 'user'
+    }
+  })
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(await stopped, [null, 'SIGTERM'])
+  assert.equal(other.exitCode ?? other.signalCode, null)
 })
 
 test('only the current release can be confirmed, and status reports it', async () => {
@@ -686,19 +867,19 @@ test('only the current release can be confirmed, and status reports it', async (
 })
 
 test('a rollback that does not finish leaves nothing checked', async () => {
-  const { home, port, web } = await makeHome()
+  const { home, web } = await makeHome()
   deployChecked(home, 'A', 1)
   assert.equal(deploy(home, 'B', 2).code, 0)
   mkdirSync(join(web, '.htaccess.new'))
   const result = run(home, 'remote.sh', ['rollback'])
   assert.notEqual(result.code, 0)
   assert.match(result.err, /could not publish the previous front/)
-  assert.equal(await healthTag(port), 'A')
+  assert.equal(await healthTag(home), 'A')
   assert.match(statusOf(home), /^checked: no$/m)
 })
 
 test('a release that never passed smoke.sh is no rollback target', async () => {
-  const { home, port } = await makeHome()
+  const { home } = await makeHome()
   deployChecked(home, 'A', 1)
   // B fails smoke.sh and its rollback never happens; B again, then a fix C.
   assert.equal(deploy(home, 'B', 2).code, 0)
@@ -706,11 +887,11 @@ test('a release that never passed smoke.sh is no rollback target', async () => {
   assert.equal(deploy(home, 'C', 3).code, 0)
   const result = run(home, 'remote.sh', ['rollback'])
   assert.equal(result.code, 0, result.err)
-  assert.equal(await healthTag(port), 'A')
+  assert.equal(await healthTag(home), 'A')
 })
 
 test('a restored release stays the rollback target', async () => {
-  const { home, port } = await makeHome()
+  const { home } = await makeHome()
   deployChecked(home, 'A', 1)
   deployChecked(home, 'B', 2)
   // C does not start: B comes back and is no longer `checked`.
@@ -718,35 +899,35 @@ test('a restored release stays the rollback target', async () => {
   // D fails smoke.sh: the rollback returns to B, not to A.
   assert.equal(deploy(home, 'D', 4).code, 0)
   assert.equal(run(home, 'remote.sh', ['rollback']).code, 0)
-  assert.equal(await healthTag(port), 'B')
+  assert.equal(await healthTag(home), 'B')
 })
 
 test('a restarted release stays the rollback target', async () => {
-  const { home, port } = await makeHome()
+  const { home } = await makeHome()
   deployChecked(home, 'A', 1)
   deployChecked(home, 'B', 2)
   assert.equal(run(home, 'remote.sh', ['restart']).code, 0)
   assert.equal(deploy(home, 'C', 3).code, 0)
   assert.equal(run(home, 'remote.sh', ['rollback']).code, 0)
-  assert.equal(await healthTag(port), 'B')
+  assert.equal(await healthTag(home), 'B')
 })
 
 test('a release kept by a failed rollback stays the rollback target', async () => {
-  const { home, port } = await makeHome()
+  const { home } = await makeHome()
   deployChecked(home, 'A', 1)
   deployChecked(home, 'B', 2)
   // A no longer starts: the rollback keeps B.
   writeFileSync(join(home, 'run', 'refuse-A'), '')
   assert.notEqual(run(home, 'remote.sh', ['rollback']).code, 0)
-  assert.equal(await healthTag(port), 'B')
+  assert.equal(await healthTag(home), 'B')
   // C fails smoke.sh: the rollback returns to B.
   assert.equal(deploy(home, 'C', 3).code, 0)
   assert.equal(run(home, 'remote.sh', ['rollback']).code, 0)
-  assert.equal(await healthTag(port), 'B')
+  assert.equal(await healthTag(home), 'B')
 })
 
 test('a release confirmed by older scripts, without the marker, counts as passed', async () => {
-  const { home, port } = await makeHome()
+  const { home } = await makeHome()
   assert.equal(deploy(home, 'A', 1).code, 0)
   assert.equal(deploy(home, 'B', 2).code, 0)
   // Older scripts wrote only `checked`.
@@ -756,7 +937,7 @@ test('a release confirmed by older scripts, without the marker, counts as passed
   )
   assert.equal(deploy(home, 'C', 3).code, 0)
   assert.equal(run(home, 'remote.sh', ['rollback']).code, 0)
-  assert.equal(await healthTag(port), 'B')
+  assert.equal(await healthTag(home), 'B')
 })
 
 test('a release cannot bring its own passed marker', async () => {
@@ -772,42 +953,45 @@ test('a release cannot bring its own passed marker', async () => {
 })
 
 test('a start survives a lot of output after the listening line', async () => {
-  const { home, port } = await makeHome()
+  const { home } = await makeHome()
   const chatty = `
     import http from 'node:http'
     http
       .createServer((req, res) => res.end('{"status":"ok","tag":"chatty"}'))
-      .listen(port, '127.0.0.1', () => {
-        console.log('Listening on 127.0.0.1:' + port + ' (pid ' + process.pid + ')')
+      .listen(where, () => {
+        listening()
         for (let i = 0; i < 4000; i++) console.log('x'.repeat(100))
       })
     process.on('SIGTERM', () => process.exit(0))`
   const result = deploy(home, 'A', 1, { api: chatty })
   assert.equal(result.code, 0, result.err)
-  assert.equal(await healthTag(port), 'chatty')
+  assert.equal(await healthTag(home), 'chatty')
 })
 
-test('the API ignores PORT from the environment that starts it', async () => {
+test('the API ignores the address in the environment that starts it', async () => {
   const { home, port } = await makeHome()
-  const other = await freePort()
-  const result = deploy(home, 'A', 1, { env: { PORT: String(other), NODE_OPTIONS: '--bogus' } })
+  const env = { PORT: String(await freePort()), API_SOCKET: '/nowhere', NODE_OPTIONS: '--bogus' }
+  const old = deploy(home, 'A', 1, { onPort: true, env })
+  assert.equal(old.code, 0, old.err)
+  assert.equal(await portTag(port), 'A')
+  const result = deploy(home, 'B', 2, { env })
   assert.equal(result.code, 0, result.err)
-  assert.equal(await healthTag(port), 'A')
+  assert.equal(await healthTag(home), 'B')
 })
 
 test('a rollback or a failed deploy publishes the port of the current shared/.env', async () => {
   const { home, web } = await makeHome()
-  assert.equal(deploy(home, 'A', 1).code, 0)
+  assert.equal(deploy(home, 'A', 1, { onPort: true }).code, 0)
   const port = await freePort()
   writeFileSync(
     join(home, 'shared', '.env'),
     `PORT=${port}\nDATABASE_URL=mysql://u:p@127.0.0.1:1/db\n`
   )
   const proxy = () => readFileSync(join(web, '.htaccess'), 'utf8')
-  assert.notEqual(deploy(home, 'B', 2, { api: 'process.exit(1)' }).code, 0)
+  assert.notEqual(deploy(home, 'B', 2, { onPort: true, api: 'process.exit(1)' }).code, 0)
   assert.ok(proxy().includes(`http://127.0.0.1:${port}/api$1`))
-  assert.equal(await healthTag(port), 'A')
-  assert.equal(deploy(home, 'C', 3).code, 0)
+  assert.equal(await portTag(port), 'A')
+  assert.equal(deploy(home, 'C', 3, { onPort: true }).code, 0)
   const next = await freePort()
   writeFileSync(
     join(home, 'shared', '.env'),
@@ -815,11 +999,11 @@ test('a rollback or a failed deploy publishes the port of the current shared/.en
   )
   assert.equal(run(home, 'remote.sh', ['rollback']).code, 0)
   assert.ok(proxy().includes(`http://127.0.0.1:${next}/api$1`))
-  assert.equal(await healthTag(next), 'A')
+  assert.equal(await portTag(next), 'A')
 })
 
 test('a deploy cut off after the switch can still be rolled back', async () => {
-  const { home, port } = await makeHome()
+  const { home } = await makeHome()
   assert.equal(deploy(home, 'A', 1).code, 0)
   const first = readlinkSync(join(home, 'current'))
   const slow = `
@@ -827,9 +1011,7 @@ test('a deploy cut off after the switch can still be rolled back', async () => {
     setTimeout(() => {
       http
         .createServer((req, res) => res.end('{"status":"ok","tag":"slow"}'))
-        .listen(port, '127.0.0.1', () =>
-          console.log('Listening on 127.0.0.1:' + port + ' (pid ' + process.pid + ')')
-        )
+        .listen(where, listening)
     }, 2000)
     process.on('SIGTERM', () => process.exit(0))`
   const child = spawn('bash', [join(home, 'bin', 'remote.sh'), 'deploy', commit(2)], {
@@ -842,7 +1024,7 @@ test('a deploy cut off after the switch can still be rolled back', async () => {
   const result = run(home, 'remote.sh', ['rollback'])
   assert.equal(result.code, 0, result.err)
   assert.equal(readlinkSync(join(home, 'current')), first)
-  assert.equal(await healthTag(port), 'A')
+  assert.equal(await healthTag(home), 'A')
 })
 
 test('a stalled upload is given up and leaves nothing behind', async () => {
@@ -862,7 +1044,7 @@ test('a stalled upload is given up and leaves nothing behind', async () => {
 })
 
 test('a PID file naming another process never gets that process stopped', async () => {
-  const { home, port } = await makeHome()
+  const { home } = await makeHome()
   assert.equal(deploy(home, 'A', 1).code, 0)
   const foreign = spawn('sleep', ['30'])
   strangers.push(foreign)
@@ -875,7 +1057,7 @@ test('a PID file naming another process never gets that process stopped', async 
   assert.equal(run(home, 'ensure-api.sh', ['check']).code, 0)
   assert.equal(foreign.exitCode, null)
   assert.equal(foreign.signalCode, null)
-  assert.equal(await healthTag(port), 'A')
+  assert.equal(await healthTag(home), 'A')
   assert.equal(apiProcesses(home).length, 1)
 })
 
@@ -943,27 +1125,27 @@ async function makePushSetup() {
 }
 
 test('push deploys through the forced command and warns about a missing cron line', async () => {
-  const { port, newer, push } = await makePushSetup()
+  const { home, newer, push } = await makePushSetup()
   const result = push(newer, 'N', { env: { DEPLOY_EXPECT_FORCED_COMMAND: '1' } })
   assert.equal(result.code, 0, result.err)
   assert.match(result.out, /^deployed /m)
   assert.match(result.err, /cron line is missing/)
-  assert.equal(await healthTag(port), 'N')
+  assert.equal(await healthTag(home), 'N')
   const inActions = push(newer, 'N2', { env: { GITHUB_ACTIONS: 'true', DEPLOY_FORCE: '1' } })
   assert.equal(inActions.code, 0, inActions.err)
   assert.match(inActions.out, /^::warning::the ensure-api.sh cron line is missing/m)
 })
 
 test('push refuses a deploy key that can run any command', async () => {
-  const { port, newer, push, open } = await makePushSetup()
+  const { home, newer, push, open } = await makePushSetup()
   const result = push(newer, 'N', { ssh: open, env: { DEPLOY_EXPECT_FORCED_COMMAND: '1' } })
   assert.notEqual(result.code, 0)
   assert.match(result.err, /can run any command/)
-  assert.equal(await fetch(`http://127.0.0.1:${port}/api/health`).catch(() => 'down'), 'down')
+  assert.equal(await healthTag(home).catch(() => 'down'), 'down')
 })
 
 test('push deploys again after a red deploy, even with nothing deployable changed', async () => {
-  const { port, newer, docs, push } = await makePushSetup()
+  const { home, newer, docs, push } = await makePushSetup()
   // A first release that fails smoke.sh has no release to roll back to.
   const red = push(newer, 'N', { smoke: 'false' })
   assert.notEqual(red.code, 0)
@@ -971,7 +1153,7 @@ test('push deploys again after a red deploy, even with nothing deployable change
   const again = push(docs, 'D')
   assert.equal(again.code, 0, again.err)
   assert.match(again.out, /^deployed /m)
-  assert.equal(await healthTag(port), 'D')
+  assert.equal(await healthTag(home), 'D')
   const skipped = push(docs, 'D2')
   assert.match(skipped.out, /nothing deployable changed/)
 })
@@ -984,17 +1166,17 @@ test('push refuses a commit that is not in the repository', async () => {
 })
 
 test('push rolls back when the smoke test fails', async () => {
-  const { port, older, newer, push } = await makePushSetup()
+  const { home, older, newer, push } = await makePushSetup()
   assert.equal(push(older, 'O').code, 0)
   const result = push(newer, 'N', { smoke: 'false' })
   assert.notEqual(result.code, 0)
   assert.match(result.err, /smoke test failed, rolling back/)
   assert.match(result.out, /rolled back to /)
-  assert.equal(await healthTag(port), 'O')
+  assert.equal(await healthTag(home), 'O')
 })
 
 test('push does not put an older commit over a newer one, even with old scripts', async () => {
-  const { home, port, older, newer, push } = await makePushSetup()
+  const { home, older, newer, push } = await makePushSetup()
   assert.equal(push(newer, 'N').code, 0)
   const script = join(home, 'bin', 'ensure-api.sh')
   const installed = readFileSync(script)
@@ -1003,43 +1185,43 @@ test('push does not put an older commit over a newer one, even with old scripts'
   writeFileSync(script, installed)
   assert.equal(result.code, 0, result.err)
   assert.match(result.out, /already contains/)
-  assert.equal(await healthTag(port), 'N')
+  assert.equal(await healthTag(home), 'N')
 })
 
 test('push skips a commit that changes nothing deployable, unless forced', async () => {
-  const { port, newer, docs, push } = await makePushSetup()
+  const { home, newer, docs, push } = await makePushSetup()
   assert.equal(push(newer, 'N').code, 0)
   for (const commitHash of [docs, newer]) {
     const result = push(commitHash, 'D')
     assert.equal(result.code, 0, result.err)
     assert.match(result.out, /nothing deployable changed/)
   }
-  assert.equal(await healthTag(port), 'N')
+  assert.equal(await healthTag(home), 'N')
   const forced = push(docs, 'D', { env: { DEPLOY_FORCE: '1' } })
   assert.match(forced.out, /^deployed /m)
-  assert.equal(await healthTag(port), 'D')
+  assert.equal(await healthTag(home), 'D')
 })
 
 test('push refuses to deploy when the server scripts differ from the repo', async () => {
-  const { home, port, newer, push } = await makePushSetup()
+  const { home, newer, push } = await makePushSetup()
   appendFileSync(join(home, 'bin', 'ensure-api.sh'), '# local change\n')
   const result = push(newer, 'N')
   assert.notEqual(result.code, 0)
   assert.match(result.err, /server scripts differ/)
-  assert.equal(await fetch(`http://127.0.0.1:${port}/api/health`).catch(() => 'down'), 'down')
+  assert.equal(await healthTag(home).catch(() => 'down'), 'down')
 })
 
 const HEAP_FLAGS = '--max-old-space-size=128,--max-semi-space-size=2'
 
 test('a deploy runs the migrations once, with shared/.env, before the new API starts', async () => {
-  const { home, port } = await makeHome()
+  const { home } = await makeHome()
   deployChecked(home, 'A', 1)
   takeEvents(home)
   const result = deploy(home, 'B', 2)
   assert.equal(result.code, 0, result.err)
   assert.match(result.out, /^migrate: done$/m)
   assert.deepEqual(takeEvents(home), [`migrate B env ${HEAP_FLAGS}`, 'start B'])
-  assert.equal(await healthTag(port), 'B')
+  assert.equal(await healthTag(home), 'B')
   // Neither a rollback nor a restart migrates.
   assert.equal(run(home, 'remote.sh', ['rollback']).code, 0)
   assert.equal(run(home, 'remote.sh', ['restart']).code, 0)
@@ -1047,7 +1229,7 @@ test('a deploy runs the migrations once, with shared/.env, before the new API st
 })
 
 test('failed migrations keep the current release and its API running', async () => {
-  const { home, port, web } = await makeHome()
+  const { home, web } = await makeHome()
   const id = deployChecked(home, 'A', 1)
   const before = {
     releases: releases(home),
@@ -1069,13 +1251,13 @@ test('failed migrations keep the current release and its API running', async () 
     readdirSync(join(home, 'releases')).filter((name) => name.startsWith('.')),
     []
   )
-  assert.equal(await healthTag(port), 'A')
+  assert.equal(await healthTag(home), 'A')
   assert.match(page(web), /WeatherHub A/)
   assert.match(statusOf(home), /^checked: yes$/m)
 })
 
 test('migrations that hang are stopped and keep the current release', async () => {
-  const { home, port } = await makeHome()
+  const { home } = await makeHome()
   deployChecked(home, 'A', 1)
   const result = deploy(home, 'B', 2, {
     files: { 'api/dist/migrate.js': 'setInterval(() => {}, 1000)\n' },
@@ -1084,7 +1266,7 @@ test('migrations that hang are stopped and keep the current release', async () =
   assert.notEqual(result.code, 0)
   assert.match(result.out, /^migrate: failed \(timeout\)$/m)
   assert.match(result.err, /migrations failed/)
-  assert.equal(await healthTag(port), 'A')
+  assert.equal(await healthTag(home), 'A')
 })
 
 /** A fake dist/geonames-import.js: records its run, prints `line`, exits with `code`. */
@@ -1096,7 +1278,7 @@ const importer = (line, code = 0) => `import { appendFileSync } from 'node:fs'
   process.exit(${code})\n`
 
 test('a deploy fills the place table after the migrations, before the new API starts', async () => {
-  const { home, port } = await makeHome()
+  const { home } = await makeHome()
   const result = deploy(home, 'A', 1, {
     files: { 'api/dist/geonames-import.js': importer('geonames: imported 3 places') }
   })
@@ -1107,18 +1289,18 @@ test('a deploy fills the place table after the migrations, before the new API st
     `geonames --if-empty env ${HEAP_FLAGS}`,
     'start A'
   ])
-  assert.equal(await healthTag(port), 'A')
+  assert.equal(await healthTag(home), 'A')
 })
 
 test('a failed or hanging place import does not stop the deploy', async () => {
-  const { home, port } = await makeHome()
+  const { home } = await makeHome()
   const failed = deploy(home, 'A', 1, {
     files: { 'api/dist/geonames-import.js': importer('geonames: failed (http_503)', 1) }
   })
   assert.equal(failed.code, 0, failed.err)
   assert.match(failed.out, /^geonames: failed \(http_503\)$/m)
   assert.match(failed.out, /^remote: place import failed; deploying without it$/m)
-  assert.equal(await healthTag(port), 'A')
+  assert.equal(await healthTag(home), 'A')
 
   const hung = deploy(home, 'B', 2, {
     files: { 'api/dist/geonames-import.js': 'setInterval(() => {}, 1000)\n' },
@@ -1126,7 +1308,7 @@ test('a failed or hanging place import does not stop the deploy', async () => {
   })
   assert.equal(hung.code, 0, hung.err)
   assert.match(hung.out, /^geonames: failed \(timeout\)$/m)
-  assert.equal(await healthTag(port), 'B')
+  assert.equal(await healthTag(home), 'B')
 })
 
 /** A fake dist/climate-fill.js: records its run, prints `line`, exits with `code`. */
