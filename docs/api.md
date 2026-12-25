@@ -148,9 +148,9 @@ Open-Meteo's free tier allows 600 calls a minute, 5,000 an hour, 10,000 a day an
 
 ## Accounts
 
-Accounts are being built (stage 5): the API and the pages have all of it, and production keeps accounts switched off until the release that brings them. [Better Auth](https://better-auth.com) handles sessions, on our own tables.
+An account is optional: it keeps the places, units and theme of someone who wants them on several devices. [Better Auth](https://better-auth.com) handles sessions, on our own tables.
 
-- **Off by default.** Accounts need `APP_ORIGIN` and `AUTH_SECRET` (see `apps/api/.env.example`). Without them, or with a wrong value, the weather works as before, `GET /api/account` and signing out answer 503, `GET /api/account/options` answers 200 with every way to sign in `false`, and `/api/status` shows `accounts: "off"` or `"misconfigured"`; the log names the variable, never its value.
+- **Off without settings.** Accounts need `APP_ORIGIN` and `AUTH_SECRET` (see `apps/api/.env.example`). Without them, or with a wrong value, the weather works as before, `GET /api/account` and signing out answer 503, `GET /api/account/options` answers 200 with every way to sign in `false`, and `/api/status` shows `accounts: "off"` or `"misconfigured"`; the log names the variable, never its value.
 - **401 and 503 differ on purpose.** Only `not_signed_in` tells the front end that no one is signed in. When the database is down the answer is `accounts_unavailable`, so an outage never signs anyone out. Signing out answers 204 only once the row is gone; otherwise it is a 503 too, and the cookie stays.
 - **Session.** A random token in a cookie, 30 days, renewed at most once a day; the row in the database is what counts, so signing out works at once. The cookie is `HttpOnly`, `Secure`, `SameSite=Lax` and named `__Host-…`: the parent domain is shared with strangers, and browsers refuse such a cookie from any other host. The API hands Better Auth only cookies with exactly such a name (`ownCookies`): Better Auth trims names, so one with a no-break space in front, which browsers do take from other hosts, would count as ours.
 - **Requests from other sites.** Anything that changes something needs `Sec-Fetch-Site: same-origin`, or our own `Origin` in browsers without that header. `same-site` is refused, for the same reason.

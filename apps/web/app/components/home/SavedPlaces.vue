@@ -2,13 +2,16 @@
 import { useHydrated } from '~/composables/useHydrated'
 import { usePlaceWarnings } from '~/composables/usePlaceWarnings'
 import { MAX_SAVED_PLACES } from '@weatherhub/shared'
+import { useAccountStore } from '~/stores/account'
 import { usePlacesStore } from '~/stores/places'
 import { warningsNotes } from '~/utils/warnings'
 
-// "Your places": a card per saved place, in the order added. The list lives
-// in this browser; until the page has read it, the section shows only its title.
+// "Your places": a card per saved place, in the order added. The list lives in
+// this browser, and in the account of someone signed in; until the page has
+// read it, the section shows only its title.
 const emit = defineEmits<{ add: [] }>()
 const places = usePlacesStore()
+const account = useAccountStore()
 const hydrated = useHydrated()
 const { t } = useI18n()
 const f = useFormat()
@@ -45,7 +48,12 @@ function remove(id: number, name: string) {
         {{ t('home.places.title') }}
       </h2>
       <p v-if="hydrated && places.places.length" class="text-sm text-muted">
-        {{ t('home.places.count', { count: places.places.length, max: MAX_SAVED_PLACES }) }}
+        {{
+          t(account.listSaved ? 'home.places.countAccount' : 'home.places.count', {
+            count: places.places.length,
+            max: MAX_SAVED_PLACES
+          })
+        }}
       </p>
     </div>
     <p role="status" class="sr-only">{{ announcement }}</p>

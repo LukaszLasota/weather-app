@@ -4,7 +4,13 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { usePersisted } from '~/composables/usePersistedRef'
 import { readPlaces, usePlacesStore } from '~/stores/places'
 import { isSettings, useSettingsStore } from '~/stores/settings'
-import { type Content, type Copy, NOTHING_SHARED, isUnsaved } from '~/utils/account-sync'
+import {
+  type Content,
+  type Copy,
+  NOTHING_SHARED,
+  isUnsaved,
+  samePlaces
+} from '~/utils/account-sync'
 import { type ApiFailure, apiGet, asFailure } from '~/utils/api'
 import { locked } from '~/utils/locked'
 
@@ -97,6 +103,11 @@ export const useAccountStore = defineStore('account', () => {
   const id = computed(() => marker.value?.id ?? null)
   /** Someone signed in here and has not signed out since. */
   const signedIn = computed(() => id.value !== null)
+  /** The account is known to have the list as it is here: not while a change waits to be saved. */
+  const listSaved = computed(() => {
+    const copy = marker.value?.copy
+    return !!copy && samePlaces(places.places, copy.shared.places)
+  })
 
   /** Everything as the storage has it now, whatever this tab has missed. */
   function reread(): { copy: Copy | null; local: Content } {
@@ -209,6 +220,7 @@ export const useAccountStore = defineStore('account', () => {
     account,
     id,
     signedIn,
+    listSaved,
     loading,
     failure,
     notice,

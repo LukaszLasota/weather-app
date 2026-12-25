@@ -27,6 +27,7 @@
     "places": {
       "title": "Your places",
       "count": "Saved in this browser ({count} of {max}).",
+      "countAccount": "Saved in your account ({count} of {max}).",
       "empty": "You have no saved places yet. Search for a place and choose “Add to my places” on its page. The list stays in this browser.",
       "emptyAccount": "You have no saved places yet. Search for a place and choose “Add to my places” on its page. The list is saved in your account.",
       "add": "Add a place",
@@ -669,7 +670,7 @@
   },
   "privacy": {
     "title": "Privacy",
-    "intro": "WeatherHub is a portfolio project with no accounts, ads or analytics. This page says exactly what happens to data when you use it.",
+    "intro": "WeatherHub is a portfolio project with no ads or analytics. An account is optional. This page says exactly what happens to data when you use it.",
     "updated": "Last changed: {date}",
     "admin": {
       "title": "Who runs the site",
@@ -677,8 +678,8 @@
     },
     "device": {
       "title": "On your device",
-      "storage": "Browser storage (localStorage) keeps your settings (units, theme), the \"My places\" list and the place viewed last. They stay on this device only; the server has no copy of the list or the settings. To show the weather, the browser asks our API for the forecast by a place’s coordinates or id. Clear the site data in your browser, or remove places from the list, to delete them. Storybook at /storybook/ keeps only its own panel layout and the stories viewed last there; it does not change the app's settings or list.",
-      "cookie": "One cookie, {cookie}, remembers the language you last used the site in, so the start page opens in it; it lasts a year. It is not used for tracking or statistics.",
+      "storage": "Browser storage (localStorage) keeps your settings (units, theme), the \"My places\" list and the place viewed last, and once you are signed in also the id of the account, the last copy of the list and settings it shares with the account, and a save that waits to be confirmed. Without an account they stay on this device only. To show the weather, the browser asks our API for the forecast by a place’s coordinates or id. Clear the site data in your browser to delete them; when you sign out, the list and the last place go by themselves. Storybook at /storybook/ keeps only its own panel layout and the stories viewed last there; it does not change the app's settings or list.",
+      "cookie": "The cookie {cookie} remembers the language you last used the site in, so the start page opens in it; it lasts a year. It is not used for tracking or statistics. The cookies for signing in are described below, with the account.",
       "none": "There are no analytics, ads or scripts from other services; the fonts come from our own server too."
     },
     "server": {
@@ -698,19 +699,15 @@
     },
     "rights": {
       "title": "Your rights",
-      "text": "You have the rights the GDPR gives, including access to your data, correction and erasure. As we keep no data that can be linked to you, there is usually nothing to hand over or delete, but we are glad to answer questions. You can also complain to your data protection authority (in Poland, the President of the Personal Data Protection Office)."
+      "text": "You have the rights the GDPR gives, including access to your data, correction, portability and erasure. You can download and delete the data of an account on the account page; for anything else, write to us. Without an account we keep no data that can be linked to you. You can also complain to your data protection authority (in Poland, the President of the Personal Data Protection Office)."
     },
     "account": {
       "title": "Account (optional)",
-      "intro": "WeatherHub is a portfolio project with no ads or analytics. An account is optional. This page says exactly what happens to data when you use it.",
-      "storage": "Browser storage (localStorage) keeps your settings (units, theme), the \"My places\" list and the place viewed last, and once you are signed in also the id of the account, the last copy of the list and settings it shares with the account, and a save that waits to be confirmed. Without an account they stay on this device only. To show the weather, the browser asks our API for the forecast by a place’s coordinates or id. Clear the site data in your browser to delete them; when you sign out, the list and the last place go by themselves. Storybook at /storybook/ keeps only its own panel layout and the stories viewed last there; it does not change the app's settings or list.",
-      "cookie": "The cookie {cookie} remembers the language you last used the site in, so the start page opens in it; it lasts a year. It is not used for tracking or statistics. The cookies for signing in are described below, with the account.",
       "what": "An account gives you the same places and settings on several devices. The database keeps: your name and e-mail address (from Google, GitHub or the sign-up form), your id from Google or GitHub, a small copy of your profile photo, a hash of your password from which it cannot be read, the \"My places\" list, your settings, and dates: when the account was opened, when each session began, was extended and ends, when each way to sign in was added and last used (for a password: last changed), and when the list and the photo were last saved. With an account we do not keep your IP address, the name of your browser, or keys to your Google or GitHub account.",
       "why": "We do this only to run the account you open (Article 6(1)(b) of the GDPR). The data are passed on to no one and not used for ads or statistics; they are on a server of cyber_Folks.",
       "providers": "Signing in with Google or GitHub happens on their page. That service learns that you are signing in to WeatherHub, and gives us your id, name, e-mail address and the address of your photo. We do not keep the rest of what it sends (such as the public profile and your other e-mail addresses from GitHub). Our server fetches the photo at each sign-in and the pages load it from us, so Google and GitHub do not see when you look at them.",
       "cookies": "The cookie {session} remembers that you are signed in: a random session key, valid for 30 days and extended while you use the site. During the sign-in itself, for 10 minutes at most, there is also {start}. Both are needed for signing in and used for nothing else; without signing in there are none.",
-      "keep": "We keep the data for as long as the account exists. On the account page you can download them as a file and delete the account: the data leave the database at once, and the hosting company’s backups when it removes those. The web server’s access log may hold the id of an account that is deleted or has a way to sign in removed, and a one-time sign-in code that is worthless once used.",
-      "rights": "You have the rights the GDPR gives, including access to your data, correction, portability and erasure. You can download and delete the data of an account on the account page; for anything else, write to us. Without an account we keep no data that can be linked to you. You can also complain to your data protection authority (in Poland, the President of the Personal Data Protection Office).",
+      "keep": "We keep the data for as long as the account exists. On the account page you can download them as a file and delete the account: the data leave the database at once, and the hosting company’s backups when it removes those (it keeps them for up to 28 days, by its documentation). The web server’s access log may hold the id of an account that is deleted or has a way to sign in removed, and a one-time sign-in code that is worthless once used.",
       "mail": "An account with a password starts working once the address is confirmed; a sign-up that is not confirmed disappears after 7 days. The mails with links are sent by the mail server of cyber_Folks, which keeps logs of its own. So that no one can flood your inbox with them, the database remembers for 24 hours when a mail was sent and of which kind, under a hash of the address and not the address itself. A link for a new password works for an hour. When it is what confirms the address of a new account, the part of the address before {'@'} replaces the name from the sign-up form, because someone else may have typed it.",
       "guard": "To make guessing passwords harder, we count tries to sign in, sign-ups and requests for a link by IP address, and passwords tried also by e-mail address. These counters live in the server’s memory only and go after the UTC day ends, at the next clean-up, or when the app restarts."
     }

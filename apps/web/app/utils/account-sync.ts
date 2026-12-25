@@ -56,6 +56,8 @@ export const sameContent = (
   a: Pick<Shared, 'places' | 'settings'>,
   b: Pick<Shared, 'places' | 'settings'>
 ) => contentKey(a) === contentKey(b)
+export const samePlaces = (a: Shared['places'], b: Shared['places']) =>
+  sameContent({ places: a, settings: null }, { places: b, settings: null })
 
 /** Whether the browser holds something the account is not known to have. */
 export const isUnsaved = (copy: Copy, local: Content) =>

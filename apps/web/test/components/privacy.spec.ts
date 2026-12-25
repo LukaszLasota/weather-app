@@ -1,6 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useNuxtApp, useRuntimeConfig } from '#imports'
+import { useNuxtApp } from '#imports'
 import App from '~/app.vue'
 import { SETTINGS_KEY } from '~/stores/settings'
 import { LAST_PLACE_KEY, PLACES_KEY } from '~/stores/places'
@@ -8,7 +8,6 @@ import { ACCOUNT_KEY } from '~/stores/account'
 import { expectNoAxeViolations } from '../axe'
 
 afterEach(async () => {
-  useRuntimeConfig().public.accounts = true
   document.body.innerHTML = ''
   await useNuxtApp().$i18n.setLocale('en')
 })
@@ -48,16 +47,6 @@ describe('privacy page', () => {
       wrapper.unmount()
     }
   )
-
-  it('says there are no accounts while the site has none', async () => {
-    useRuntimeConfig().public.accounts = false
-    const wrapper = await open('en')
-    const main = wrapper.get('main')
-    expect(main.text()).toContain('with no accounts, ads or analytics')
-    expect(main.findAll('code').map((name) => name.text())).toEqual(['i18n_redirected'])
-    expect(main.findAll('h2').length).toBe(5)
-    wrapper.unmount()
-  })
 
   it('names only the keys the app really stores', () => {
     // The page speaks of settings, "My places", the place viewed last and the account:

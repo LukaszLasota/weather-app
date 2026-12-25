@@ -165,9 +165,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm build
-        env:
-          # The tests sign in too; the released build has no accounts yet.
-          NUXT_PUBLIC_ACCOUNTS: 'true'
       - run: pnpm --filter @weatherhub/web exec playwright install --with-deps chromium
       - run: pnpm test:e2e
         env:

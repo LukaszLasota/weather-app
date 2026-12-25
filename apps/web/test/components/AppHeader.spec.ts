@@ -1,6 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useNuxtApp, useRuntimeConfig } from '#imports'
+import { useNuxtApp } from '#imports'
 import AppHeader from '~/components/layout/AppHeader.vue'
 import { useSettingsStore } from '~/stores/settings'
 import { expectNoAxeViolations } from '../axe'
@@ -72,14 +72,6 @@ describe('AppHeader', () => {
     await toggle.trigger('click')
     expect(toggle.attributes('aria-pressed')).not.toBe(before)
     wrapper.unmount()
-  })
-
-  it('has no word about accounts while the site has none', async () => {
-    useRuntimeConfig().public.accounts = false
-    const wrapper = await mountSuspended(AppHeader, { route: '/pl', attachTo: document.body })
-    expect(wrapper.find('a[href*="account"]').exists()).toBe(false)
-    wrapper.unmount()
-    useRuntimeConfig().public.accounts = true
   })
 
   it('has no axe violations', async () => {

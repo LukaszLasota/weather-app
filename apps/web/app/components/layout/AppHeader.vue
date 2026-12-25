@@ -1,6 +1,5 @@
 <script setup lang="ts">
 const { t } = useI18n()
-const { accounts } = useRuntimeConfig().public
 </script>
 
 <template>
@@ -36,7 +35,7 @@ const { accounts } = useRuntimeConfig().public
         <LanguageSwitch />
         <UnitsMenu />
         <ThemeToggle />
-        <AccountButton v-if="accounts" />
+        <AccountButton />
       </div>
     </div>
   </header>

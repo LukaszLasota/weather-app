@@ -7,7 +7,10 @@ import App from '~/app.vue'
 import { clearSharedForecasts } from '~/composables/useForecast'
 import { clearAskedNames } from '~/composables/usePlaceName'
 import { clearKnownCounties } from '~/composables/usePlaceWarnings'
+import { ACCOUNT_KEY } from '~/stores/account'
+import { useAccountSyncStore } from '~/stores/account-sync'
 import { LAST_PLACE_KEY, PLACES_KEY, usePlacesStore } from '~/stores/places'
+import { accountFixture, apiError, sentTo } from '../../account-fixture'
 import { forecastFixture, krakow } from '../../forecast-fixture'
 import { KRAKOW_COUNTY, warningFixture, warningsFixture } from '../../warnings-fixture'
 import { expectNoAxeViolations } from '../../axe'
@@ -70,6 +73,7 @@ beforeEach(() => {
 })
 
 afterEach(async () => {
+  store(ACCOUNT_KEY, null)
   store(PLACES_KEY, null)
   store(LAST_PLACE_KEY, null)
   document.body.innerHTML = ''
@@ -139,6 +143,58 @@ describe('start page', () => {
     await vi.waitFor(() => expect(wrapper.get('main').text()).toContain(message))
     store(PLACES_KEY, [LIZBONA])
     await vi.waitFor(() => expect(wrapper.get('main').text()).not.toContain(message))
+    wrapper.unmount()
+  })
+
+  it('says the list is in the account only once the account has it', async () => {
+    let saving = (): Promise<unknown> => Promise.resolve()
+    registerEndpoint('/api/account', () => accountFixture())
+    registerEndpoint('/api/account/data', {
+      method: 'GET',
+      handler: () => ({
+        accountId: 'account-1',
+        version: 1,
+        places: [KRAKOW],
+        settings: null,
+        saves: []
+      })
+    })
+    registerEndpoint('/api/account/data', {
+      method: 'PUT',
+      handler: async (event) => {
+        const { version } = JSON.parse(await sentTo(event)) as { version: number }
+        return (await saving()) ?? { version: version + 1 }
+      }
+    })
+    store(PLACES_KEY, [KRAKOW])
+    const wrapper = await open()
+    const text = () => wrapper.get('main').text()
+    const says = (what: string) => vi.waitFor(() => expect(text()).toContain(what), 5_000)
+    await says('Saved in this browser (1 of 20).')
+    store(ACCOUNT_KEY, { id: 'account-1' })
+    await says('Saved in your account (1 of 20).')
+
+    // A change waits a moment before it is sent, and then for its answer.
+    let answer = () => {}
+    const asked = vi.fn()
+    saving = () => new Promise<void>((resolve) => (asked(), (answer = resolve)))
+    usePlacesStore().replace([KRAKOW, GDANSK])
+    await nextTick()
+    expect(text()).toContain('Saved in this browser (2 of 20).')
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled(), 5_000)
+    expect(text()).toContain('Saved in this browser (2 of 20).')
+    answer()
+    await says('Saved in your account (2 of 20).')
+
+    saving = () => Promise.resolve(apiError(503, 'accounts_unavailable'))
+    usePlacesStore().replace([GDANSK])
+    await vi.waitFor(() => expect(useAccountSyncStore().failure).not.toBeNull(), 5_000)
+    expect(text()).toContain('Saved in this browser (1 of 20).')
+
+    usePlacesStore().replace([])
+    await says('The list is saved in your account.')
+    store(ACCOUNT_KEY, null)
+    await says('The list stays in this browser.')
     wrapper.unmount()
   })
 
