@@ -66,7 +66,7 @@ The front end gets all its data from our own API, at `/api` on the same address,
 - **Own design system** on Reka UI and Tailwind tokens, no component library: every component is built and tested here, and the base components have Storybook stories, public at `/storybook/` on the live site.
 - **Free sources, used carefully.** A database cache with stale-while-revalidate, a call budget, and per-client limits keep the app within the free tiers.
 - **No Redis or queue service.** The climate preparation queue lives in memory and the nightly fill runs from cron, which fits one process on shared hosting.
-- **Sessions in the database, not tokens in the browser.** Better Auth behind our own routes, a `__Host-` cookie, and no copy of the keys to anyone's Google or GitHub account.
+- **Sessions that can be ended.** Better Auth behind our own routes: the session is a row in the database, the browser has only its random key in a `__Host-` cookie that scripts cannot read, and we keep no keys to anyone's Google or GitHub account.
 - **One schema per contract.** Zod schemas in `packages/shared` validate requests and responses, type the front end and build the OpenAPI document.
 
 ## Run locally
