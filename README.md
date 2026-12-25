@@ -32,7 +32,7 @@ Weather and climate from open public data, in Polish and English: forecasts for 
 - **Warnings** of the Polish weather service (IMGW) on the page of a place, by its county, and as a badge on your saved places; the event, level and hours also in English.
 - **Air and rivers:** the European air quality index for any place; in Poland also the nearest measuring station within 10 km and the nearest river gauge within 20 km, with its warning and alarm levels.
 - **Map** of Poland, one layer at a time: the weather in 21 cities hour by hour for two days, with a slider that can play, and a click anywhere shows the weather there now; the warnings by county; 289 air quality stations; 600 river gauges. Each layer is also a list or a table beside the map, and these work without WebGL.
-- **An account, if you want one:** sign in with Google, GitHub or a password, and your saved places, units and theme follow you to other devices. You can download everything it keeps and delete it. Without one they stay in the browser.
+- **An account, if you want one:** sign in with Google, GitHub or a password, and your saved places, units and theme follow you to other devices. You can download your data and delete the account. Without one they stay in the browser.
 - **Accessible:** WCAG 2.1 AA as the target: keyboard use everywhere, visible focus, live regions for loading and errors; every chart can be read as a table, and whole pages are checked with axe in tests.
 
 ## Architecture

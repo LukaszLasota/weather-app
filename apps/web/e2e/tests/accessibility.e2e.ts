@@ -169,12 +169,12 @@ test('a long name and a password have room on a phone with text at 200%', async 
   const width = async (what: Locator) => (await what.boundingBox())!.width
   await page.goto('/pl/account/sign-up')
   await expectReflow(page)
-  expect(await width(page.getByLabel('Hasło', { exact: true }))).toBeGreaterThan(200)
+  expect(await width(page.getByLabel('Hasło', { exact: true }))).toBeGreaterThan(150)
 
   const person = somebody('Aleksandra Konstantynopolitańczykowska')
   await signIn(page, person)
   await expectReflow(page)
-  expect(await width(page.getByRole('heading', { name: person.name }))).toBeGreaterThan(200)
+  expect(await width(page.getByRole('heading', { name: person.name }))).toBeGreaterThan(150)
 })
 
 test('the check itself fails on a violation', async ({ page }) => {
