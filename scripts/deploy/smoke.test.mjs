@@ -66,7 +66,7 @@ const withAccounts = (changes = {}) => ({
   '/api/status': `HTTP/2 200\r\n${secure}\r\n{"version":"2.4.0","accounts":"on"}`,
   '/api/account': `HTTP/2 401\r\n${secure}cache-control: no-store\r\n\r\n{}`,
   '/api/account/options': `HTTP/2 200\r\n${secure}\r\n{"password":true,"google":true,"github":true}`,
-  [`${START}#{"lang":"en"}`]: `HTTP/2 403\r\n${secure}\r\n{}`,
+  '/api/auth/sign-out': `HTTP/2 403\r\n${secure}\r\n{}`,
   [`${START}#Origin: https://x.test#{"lang":"en"}`]: started([oauthCookie]),
   ...changes
 })
@@ -129,6 +129,13 @@ test('passes a site with accounts', () => {
   assert.equal(result.code, 0, result.err)
 })
 
+test('passes a site with passwords only: Google and GitHub can be switched off', () => {
+  const options = '{"password":true,"google":false,"github":false}'
+  const changes = { '/api/account/options': `HTTP/2 200\r\n\r\n${options}` }
+  const result = smoke(site(withAccounts(changes)))
+  assert.equal(result.code, 0, result.err)
+})
+
 for (const [name, changes, reason] of [
   [
     'settings of accounts that are wrong',
@@ -141,14 +148,14 @@ for (const [name, changes, reason] of [
     /cache-control: no-store/
   ],
   [
-    'accounts without Google and GitHub',
-    { '/api/account/options': 'HTTP/2 200\r\n\r\n{"password":true,"google":false,"github":false}' },
-    /neither Google nor GitHub/
+    'a request from another site that goes through',
+    { '/api/auth/sign-out': 'HTTP/2 204\r\n\r\n' },
+    /HTTP 403/
   ],
   [
-    'a sign-in that another site can start',
-    { [`${START}#{"lang":"en"}`]: started([oauthCookie]) },
-    /HTTP 403/
+    'an API that cannot say how to sign in',
+    { '/api/account/options': 'HTTP/2 500\r\n\r\n{}' },
+    /HTTP 200/
   ],
   ...[
     [

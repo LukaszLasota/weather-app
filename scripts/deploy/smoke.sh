@@ -161,11 +161,13 @@ check_api_docs() {
     has "$r" '"/api/places/{id}"'
 }
 
-# Accounts, once the server has their settings. A sign-in that starts shows
-# what matters without an account: requests from other sites are refused, the
-# provider sends people back to this site, and nothing about it is cached.
-# Every cookie must be a __Host- one from the first day: the parent domain is
-# shared, and a later change of the name would sign everyone out.
+# Accounts, once the server has their settings: requests from other sites are
+# refused, and nothing is cached. The start of a sign-in shows the rest: the
+# provider sends people back to this site, and every cookie is a __Host- one
+# from the first day (the parent domain is shared, and a later change of the
+# name would sign everyone out). Without Google and GitHub there is no such
+# start; shared/.env can switch them off, so that is no fault of a release.
+# Wrong settings are one: a release may ask for more than the one before.
 check_accounts() {
   local r provider cookies cookie
   local json='Content-Type: application/json' body='{"lang":"en"}'
@@ -180,15 +182,12 @@ check_accounts() {
   }
   r=$(fetch "$base/api/account") || { reason="request failed"; return 1; }
   status_is "$r" 401 && has "$r" '^cache-control: no-store' || return 1
-  r=$(fetch "$base/api/account/options") || { reason="request failed"; return 1; }
-  provider=$(grep -oE '"(google|github)":true' <<< "$r" | head -n 1 | cut -d '"' -f 2 || true)
-  [ -n "$provider" ] || {
-    reason="neither Google nor GitHub is on"
-    return 1
-  }
-  r=$(fetch -H "$json" -d "$body" "$base/api/auth/sign-in/$provider") ||
-    { reason="request failed"; return 1; }
+  r=$(fetch -X POST "$base/api/auth/sign-out") || { reason="request failed"; return 1; }
   status_is "$r" 403 || return 1
+  r=$(fetch "$base/api/account/options") || { reason="request failed"; return 1; }
+  status_is "$r" 200 || return 1
+  provider=$(grep -oE '"(google|github)":true' <<< "$r" | head -n 1 | cut -d '"' -f 2 || true)
+  [ -n "$provider" ] || return 0
   r=$(fetch -H "$json" -H "Origin: $base" -d "$body" "$base/api/auth/sign-in/$provider") ||
     { reason="request failed"; return 1; }
   status_is "$r" 200 && has "$r" '^cache-control: no-store' &&
