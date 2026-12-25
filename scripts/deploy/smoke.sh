@@ -174,7 +174,7 @@ check_accounts() {
   r=$(fetch "$base/api/status") || { reason="request failed"; return 1; }
   status_is "$r" 200 || return 1
   grep -q '"accounts":"on"' <<< "$r" || {
-    reason="accounts are not on; the log of the API says why"
+    reason="accounts are not on: see APP_ORIGIN and AUTH_SECRET in shared/.env, and the log of the API"
     return 1
   }
   r=$(fetch "$base/api/account") || { reason="request failed"; return 1; }

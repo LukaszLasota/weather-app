@@ -7,7 +7,9 @@ import App from '~/app.vue'
 import { clearSharedForecasts } from '~/composables/useForecast'
 import { clearAskedNames } from '~/composables/usePlaceName'
 import { clearKnownCounties } from '~/composables/usePlaceWarnings'
+import { ACCOUNT_KEY } from '~/stores/account'
 import { LAST_PLACE_KEY, PLACES_KEY, usePlacesStore } from '~/stores/places'
+import { apiError } from '../../account-fixture'
 import { forecastFixture, krakow } from '../../forecast-fixture'
 import { KRAKOW_COUNTY, warningFixture, warningsFixture } from '../../warnings-fixture'
 import { expectNoAxeViolations } from '../../axe'
@@ -70,6 +72,7 @@ beforeEach(() => {
 })
 
 afterEach(async () => {
+  store(ACCOUNT_KEY, null)
   store(PLACES_KEY, null)
   store(LAST_PLACE_KEY, null)
   document.body.innerHTML = ''
@@ -139,6 +142,24 @@ describe('start page', () => {
     await vi.waitFor(() => expect(wrapper.get('main').text()).toContain(message))
     store(PLACES_KEY, [LIZBONA])
     await vi.waitFor(() => expect(wrapper.get('main').text()).not.toContain(message))
+    wrapper.unmount()
+  })
+
+  it('says where the list is kept', async () => {
+    // Accounts not answering must not change it: the browser knows who is signed in.
+    for (const path of ['/api/account', '/api/account/data'])
+      registerEndpoint(path, () => apiError(503, 'accounts_unavailable'))
+    store(PLACES_KEY, [KRAKOW])
+    const wrapper = await open()
+    const says = (text: string) =>
+      vi.waitFor(() => expect(wrapper.get('main').text()).toContain(text))
+    await says('Saved in this browser (1 of 20).')
+    store(ACCOUNT_KEY, { id: 'account-1' })
+    await says('Saved in your account (1 of 20).')
+    store(PLACES_KEY, null)
+    await says('The list is saved in your account.')
+    store(ACCOUNT_KEY, null)
+    await says('The list stays in this browser.')
     wrapper.unmount()
   })
 

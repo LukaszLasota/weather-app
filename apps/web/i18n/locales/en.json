@@ -27,6 +27,7 @@
     "places": {
       "title": "Your places",
       "count": "Saved in this browser ({count} of {max}).",
+      "countAccount": "Saved in your account ({count} of {max}).",
       "empty": "You have no saved places yet. Search for a place and choose “Add to my places” on its page. The list stays in this browser.",
       "emptyAccount": "You have no saved places yet. Search for a place and choose “Add to my places” on its page. The list is saved in your account.",
       "add": "Add a place",

@@ -27,6 +27,7 @@
     "places": {
       "title": "Twoje miejsca",
       "count": "Zapisane w tej przeglądarce ({count} z {max}).",
+      "countAccount": "Zapisane na twoim koncie ({count} z {max}).",
       "empty": "Nie masz jeszcze zapisanych miejsc. Wyszukaj miejsce i na jego stronie wybierz „Dodaj do moich miejsc”. Lista zostaje w tej przeglądarce.",
       "emptyAccount": "Nie masz jeszcze zapisanych miejsc. Wyszukaj miejsce i na jego stronie wybierz „Dodaj do moich miejsc”. Lista zapisuje się na twoim koncie.",
       "add": "Dodaj miejsce",
