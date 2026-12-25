@@ -197,7 +197,7 @@ Zgoda Łukasza z 2026-12-25 na cztery punkty po przeglądzie zaleceń OWASP, pnp
 - [x] **Krok 2, boty:** ukryte pole-pułapka w rejestracji i w prośbie o nowe hasło; wypełnione dostaje zwykłą odpowiedź i nic się nie dzieje.
 - [x] **Krok 3, paczki:** 7 dni czekania na nowe wersje, bez skryptów instalacyjnych i bez źródeł spoza npm (`pnpm-workspace.yaml`).
 - [x] **Krok 4, repo na GitHubie:** wykrywanie kluczy z blokadą wypychania, alerty o paczkach, CodeQL, prywatne zgłoszenia luk (`.github/SECURITY.md`).
-- [ ] **Krok 5:** gate, Fable, PR, merge, produkcja, tag i GitHub Release `v2.4.2`.
+- [x] **Krok 5:** gate, Fable, PR, merge, produkcja, tag i GitHub Release `v2.4.2` (PR #91, 2026-12-25).
 
 ## Poza zakresem
 
