@@ -7,6 +7,7 @@ const { t, locale } = useI18n()
 const name = ref('')
 const email = ref('')
 const password = ref('')
+const website = ref('')
 /** Where the mail went. The answer never says whether the address has an account. */
 const sentTo = ref('')
 const state = useAccountForm({
@@ -20,11 +21,16 @@ const state = useAccountForm({
       lang: locale.value,
       name: name.value,
       email: email.value,
-      password: password.value
+      password: password.value,
+      website: website.value
     }
     return apiSend('POST', '/api/auth/password/sign-up', { body, signal })
   },
-  done: () => (sentTo.value = email.value),
+  done: () => {
+    sentTo.value = email.value
+    // Should a browser have filled it in for a person, their next try works.
+    website.value = ''
+  },
   password
 })
 </script>
@@ -42,6 +48,7 @@ const state = useAccountForm({
       :busy="t('account.signUp.busy')"
     >
       <MailWarning sign-up />
+      <TrapField v-model="website" />
       <UiField
         v-model="name"
         :label="t('account.field.name')"

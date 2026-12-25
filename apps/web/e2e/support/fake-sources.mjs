@@ -1,8 +1,9 @@
 // Loaded into the API with `node --import` for the end-to-end tests: the real
 // API, database and HTTP stack, with `fetch` answering for Open-Meteo, NASA
-// POWER, IMGW, GIOŚ and the sign-ins of Google and GitHub instead of the network. Forecasts are the recorded Kraków
+// POWER, IMGW, GIOŚ, Have I Been Pwned and the sign-ins of Google and GitHub instead of the network. Forecasts are the recorded Kraków
 // responses moved to today; climate series are made up but plausible (a
 // seasonal curve, the recent days a little warmer than the normal).
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
 const FIXTURES = new URL('../../../api/src/open-meteo/__fixtures__/', import.meta.url)
@@ -35,6 +36,8 @@ globalThis.fetch = async (input, init) => {
       return json({ access_token: codeOf(init), token_type: 'bearer', scope: 'user:email' })
     case 'api.github.com':
       return github(url, init)
+    case 'api.pwnedpasswords.com':
+      return leakedPasswords(url)
     case 'lh3.googleusercontent.com':
       return new Response(PHOTO)
     case '127.0.0.1':
@@ -50,6 +53,15 @@ const json = (body, status = 200) =>
     status,
     headers: { 'content-type': 'application/json' }
   })
+
+// The one password that has leaked here; see e2e/tests/password.e2e.ts.
+const LEAKED = createHash('sha1').update('mleko z miodem').digest('hex').toUpperCase()
+const leakedPasswords = ({ pathname }) =>
+  new Response(
+    ['0'.repeat(35) + ':1', pathname.endsWith(LEAKED.slice(0, 5)) && `${LEAKED.slice(5)}:7`]
+      .filter(Boolean)
+      .join('\r\n')
+  )
 
 // Who signs in is written in the one-time code: { sub, name, email, picture? }
 // as base64url JSON (see personCode in e2e/tests/account.e2e.ts).

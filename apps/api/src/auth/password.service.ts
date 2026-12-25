@@ -19,12 +19,14 @@ import type { AuthSetup } from './auth-config.js'
 import {
   AccountsUnavailableError,
   InvalidTokenError,
+  LeakedPasswordError,
   WeakPasswordError,
   WrongCredentialsError
 } from './auth-errors.js'
 import { logAuth } from './auth-log.js'
 import { unavailable } from './auth.service.js'
 import { type Auth, CONFIRMATION_SECONDS } from './auth.js'
+import type { LeakCheck } from './leaked-passwords.js'
 import { type PasswordFlow, passwordFlow } from './password-flow.js'
 import { isOutdated } from './password-hashing.js'
 import { isWeakPassword } from './weak-passwords.js'
@@ -59,6 +61,7 @@ export class PasswordService {
     private readonly auth: Auth | null,
     private readonly db: MySql2Database,
     private readonly mailer: AccountMailer | null,
+    private readonly isLeaked: LeakCheck,
     private readonly evenMs = EVEN_MS_DEFAULT,
     private readonly limits = new PasswordLimits(),
     private readonly clock: () => Date = () => new Date()
@@ -69,10 +72,17 @@ export class PasswordService {
    * is the same for an address that has an account already: its owner learns
    * that from a mail.
    */
-  async signUp({ lang, name, email, password }: SignUp, client: string): Promise<void> {
+  async signUp({ lang, name, email, password, website }: SignUp, client: string): Promise<void> {
     const { auth, mailer, secret } = this.required()
+    if (website) return this.trapped('sign-up')
     if (isWeakPassword(password, [name, email])) throw new WeakPasswordError()
-    this.limits.signUps.take(client)
+    const giveBack = this.limits.signUps.take(client)
+    try {
+      await this.refuseLeaked(password, client)
+    } catch (error) {
+      giveBack()
+      throw error
+    }
     await mailer.assertOpen('account')
     await this.evenly(async () => {
       const { password: hashing } = await known(auth.$context)
@@ -149,8 +159,9 @@ export class PasswordService {
   }
 
   /** Sends a link for a new password, if the address has an account; the answer does not say. */
-  async forgot({ lang, email }: PasswordForgotten, client: string): Promise<void> {
+  async forgot({ lang, email, website }: PasswordForgotten, client: string): Promise<void> {
     const { auth, mailer } = this.required()
+    if (website) return this.trapped('new password')
     this.limits.resets.take(client)
     await mailer.assertOpen('reset')
     await this.evenly(async () => {
@@ -167,10 +178,11 @@ export class PasswordService {
    * the link came to it. Also the way to add a password to an account opened
    * with Google or GitHub.
    */
-  async reset({ lang, token, password }: PasswordReset): Promise<void> {
+  async reset({ lang, token, password }: PasswordReset, client: string): Promise<void> {
     const { auth, mailer } = this.required()
     // The link still works after this answer.
     if (isWeakPassword(password, await this.ownerOf(token))) throw new WeakPasswordError()
+    await this.refuseLeaked(password, client)
     const flow: PasswordFlow = {}
     await known(
       passwordFlow.run(flow, () =>
@@ -202,6 +214,11 @@ export class PasswordService {
     if (!there) throw new InvalidTokenError()
     // Not counted: there is one at most for each link, and those are.
     mailer.post({ kind: 'changed', to: user.email, lang })
+  }
+
+  private async refuseLeaked(password: string, client: string): Promise<void> {
+    this.limits.leakChecks.take(client)
+    if (await this.isLeaked(password)) throw new LeakedPasswordError()
   }
 
   /** The name and the address of the person a link for a new password was sent to. */
@@ -314,6 +331,12 @@ export class PasswordService {
       giveBack()
       throw refusal(error)
     }
+  }
+
+  /** A program filled in the field that people do not see: it gets the answer of a form that worked. */
+  private trapped(form: string): Promise<void> {
+    logAuth('warn', `A program filled in the form: ${form}`)
+    return this.evenly(() => Promise.resolve())
   }
 
   private async evenly(work: () => Promise<void>): Promise<void> {

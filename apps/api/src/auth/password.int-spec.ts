@@ -30,6 +30,7 @@ const google = { clientId: 'google-id', clientSecret: 'google-secret' }
 const JAN = 'jan@example.com'
 const PASSWORD = 'kawa z mlekiem'
 const OTHER = 'herbata z cytryną'
+const LEAKED = 'mleko z miodem'
 
 let testDb: TestDb
 let app: INestApplication<App>
@@ -41,11 +42,14 @@ let visitor = 0
 beforeAll(async () => {
   testDb = await openTestDb()
   const config = { ...authConfig, google, mail: mailConfig }
-  app = await startAccountApp(testDatabaseUrl(), { state: 'on', config }, (mail) => {
+  const send = (mail: Mail) => {
     if (mailFails) return Promise.reject(new Error('No mail today'))
     mails.push(mail)
     return Promise.resolve()
-  })
+  }
+  app = await startAccountApp(testDatabaseUrl(), { state: 'on', config }, send, (password) =>
+    Promise.resolve(password === LEAKED)
+  )
   providers = stubProviders()
 })
 afterAll(async () => {
@@ -273,6 +277,53 @@ describe('an easy password', () => {
     await testDb.db.update(authVerifications).set({ expiresAt: new Date(Date.now() - 1000) })
     expect(errorOf(await reset(late, '1234567890').expect(400))).toBe('invalid_token')
     expect(errorOf(await reset(token, '1234567890').expect(400))).toBe('invalid_token')
+  })
+})
+
+describe('a password that has leaked', () => {
+  it('is refused when signing up, and does not count as a sign-up', async () => {
+    for (let n = 0; n < 6; n++)
+      expect(errorOf(await signUp(LEAKED).expect(400))).toBe('leaked_password')
+    expect(mails).toEqual([])
+    expect(await testDb.db.$count(users)).toBe(0)
+    await signUp().expect(204)
+  })
+
+  it('is asked about ten times a minute for one client', async () => {
+    for (let n = 0; n < 10; n++)
+      expect(errorOf(await signUp(LEAKED).expect(400))).toBe('leaked_password')
+    expect(errorOf(await signUp(LEAKED).expect(429))).toBe('too_many_attempts')
+    expect(errorOf(await signUp().expect(429))).toBe('too_many_attempts')
+  })
+
+  it('is refused for a new one, whose link goes on working', async () => {
+    await open()
+    await forgot().expect(204)
+    const token = tokenIn()
+    expect(errorOf(await reset(token, LEAKED).expect(400))).toBe('leaked_password')
+    await reset(token).expect(204)
+  })
+})
+
+describe('a form filled in by a program', () => {
+  it('gets the usual answer, and nothing happens', async () => {
+    const website = 'https://spam.example'
+    const form = { lang: 'pl', name: 'Jan', email: JAN, password: PASSWORD }
+    // More than the limit of sign-ups allows: these do not count.
+    for (let n = 0; n < 6; n++) await post('sign-up', { ...form, website }).expect(204)
+    expect(await testDb.db.$count(users)).toBe(0)
+    expect(mails).toEqual([])
+
+    await post('sign-up', { ...form, website: '' }).expect(204)
+    await vi.waitFor(() => expect(mails).toHaveLength(1))
+  })
+
+  it('gets no link for a new password', async () => {
+    await open()
+    const before = mails.length
+    await post('forgot', { lang: 'pl', email: JAN, website: 'x' }).expect(204)
+    await forgot().expect(204)
+    await vi.waitFor(() => expect(mails).toHaveLength(before + 1))
   })
 })
 

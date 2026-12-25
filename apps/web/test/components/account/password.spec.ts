@@ -150,7 +150,7 @@ describe('creating an account', () => {
     await vi.waitFor(() => expect(main.find('form').exists()).toBe(false))
     expect(main.get('[role="alert"]').text()).toContain('jan@example.com')
     expect(document.activeElement).toBe(main.element)
-    expect(sent).toEqual([['sign-up', { lang, ...form }]])
+    expect(sent).toEqual([['sign-up', { lang, ...form, website: '' }]])
 
     // A typo in the address: back to the form, with what was in it.
     await main.get('button').trigger('click')
@@ -254,6 +254,6 @@ describe('a forgotten password', () => {
     await vi.waitFor(() =>
       expect(main.get('[role="alert"]').text()).toContain('Jeśli adres jan@example.com ma konto')
     )
-    expect(sent).toEqual([['forgot', { lang: 'pl', email: 'jan@example.com' }]])
+    expect(sent).toEqual([['forgot', { lang: 'pl', email: 'jan@example.com', website: '' }]])
   })
 })

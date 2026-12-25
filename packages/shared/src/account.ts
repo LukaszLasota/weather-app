@@ -53,6 +53,13 @@ const password = z.string().min(1).max(PASSWORD_LENGTH.max)
 /** From a link in a mail. */
 const token = z.string().min(1).max(1000)
 
+/**
+ * A trap: people do not see this field, and programs that fill in every form
+ * they meet give themselves away. Any text is fine here: the answer must not
+ * tell that it was noticed.
+ */
+const website = z.string().optional().meta({ description: 'Leave it out, or empty' })
+
 /** The body of POST /api/auth/password/sign-up. */
 export const signUpSchema = signInStartSchema.extend({
   name: z
@@ -62,7 +69,8 @@ export const signUpSchema = signInStartSchema.extend({
     .max(MAX_NAME_LENGTH)
     .refine(...wellFormed),
   email,
-  password: newPassword
+  password: newPassword,
+  website
 })
 export type SignUp = z.infer<typeof signUpSchema>
 
@@ -75,7 +83,7 @@ export const emailConfirmationSchema = z.object({ token, password })
 export type EmailConfirmation = z.infer<typeof emailConfirmationSchema>
 
 /** The body of POST /api/auth/password/forgot. */
-export const passwordForgottenSchema = signInStartSchema.extend({ email })
+export const passwordForgottenSchema = signInStartSchema.extend({ email, website })
 export type PasswordForgotten = z.infer<typeof passwordForgottenSchema>
 
 /**
