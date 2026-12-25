@@ -225,7 +225,7 @@ describe('the account page', () => {
     const { wrapper, main } = await open('/account')
     await vi.waitFor(() => expect(main.find('img').exists()).toBe(true))
     expect(main.get('img').attributes()).toMatchObject({
-      src: expect.stringMatching(/^\/api\/account\/avatar\?of=/) as string,
+      src: useAccountStore().account!.image!,
       alt: ''
     })
     await main.get('img').trigger('error')

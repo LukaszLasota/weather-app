@@ -66,7 +66,7 @@ const withAccounts = (changes = {}) => ({
   '/api/status': `HTTP/2 200\r\n${secure}\r\n{"version":"2.4.0","accounts":"on"}`,
   '/api/account': `HTTP/2 401\r\n${secure}cache-control: no-store\r\n\r\n{}`,
   '/api/account/options': `HTTP/2 200\r\n${secure}\r\n{"password":true,"google":true,"github":true}`,
-  '/api/auth/sign-out': `HTTP/2 403\r\n${secure}\r\n{}`,
+  '/api/auth/sign-out#Origin: https://other.invalid#': `HTTP/2 403\r\n${secure}\r\n{}`,
   [`${START}#Origin: https://x.test#{"lang":"en"}`]: started([oauthCookie]),
   ...changes
 })
@@ -149,7 +149,7 @@ for (const [name, changes, reason] of [
   ],
   [
     'a request from another site that goes through',
-    { '/api/auth/sign-out': 'HTTP/2 204\r\n\r\n' },
+    { '/api/auth/sign-out#Origin: https://other.invalid#': 'HTTP/2 204\r\n\r\n' },
     /HTTP 403/
   ],
   [
@@ -162,6 +162,16 @@ for (const [name, changes, reason] of [
       'a way back to another site',
       started([oauthCookie], { url: 'https%3A%2F%2Fy.test' }),
       /x\.test/
+    ],
+    [
+      'a way back to an address that looks alike',
+      started([oauthCookie], { url: 'https%3A%2F%2Fx-test' }),
+      /the way back is not: .*x\.test/
+    ],
+    [
+      'a cookie whose name is in other case',
+      started([oauthCookie.replace('__Host-', '__host-')]),
+      /attributes of the cookie __host-/
     ],
     ['a sign-in that may be cached', started([oauthCookie], { cache: 'no-cache' }), /no-store/],
     ['a sign-in without a cookie', started([]), /sets no cookie/],

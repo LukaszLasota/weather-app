@@ -169,7 +169,7 @@ check_api_docs() {
 # start; shared/.env can switch them off, so that is no fault of a release.
 # Wrong settings are one: a release may ask for more than the one before.
 check_accounts() {
-  local r provider cookies cookie
+  local r provider back cookies cookie
   local json='Content-Type: application/json' body='{"lang":"en"}'
   r=$(fetch "$base/api/status") || { reason="request failed"; return 1; }
   status_is "$r" 200 || return 1
@@ -182,7 +182,9 @@ check_accounts() {
   }
   r=$(fetch "$base/api/account") || { reason="request failed"; return 1; }
   status_is "$r" 401 && has "$r" '^cache-control: no-store' || return 1
-  r=$(fetch -X POST "$base/api/auth/sign-out") || { reason="request failed"; return 1; }
+  # An empty body, not none: some servers refuse a POST without its length.
+  r=$(fetch -H 'Origin: https://other.invalid' -d '' "$base/api/auth/sign-out") ||
+    { reason="request failed"; return 1; }
   status_is "$r" 403 || return 1
   r=$(fetch "$base/api/account/options") || { reason="request failed"; return 1; }
   status_is "$r" 200 || return 1
@@ -190,9 +192,12 @@ check_accounts() {
   [ -n "$provider" ] || return 0
   r=$(fetch -H "$json" -H "Origin: $base" -d "$body" "$base/api/auth/sign-in/$provider") ||
     { reason="request failed"; return 1; }
-  status_is "$r" 200 && has "$r" '^cache-control: no-store' &&
-    has "$r" "redirect_uri=https%3A%2F%2F${base#https://}%2Fapi%2Fauth%2Fcallback%2F$provider&" ||
+  status_is "$r" 200 && has "$r" '^cache-control: no-store' || return 1
+  back="redirect_uri=https%3A%2F%2F${base#https://}%2Fapi%2Fauth%2Fcallback%2F$provider&"
+  [[ $r == *"$back"* ]] || {
+    reason="the way back is not: $back"
     return 1
+  }
   cookies=$(grep -i '^set-cookie:' <<< "$r" | tr -d '\r' || true)
   [ -n "$cookies" ] || {
     reason="a sign-in sets no cookie"
@@ -201,7 +206,8 @@ check_accounts() {
   while IFS= read -r cookie; do
     # The name only: the value belongs in no log.
     reason="wrong attributes of the cookie $(cut -d = -f 1 <<< "${cookie#*: }")"
-    grep -qi '^set-cookie: __Host-weatherhub\.' <<< "$cookie" &&
+    # Case counts in the name: the API takes no other cookie for its own.
+    [[ ${cookie#*: } == __Host-weatherhub.* ]] &&
       grep -qiE '; *path=/(;|$)' <<< "$cookie" && grep -qiE '; *secure(;|$)' <<< "$cookie" &&
       grep -qiE '; *httponly(;|$)' <<< "$cookie" && grep -qiE '; *samesite=lax(;|$)' <<< "$cookie" &&
       ! grep -qi '; *domain=' <<< "$cookie" || return 1
