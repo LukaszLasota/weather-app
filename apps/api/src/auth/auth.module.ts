@@ -9,6 +9,7 @@ import type { AuthSetup } from './auth-config.js'
 import { AuthController } from './auth.controller.js'
 import { AuthService } from './auth.service.js'
 import { AvatarStore } from './avatar-store.js'
+import { type LeakCheck, isLeakedPassword } from './leaked-passwords.js'
 import { MailLimits } from './mail-limits.js'
 import { type MailSender, createMailSender } from './mail-sender.js'
 import { PasswordController } from './password.controller.js'
@@ -19,6 +20,8 @@ import { type Auth, createAuth } from './auth.js'
 const AUTH = Symbol('AUTH')
 /** How mail leaves, or null without the settings for it. */
 export const MAIL_SENDER = Symbol('MAIL_SENDER')
+/** Asks another service about a new password. */
+export const LEAK_CHECK = Symbol('LEAK_CHECK')
 
 /** Accounts. The routes are always there; while accounts are off they answer 503. */
 @Module({})
@@ -38,6 +41,7 @@ export class AuthModule {
           provide: MAIL_SENDER,
           useFactory: () => (config?.mail ? createMailSender(config.mail) : null)
         },
+        { provide: LEAK_CHECK, useValue: isLeakedPassword },
         { provide: EVEN_MS, useValue: EVEN_MS_DEFAULT },
         {
           provide: MailLimits,
@@ -74,13 +78,14 @@ export class AuthModule {
         },
         {
           provide: PasswordService,
-          inject: [AUTH, DRIZZLE, AccountMailer, EVEN_MS],
+          inject: [AUTH, DRIZZLE, AccountMailer, LEAK_CHECK, EVEN_MS],
           useFactory: (
             auth: Auth | null,
             db: MySql2Database,
             mailer: AccountMailer | null,
+            isLeaked: LeakCheck,
             evenMs: number
-          ) => new PasswordService(setup, auth, db, mailer, evenMs)
+          ) => new PasswordService(setup, auth, db, mailer, isLeaked, evenMs)
         }
       ],
       exports: [AuthService, AccountCleanup]

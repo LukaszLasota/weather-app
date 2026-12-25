@@ -15,6 +15,7 @@ import {
   CrossSiteRequestError,
   InvalidTokenError,
   LastSignInMethodError,
+  LeakedPasswordError,
   MailLimitedError,
   NotSignedInError,
   SessionNotFreshError,
@@ -97,6 +98,8 @@ export class ApiExceptionFilter implements ExceptionFilter {
       return ours(403, 'wrong_credentials', 'Wrong address or password')
     if (exception instanceof WeakPasswordError)
       return ours(400, 'weak_password', 'This password is too easy to guess')
+    if (exception instanceof LeakedPasswordError)
+      return ours(400, 'leaked_password', 'This password has leaked from another site')
     if (exception instanceof InvalidTokenError)
       return ours(400, 'invalid_token', 'The link is too old or was used')
     if (exception instanceof TooManyAttemptsError)

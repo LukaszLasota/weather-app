@@ -71,7 +71,7 @@ Every error has the shape `{ statusCode, error, message }` (except the health ch
 - `weak_password` (400): the new password is among the first a stranger would try;
 - `leaked_password` (400): the new password has leaked from another site;
 - `invalid_token` (400): the link from a mail is too old, was used, or a newer one replaced it;
-- `too_many_attempts` (429, with `Retry-After`): too many passwords tried, accounts opened or links asked for;
+- `too_many_attempts` (429, with `Retry-After`): too many passwords tried or checked for leaks, accounts opened or links asked for;
 - `mail_limited` (503, with `Retry-After`): all mail of the day has been sent, or the share of it for sign-ups, while a link for a new password may still go out;
 - `session_not_fresh` (403): deleting the account and changing the ways to sign in need a sign-in from the last 10 minutes;
 - `last_sign_in_method` (409): the account has no other way to sign in that works now;

@@ -44,6 +44,7 @@ describe('accountFailureText', () => {
     ['unknown', 'wrong_credentials', null, 'account.failure.wrongPassword'],
     ['invalid', 'invalid_token', null, 'account.failure.link'],
     ['invalid', 'weak_password', null, 'account.failure.weakPassword'],
+    ['invalid', 'leaked_password', null, 'account.failure.leakedPassword'],
     ['unavailable', 'mail_limited', 3600, 'account.failure.mailLimited'],
     ['rate_limited', 'too_many_attempts', null, 'account.failure.attemptsSoon'],
     [

@@ -20,6 +20,8 @@ export class PasswordLimits {
   readonly tries: AttemptLimiter
   /** By client: accounts opened. One client must not use up the mail of everyone in a day. */
   readonly signUps: AttemptLimiter
+  /** By client: questions to another service about a new password, so no one floods it through us. */
+  readonly leakChecks: AttemptLimiter
   /** By client: new passwords asked for. */
   readonly resets: AttemptLimiter
   /**
@@ -34,6 +36,7 @@ export class PasswordLimits {
   constructor(clock?: () => number) {
     this.tries = new AttemptLimiter({ minute: 5, hour: 30 }, clock)
     this.signUps = new AttemptLimiter({ hour: 5, day: 10 }, clock)
+    this.leakChecks = new AttemptLimiter({ minute: 10, hour: 30 }, clock)
     this.resets = new AttemptLimiter({ hour: 5, day: 10 }, clock)
     this.failures = new AttemptLimiter({ hour: 100 }, clock, 'replace')
   }

@@ -695,6 +695,7 @@
       "power": "NASA POWER receives the coordinates of a grid cell (about 55 × 45 km) when a first normal is worked out for a place. Also from our server only.",
       "map": "On the Map page your browser loads the background straight from OpenFreeMap (tiles.openfreemap.org), so that service sees your IP address, our site’s address and the area you look at. \"Show my location\" on the map only moves the view: the position does not go to our server, but OpenFreeMap sees which area the browser asks for. No other page loads anything from there. A point you click on the map is rounded to about 1 km; it goes into the page address and into our API’s requests (forecast, nearest place name).",
       "location": "\"My location\" works only after you allow it in the browser. The position is rounded to about 1 km. It goes into the page address and into our API’s requests (forecast, nearest place name, climate), and this browser keeps it as the place viewed last. The server does not store it with anything that identifies you.",
+      "pwned": "A new password is checked against a list of passwords that leaked from other sites (Have I Been Pwned). Our server sends only the first 5 of the 40 characters of the password’s hash, the same for a great many other passwords. That service receives neither the password nor your e-mail address or IP address.",
       "github": "The GitHub link in the footer leads to an outside service with its own rules."
     },
     "rights": {
@@ -761,6 +762,7 @@
       "otherAccount": "This browser is signed in to another account by now.",
       "wrongPassword": "The e-mail address or the password is not right.",
       "weakPassword": "This password is easy to guess: it is among the most common ones, or little more than your name, your address or the name of this site. Choose another one, for example a few words.",
+      "leakedPassword": "This password is on a list of passwords that leaked from other sites, so someone may try it here too. Choose another one, for example a few words, and if you use it elsewhere, change it there as well.",
       "link": "This link no longer works: it is too old, has been used, or a newer one replaced it.",
       "attempts": "Too many tries. Try again in {wait}.",
       "attemptsSoon": "Too many tries. Try again later.",
@@ -843,6 +845,7 @@
       "hidePassword": "Hide password",
       "required": "Please fill in this field.",
       "emailWrong": "Check the address: it should look like jan{'@'}example.com.",
+      "trap": "Leave this field empty",
       "passwordShort": "The password needs at least {min} characters.",
       "passwordLong": "The password can have at most {max} characters."
     },

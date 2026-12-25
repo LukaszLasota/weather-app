@@ -4,15 +4,20 @@ import { apiSend } from '~/utils/api'
 
 const { t, locale } = useI18n()
 const email = ref('')
+const website = ref('')
 /** Where the mail went, if that address has an account: the answer does not say. */
 const sentTo = ref('')
 const state = useAccountForm({
   checks: { email: () => emailProblem(email.value, t) },
   send: (signal) => {
-    const body = { lang: locale.value, email: email.value }
+    const body = { lang: locale.value, email: email.value, website: website.value }
     return apiSend('POST', '/api/auth/password/forgot', { body, signal })
   },
-  done: () => (sentTo.value = email.value)
+  done: () => {
+    sentTo.value = email.value
+    // Should a browser have filled it in for a person, their next try works.
+    website.value = ''
+  }
 })
 </script>
 
@@ -29,6 +34,7 @@ const state = useAccountForm({
       :busy="t('account.forgot.busy')"
     >
       <MailWarning />
+      <TrapField v-model="website" />
       <UiField
         v-model="email"
         :label="t('account.field.email')"

@@ -144,7 +144,7 @@ export function ApiTooManyAttempts(): MethodDecorator {
 export function ApiWeakPassword(more = ''): MethodDecorator {
   return ApiResponse({
     status: 400,
-    description: `Invalid body, or the password is too easy to guess (\`weak_password\`)${more}`,
+    description: `Invalid body, or the password is too easy to guess (\`weak_password\`) or has leaked from another site (\`leaked_password\`)${more}`,
     schema: ref('ApiError')
   })
 }

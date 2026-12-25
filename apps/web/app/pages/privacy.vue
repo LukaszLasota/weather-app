@@ -77,6 +77,7 @@ useHead({ title: () => `${t('privacy.title')} · WeatherHub` })
         <p>{{ t('privacy.third.power') }}</p>
         <p>{{ t('privacy.third.map') }}</p>
         <p>{{ t('privacy.third.location') }}</p>
+        <p>{{ t('privacy.third.pwned') }}</p>
         <p>{{ t('privacy.third.github') }}</p>
       </div>
     </UiCard>

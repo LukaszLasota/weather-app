@@ -19,7 +19,6 @@ import {
   ApiMailErrors,
   ApiAccountsUnavailable,
   ApiSameOrigin,
-  ApiThrottled,
   ApiTooManyAttempts,
   ApiWeakPassword
 } from '../docs/openapi.js'
@@ -141,11 +140,11 @@ export class PasswordController {
   @ApiNoContentResponse({ description: 'The new password works; no one is signed in' })
   @ApiWeakPassword(', or the link is too old or was used (`invalid_token`)')
   @ApiSameOrigin()
-  @ApiThrottled()
+  @ApiTooManyAttempts()
   @ApiAccountsUnavailable()
   @Header('Cache-Control', NO_STORE)
   reset(@Body({ schema: passwordResetSchema }) body: PasswordReset): Promise<void> {
-    return this.passwords.reset(body)
+    return this.passwords.reset(body, client())
   }
 
   /** Gives the browser its new session, and ends the one it had before. */

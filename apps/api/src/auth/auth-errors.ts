@@ -60,6 +60,14 @@ export class WeakPasswordError extends Error {
   }
 }
 
+/** A new password that has leaked from another site. */
+export class LeakedPasswordError extends Error {
+  constructor() {
+    super('Leaked password')
+    this.name = 'LeakedPasswordError'
+  }
+}
+
 /** The address or the password is wrong; which of the two is never said. */
 export class WrongCredentialsError extends Error {
   constructor() {

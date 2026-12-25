@@ -4,8 +4,9 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { createHmac, randomUUID } from 'node:crypto'
 import { AppModule } from '../src/app.module.js'
 import type { AuthConfig, AuthSetup } from '../src/auth/auth-config.js'
-import { MAIL_SENDER } from '../src/auth/auth.module.js'
+import { LEAK_CHECK, MAIL_SENDER } from '../src/auth/auth.module.js'
 import { SESSION_DAYS } from '../src/auth/auth.js'
+import type { LeakCheck } from '../src/auth/leaked-passwords.js'
 import type { MailSender } from '../src/auth/mail-sender.js'
 import { EVEN_MS } from '../src/auth/password.service.js'
 import { configureApp } from '../src/configure-app.js'
@@ -38,13 +39,16 @@ export const mail: AuthConfig['mail'] = {
 export async function startAccountApp(
   databaseUrl: string,
   auth: AuthSetup = { state: 'on', config: authConfig },
-  send: MailSender | null = null
+  send: MailSender | null = null,
+  isLeaked: LeakCheck = () => Promise.resolve(false)
 ): Promise<INestApplication<App>> {
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule.forRoot({ databaseUrl, port: 3001, version: '9.9.9', auth })]
   })
     .overrideProvider(MAIL_SENDER)
     .useValue(send)
+    .overrideProvider(LEAK_CHECK)
+    .useValue(isLeaked)
     .overrideProvider(EVEN_MS)
     .useValue(0)
     .compile()

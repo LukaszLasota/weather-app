@@ -4,9 +4,11 @@ import { GOOGLE, expectSaved, linkMailedTo, savedIds, somebody, standInFor } fro
 const PASSWORD = 'kawa z mlekiem'
 const OTHER = 'herbata z cytryną'
 
-async function signUp(page: Page, email: string, name = 'Jan Kowalski') {
-  await page.goto('/pl/account/sign-in')
-  await page.getByRole('link', { name: 'Załóż konto' }).click()
+async function signUp(page: Page, email: string, { name = 'Jan Kowalski', here = false } = {}) {
+  if (!here) {
+    await page.goto('/pl/account/sign-in')
+    await page.getByRole('link', { name: 'Załóż konto' }).click()
+  }
   await page.getByLabel('Imię lub nazwa').fill(name)
   await page.getByLabel('Adres e-mail', { exact: true }).fill(email)
   await page.getByLabel('Hasło', { exact: true }).fill(PASSWORD)
@@ -67,10 +69,33 @@ test('a password that is easy to guess is refused, with the reason', async ({ pa
     await page.getByRole('button', { name: 'Załóż konto' }).click()
     await expect(page.getByRole('alert')).toHaveText(/To hasło łatwo odgadnąć/)
   }
+  await password.fill('mleko z miodem')
+  await page.getByRole('button', { name: 'Załóż konto' }).click()
+  await expect(page.getByRole('alert')).toHaveText(/wyciekły z innych stron/)
   // Nothing else has to be typed again.
   await password.fill(PASSWORD)
   await page.getByRole('button', { name: 'Załóż konto' }).click()
   await expect(page.getByRole('alert')).toHaveText(/Sprawdź pocztę/)
+})
+
+test('a form with the hidden field filled in opens no account', async ({ page }) => {
+  const { email } = somebody('')
+  await page.goto('/pl/account/sign-up')
+  // A name, an address and a password: nobody comes across a fourth field.
+  await expect(page.getByRole('textbox')).toHaveCount(3)
+  // As a program would, once the page is alive: what is there before is dropped.
+  await expect(page.getByRole('button', { name: 'Załóż konto' })).toBeEnabled()
+  await page.locator('input[name="remarks"]').fill('https://spam.example')
+  await signUp(page, email, { here: true })
+
+  // Were it a person after all, their browser having filled it in, the next try works.
+  await page.getByRole('button', { name: 'Popraw adres albo wyślij ponownie' }).click()
+  await page.getByLabel('Hasło', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Załóż konto' }).click()
+  await expect(page.getByRole('alert')).toHaveText(/Sprawdź pocztę/)
+  // The one mail is of this try.
+  await linkMailedTo(email, 1)
+  await confirm(page, email)
 })
 
 test('a new password by mail signs out the other devices', async ({ page, browser }) => {
