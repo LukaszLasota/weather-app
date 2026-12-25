@@ -42,24 +42,26 @@ Rozstrzygnięcia Claude'a (do korekty):
 ## Fakty (sprawdzone 2026-12-25)
 
 - Menu z piątą pozycją (pomiar na produkcji): po polsku nagłówek rośnie ze 177 do 225 px przy 375, 390 i 412 px i z 65 do 121 px przy 768; po angielsku także przy 820 i 1024. Bez „Start” i z ciaśniejszymi odstępami powinien zostać w obecnej wysokości od 360 px; pilnuje tego test (zadanie 5).
-- `useForecast` pyta raz i nie odświeża otwartej strony; `useApiData` (powietrze, rzeka) i `useWarnings` odświeżają co 10 minut, gdy karta jest widoczna. `useClimate` też pyta raz.
-- `usePlaceWarnings(points)` obsługuje do 20 punktów jednym zapytaniem, więc wszystkie kafelki ostrzeżeń i rzek mogą mieć wspólne.
-- Limity API na klienta: 60 zapytań na minutę, w tym najwyżej 10 miejsc nowych dla cache na minutę. Dwanaście kafelków to w najgorszym razie około 14 zapytań, ale przy 12 miejscach, których nikt wcześniej nie oglądał, dwa dostaną 429 z `Retry-After`. Norma dla nowego oczka: 2 na minutę, 3 na godzinę.
+- `useForecast` pyta raz i nie odświeża otwartej strony; `useApiData` (powietrze, rzeka) i `useWarnings` odświeżają co 10 minut, gdy karta jest widoczna. `useClimate` też pyta raz (ponawia tylko, dopóki norma jest w przygotowaniu). `useAir` i `useNearestGauge` nie oddają przyczyny błędu ani ponowienia, a `useApiData` nie czyta `Retry-After`.
+- `usePlaceWarnings(points)` obsługuje do 20 punktów dwoma zapytaniami (ostrzeżenia i powiaty), więc wszystkie kafelki ostrzeżeń i rzek mogą mieć je wspólne.
+- Limity API na klienta: 60 zapytań na minutę, w tym najwyżej 10 miejsc nowych dla cache na minutę. Dwanaście kafelków to w najgorszym razie około 14 zapytań, ale przy 12 miejscach, których nikt wcześniej nie oglądał, co najmniej dwa dostaną 429 z `Retry-After` (nazwy miejsc liczą się do tej samej puli). Norma dla nowego oczka: 2 na minutę, 3 na godzinę.
 - `usePlaceName` pyta o nazwę tylko dla miejsc z listy i ostatnio oglądanego; trzeba dodać miejsca pulpitu.
 - Serwer pomija nieznane pola zapisu, a `db.update().set()` pomija pola `undefined`: zapis bez `dashboard` zostawia kolumnę bez zmian.
+- Karta z frontem 2.4.2 otwarta w tej samej przeglądarce przepisuje znacznik konta (`weatherhub:account:v1`) tylko z polami, które zna, i przy wylogowaniu czyści tylko miejsca.
+- Ostatnio oglądane miejsce bywa pozycją bez identyfikatora i nie ma regionu ani kraju.
 - Vue przenosi elementy w DOM, a przeniesiony element traci fokus; przycisk, który staje się `disabled`, też.
 
 ## Ryzyka
 
-- **Karta otwarta przed wdrożeniem** zapisuje konto bez pola `dashboard`. Serwer musi wtedy zostawić układ bez zmian, a nie go wyczyścić (test w zadaniu 1).
-- **Powrót do API 2.4.2:** odpowiedź bez pola `dashboard`. Front trzyma wtedy układ tylko w przeglądarce i go nie wysyła; nie może uznać tego za pusty pulpit na koncie (test w zadaniu 2).
+- **Karta otwarta przed wdrożeniem** zapisuje konto bez pola `dashboard`. Serwer musi wtedy zostawić układ bez zmian, a nie go wyczyścić (test w zadaniu 1). Taka karta w tej samej przeglądarce może też wylogować osobę A i nie usunąć jej układu, więc układ ma zapisanego właściciela i dla innej osoby się nie liczy (zadanie 2).
+- **Powrót do API 2.4.2:** odpowiedź bez pola `dashboard`. Front trzyma wtedy układ tylko w przeglądarce i go nie wysyła; nie może uznać tego za pusty pulpit na koncie (test w zadaniu 2). Przyjęte: zmiana układu zapisana w karcie 2.5.0 w chwili cofnięcia API, przed jej następnym odczytem konta, może przepaść.
 - **Własne przeciąganie** jest najtrudniejszą częścią: telefon, przewijanie przy krawędzi, przerwany gest. Przyciski robią to samo, więc bez przeciągania pulpit nadal jest w pełni używalny.
 - **Dwanaście kafelków z wykresami** na słabym telefonie: ECharts ładuje się tylko dla szerokiego kafelka „48 godzin” i dopiero, gdy jest blisko ekranu; klimat to lekki własny SVG.
 
 ## Review Focus
 
-1. **Zalogowany na nowym urządzeniu:** dopóki nie przyjdą dane konta, widać wczytywanie, nigdy „Ułóż własny pulpit”; pusty układ nowego urządzenia nie kasuje układu na koncie.
-2. **Dwa urządzenia albo dwie karty naraz:** poznana nazwa miejsca nie nadpisuje nowszego układu z drugiego urządzenia; „Cofnij” nie przywraca kafelka, który już jest, ani trzynastego.
+1. **Zalogowany na nowym urządzeniu:** dopóki nie przyjdą dane konta, widać wczytywanie, a gdy nie przyjdą, komunikat z ponowieniem, nigdy „Ułóż własny pulpit”; pusty układ nowego urządzenia nie kasuje układu na koncie.
+2. **Dwa urządzenia albo dwie karty naraz (jedna może być sprzed 2.5.0):** układ jednej osoby nigdy nie trafia do drugiej; poznana nazwa miejsca nie nadpisuje nowszego układu z drugiego urządzenia; „Cofnij” nie przywraca kafelka, który już jest, ani trzynastego.
 3. **Strona otwarta cały dzień i przez północ:** dane się odświeżają, „dziś” to dzisiejszy dzień miejsca, a stare dane są podpisane godziną.
 4. **Jedno źródło nie działa albo przyszedł limit 429:** psuje się tylko ten kafelek, mówi co się stało i sam próbuje ponownie po czasie z `Retry-After`; ostrzeżeń nieudanych do sprawdzenia nie wolno pokazać jako „brak”.
 5. **Przerwany gest** (Esc, telefon dzwoni, drugi palec, obrót ekranu): układ wraca do stanu sprzed przeciągania i nic się nie zapisuje.
@@ -83,14 +85,14 @@ Rozstrzygnięcia Claude'a (do korekty):
 
 **Gałąź:** `feat/dashboard-sync`.
 
-**Pliki:** `apps/web/app/stores/{dashboard,account,account-sync,places}.ts`, `apps/web/app/utils/account-sync.ts`, `apps/web/app/composables/usePlaceName.ts`, `apps/web/app/components/account/AccountNotice.vue`, ich testy.
+**Pliki:** `packages/shared/src/account-data.ts` (eksport `mergePlace`), `apps/web/app/stores/{dashboard,account,account-sync,places}.ts`, `apps/web/app/utils/account-sync.ts`, `apps/web/app/composables/usePlaceName.ts`, `apps/web/app/components/account/AccountNotice.vue`, ich testy.
 
-**Daje:** `useDashboardStore()`: `tiles: DashboardTile[] | null` (`null`: nigdy nie ułożony), `add(tile): 'added' | 'exists' | 'full'`, `change(key, tile): 'changed' | 'exists' | 'missing'`, `move(key, to)`, `resize(key, size)`, `remove(key): { tile, index } | null`, `restore(removed): boolean`, `setName`, `replace`, `clear`, `reread`; `readDashboard(value): DashboardTile[] | null`; `starterTiles(place): DashboardTile[]`; `mergeDashboards(base, local, remote)`.
+**Daje:** `useDashboardStore()`: `tiles: DashboardTile[] | null` (`null`: nigdy nie ułożony), `add(tile): 'added' | 'exists' | 'full'`, `change(key, tile): 'changed' | 'exists' | 'missing'`, `move(key, to)`, `resize(key, size)`, `remove(key): { tile, index } | null`, `restore(removed): boolean`, `setName`, `replace`, `clear`, `reread`; `readDashboard(value): DashboardTile[] | null`; `starterTiles(place): DashboardTile[]`; `mergeDashboards(base, local, remote): { tiles, replaced }`.
 
-- [ ] **Krok 1:** store z kluczem `weatherhub:dashboard:v1`, czytany pobłażliwie jak lista miejsc (zły wpis wypada, reszta zostaje, powtórki i nadmiar ponad 12 odcięte), `reread()` przed każdą zmianą. Testy każdej operacji, także z drugą kartą w tle.
-- [ ] **Krok 2:** `mergeDashboards` w `utils/account-sync.ts`, porównanie bez nazw (`kind`, `size`, `place.id`, kolejność). Testy, każdy osobno: zmienione tylko tu; tylko na koncie; w obu (wygrywa lokalne); poznana tylko nazwa (układ z konta, nazwa zostaje); pierwsze logowanie z pustym, z `null` i z innym układem na koncie; lokalne `null` nigdy nie wygrywa; odpowiedź bez pola (nic się nie zmienia i nic nie jest wysyłane).
-- [ ] **Krok 3:** `Content`, `Shared`, `Save`, `sameContent`, `confirm`, `receive`, `nextSave` obejmują układ; znacznik konta sprzed 2.5.0 (bez pola, także z czekającym zapisem) czyta się dalej. `forget()` czyści układ, obserwator wysyła zmianę po sekundzie jak dziś.
-- [ ] **Krok 4:** komunikat „Na Twoim koncie jest już pulpit, więc pokazujemy ten z konta zamiast układu z tej przeglądarki”, tylko gdy układ gościa naprawdę przepadł i był inny.
+- [ ] **Krok 1:** store z kluczem `weatherhub:dashboard:v1` i wartością `{ owner, tiles, shared }`: `owner` to identyfikator konta albo `null` (gość), `shared` to ostatni układ wspólny z kontem. Kopia leży tutaj, a nie w znaczniku konta, bo stara karta by ją obcięła. Układ gościa przechodzi na konto, na które ktoś się loguje; układ z innym właścicielem niż zalogowany (albo czyjś, gdy nikt nie jest zalogowany) jest usuwany. Lista kafelków czytana pobłażliwie jak lista miejsc (zły wpis wypada, reszta zostaje, powtórki i nadmiar ponad 12 odcięte), `reread()` przed każdą zmianą. Testy każdej operacji, także z drugą kartą w tle.
+- [ ] **Krok 2:** `mergeDashboards` w `utils/account-sync.ts`, porównanie bez nazw (`kind`, `size`, `place.id`, kolejność). Reguły po kolei: (1) lokalnego nie ma (`null`): układ z konta; (2) konto wróciło ze starszej kopii bazy (wersja niższa niż wspólna): lokalny; (3) wspólnego nie ma: konto, jeśli ma choć jeden kafelek, inaczej lokalny; (4) wspólny jest: lokalny, jeśli się od niego różni, inaczej z konta. Nazwy i współrzędne tych samych miejsc łączy `mergePlace`, więc nazwa poznana tutaj zostaje także przy układzie z konta. `replaced`: lokalny miał kafelki, był inny i przegrał. Test na każdą regułę i na dwa urządzenia, które ułożyły pierwszy pulpit naraz.
+- [ ] **Krok 3:** `Content`, `Shared`, `Save`, `sameContent`, `confirm`, `receive`, `nextSave` obejmują układ. Czekający zapis bez `dashboard` (sprzed 2.5.0 albo obcięty przez starą kartę) idzie bez niego i nie przesuwa wspólnego układu. Po odpowiedzi konta bez pola `dashboard` układ nie wchodzi do porównania ani do zapisu aż do odczytu z tym polem; test, że runda synchronizacji się wtedy kończy, a nie wysyła w kółko. `forget()` czyści układ, obserwator wysyła zmianę po sekundzie jak dziś. Testy obu sekwencji ze starą kartą: wylogowanie w niej i logowanie innej osoby; zgubiona odpowiedź i ponowienie przez nią.
+- [ ] **Krok 4:** komunikat „Na Twoim koncie jest już pulpit, więc pokazujemy ten z konta zamiast układu z tej przeglądarki” przy każdym `replaced`, w tym samym okienku co dołączone miejsca, gdy zdarzy się jedno i drugie.
 - [ ] **Krok 5:** `usePlaceName` i `places.remember` uczą nazw i współrzędnych także miejsca pulpitu; jedno pytanie o nazwę na miejsce, choćby miało osiem kafelków.
 - [ ] **Krok 6:** gate, Fable, PR, merge, produkcja (synchronizacja miejsc działa jak przedtem; pulpitu jeszcze nie widać).
 
@@ -98,15 +100,16 @@ Rozstrzygnięcia Claude'a (do korekty):
 
 **Gałąź:** `feat/dashboard-page`. Strona działa pod `/pl/dashboard/` i `/en/dashboard/`, ale nic jeszcze do niej nie prowadzi, więc `nuxt generate` sam jej nie znajdzie: do zadania 5 jest wpisana w `nitro.prerender.routes` (test: oba pliki są w `.output/public`).
 
-**Pliki:** `apps/web/app/pages/dashboard.vue`, `apps/web/app/components/dashboard/{DashboardBoard,DashboardTile,DashboardStart,TileNow,TileHours,TileDays,TileNormal,TileAir,TileWarnings,TileRiver,TileClimate,TileState}.vue`, `apps/web/app/composables/{useForecast,useClimate}.ts`, `apps/web/nuxt.config.ts`, `apps/web/app/assets/css/main.css`, `apps/web/i18n/locales/{pl,en}.json`, testy, Storybook, `apps/web/e2e/tests/dashboard.e2e.ts`.
+**Pliki:** `apps/web/app/pages/{dashboard,privacy}.vue`, `apps/web/app/components/dashboard/{DashboardBoard,DashboardTile,DashboardStart,TileNow,TileHours,TileDays,TileNormal,TileAir,TileWarnings,TileRiver,TileClimate,TileState}.vue`, `apps/web/app/composables/{useForecast,useClimate,useApiData,useAir,useNearestGauge,useWarnings,usePlaceWarnings}.ts`, `apps/web/app/utils/theme-script.ts`, `apps/web/nuxt.config.ts`, `apps/web/app/assets/css/main.css`, `apps/web/i18n/locales/{pl,en}.json`, testy, Storybook, `apps/web/e2e/tests/dashboard.e2e.ts`.
 
-- [ ] **Krok 1:** `useForecast(point, { refresh: true })` i to samo w `useClimate`: ponownie co 10 minut (klimat co godzinę), gdy karta jest widoczna, i po powrocie do niej; nieudana próba zostawia stare dane z ich godziną; 429 czeka tyle, ile mówi `Retry-After`. Strona główna i strona miejsca bez zmian. Testy ze sztucznym zegarem.
+- [ ] **Krok 1:** `useForecast(point, { refresh: true })` i to samo w `useClimate`: ponownie co 10 minut (klimat co godzinę), gdy karta jest widoczna, i po powrocie do niej; nieudana próba zostawia stare dane z ich godziną; 429 czeka tyle, ile mówi `Retry-After`. Pozostałe composables oddają `failure` i `retry`, a `useApiData` też czeka według `Retry-After`. Strona główna i strona miejsca wyglądają jak dotąd. Testy ze sztucznym zegarem.
 - [ ] **Krok 2:** `DashboardTile`: nagłówek z rodzajem i miejscem jako link do strony miejsca (klimat od 1940: do strony klimatu), rozmiar, jeden wspólny `TileState` na wczytywanie, błąd z „Spróbuj ponownie” i brak danych.
 - [ ] **Krok 3:** osiem kafelków w dwóch rozmiarach, dokładnie jak na makiecie „Osiem rodzajów, dwa rozmiary”, z istniejących części (`WeatherIcon`, `ClimateBand`, `RiverScale`, `WarningName`, `LazyHourlyChart`, funkcje z `utils/`). Co da się wydzielić z kart strony miejsca, wydzielamy, zamiast kopiować. Testy komponentów: oba rozmiary, każdy stan, jednostki, brak pomiaru, miejsce za granicą, norma w przygotowaniu.
-- [ ] **Krok 4:** `DashboardBoard`: siatka 4, 2 i 1 kolumna; jedno `usePlaceWarnings` na stronę; pokazuje „8 z 12 kafelków · układ zapisany na Twoim koncie” albo „w tej przeglądarce”.
-- [ ] **Krok 5:** `DashboardStart` (pierwsze wejście) i wczytywanie: do końca hydracji i, u zalogowanego bez lokalnego układu, do pierwszej odpowiedzi konta widać puste kafelki. Bez przeskoku układu (CLS poniżej 0,05 w teście e2e).
+- [ ] **Krok 4:** `DashboardBoard`: siatka 4, 2 i 1 kolumna; jedno `usePlaceWarnings` na stronę; pokazuje „8 z 12 kafelków · układ zapisany na Twoim koncie”, a dopóki zapis czeka i u gościa „w tej przeglądarce” (odpowiednik `listSaved` dla układu).
+- [ ] **Krok 5:** `DashboardStart` (pierwsze wejście) i wczytywanie: do końca hydracji i, u zalogowanego bez lokalnego układu, do pierwszej odpowiedzi konta widać puste kafelki; nieudany odczyt daje komunikat z „Spróbuj ponownie”. Na razie jest tu tylko „Zacznij od gotowego układu”, a bez miejsca z identyfikatorem odnośnik do wyszukiwarki na stronie głównej; „Dodaj pierwszy kafelek” dochodzi z oknem w zadaniu 4. Bez przeskoku układu (wskazówka w `<head>` jak `NOW_HINT_SCRIPT`, CLS poniżej 0,05 w teście e2e).
 - [ ] **Krok 6:** Storybook, axe w obu motywach, e2e na podstawionych źródłach: gotowy układ, przeładowanie strony, jedno źródło nie działa, strona po północy (sztuczny zegar), 320 px bez przewijania w bok.
-- [ ] **Krok 7:** gate, Fable, PR, merge, produkcja (oba języki, prawdziwe dane, liczba zapytań na wejście).
+- [ ] **Krok 7:** Prywatność (układ w przeglądarce, na koncie i w pobranym pliku; data zmiany), bo od tego wdrożenia układ da się zapisać.
+- [ ] **Krok 8:** gate, Fable, PR, merge, produkcja (oba języki, prawdziwe dane, liczba zapytań na wejście).
 
 ## Zadanie 4: Układanie
 
@@ -114,19 +117,20 @@ Rozstrzygnięcia Claude'a (do korekty):
 
 **Pliki:** `apps/web/app/components/dashboard/{TileTools,TileDialog}.vue`, `apps/web/app/components/search/PlaceSearch.vue`, `apps/web/app/composables/useTileDrag.ts`, `apps/web/app/utils/tile-drag.ts`, testy, e2e.
 
-- [ ] **Krok 1:** tryb zmiany z paskiem na każdym kafelku: uchwyt, wcześniej, dalej, rozmiar, zmień, usuń; przyciski co najmniej 44 px, nazwa każdego z nazwą kafelka. Po przesunięciu fokus zostaje na tym samym przycisku, a na skraju przycisk jest `aria-disabled`, nie `disabled`. Czytnik słyszy „Teraz, Kraków: miejsce 3 z 8”.
-- [ ] **Krok 2:** „Cofnij” po usunięciu (fokus przechodzi na nie), znika przy następnej zmianie i po „Gotowe”.
-- [ ] **Krok 3:** `PlaceSearch` dostaje tryb wyboru (`@pick` zamiast przejścia na stronę). `TileDialog`: rodzaj, miejsce (zapisane, ostatnio oglądane albo wyszukane), rozmiar; na telefonie na cały ekran. Miejsca niedozwolone dla rodzaju są wyłączone, z wyjaśnieniem; powtórka i trzynasty kafelek dają komunikat w oknie. Ta sama forma zmienia istniejący kafelek. Po zamknięciu fokus wraca tam, skąd okno otwarto, a po dodaniu przechodzi na nowy kafelek.
-- [ ] **Krok 4:** `tile-drag.ts` (czysta funkcja: prostokąty kafelków i punkt → nowe miejsce; kolejność zmienia się dopiero po wejściu na inny kafelek niż ostatnio, więc nic nie drga) i `useTileDrag`: próg 5 px, `setPointerCapture`, `touch-action: none` tylko na uchwycie, przewijanie strony przy górnej i dolnej krawędzi, zapis dopiero po puszczeniu, Esc i `pointercancel` cofają. Przy `prefers-reduced-motion` bez animacji.
-- [ ] **Krok 5:** e2e: cały pulpit ułożony samą klawiaturą; przeciąganie myszą i palcem (projekt `phone`), także za krawędź ekranu; Esc w trakcie; dwie karty; dwa urządzenia na jednym koncie; wylogowanie czyści pulpit; pulpit gościa po zalogowaniu na konto puste i na konto z układem; axe w trybie zmiany i w oknie.
-- [ ] **Krok 6:** gate, Fable, DeepSeek nie (bez zmian w API), PR, merge, produkcja.
+- [ ] **Krok 1:** tryb zmiany z paskiem na każdym kafelku: uchwyt i przyciski wcześniej, dalej, rozmiar, zmień, usuń; co najmniej 44 px, nazwa każdego przycisku z nazwą kafelka. Uchwyt jest tylko dla myszy i palca: nie jest przyciskiem, ma `aria-hidden` i nie ma go w kolejności Tab. Na skraju przycisk jest `aria-disabled`, nie `disabled`. Czytnik słyszy „Teraz, Kraków: miejsce 3 z 8”.
+- [ ] **Krok 2:** „Cofnij” po usunięciu, znika przy następnej zmianie i po „Gotowe”. Po usunięciu ostatniego kafelka zostaje tryb zmiany z „Cofnij” i „Dodaj kafelek”.
+- [ ] **Krok 3:** `PlaceSearch` dostaje tryb wyboru (`@pick` zamiast przejścia na stronę); Esc zamyka najpierw listę podpowiedzi, dopiero potem okno. `TileDialog`: rodzaj, miejsce (zapisane, ostatnio oglądane z identyfikatorem albo wyszukane), rozmiar; na telefonie na całą szerokość, przewijane. Dla „Klimatu od 1940” zamiast wyszukiwarki lista 21 miast (`ClimateCitySelect`). Miejsca niedozwolone dla rodzaju są wyłączone, z wyjaśnieniem; powtórka i trzynasty kafelek dają komunikat w oknie. Ta sama forma zmienia istniejący kafelek.
+- [ ] **Krok 4, fokus:** „Zmień układ” ↔ „Gotowe”; po przesunięciu i zmianie rozmiaru ten sam przycisk; po usunięciu „Cofnij”; po cofnięciu „usuń” przywróconego kafelka; po dodaniu link w nagłówku nowego kafelka; po zmianie „zmień” tego kafelka; po anulowaniu miejsce, z którego otwarto okno. Test na każde przejście.
+- [ ] **Krok 5, przeciąganie:** `tile-drag.ts` (czysta funkcja: prostokąty kafelków i punkt → nowe miejsce) i `useTileDrag`: próg 5 px, `setPointerCapture`, `touch-action: none` tylko na uchwycie, przewijanie strony przy górnej i dolnej krawędzi. Bez latającej kopii: kafelek zostaje w siatce z obwódką i przechodzi na nowe miejsce od razu. Następna zmiana dopiero, gdy wskaźnik wejdzie na inny kafelek niż ten, pod którym się znalazł po poprzedniej (test: mały i szeroki, nieruchomy wskaźnik, jedna zmiana). Zapis dopiero po puszczeniu. Cofają: Esc, `pointercancel`, `lostpointercapture`, drugi wskaźnik, zmiana rozmiaru okna, ukrycie karty i zmiana układu z innej karty albo z konta. Przy `prefers-reduced-motion` bez animacji.
+- [ ] **Krok 6:** e2e: cały pulpit ułożony samą klawiaturą; przeciąganie myszą i palcem (projekt `phone`), także za krawędź ekranu; Esc w trakcie; dwie karty; dwa urządzenia na jednym koncie; wylogowanie czyści pulpit; pulpit gościa po zalogowaniu na konto puste i na konto z układem; axe w trybie zmiany i w oknie.
+- [ ] **Krok 7:** gate, Fable, PR, merge, produkcja.
 
 ## Zadanie 5: Menu, dokumenty i wydanie `v2.5.0`
 
 **Gałąź:** `feat/dashboard-menu`.
 
-- [ ] **Krok 1:** „Pulpit” / „Dashboard” w menu po „Start”; poniżej `lg` bez „Start” i z ciaśniejszymi odstępami; „Data sources” po angielsku dopiero tam, gdzie się mieści. Test e2e: wysokość nagłówka przy 360, 375, 390, 412, 768, 820, 1024 i 1280 px w obu językach nie większa niż dziś, z ostatnio oglądanym miejscem i bez.
-- [ ] **Krok 2:** strona Prywatność (układ w przeglądarce i na koncie, w pobranym pliku; data zmiany), strona konta (co się synchronizuje), README (jedno zdanie, bez zdjęć), `docs/accessibility.md`, strona Źródła danych bez zmian.
+- [ ] **Krok 1:** „Pulpit” / „Dashboard” w menu po „Start”; poniżej `lg` bez „Start” i z ciaśniejszymi odstępami; „Data sources” po angielsku dopiero tam, gdzie się mieści. Test e2e: wysokość nagłówka przy 320, 360, 375, 390, 412, 768, 820, 1024 i 1280 px w obu językach nie większa niż dziś, z ostatnio oglądanym miejscem i bez.
+- [ ] **Krok 2:** strona jest widoczna dla wyszukiwarek jak reszta (własny opis, bez `noindex`); strona konta (co się synchronizuje), README (jedno zdanie, bez zdjęć), `docs/accessibility.md`.
 - [ ] **Krok 3:** Lighthouse na telefonie i komputerze (mediana z 3): pulpit z ośmioma kafelkami, start, strona miejsca i mapa bez regresu; audyt WCAG 2.1 AA strony, trybu zmiany i okna.
 - [ ] **Krok 4:** gate, Fable, PR, merge, produkcja: menu, pulpit gościa, a synchronizacja na koncie testowym lokalnie (na produkcji konto ma tylko Łukasz).
 - [ ] **Krok 5:** tag i GitHub Release `v2.5.0`, `master-plan.md`, `open-questions.md`, pamięć projektu.
