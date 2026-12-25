@@ -3,6 +3,7 @@ import { useHydrated } from '~/composables/useHydrated'
 import { usePlaceWarnings } from '~/composables/usePlaceWarnings'
 import { MAX_SAVED_PLACES } from '@weatherhub/shared'
 import { useAccountStore } from '~/stores/account'
+import { useAccountSyncStore } from '~/stores/account-sync'
 import { usePlacesStore } from '~/stores/places'
 import { warningsNotes } from '~/utils/warnings'
 
@@ -12,12 +13,15 @@ import { warningsNotes } from '~/utils/warnings'
 const emit = defineEmits<{ add: [] }>()
 const places = usePlacesStore()
 const account = useAccountStore()
+const sync = useAccountSyncStore()
 const hydrated = useHydrated()
 const { t } = useI18n()
 const f = useFormat()
 const titleId = useId()
 const title = useTemplateRef('title')
 const announcement = ref('')
+/** While the account cannot be reached, the last changes are only here. */
+const inAccount = computed(() => account.signedIn && !account.failure && !sync.failure)
 
 // One request for all the places' counties and one for the warnings.
 const warnings = usePlaceWarnings(() => places.places)
@@ -49,7 +53,7 @@ function remove(id: number, name: string) {
       </h2>
       <p v-if="hydrated && places.places.length" class="text-sm text-muted">
         {{
-          t(account.signedIn ? 'home.places.countAccount' : 'home.places.count', {
+          t(inAccount ? 'home.places.countAccount' : 'home.places.count', {
             count: places.places.length,
             max: MAX_SAVED_PLACES
           })

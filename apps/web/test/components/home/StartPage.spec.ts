@@ -7,9 +7,9 @@ import App from '~/app.vue'
 import { clearSharedForecasts } from '~/composables/useForecast'
 import { clearAskedNames } from '~/composables/usePlaceName'
 import { clearKnownCounties } from '~/composables/usePlaceWarnings'
-import { ACCOUNT_KEY } from '~/stores/account'
+import { ACCOUNT_KEY, useAccountStore } from '~/stores/account'
 import { LAST_PLACE_KEY, PLACES_KEY, usePlacesStore } from '~/stores/places'
-import { apiError } from '../../account-fixture'
+import { accountFixture, apiError } from '../../account-fixture'
 import { forecastFixture, krakow } from '../../forecast-fixture'
 import { KRAKOW_COUNTY, warningFixture, warningsFixture } from '../../warnings-fixture'
 import { expectNoAxeViolations } from '../../axe'
@@ -146,20 +146,45 @@ describe('start page', () => {
   })
 
   it('says where the list is kept', async () => {
-    // Accounts not answering must not change it: the browser knows who is signed in.
-    for (const path of ['/api/account', '/api/account/data'])
-      registerEndpoint(path, () => apiError(503, 'accounts_unavailable'))
+    let saving = () => Response.json({ version: 2 })
+    registerEndpoint('/api/account', () => accountFixture())
+    registerEndpoint('/api/account/data', {
+      method: 'GET',
+      handler: () => ({
+        accountId: 'account-1',
+        version: 1,
+        places: [KRAKOW],
+        settings: null,
+        saves: []
+      })
+    })
+    registerEndpoint('/api/account/data', { method: 'PUT', handler: () => saving() })
     store(PLACES_KEY, [KRAKOW])
     const wrapper = await open()
     const says = (text: string) =>
-      vi.waitFor(() => expect(wrapper.get('main').text()).toContain(text))
+      vi.waitFor(() => expect(wrapper.get('main').text()).toContain(text), 5_000)
     await says('Saved in this browser (1 of 20).')
     store(ACCOUNT_KEY, { id: 'account-1' })
     await says('Saved in your account (1 of 20).')
-    store(PLACES_KEY, null)
+
+    // The account takes no more changes: the new place is only here.
+    saving = () => apiError(503, 'accounts_unavailable')
+    usePlacesStore().replace([KRAKOW, GDANSK])
+    await says('Saved in this browser (2 of 20).')
+    usePlacesStore().replace([])
     await says('The list is saved in your account.')
     store(ACCOUNT_KEY, null)
     await says('The list stays in this browser.')
+    wrapper.unmount()
+  })
+
+  it('does not say the list is in an account that cannot be reached', async () => {
+    registerEndpoint('/api/account', () => apiError(503, 'accounts_unavailable'))
+    store(PLACES_KEY, [KRAKOW])
+    store(ACCOUNT_KEY, { id: 'account-1' })
+    const wrapper = await open()
+    await vi.waitFor(() => expect(useAccountStore().failure).not.toBeNull())
+    expect(wrapper.get('main').text()).toContain('Saved in this browser (1 of 20).')
     wrapper.unmount()
   })
 
