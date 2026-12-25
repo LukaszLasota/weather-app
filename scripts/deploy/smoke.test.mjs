@@ -19,8 +19,12 @@ const rootPage =
 const docs =
   '{"openapi":"3.0.0","paths":{"/api/forecast":{},"/api/places/search":{},"/api/places/{id}":{}}}'
 const secure = 'strict-transport-security: max-age=31536000\r\nx-content-type-options: nosniff\r\n'
-const deny = 'x-frame-options: DENY\r\n'
-const sameOrigin = 'x-frame-options: SAMEORIGIN\r\n'
+const policy = (scripts, frames = 'none') =>
+  `content-security-policy: default-src 'none'; script-src ${scripts}; frame-ancestors '${frames}'\r\n`
+const pagePolicy = policy("'self' 'sha256-abc='")
+const storybookPolicy = policy("'self' 'unsafe-inline'", 'self')
+const deny = `x-frame-options: DENY\r\n${pagePolicy}`
+const sameOrigin = `x-frame-options: SAMEORIGIN\r\n${storybookPolicy}`
 const storybook = '<title>@storybook/core</title><script src="./sb-manager/runtime.js"></script>'
 
 const polish = 'Accept-Language: pl-PL,pl;q=0.9'
@@ -41,7 +45,7 @@ function site(changes = {}) {
     '/_nuxt/App.js': `HTTP/2 200\r\ncache-control: public, max-age=31536000, immutable\r\n\r\n`,
     '/_nuxt/smoke-missing.js': `HTTP/2 404\r\n${secure}\r\nNot Found`,
     '/pl/place/nie-istnieje': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\n${page}`,
-    '/api/health': `HTTP/2 200\r\n${secure}content-type: application/json\r\n\r\n{"status":"ok"}`,
+    '/api/health': `HTTP/2 200\r\n${secure}${policy("'self'")}content-type: application/json\r\n\r\n{"status":"ok"}`,
     '/api': `HTTP/2 404\r\n${secure}content-type: application/json; charset=utf-8\r\n\r\n{}`,
     '/api/smoke#Content-Type: application/json#{"smoke":true}': `HTTP/2 404\r\n${secure}content-type: application/json; charset=utf-8\r\n\r\n{}`,
     '/api/status': `HTTP/2 200\r\n${secure}\r\n{"version":"2.4.0","accounts":"on"}`,
@@ -250,6 +254,30 @@ for (const [name, changes, reason] of [
     'a page that other sites may frame',
     { '/pl/': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\n${page}` },
     /check_home.*x-frame-options/
+  ],
+  [
+    'a page without a Content-Security-Policy',
+    {
+      '/pl/': `HTTP/2 200\r\n${secure}x-frame-options: DENY\r\ncache-control: no-cache\r\n\r\n${page}`
+    },
+    /check_home failed: expected one Content-Security-Policy/
+  ],
+  [
+    'a policy that does not name the scripts of the pages',
+    { '/pl/': site()['/pl/'].replace("'sha256-abc='", '__INLINE_SCRIPTS__') },
+    /check_home.*sha256/
+  ],
+  [
+    'Storybook stories with the policy of the pages as well',
+    {
+      '/storybook/iframe.html': `HTTP/2 200\r\n${secure}${pagePolicy}${sameOrigin}\r\n<div id="storybook-root">`
+    },
+    /check_storybook failed: expected one Content-Security-Policy/
+  ],
+  [
+    'an API with the policy of the pages',
+    { '/api/health': `HTTP/2 200\r\n${secure}${pagePolicy}\r\n{"status":"ok"}` },
+    /check_health.*script-src/
   ],
   [
     'a Storybook missing from the release',

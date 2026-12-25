@@ -39,6 +39,15 @@ RewriteRule ^ /200.html [L]
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set X-Frame-Options "DENY"
+  # Only our own files, and the scripts written into the pages, by their hashes
+  # (pack.sh fills them in). The one other site is the map's background. Style
+  # attributes come with the pages too, <style> elements do not. Images can
+  # also be made in the browser (blob:) or written into a style sheet (data:).
+  Header always set Content-Security-Policy "default-src 'none'; script-src 'self' __INLINE_SCRIPTS__; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+  # "My location" is the only such thing the site asks for.
+  Header always set Permissions-Policy "geolocation=(self), camera=(), microphone=(), payment=(), usb=()"
+  # Another site that opens ours, or is opened by it, gets no hold of the window.
+  Header always set Cross-Origin-Opener-Policy "same-origin"
   # The root redirect depends on both; caches must not share one answer.
   Header always set Vary "Accept-Language, Cookie" env=ROOT_REDIRECT
   Header always set Cache-Control "no-store" env=ROOT_REDIRECT

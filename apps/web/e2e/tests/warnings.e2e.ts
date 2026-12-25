@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 
 test('a place in Poland shows its warnings, and its card on the start page marks them', async ({
   page

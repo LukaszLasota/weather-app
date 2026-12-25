@@ -1,10 +1,12 @@
 // The production web server for the end-to-end tests: serves the static
-// build (.output/public) by the rewrite rules of scripts/deploy/htaccess (not
-// its headers) and proxies /api to the API on API_PORT.
-import { createReadStream, statSync } from 'node:fs'
+// build (.output/public) by the rewrite rules of scripts/deploy/htaccess and
+// proxies /api to the API on API_PORT. Of the headers there it sends the
+// Content-Security-Policy, which tests/test.ts watches over.
+import { createReadStream, readFileSync, statSync } from 'node:fs'
 import { createServer, request } from 'node:http'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { withInlineScripts } from '../../../../scripts/deploy/inline-scripts.mjs'
 
 const ROOT = fileURLToPath(new URL('../../.output/public/', import.meta.url))
 const PORT = Number(process.env.PORT ?? 3100)
@@ -24,6 +26,13 @@ const TYPES = {
   '.txt': 'text/plain; charset=utf-8'
 }
 
+const rules = (name) =>
+  readFileSync(new URL(`../../../../scripts/deploy/${name}`, import.meta.url), 'utf8')
+const policyIn = (htaccess) =>
+  /^\s*Header always set Content-Security-Policy "(.+)"$/m.exec(htaccess)[1]
+const PAGES_POLICY = policyIn(withInlineScripts(rules('htaccess'), ROOT))
+const API_POLICY = policyIn(rules('htaccess-api'))
+
 // Every request through the proxy gets its own client address, so the
 // per-client limits (tested on their own in the API) never slow the tests.
 let client = 0
@@ -42,7 +51,10 @@ function send(res, path, status = 200) {
     if (!res.headersSent) res.writeHead(500)
     res.end()
   })
-  res.writeHead(status, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' })
+  res.writeHead(status, {
+    'content-type': TYPES[extname(path)] ?? 'application/octet-stream',
+    'content-security-policy': PAGES_POLICY
+  })
   stream.pipe(res)
 }
 
@@ -60,7 +72,10 @@ function proxy(req, res) {
       }
     },
     (answer) => {
-      res.writeHead(answer.statusCode ?? 502, answer.headers)
+      res.writeHead(answer.statusCode ?? 502, {
+        ...answer.headers,
+        'content-security-policy': API_POLICY
+      })
       answer.pipe(res)
     }
   )

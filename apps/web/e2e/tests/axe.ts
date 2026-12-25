@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { expect, type Page } from '@playwright/test'
 
-const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
+const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
 
 interface Violation {
   id: string
@@ -11,7 +12,8 @@ interface Violation {
 
 /** Runs axe-core on the whole page for WCAG 2.1 A and AA and fails on any violation. */
 export async function expectNoAxeViolations(page: Page): Promise<void> {
-  await page.addScriptTag({ path: AXE })
+  // Not as a script of the page, which its policy would refuse.
+  await page.evaluate(AXE)
   const violations = await page.evaluate(async () => {
     const axe = (window as unknown as { axe: { run: (...args: unknown[]) => Promise<unknown> } })
       .axe

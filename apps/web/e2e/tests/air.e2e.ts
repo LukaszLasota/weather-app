@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 
 test('a place in Poland shows the model and the nearest station', async ({ page, request }) => {
   // The API collects the stations some seconds after its start.

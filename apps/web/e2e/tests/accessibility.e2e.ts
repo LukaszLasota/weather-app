@@ -1,4 +1,4 @@
-import { type Locator, type Page, expect, test } from '@playwright/test'
+import { type Locator, type Page, expect, test } from './test'
 import { expectNoAxeViolations } from './axe'
 import { signIn, somebody } from './sign-in'
 
@@ -62,7 +62,8 @@ async function expectReflow(page: Page) {
   await page.setViewportSize({ width: 320, height: 800 })
   await expect.poll(sideways, '320 px').toBe(0)
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.addStyleTag({ content: ':root { font-size: 200% }' })
+  // Not a <style>, which the policy of the pages refuses.
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
   await expect.poll(sideways, 'text at 200%').toBe(0)
 }
 

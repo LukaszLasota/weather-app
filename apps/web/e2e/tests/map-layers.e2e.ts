@@ -1,4 +1,4 @@
-import { type Page, expect, test } from '@playwright/test'
+import { type Page, expect, test } from './test'
 
 /** Where the map, still showing all of Poland, has a point: as `fitBounds` of WeatherMap puts it. */
 async function onMap(page: Page, lat: number, lon: number) {

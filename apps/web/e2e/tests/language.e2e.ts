@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 
 test('the language switch keeps the page, and the start page remembers the choice', async ({
   page

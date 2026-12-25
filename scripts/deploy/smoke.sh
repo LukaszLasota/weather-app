@@ -57,6 +57,16 @@ check_root() {
   redirects_to "$r" en
 }
 
+# One Content-Security-Policy, with $2 in it. Of two a browser obeys both, so
+# that of the document root would break the pages with one of their own.
+has_policy() {
+  [ "$(grep -ci '^content-security-policy:' <<< "$1")" = 1 ] || {
+    reason="expected one Content-Security-Policy"
+    return 1
+  }
+  has "$1" "^content-security-policy:.*$2"
+}
+
 polish='Accept-Language: pl-PL,pl;q=0.9'
 
 # A root redirect to /$2/ that caches must not share across languages.
@@ -78,6 +88,7 @@ check_home() {
     has "$r" '^strict-transport-security: max-age=' &&
     has "$r" '^x-content-type-options: nosniff' &&
     has "$r" '^x-frame-options: deny' &&
+    has_policy "$r" "script-src 'self' 'sha256-.*frame-ancestors 'none'" &&
     has "$r" '^cache-control: no-cache' || return 1
   asset=$(grep -o '/_nuxt/[A-Za-z0-9._-]*\.js' <<< "$r" | head -n 1 || true)
   [ -n "$asset" ] || {
@@ -122,6 +133,7 @@ check_storybook() {
     reason="iframe.html is sent with DENY as well"
     return 1
   fi
+  has_policy "$r" "frame-ancestors 'self'" || return 1
   r=$(fetch "$base/storybook/index.json") || { reason="request failed"; return 1; }
   status_is "$r" 200 && has "$r" '^cache-control: no-cache' || return 1
   r=$(fetch "$base/storybook/smoke-missing.js") || { reason="request failed"; return 1; }
@@ -133,7 +145,8 @@ check_health() {
   r=$(fetch "$base/api/health") || { reason="request failed"; return 1; }
   status_is "$r" 200 && has "$r" '"status":"ok"' &&
     has "$r" '^strict-transport-security: max-age=' &&
-    has "$r" '^x-content-type-options: nosniff'
+    has "$r" '^x-content-type-options: nosniff' &&
+    has_policy "$r" "script-src 'self'; .*frame-ancestors 'none'"
 }
 
 # A bare /api goes to the API (its JSON 404), not to the app shell.

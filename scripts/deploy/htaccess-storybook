@@ -6,6 +6,11 @@
   # send DENY too, and browsers obey DENY.
   Header always unset X-Frame-Options
   Header always set X-Frame-Options "SAMEORIGIN"
+  # Storybook writes scripts and styles into its pages, and Vue compiles the
+  # templates of the stories there (unsafe-eval). Nothing may come from another
+  # site, or go to one.
+  Header always unset Content-Security-Policy
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'"
   # Rebuilt on every deploy and most names carry no hash: revalidate each time.
   Header set Cache-Control "no-cache"
 </IfModule>
