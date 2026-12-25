@@ -1,5 +1,6 @@
-import { type Page, expect, test } from '@playwright/test'
+import { type Locator, type Page, expect, test } from '@playwright/test'
 import { expectNoAxeViolations } from './axe'
+import { signIn, somebody } from './sign-in'
 
 const PAGES = [
   '/pl/',
@@ -161,6 +162,19 @@ test('the start page with a saved place, and the units menu, fit a phone with te
   expect(x).toBeGreaterThanOrEqual(0)
   expect(x + width).toBeLessThanOrEqual(390)
   expect(await menu.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+})
+
+test('a long name and a password have room on a phone with text at 200%', async ({ page }) => {
+  test.skip(test.info().project.name !== 'phone', 'about a phone only')
+  const width = async (what: Locator) => (await what.boundingBox())!.width
+  await page.goto('/pl/account/sign-up')
+  await expectReflow(page)
+  expect(await width(page.getByLabel('Hasło', { exact: true }))).toBeGreaterThan(200)
+
+  const person = somebody('Aleksandra Konstantynopolitańczykowska')
+  await signIn(page, person)
+  await expectReflow(page)
+  expect(await width(page.getByRole('heading', { name: person.name }))).toBeGreaterThan(200)
 })
 
 test('the check itself fails on a violation', async ({ page }) => {
