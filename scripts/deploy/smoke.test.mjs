@@ -44,6 +44,7 @@ function site(changes = {}) {
     '/api/health': `HTTP/2 200\r\n${secure}content-type: application/json\r\n\r\n{"status":"ok"}`,
     '/api': `HTTP/2 404\r\n${secure}content-type: application/json; charset=utf-8\r\n\r\n{}`,
     '/api/smoke#Content-Type: application/json#{"smoke":true}': `HTTP/2 404\r\n${secure}content-type: application/json; charset=utf-8\r\n\r\n{}`,
+    '/api/status': `HTTP/2 200\r\n${secure}\r\n{"version":"2.3.0","accounts":"off"}`,
     '/api/docs-json': `HTTP/2 200\r\n${secure}content-type: application/json; charset=utf-8\r\n\r\n${docs}`,
     '/api/forecast?lat=999&lon=0': `HTTP/2 400\r\n${secure}content-type: application/json\r\n\r\n{"statusCode":400,"error":"Bad Request","message":"x"}`,
     'redirect/': '301 https://x.test/',
@@ -51,6 +52,24 @@ function site(changes = {}) {
     ...changes
   }
 }
+
+const START = '/api/auth/sign-in/google#Content-Type: application/json'
+const oauthCookie =
+  '__Host-weatherhub.oauth_state=secret-value; Max-Age=600; Path=/; HttpOnly; Secure; SameSite=Lax'
+const started = (cookies, { url = 'https%3A%2F%2Fx.test', cache = 'no-store' } = {}) =>
+  `HTTP/2 200\r\n${secure}cache-control: ${cache}\r\n` +
+  cookies.map((cookie) => `set-cookie: ${cookie}\r\n`).join('') +
+  `\r\n{"url":"https://accounts.google.com/auth?redirect_uri=${url}%2Fapi%2Fauth%2Fcallback%2Fgoogle&prompt=x"}`
+
+/** What a healthy site answers once accounts are on. */
+const withAccounts = (changes = {}) => ({
+  '/api/status': `HTTP/2 200\r\n${secure}\r\n{"version":"2.4.0","accounts":"on"}`,
+  '/api/account': `HTTP/2 401\r\n${secure}cache-control: no-store\r\n\r\n{}`,
+  '/api/account/options': `HTTP/2 200\r\n${secure}\r\n{"password":true,"google":true,"github":true}`,
+  [`${START}#{"lang":"en"}`]: `HTTP/2 403\r\n${secure}\r\n{}`,
+  [`${START}#Origin: https://x.test#{"lang":"en"}`]: started([oauthCookie]),
+  ...changes
+})
 
 /**
  * Runs smoke.sh with a fake curl. A response given as an array is served one
@@ -104,6 +123,70 @@ test('passes a healthy site', () => {
   assert.equal(result.code, 0, result.err)
   assert.match(result.out, /OK/)
 })
+
+test('passes a site with accounts', () => {
+  const result = smoke(site(withAccounts()))
+  assert.equal(result.code, 0, result.err)
+})
+
+for (const [name, changes, reason] of [
+  [
+    'settings of accounts that are wrong',
+    { '/api/status': `HTTP/2 200\r\n\r\n{"accounts":"misconfigured"}` },
+    /neither on nor off/
+  ],
+  [
+    'an account answer that may be cached',
+    { '/api/account': 'HTTP/2 401\r\n\r\n{}' },
+    /cache-control: no-store/
+  ],
+  [
+    'accounts without Google and GitHub',
+    { '/api/account/options': 'HTTP/2 200\r\n\r\n{"password":true,"google":false,"github":false}' },
+    /neither Google nor GitHub/
+  ],
+  [
+    'a sign-in that another site can start',
+    { [`${START}#{"lang":"en"}`]: started([oauthCookie]) },
+    /HTTP 403/
+  ],
+  ...[
+    [
+      'a way back to another site',
+      started([oauthCookie], { url: 'https%3A%2F%2Fy.test' }),
+      /x\.test/
+    ],
+    ['a sign-in that may be cached', started([oauthCookie], { cache: 'no-cache' }), /no-store/],
+    ['a sign-in without a cookie', started([]), /sets no cookie/],
+    [
+      'a second cookie of another name',
+      started([oauthCookie, oauthCookie.slice(7)]),
+      /cookie weatherhub/
+    ],
+    ...[' HttpOnly;', ' Secure;', ' Path=/;', '; SameSite=Lax'].map((part) => [
+      `a cookie without${part.replace(/;/g, '')}`,
+      started([oauthCookie.replace(part, '')]),
+      /attributes of the cookie __Host-weatherhub\.oauth_state$/m
+    ]),
+    [
+      'a cookie for a whole domain',
+      started([`${oauthCookie}; Domain=x.test`]),
+      /attributes of the cookie/
+    ]
+  ].map(([title, response, reason]) => [
+    title,
+    { [`${START}#Origin: https://x.test#{"lang":"en"}`]: response },
+    reason
+  ])
+]) {
+  test(`with accounts, fails on ${name}`, () => {
+    const result = smoke(site(withAccounts(changes)))
+    assert.notEqual(result.code, 0)
+    assert.match(result.err, /check_accounts failed/)
+    assert.match(result.err, reason)
+    assert.doesNotMatch(result.err, /secret-value/)
+  })
+}
 
 test('passes a root that serves the redirect page instead of a 302', () => {
   const result = smoke(
