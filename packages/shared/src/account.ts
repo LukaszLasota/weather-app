@@ -79,7 +79,7 @@ export const passwordForgottenSchema = signInStartSchema.extend({ email })
 export type PasswordForgotten = z.infer<typeof passwordForgottenSchema>
 
 /** The body of POST /api/auth/password/reset. */
-export const passwordResetSchema = z.object({ token, password: newPassword })
+export const passwordResetSchema = signInStartSchema.extend({ token, password: newPassword })
 export type PasswordReset = z.infer<typeof passwordResetSchema>
 
 /** An account's id, as its own answers and requests carry it. */

@@ -760,6 +760,7 @@
       "lastMethod": "This is the only way to sign in that works. Add another one first.",
       "otherAccount": "This browser is signed in to another account by now.",
       "wrongPassword": "The e-mail address or the password is not right.",
+      "weakPassword": "This password is easy to guess: it is among the most common ones, or little more than your name, your address or the name of this site. Choose another one, for example a few words.",
       "link": "This link no longer works: it is too old, has been used, or a newer one replaced it.",
       "attempts": "Too many tries. Try again in {wait}.",
       "attemptsSoon": "Too many tries. Try again later.",

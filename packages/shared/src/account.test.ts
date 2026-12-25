@@ -55,7 +55,7 @@ describe('the forms about a password', () => {
   it('measure a new password, and take any for signing in', () => {
     const accepts = (password: string) => [
       signUpSchema.safeParse({ ...form, password }).success,
-      passwordResetSchema.safeParse({ token: 'x', password }).success,
+      passwordResetSchema.safeParse({ lang: 'pl', token: 'x', password }).success,
       passwordSignInSchema.safeParse({ ...form, password }).success,
       emailConfirmationSchema.safeParse({ token: 'x', password }).success
     ]

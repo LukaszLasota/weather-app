@@ -1,4 +1,4 @@
-import { type Page, expect, test } from '@playwright/test'
+import { type Page, expect, test } from './test'
 import { GOOGLE, expectSaved, linkMailedTo, savedIds, somebody, standInFor } from './sign-in'
 
 const PASSWORD = 'kawa z mlekiem'
@@ -55,6 +55,22 @@ test('signs up, confirms the address and takes the list along', async ({ page })
   await page.getByLabel('Hasło', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Potwierdź i zaloguj się' }).click()
   await expect(page.getByRole('alert')).toHaveText(/Ten link już nie działa/)
+})
+
+test('a password that is easy to guess is refused, with the reason', async ({ page }) => {
+  await page.goto('/pl/account/sign-up')
+  await page.getByLabel('Imię lub nazwa').fill('Jan Kowalski')
+  await page.getByLabel('Adres e-mail', { exact: true }).fill(somebody('').email)
+  const password = page.getByLabel('Hasło', { exact: true })
+  for (const easy of ['1234567890', 'kowalski2026']) {
+    await password.fill(easy)
+    await page.getByRole('button', { name: 'Załóż konto' }).click()
+    await expect(page.getByRole('alert')).toHaveText(/To hasło łatwo odgadnąć/)
+  }
+  // Nothing else has to be typed again.
+  await password.fill(PASSWORD)
+  await page.getByRole('button', { name: 'Załóż konto' }).click()
+  await expect(page.getByRole('alert')).toHaveText(/Sprawdź pocztę/)
 })
 
 test('a new password by mail signs out the other devices', async ({ page, browser }) => {

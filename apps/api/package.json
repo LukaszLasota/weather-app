@@ -5,6 +5,7 @@
   "type": "module",
   "files": [
     "dist",
+    "data",
     "drizzle"
   ],
   "scripts": {

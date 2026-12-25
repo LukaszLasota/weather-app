@@ -4,7 +4,7 @@ import { newPasswordProblem } from '~/utils/account'
 import { apiSend } from '~/utils/api'
 import { focusPage } from '~/utils/focus'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const store = useAccountStore()
 const token = useMailToken()
 const hydrated = useHydrated()
@@ -13,7 +13,7 @@ const done = ref(false)
 const state = useAccountForm({
   checks: { password: () => newPasswordProblem(password.value, t) },
   send: (signal) => {
-    const body = { token: token.value, password: password.value }
+    const body = { lang: locale.value, token: token.value, password: password.value }
     return apiSend('POST', '/api/auth/password/reset', { body, signal })
   },
   done: () => {

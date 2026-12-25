@@ -28,13 +28,14 @@ describe('AccountMailer', () => {
     const line = (kind: string) => [`A mail was not sent (${kind}) (ECONNREFUSED)`]
     // Only the log hears of a mail that not everyone would get.
     mailer.post({ ...mail, kind: 'reset', token: 'x' })
+    mailer.post({ ...mail, kind: 'changed' })
     await settle()
     expect(mailer.state).toBe('ok')
-    expect(error.mock.calls).toEqual([line('reset')])
+    expect(error.mock.calls).toEqual([line('reset'), line('changed')])
     mailer.post(mail)
     await settle()
     expect(mailer.state).toBe('failing')
-    expect(error.mock.calls).toEqual([line('reset'), line('exists')])
+    expect(error.mock.calls).toEqual([line('reset'), line('changed'), line('exists')])
     later(59 * MINUTE)
     expect(mailer.state).toBe('failing')
     later(2 * MINUTE)

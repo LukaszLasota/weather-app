@@ -36,6 +36,7 @@ export function accountFailureText(failure: ApiFailure, t: Translate): string {
   if (failure.code === 'account_mismatch') return t('account.failure.otherAccount')
   if (failure.code === 'last_sign_in_method') return t('account.failure.lastMethod')
   if (failure.code === 'wrong_credentials') return t('account.failure.wrongPassword')
+  if (failure.code === 'weak_password') return t('account.failure.weakPassword')
   if (failure.code === 'invalid_token') return t('account.failure.link')
   if (failure.kind === 'blocked') return t('account.failure.blocked')
   return failureText(failure, t)

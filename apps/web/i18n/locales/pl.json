@@ -760,6 +760,7 @@
       "lastMethod": "To jedyny działający sposób logowania. Najpierw dodaj inny.",
       "otherAccount": "W tej przeglądarce zalogowano się już na inne konto.",
       "wrongPassword": "Adres e-mail albo hasło się nie zgadza.",
+      "weakPassword": "To hasło łatwo odgadnąć: jest wśród najpopularniejszych albo to prawie samo imię, adres lub nazwa strony. Wymyśl inne, na przykład z kilku słów.",
       "link": "Ten link już nie działa: jest za stary, był użyty albo zastąpił go nowszy.",
       "attempts": "Za dużo prób. Spróbuj ponownie za {wait}.",
       "attemptsSoon": "Za dużo prób. Spróbuj ponownie później.",
