@@ -92,10 +92,20 @@ export class PasswordService {
     })
   }
 
-  /** The cookies of the new session. */
+  /**
+   * The cookies of the new session. A wrong password is not answered at once:
+   * checking it against a hash made with other settings takes another time
+   * than against one that is not there, which would tell of an account.
+   */
   async signIn({ email, password }: PasswordSignIn, client: string): Promise<string[]> {
     this.required()
-    return this.guarded(client, email, () => this.openSession(email, password))
+    const even = delay(this.evenMs)
+    try {
+      return await this.guarded(client, email, () => this.openSession(email, password))
+    } catch (error) {
+      if (error instanceof WrongCredentialsError) await even
+      throw error
+    }
   }
 
   /**
@@ -258,10 +268,14 @@ export class PasswordService {
     // The hash can also be another one of the same password: see `renewHash`.
     const { password: hashing } = await auth.$context
     const hash = now?.hash
-    if (!hash || (hash !== flow.hash && !(await hashing.verify({ hash, password })))) {
-      await query(() => this.db.delete(sessions).where(eq(sessions.token, response.token)))
-      throw new WrongCredentialsError()
+    let right = false
+    try {
+      right = !!hash && (hash === flow.hash || (await hashing.verify({ hash, password })))
+    } finally {
+      if (!right)
+        await query(() => this.db.delete(sessions).where(eq(sessions.token, response.token)))
     }
+    if (!hash || !right) throw new WrongCredentialsError()
     if (isOutdated(hash)) await this.renewHash(response.user.id, hash, password)
     return headers.getSetCookie()
   }

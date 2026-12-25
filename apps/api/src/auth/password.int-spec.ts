@@ -198,11 +198,35 @@ it('hashes two passwords at once, and lets 24 wait', { timeout: 30_000 }, async 
   expect(refused).toMatchObject([{ reason: { code: 'busy' } }])
 })
 
+it('leaves no session behind when a sign-in is cut short', async () => {
+  await open()
+  const before = await sessionCount()
+  const { password } = await app.get(PasswordService)['auth']!.$context
+  const another = await password.hash(PASSWORD)
+  // The hash is made anew by another sign-in, and then there is no room to check it.
+  const verify = vi
+    .spyOn(password, 'verify')
+    .mockImplementationOnce(async () => {
+      await testDb.db.update(authAccounts).set({ password: another })
+      return true
+    })
+    .mockRejectedValueOnce(new Error('busy'))
+  try {
+    expect(errorOf(await signIn().expect(503))).toBe('accounts_unavailable')
+    expect(verify).toHaveBeenCalledTimes(2)
+  } finally {
+    verify.mockRestore()
+  }
+  expect(await sessionCount()).toBe(before)
+})
+
 it(
   'answers no sooner for an address with an account, or without one',
   { timeout: 30_000 },
   async () => {
     await open()
+    // Checked with other settings than an address without an account.
+    await testDb.db.update(authAccounts).set({ password: await hashPassword(PASSWORD) })
     const service = app.get(PasswordService)
     const evenMs = 600
     Object.assign(service, { evenMs })
@@ -213,6 +237,11 @@ it(
           await (ask === signUp ? signUp(PASSWORD, email) : forgot(email)).expect(204)
           expect(performance.now() - start).toBeGreaterThanOrEqual(evenMs - 5)
         }
+      for (const email of [JAN, 'nobody@example.com']) {
+        const start = performance.now()
+        await post('sign-in', { email, password: OTHER }).expect(403)
+        expect(performance.now() - start).toBeGreaterThanOrEqual(evenMs - 5)
+      }
     } finally {
       Object.assign(service, { evenMs: 0 })
     }

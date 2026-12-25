@@ -26,13 +26,16 @@ const nameOf = (password: string) =>
 /**
  * Whether a new password is among the first a stranger would try: one of the
  * most common ones, a few characters over and over, or little more than the
- * name of the site or a word `about` the person. Any other is fine, whatever
+ * name of the site or something `about` the person: a name or an address, a
+ * side of the address, or a word of these. Any other is fine, whatever
  * characters it has.
  */
 export function isWeakPassword(password: string, about: readonly string[] = []): boolean {
   const text = plain(password)
   if (common().has(nameOf(text)) || new Set(text).size < MIN_DIFFERENT) return true
-  const words = [...SITE_WORDS, ...about.flatMap((own) => plain(own).split(/\P{L}+/u))]
+  const own = about.map(plain)
+  const parts = own.flatMap((whole) => [whole, ...whole.split('@'), ...whole.split(/\P{L}+/u)])
+  const words = [...SITE_WORDS, ...parts]
     .filter((word) => word.length >= MIN_WORD)
     .sort((a, b) => b.length - a.length)
   const rest = words.reduce((left, word) => left.replaceAll(word, ''), text)

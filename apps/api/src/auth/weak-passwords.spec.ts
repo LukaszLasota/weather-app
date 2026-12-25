@@ -29,6 +29,18 @@ describe('isWeakPassword', () => {
     }
   )
 
+  it.each([
+    'jan.kowal@poczta.example',
+    'jan.kowal@poczta.example1',
+    'Jan.Kowal@Poczta.example',
+    'jan.kowal2',
+    'ola_77_x@a.example',
+    'ola_77_x99'
+  ])('refuses %s, little more than an address', (password) => {
+    const addresses = ['Jan', 'jan.kowal@poczta.example', 'ola_77_x@a.example']
+    expect(isWeakPassword(password, addresses)).toBe(true)
+  })
+
   it.each(['kawa z mlekiem', 'pogoda na jutro rano', 'kowalska lubi czarną kawę', 'k7#Qz!m2Wx'])(
     'takes %s',
     (password) => expect(isWeakPassword(password, about)).toBe(false)

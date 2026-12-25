@@ -12,7 +12,7 @@ What protects the site and its accounts, checked against [OWASP ASVS 5.0](https:
 
 ## Passwords
 
-- **10 to 128 characters of any kind.** The first ones a stranger would try are refused (`weak-passwords.ts`): the 10,000 most common of that length ([where they come from](../apps/api/data/README.md)), fewer than 4 different characters, and those with fewer than 8 characters left without `weatherhub`, `weather`, `pogoda` and the words of the person's own name and address.
+- **10 to 128 characters of any kind.** The first ones a stranger would try are refused (`weak-passwords.ts`): the 10,000 most common of that length ([where they come from](../apps/api/data/README.md)), fewer than 4 different characters, and those with fewer than 8 characters left without `weatherhub`, `weather`, `pogoda`, the person's own name and address, and the words of these.
 - **Stored as scrypt** with settings of the OWASP Password Storage Cheat Sheet (N=2^14, r=8, p=5) and salt of its own. The settings are kept with each hash: one made with others still works, and is made anew at the next sign-in. Releases before 2.4.1 cannot read these hashes: after going back to one, people who sign in with a password need a new one.
 - **Limits on guessing**, on mails and on requests are in [API](api.md#accounts). They are kept in memory, so a restart clears them; those on mails are in the database.
 - **A new password** needs the link from a mail, signs out every device, and the owner gets a mail that it was set.
