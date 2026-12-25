@@ -15,6 +15,24 @@ catalog:
   # Shared by packages/shared (schemas) and apps/api (types of the same schemas).
   zod: ^4.6.7
 
+# Against packages that someone has taken over. A stolen release is mostly found
+# within days, so a new version waits for a week (in minutes); for a security
+# fix that cannot wait, name it in `minimumReleaseAgeExclude` ("package@1.2.3"),
+# and the new versions that it needs itself.
+minimumReleaseAge: 10080
+# No dependency of a dependency from outside the registry.
+blockExoticSubdeps: true
+# No version published with weaker proof of its origin than the ones before;
+# exceptions go to `trustPolicyExclude`.
+trustPolicy: no-downgrade
+# No package runs a script on install. One that wants to stops the install
+# until it is listed here (these work without theirs) or in `onlyBuiltDependencies`.
+strictDepBuilds: true
+ignoredBuiltDependencies:
+  - '@scarf/scarf'
+  - '@swc/core'
+  - esbuild
+
 # tar 7 has high-severity advisories with no fix upstream: nuxt > nitropack > @vercel/nft >
 # @mapbox/node-pre-gyp still asks for tar ^7. node-pre-gyp loads tar only in its install and
 # package commands, which nft never calls, so tar 8 is safe here. Remove this once
