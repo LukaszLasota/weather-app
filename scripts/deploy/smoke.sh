@@ -143,6 +143,14 @@ check_bare_api() {
   status_is "$r" 404 && has "$r" '^content-type: application/json'
 }
 
+# A request with a body reaches the API too, not only plain ones.
+check_api_body() {
+  local r
+  r=$(fetch -H 'Content-Type: application/json' -d '{"smoke":true}' "$base/api/smoke") ||
+    { reason="request failed"; return 1; }
+  status_is "$r" 404 && has "$r" '^content-type: application/json'
+}
+
 # The OpenAPI document lists the public routes. It needs no call to the
 # weather source: an outage there must not roll back a deploy.
 check_api_docs() {
@@ -177,7 +185,7 @@ check_https_redirect() {
 }
 
 for check in check_root check_home check_assets check_deep_link check_storybook check_health \
-  check_bare_api check_api_docs check_validation check_https_redirect; do
+  check_bare_api check_api_body check_api_docs check_validation check_https_redirect; do
   for ((attempt = 1; ; attempt++)); do
     reason=''
     if "$check"; then

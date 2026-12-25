@@ -766,6 +766,16 @@ test('a deploy is refused before the upload when PORT is out of range', async ()
   assert.ok(existsSync(join(web, 'left-over.html')))
 })
 
+test('a deploy is refused before the upload when a path could break the .htaccess', async () => {
+  const { home, web } = await makeHome()
+  writeFileSync(join(home, 'shared', 'deploy.conf'), `WEB_DIR=${web}\nNODE_BIN=/opt/no"de|x\n`)
+  const result = deploy(home, 'A', 1)
+  assert.notEqual(result.code, 0)
+  assert.match(result.err, /^remote: unexpected characters in the path/m)
+  assert.ok(!existsSync(join(home, 'logs')), 'the API was started')
+  assert.deepEqual(readdirSync(join(home, 'releases')), [])
+})
+
 test('install-server.sh installs a script only when it arrived whole', () => {
   const home = mkdtempSync(join(tmpdir(), 'weatherhub-install-'))
   temps.push(home)

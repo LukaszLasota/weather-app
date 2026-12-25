@@ -2,10 +2,10 @@
 // server on a unix socket in place of the API.
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import { createServer, get, request } from 'node:http'
+import { Agent, createServer, get, request } from 'node:http'
 import { connect, createServer as createTcpServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -61,8 +61,8 @@ async function relayTo(api) {
     await new Promise((resolve) => setTimeout(resolve, 50))
   }
   /** One request; the answer with its body as text. */
-  const ask = async (method, path, { headers = {}, body } = {}) => {
-    const sent = request({ port, method, path, headers, agent: false })
+  const ask = async (method, path, { headers = {}, body, agent = false } = {}) => {
+    const sent = request({ port, method, path, headers, agent })
     sent.end(body)
     const [answer] = await once(sent, 'response')
     return { status: answer.statusCode, raw: answer.rawHeaders, body: await text(answer) }
@@ -237,4 +237,31 @@ test('the API may answer before it has read the whole body', async () => {
     assert.ok(i < 100, 'connections stay open')
     await new Promise((resolve) => setTimeout(resolve, 20))
   }
+})
+
+for (const [name, api, status] of [
+  ['an API that refuses a large body', (_req, res) => res.writeHead(404).end('no'), 404],
+  ['an API that is down', null, 503]
+]) {
+  test(`${name} does not hold up the next request on the connection`, async () => {
+    const { ask } = await relayTo(api)
+    const agent = new Agent({ keepAlive: true, maxSockets: 1 })
+    cleanups.push(() => agent.destroy())
+    const late = AbortSignal.timeout(5000)
+    const both = (async () => {
+      const body = 'x'.repeat(1_000_000)
+      const first = await ask('POST', '/api/x', { body, agent })
+      const second = await ask('GET', '/api/x', { agent })
+      return [first.status, second.status]
+    })()
+    const timeout = once(late, 'abort').then(() => 'the second request got no answer')
+    assert.deepEqual(await Promise.race([both, timeout]), [status, status])
+  })
+}
+
+test('started by hand it refuses to open a port', () => {
+  const file = join(import.meta.dirname, 'server', 'relay', 'app.cjs')
+  const result = spawnSync(process.execPath, [file], { env: {}, encoding: 'utf8', timeout: 5000 })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /The web server starts the relay/)
 })

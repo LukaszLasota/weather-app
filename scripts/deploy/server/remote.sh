@@ -81,6 +81,16 @@ api_port() {
   printf '%s\n' "$port"
 }
 
+# NODE_BIN from shared/deploy.conf. It and our own path go into sed and into
+# quoted Apache directives, so they may hold plain characters only.
+node_bin() {
+  local node
+  node=$(conf "$BASE/shared/deploy.conf" NODE_BIN)
+  [[ $BASE$node =~ ^[A-Za-z0-9._/-]+$ ]] ||
+    die "unexpected characters in the path of weatherhub or in NODE_BIN"
+  printf '%s\n' "$node"
+}
+
 # True when the API of release directory $1 is reached through the relay.
 behind_relay() {
   [ -f "$1/web/api/.htaccess" ]
@@ -104,12 +114,7 @@ sync_web() {
   # `|| return 1`: set -e does not apply where sync_web is a condition.
   web_dir=$(conf "$BASE/shared/deploy.conf" WEB_DIR) || return 1
   port=$(api_port) || return 1
-  node=$(conf "$BASE/shared/deploy.conf" NODE_BIN) || return 1
-  # They go into sed and into quoted Apache directives.
-  if ! [[ $BASE$node =~ ^[A-Za-z0-9._/-]+$ ]]; then
-    echo "remote: unexpected characters in the path of weatherhub or NODE_BIN" >&2
-    return 1
-  fi
+  node=$(node_bin) || return 1
   values="s|__API_PORT__|$port|g; s|__RELAY_DIR__|$BASE/relay|g; s|__NODE_BIN__|$node|g"
   if behind_relay "$BASE/$1"; then
     relay=(--exclude=/api/.htaccess --exclude=/api/.htaccess.new)
@@ -187,6 +192,7 @@ deploy() {
   lock
   # Everything that does not depend on the upload is checked first.
   api_port > /dev/null
+  node_bin > /dev/null
   web_dir=$(conf "$BASE/shared/deploy.conf" WEB_DIR)
   [ -f "$web_dir/.weatherhub-deploy" ] || die "no .weatherhub-deploy marker in WEB_DIR"
   rm -rf -- "$BASE"/releases/.incoming-*

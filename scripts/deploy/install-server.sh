@@ -29,7 +29,7 @@ remote 'umask 077 && mkdir -p weatherhub/bin weatherhub/releases weatherhub/shar
 install_file relay/app.cjs weatherhub/relay/app.cjs 600
 # LiteSpeed keeps the relay running with the old file; stopped, it starts again
 # with the next request. LiteSpeed names the process after its directory.
-remote 'pkill -u "$(id -u)" -f "^lsnode:$(cd weatherhub/relay && pwd -P)/" || true'
+remote 'cd weatherhub/relay && { pkill -u "$(id -u)" -f "^lsnode:$(pwd -P)/" || true; }'
 for f in remote.sh ensure-api.sh; do
   install_file "$f" "weatherhub/bin/$f" 700
 done

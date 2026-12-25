@@ -69,13 +69,23 @@ const server = http.createServer((req, res) => {
     res.writeHead(503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
     res.end(DOWN)
   })
-  // The visitor left: the API need not go on.
-  res.on('close', () => up.destroy())
+  // The answer is out, or the visitor left: the API need not go on. What is
+  // left of the body is read and dropped, or the next request on this
+  // connection would wait behind it.
+  res.on('close', () => {
+    up.destroy()
+    req.unpipe(up)
+    req.resume()
+  })
   req.pipe(up)
 })
 
 // LiteSpeed is the only client and closes idle connections itself. Closing
 // one here could cross with a request already on its way.
 server.keepAliveTimeout = 0
-// LiteSpeed puts its own socket in place of this address; PORT is for tests.
+// LiteSpeed loads this file and puts its own socket in place of the address;
+// PORT is for tests. Started by hand, it would open the API on a port to
+// everyone on the server.
+if (require.main === module && !process.env.PORT)
+  throw new Error('The web server starts the relay; see docs/deployment.md')
 server.listen(process.env.PORT || 0, '127.0.0.1')

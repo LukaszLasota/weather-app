@@ -188,7 +188,7 @@ start() {
   node=$(conf "$BASE/shared/deploy.conf" NODE_BIN)
   address=$(address)
   if answers; then
-    die "$address answers, but not from our process; not starting (another account may hold it)"
+    die "$address answers, but not from our process; not starting"
   fi
   # A killed API leaves its socket file behind, and nothing can listen on it again.
   rm -f "$SOCKET"
