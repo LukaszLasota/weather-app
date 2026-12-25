@@ -266,7 +266,12 @@ describe('an easy password', () => {
       expect(errorOf(await reset(token, easy).expect(400))).toBe('weak_password')
     await signIn().expect(204)
     await reset(token).expect(204)
-    // Of a link that no longer works nothing else is said.
+    // Of a link that no longer works nothing else is said, used or too old.
+    await forgot().expect(204)
+    const late = tokenIn()
+    expect(late).not.toBe(token)
+    await testDb.db.update(authVerifications).set({ expiresAt: new Date(Date.now() - 1000) })
+    expect(errorOf(await reset(late, '1234567890').expect(400))).toBe('invalid_token')
     expect(errorOf(await reset(token, '1234567890').expect(400))).toBe('invalid_token')
   })
 })

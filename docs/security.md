@@ -4,7 +4,7 @@ What protects the site and its accounts, checked against [OWASP ASVS 5.0](https:
 
 ## Headers
 
-`scripts/deploy/htaccess` sends them with every page, `htaccess-api` and `htaccess-storybook` put their own policy in place of the first one; `smoke.sh` checks them after each deploy.
+`scripts/deploy/htaccess` sends them with every page, `htaccess-api` and `htaccess-storybook` put their own policy in place of the first one. After each deploy `smoke.sh` checks the policies, and not every other header.
 
 - **`Content-Security-Policy`.** A page runs only scripts from our own address and the few written into it, which are named by their hashes. Those change with every build, so `pack.sh` computes them from the finished pages (`inline-scripts.mjs`). The map's background (`tiles.openfreemap.org`) is the only other site a page can reach, and no site can frame ours. The end-to-end tests run under the same policy and fail when a page breaks it (`e2e/tests/test.ts`).
 - **The API** allows nothing but what Swagger UI at `/api/docs` needs. **Storybook** needs inline and compiled scripts (`unsafe-inline`, `unsafe-eval`), so its policy only keeps other sites out. It is on the same address as the accounts, takes no data from anyone and has no way to send a form.
@@ -15,7 +15,7 @@ What protects the site and its accounts, checked against [OWASP ASVS 5.0](https:
 - **10 to 128 characters of any kind.** The first ones a stranger would try are refused (`weak-passwords.ts`): the 10,000 most common of that length ([where they come from](../apps/api/data/README.md)), fewer than 4 different characters, and those with fewer than 8 characters left without `weatherhub`, `weather`, `pogoda`, the person's own name and address, and the words of these.
 - **Stored as scrypt** with settings of the OWASP Password Storage Cheat Sheet (N=2^14, r=8, p=5) and salt of its own. The settings are kept with each hash: one made with others still works, and is made anew at the next sign-in. Releases before 2.4.1 cannot read these hashes: after going back to one, people who sign in with a password need a new one.
 - **Limits on guessing**, on mails and on requests are in [API](api.md#accounts). They are kept in memory, so a restart clears them; those on mails are in the database.
-- **A new password** needs the link from a mail, signs out every device, and the owner gets a mail that it was set.
+- **A new password** needs the link from a mail, signs out every device, and a mail tells the owner that it was set. That mail is sent once: when it fails, the log says so and the new password stays.
 
 ## Sessions
 
@@ -29,7 +29,7 @@ Chosen for a site that keeps a name, an address and a list of places, and nothin
 
 - No second factor and no passkeys. Whoever wants one signs in with Google or GitHub, which have them.
 - Passwords are not compared with a full list of leaked ones, which would take another service.
-- No list of open sessions, only "sign out everywhere", and no longest time a session in use can last.
+- No list of open sessions to end one by one, only "sign out everywhere" (the export of the account has their dates), and no longest time a session in use can last.
 - The minimum is 10 characters; ASVS strongly recommends 15.
 - `Strict-Transport-Security` has no `includeSubDomains` or preload: the parent domain is not ours.
 - Violations of the policy are not reported anywhere.

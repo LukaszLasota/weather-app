@@ -1,7 +1,7 @@
 import { expect, test } from './test'
 
-test('a script that someone gets into a page does not run', async ({ browser }) => {
-  // Not the context of the test, which would fail on the refusal.
+test('a script that someone gets into a page does not run', async ({ browser, policy }) => {
+  // A context of its own is watched too.
   const page = await (await browser.newContext()).newPage()
   const refused = page.waitForEvent('console', (message) =>
     message.text().includes('Content Security Policy')
@@ -14,6 +14,7 @@ test('a script that someone gets into a page does not run', async ({ browser }) 
   })
   await refused
   await expect(page).not.toHaveTitle('hacked')
+  expect(policy.splice(0)).toHaveLength(1)
 })
 
 test('the documentation of the API works under its own policy', async ({ page }) => {

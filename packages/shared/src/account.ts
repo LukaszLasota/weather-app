@@ -78,8 +78,15 @@ export type EmailConfirmation = z.infer<typeof emailConfirmationSchema>
 export const passwordForgottenSchema = signInStartSchema.extend({ email })
 export type PasswordForgotten = z.infer<typeof passwordForgottenSchema>
 
-/** The body of POST /api/auth/password/reset. */
-export const passwordResetSchema = signInStartSchema.extend({ token, password: newPassword })
+/**
+ * The body of POST /api/auth/password/reset. The language of the mail to the
+ * owner has a default: a page opened before release 2.4.1 does not send one.
+ */
+export const passwordResetSchema = z.object({
+  lang: languageSchema.default('pl'),
+  token,
+  password: newPassword
+})
 export type PasswordReset = z.infer<typeof passwordResetSchema>
 
 /** An account's id, as its own answers and requests carry it. */

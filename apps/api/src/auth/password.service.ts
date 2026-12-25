@@ -208,7 +208,7 @@ export class PasswordService {
   private async ownerOf(token: string): Promise<string[]> {
     const { internalAdapter } = await known(this.required().auth.$context)
     const link = await known(internalAdapter.findVerificationValue(`reset-password:${token}`))
-    if (!link) throw new InvalidTokenError()
+    if (!link || link.expiresAt <= this.clock()) throw new InvalidTokenError()
     const [owner] = await query(() =>
       this.db
         .select({ name: users.name, email: users.email })

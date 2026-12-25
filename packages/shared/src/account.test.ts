@@ -65,6 +65,14 @@ describe('the forms about a password', () => {
     expect(accepts('')).toEqual([false, false, false, false])
   })
 
+  it('of a page from before the language was asked for still sets a password', () => {
+    const { lang } = passwordResetSchema.parse({ token: 'x', password: 'kawa z mlekiem' })
+    expect(lang).toBe('pl')
+    expect(
+      passwordResetSchema.safeParse({ lang: 'de', token: 'x', password: 'kawa z mlekiem' }).success
+    ).toBe(false)
+  })
+
   it('refuse half a character in a name', () => {
     expect(signUpSchema.safeParse({ ...form, name: 'Jan\ud83d' }).success).toBe(false)
     expect(signUpSchema.safeParse({ ...form, name: 'Jan 😀' }).success).toBe(true)
