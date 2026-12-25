@@ -13,6 +13,7 @@ What protects the site and its accounts, checked against [OWASP ASVS 5.0](https:
 ## Passwords
 
 - **10 to 128 characters of any kind.** The first ones a stranger would try are refused (`weak-passwords.ts`): the 10,000 most common of that length ([where they come from](../apps/api/data/README.md)), fewer than 4 different characters, and those with fewer than 8 characters left without `weatherhub`, `weather`, `pogoda`, the person's own name and address, and the words of these.
+- **Leaked ones are refused too** (`leaked-passwords.ts`). Our server asks [Have I Been Pwned](https://haveibeenpwned.com/API/v3#PwnedPasswords) for every hash that begins with the same 5 of 40 characters and looks for the right one itself, so neither the password nor its whole hash leaves the server. When there is no good answer within 2 seconds, the password passes and the log says so: a sign-up must not depend on another service. One client can make us ask 10 times a minute and 30 an hour.
 - **Stored as scrypt** with settings of the OWASP Password Storage Cheat Sheet (N=2^14, r=8, p=5) and salt of its own. The settings are kept with each hash: one made with others still works, and is made anew at the next sign-in. Releases before 2.4.1 cannot read these hashes: after going back to one, people who sign in with a password need a new one.
 - **Limits on guessing**, on mails and on requests are in [API](api.md#accounts). They are kept in memory, so a restart clears them; those on mails are in the database.
 - **A new password** needs the link from a mail, signs out every device, and a mail tells the owner that it was set. That mail is sent once: when it fails, the log says so and the new password stays.
@@ -23,12 +24,24 @@ What protects the site and its accounts, checked against [OWASP ASVS 5.0](https:
 - Deleting the account and changing the ways to sign in need a sign-in from the last 10 minutes.
 - To end every session at once: `DELETE FROM sessions;`.
 
+## Programs and floods
+
+- **No captcha.** Limits, a mail to confirm and a trap do the work; a captcha would keep people out as well ([OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Bot_Management_and_Anti-Automation_Cheat_Sheet.html) calls it a last resort).
+- **The trap** is a field in the forms for a new account and a new password that people neither see nor reach (`TrapField.vue`). A form that has anything in it gets the usual answer, and nothing else happens; the log says that a program was here.
+- **Someone else's inbox** cannot be flooded through our forms: an address gets at most 3 mails an hour and 5 a day of each kind, and all addresses together 100 a day.
+- **Requests** are limited to 60 a minute for each address. The pages are files, so they open also when the API is down or busy.
+- **A flood of the whole server** is beyond this application: only the hosting company can stop it.
+
+## Packages and the repository
+
+- A new version of a package waits for a week, packages run no scripts when installed, and none comes from outside the npm registry (`pnpm-workspace.yaml`). CI installs exactly what the lockfile says and fails on a known serious hole (`pnpm audit`).
+- GitHub Actions are pinned to commits. GitHub looks for keys in what is pushed, for known holes in the packages and for mistakes in the code (CodeQL), and takes [private reports](../.github/SECURITY.md).
+
 ## Known gaps
 
 Chosen for a site that keeps a name, an address and a list of places, and nothing worth money:
 
 - No second factor and no passkeys. Whoever wants one signs in with Google or GitHub, which have them.
-- Passwords are not compared with a full list of leaked ones, which would take another service.
 - No list of open sessions to end one by one, only "sign out everywhere" (the export of the account has their dates), and no longest time a session in use can last.
 - The minimum is 10 characters; ASVS strongly recommends 15.
 - `Strict-Transport-Security` has no `includeSubDomains` or preload: the parent domain is not ours.
