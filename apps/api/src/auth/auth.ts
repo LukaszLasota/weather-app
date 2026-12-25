@@ -17,6 +17,7 @@ export const AUTH_PATH = '/api/auth'
  * `__Host-` makes browsers refuse the cookie from any other host. Our parent
  * domain is shared and not on the Public Suffix List, so without it a
  * neighbouring site could plant its own session in a visitor's browser.
+ * ownCookies closes the way around it.
  */
 export const COOKIE_PREFIX = '__Host-weatherhub'
 

@@ -67,6 +67,21 @@ describe('mails to one address', () => {
     expect(await limits.reserve('+ola@example.com', 'account')).toBe(true)
   })
 
+  it('count together in Gmail wherever the dots are', async () => {
+    const same = [
+      'jan.k@gmail.com',
+      'j.a.n.k@gmail.com',
+      'JanK+x.y@googlemail.com',
+      'jank@gmail.com'
+    ]
+    const granted = []
+    for (const email of same) granted.push(await limits.reserve(email, 'account'))
+    expect(granted).toEqual([true, true, true, false])
+    // Elsewhere a dot can make another inbox.
+    for (const email of ['jan.k@example.com', 'j.ank@example.com', 'jank@gmail.com.example'])
+      for (let i = 0; i < 3; i++) expect(await limits.reserve(email, 'account')).toBe(true)
+  })
+
   it('are no more when asked for at once', async () => {
     expect(await atOnce(10, 'account', () => 'jan@example.com')).toBe(MAILS_PER_HOUR)
   })

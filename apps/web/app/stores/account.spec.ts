@@ -138,11 +138,20 @@ describe('account store', () => {
     expect(asked).toBe(2)
   })
 
-  it('names the photo after the account', async () => {
+  it('gives the photo of each person a name of its own, which does not tell the account', async () => {
     answer = () => accountFixture({ image: '/api/account/avatar' })
     const store = useAccountStore()
     await store.load()
-    expect(store.account?.image).toBe('/api/account/avatar?of=account-1')
+    const first = store.account?.image
+    expect(first).toMatch(/^\/api\/account\/avatar\?of=[0-9a-f-]{36}$/)
+    await store.load()
+    expect(store.account?.image).toBe(first)
+
+    answer = () => accountFixture({ id: 'account-2', image: '/api/account/avatar' })
+    fromAnotherTab({ id: 'account-2' })
+    await vi.waitFor(() => expect(store.account?.id).toBe('account-2'))
+    expect(store.account?.image).toMatch(/\?of=[0-9a-f-]{36}$/)
+    expect(store.account?.image).not.toBe(first)
   })
 
   it('forgets an outage once another tab has signed out', async () => {

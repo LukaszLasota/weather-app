@@ -22,6 +22,78 @@ describe('PasswordLimits', () => {
   })
 })
 
+describe('the wrong passwords of one address', () => {
+  it('are a hundred an hour, so a stranger locks it for no longer', () => {
+    let now = START
+    const { failures } = new PasswordLimits(() => now)
+    const take = (times: number) => {
+      for (let i = 0; i < times; i++) failures.take('jan@example.com')
+    }
+    take(100)
+    expect(() => take(1)).toThrow(
+      expect.objectContaining({ retryAt: new Date('2026-12-24T13:00:00Z') })
+    )
+    now += 60 * 60_000
+    take(100)
+    expect(() => take(1)).toThrow(TooManyAttemptsError)
+  })
+
+  it('do not lock out others when someone makes up thousands of addresses', () => {
+    let now = START
+    const { failures } = new PasswordLimits(() => now)
+    for (let i = 0; i < 100; i++) failures.take('guessed@example.com')
+    for (let i = 0; i < MAX_TRACKED_CLIENTS + 500; i++) failures.take(`${i}@made-up.example`)
+    expect(failures.size).toBe(MAX_TRACKED_CLIENTS)
+    // One less than usual: the address that made way had one.
+    for (let i = 0; i < 99; i++) failures.take('jan@example.com')
+    // Nor do they make room for more guesses.
+    expect(() => failures.take('guessed@example.com')).toThrow(TooManyAttemptsError)
+    expect(() => failures.take('jan@example.com')).toThrow(TooManyAttemptsError)
+    // An hour later the old counts are worth nothing, whoever had them.
+    now += 60 * 60_000
+    const all = (email: string) => {
+      for (let i = 0; i < 100; i++) failures.take(email)
+    }
+    all('new@example.com')
+    expect(failures.size).toBe(MAX_TRACKED_CLIENTS)
+    all('jan@example.com')
+    // Nor the next day, when there is room for everyone again.
+    for (let i = 0; i < MAX_TRACKED_CLIENTS + 500; i++) failures.take(`${i}@again.example`)
+    now += 24 * 60 * 60_000
+    all('jan@example.com')
+    expect(failures.size).toBe(1)
+  })
+})
+
+describe('guessing the password of one address', () => {
+  /** How many of so many guesses get through, with another address used in between. */
+  function guess(failures: AttemptLimiter, times: number, between: (i: number) => string) {
+    let through = 0
+    for (let i = 0; i < times; i++) {
+      for (const email of ['jan@example.com', between(i)])
+        try {
+          failures.take(email)
+          if (email === 'jan@example.com') through++
+        } catch {
+          // This one is refused.
+        }
+    }
+    return through
+  }
+
+  it.each([
+    ['made-up addresses', (i: number) => `new-${i}@made-up.example`],
+    ['one other address', () => 'ola@example.com']
+  ])('does not start anew when %s push it out', (_name, between) => {
+    const { failures } = new PasswordLimits(() => START)
+    for (let round = 0; round < 2; round++)
+      for (let i = 0; i < MAX_TRACKED_CLIENTS; i++) failures.take(`${i}@made-up.example`)
+    const through = guess(failures, 1000, between)
+    expect(through).toBeLessThanOrEqual(100)
+    expect(through).toBeGreaterThan(90)
+  })
+})
+
 describe('AttemptLimiter', () => {
   it('refuses until the window ends, and limits only the windows it was given', () => {
     let now = START

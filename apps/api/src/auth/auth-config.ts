@@ -44,6 +44,10 @@ const NAMES = [
 type Name = (typeof NAMES)[number]
 
 const MIN_SECRET_LENGTH = 32
+/** Fewer different characters than any random value of that length has. */
+const MIN_SECRET_VARIETY = 8
+/** The secrets of DDEV and of the end-to-end tests are in the public repo. */
+const PUBLIC_SECRET = /^(?:local-development|end-to-end-tests)-only/
 export const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1'])
 
 /**
@@ -75,6 +79,11 @@ export function loadAuthSetup(env: Record<string, string | undefined>): AuthSetu
   if (secret === '') problems.push('AUTH_SECRET is not set')
   else if (secret.length < MIN_SECRET_LENGTH)
     problems.push(`AUTH_SECRET must have at least ${MIN_SECRET_LENGTH} characters`)
+  else if (
+    new Set(secret).size < MIN_SECRET_VARIETY ||
+    (PUBLIC_SECRET.test(secret) && !isLocal(origin))
+  )
+    problems.push('AUTH_SECRET must be random, like the output of `openssl rand -base64 32`')
 
   const google = provider('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET')
   const github = provider('GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET')
@@ -82,6 +91,12 @@ export function loadAuthSetup(env: Record<string, string | undefined>): AuthSetu
 
   if (problems.length > 0) return { state: 'misconfigured', problems }
   return { state: 'on', config: { origin, secret, google, github, mail } }
+}
+
+/** This computer: DDEV, `nuxt dev` or the end-to-end tests. */
+const isLocal = (origin: string): boolean => {
+  const host = URL.parse(origin)?.hostname ?? ''
+  return LOCAL_HOSTS.has(host) || host.endsWith('.ddev.site')
 }
 
 /** An exact origin: https, or http on this computer (the end-to-end tests). */

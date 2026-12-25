@@ -24,9 +24,10 @@ export class PasswordLimits {
   readonly resets: AttemptLimiter
   /**
    * By e-mail address: wrong passwords. Many clients can guess together, so
-   * this counts across all of them. A stranger can lock an address with it
-   * for the rest of the day; setting a new password unlocks it, which the
-   * limits on mail keep rare.
+   * this counts across all of them. A stranger can lock an address with it,
+   * so it holds for an hour only: they could use up its links for a new
+   * password too, the other way in. Anyone can make up addresses, so past the
+   * cap the least used one makes way: together they would lock out everyone.
    */
   readonly failures: AttemptLimiter
 
@@ -34,6 +35,6 @@ export class PasswordLimits {
     this.tries = new AttemptLimiter({ minute: 5, hour: 30 }, clock)
     this.signUps = new AttemptLimiter({ hour: 5, day: 10 }, clock)
     this.resets = new AttemptLimiter({ hour: 5, day: 10 }, clock)
-    this.failures = new AttemptLimiter({ hour: 100, day: 100 }, clock)
+    this.failures = new AttemptLimiter({ hour: 100 }, clock, 'replace')
   }
 }

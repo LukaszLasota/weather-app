@@ -161,9 +161,62 @@ check_api_docs() {
     has "$r" '"/api/places/{id}"'
 }
 
+# Accounts, once the server has their settings: requests from other sites are
+# refused, and nothing is cached. The start of a sign-in shows the rest: the
+# provider sends people back to this site, and every cookie is a __Host- one
+# from the first day (the parent domain is shared, and a later change of the
+# name would sign everyone out). Without Google and GitHub there is no such
+# start; shared/.env can switch them off, so that is no fault of a release.
+# Wrong settings are one: a release may ask for more than the one before.
+check_accounts() {
+  local r provider back cookies cookie
+  local json='Content-Type: application/json' body='{"lang":"en"}'
+  r=$(fetch "$base/api/status") || { reason="request failed"; return 1; }
+  status_is "$r" 200 || return 1
+  if grep -q '"accounts":"off"' <<< "$r"; then
+    return 0
+  fi
+  grep -q '"accounts":"on"' <<< "$r" || {
+    reason="accounts are neither on nor off; the log of the API says why"
+    return 1
+  }
+  r=$(fetch "$base/api/account") || { reason="request failed"; return 1; }
+  status_is "$r" 401 && has "$r" '^cache-control: no-store' || return 1
+  # An empty body, not none: some servers refuse a POST without its length.
+  r=$(fetch -H 'Origin: https://other.invalid' -d '' "$base/api/auth/sign-out") ||
+    { reason="request failed"; return 1; }
+  status_is "$r" 403 || return 1
+  r=$(fetch "$base/api/account/options") || { reason="request failed"; return 1; }
+  status_is "$r" 200 || return 1
+  provider=$(grep -oE '"(google|github)":true' <<< "$r" | head -n 1 | cut -d '"' -f 2 || true)
+  [ -n "$provider" ] || return 0
+  r=$(fetch -H "$json" -H "Origin: $base" -d "$body" "$base/api/auth/sign-in/$provider") ||
+    { reason="request failed"; return 1; }
+  status_is "$r" 200 && has "$r" '^cache-control: no-store' || return 1
+  back="redirect_uri=https%3A%2F%2F${base#https://}%2Fapi%2Fauth%2Fcallback%2F$provider&"
+  [[ $r == *"$back"* ]] || {
+    reason="the way back is not: $back"
+    return 1
+  }
+  cookies=$(grep -i '^set-cookie:' <<< "$r" | tr -d '\r' || true)
+  [ -n "$cookies" ] || {
+    reason="a sign-in sets no cookie"
+    return 1
+  }
+  while IFS= read -r cookie; do
+    # The name only: the value belongs in no log.
+    reason="wrong attributes of the cookie $(cut -d = -f 1 <<< "${cookie#*: }")"
+    # Case counts in the name: the API takes no other cookie for its own.
+    [[ ${cookie#*: } == __Host-weatherhub.* ]] &&
+      grep -qiE '; *path=/(;|$)' <<< "$cookie" && grep -qiE '; *secure(;|$)' <<< "$cookie" &&
+      grep -qiE '; *httponly(;|$)' <<< "$cookie" && grep -qiE '; *samesite=lax(;|$)' <<< "$cookie" &&
+      ! grep -qi '; *domain=' <<< "$cookie" || return 1
+  done <<< "$cookies"
+}
+
 # Query validation works: a latitude out of range is a 400, before any cache
-# or source lookup. The only check the request limit counts (60 a minute per
-# address, before validation): the runner's address sends nothing else, so a
+# or source lookup. The request limit (60 a minute per address) counts this
+# check and those of accounts: the runner's address sends nothing else, so a
 # 429 here means the limit itself broke.
 check_validation() {
   local r
@@ -185,7 +238,7 @@ check_https_redirect() {
 }
 
 for check in check_root check_home check_assets check_deep_link check_storybook check_health \
-  check_bare_api check_api_body check_api_docs check_validation check_https_redirect; do
+  check_bare_api check_api_body check_api_docs check_accounts check_validation check_https_redirect; do
   for ((attempt = 1; ; attempt++)); do
     reason=''
     if "$check"; then

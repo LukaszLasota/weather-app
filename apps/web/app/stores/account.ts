@@ -91,6 +91,8 @@ export const useAccountStore = defineStore('account', () => {
   /** Why it is not known who is signed in; says nothing about being signed out. */
   const failure = shallowRef<ApiFailure | null>(null)
   const notice = shallowRef<AccountNotice | null>(null)
+  /** Tells the photo of one person from that of the next. */
+  let photo = ''
   /** Whose places and settings these are, as far as this browser knows. */
   const id = computed(() => marker.value?.id ?? null)
   /** Someone signed in here and has not signed out since. */
@@ -166,9 +168,11 @@ export const useAccountStore = defineStore('account', () => {
       })
       if (!settled) return ask(again)
     }
-    // One address serves everyone's photo: named after the account, or the
-    // browser may show the last person's from its memory.
-    const image = answer.image && `${answer.image}?of=${answer.id}`
+    // One address serves everyone's photo: with a new name for each person, or
+    // the browser may show the last one's from its memory. A random name,
+    // because web servers write addresses to their logs.
+    if (account.value?.id !== answer.id) photo = crypto.randomUUID()
+    const image = answer.image && `${answer.image}?of=${photo}`
     account.value = { ...answer, image }
     loading.value = false
   }
