@@ -34,6 +34,11 @@ The target is WCAG 2.1 AA. Back to the [README](../README.md).
   - **Charts:** each has a text summary from the start, also while its code is loading, and a table behind a button.
   - **Reflow and text resize:** no page scrolls sideways at 320 px, nor with text at 200% at 390, 768 and 1280 px; the table of the two cities scrolls inside its own frame, which the keyboard reaches.
   - **Lighthouse** (2026-12-24, on production, the median of three runs each): accessibility, best practices and SEO 100; performance on a phone 92 on the comparison, 92 on a city's climate (82 before its data stopped waiting for the city's name) and 95 on a place (87 before); 99 or 100 on a desktop.
+- **Audit of the account pages (2026-12-25, on production, with the API's answers about an account replaced by made-up ones):**
+  - **Keyboard:** signing in, signing up, the pages opened from a mail, the account and the question before deleting it, at 390 px, in both themes. Every stop has a visible focus ring, a name, and is in view. The question keeps focus inside, starts on "Cancel", and Escape brings focus back to its button.
+  - **Screen reader's view:** every field has a label, the button that shows a password says so by name, the two "Disconnect" and "Connect" buttons name Google or GitHub, and each part of the account page is a region with a heading and a status message.
+  - **Reflow and text resize:** nothing scrolls sideways at 320 px, nor with text at 200% at 390, 768 and 1280 px. At 390 px with text at 200% a long name had two letters a line and a password field was left about a third of the screen. Fixed, and tested since.
+  - **Lighthouse** (on production, the median of three runs each): accessibility and best practices 100 on signing in and signing up, performance 100 on a phone and a desktop. SEO is 63 there on purpose: these pages ask search engines not to list them.
 
 ## Not covered
 
