@@ -85,7 +85,8 @@ api_port() {
 # quoted Apache directives, so they may hold plain characters only.
 node_bin() {
   local node
-  node=$(conf "$BASE/shared/deploy.conf" NODE_BIN)
+  # `|| return 1`: set -e does not apply inside $( ).
+  node=$(conf "$BASE/shared/deploy.conf" NODE_BIN) || return 1
   [[ $BASE$node =~ ^[A-Za-z0-9._/-]+$ ]] ||
     die "unexpected characters in the path of weatherhub or in NODE_BIN"
   printf '%s\n' "$node"

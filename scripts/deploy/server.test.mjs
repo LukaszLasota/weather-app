@@ -776,6 +776,27 @@ test('a deploy is refused before the upload when a path could break the .htacces
   assert.deepEqual(readdirSync(join(home, 'releases')), [])
 })
 
+test('no .htaccess is published without the path of node', async () => {
+  const { home, web } = await makeHome()
+  assert.equal(deploy(home, 'A', 1).code, 0)
+  const file = join(web, 'api', '.htaccess')
+  const before = readFileSync(file, 'utf8')
+  // NODE_BIN goes missing after the checks at the start of the deploy.
+  const api = `
+    import http from 'node:http'
+    import { writeFileSync } from 'node:fs'
+    http.createServer((_req, res) => res.end('{"status":"ok"}')).listen(where, () => {
+      writeFileSync(${JSON.stringify(join(home, 'shared', 'deploy.conf'))}, ${JSON.stringify(`WEB_DIR=${web}\n`)})
+      listening()
+    })
+    process.on('SIGTERM', () => process.exit(0))`
+  const result = deploy(home, 'B', 2, { api })
+  assert.notEqual(result.code, 0)
+  assert.match(result.err, /NODE_BIN is not set/)
+  assert.match(result.err, /could not publish the new front/)
+  assert.equal(readFileSync(file, 'utf8'), before)
+})
+
 test('install-server.sh installs a script only when it arrived whole', () => {
   const home = mkdtempSync(join(tmpdir(), 'weatherhub-install-'))
   temps.push(home)

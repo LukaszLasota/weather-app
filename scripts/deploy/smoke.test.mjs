@@ -43,7 +43,7 @@ function site(changes = {}) {
     '/pl/place/nie-istnieje': `HTTP/2 200\r\n${secure}cache-control: no-cache\r\n\r\n${page}`,
     '/api/health': `HTTP/2 200\r\n${secure}content-type: application/json\r\n\r\n{"status":"ok"}`,
     '/api': `HTTP/2 404\r\n${secure}content-type: application/json; charset=utf-8\r\n\r\n{}`,
-    '/api/smoke#Content-Type: application/json': `HTTP/2 404\r\n${secure}content-type: application/json; charset=utf-8\r\n\r\n{}`,
+    '/api/smoke#Content-Type: application/json#{"smoke":true}': `HTTP/2 404\r\n${secure}content-type: application/json; charset=utf-8\r\n\r\n{}`,
     '/api/docs-json': `HTTP/2 200\r\n${secure}content-type: application/json; charset=utf-8\r\n\r\n${docs}`,
     '/api/forecast?lat=999&lon=0': `HTTP/2 400\r\n${secure}content-type: application/json\r\n\r\n{"statusCode":400,"error":"Bad Request","message":"x"}`,
     'redirect/': '301 https://x.test/',
@@ -55,7 +55,7 @@ function site(changes = {}) {
 /**
  * Runs smoke.sh with a fake curl. A response given as an array is served one
  * element per request, the last one from then on. Requests with -H headers
- * have their own keys: the path, then `#<header>` for each.
+ * or a -d body have their own keys: the path, then `#<header or body>` for each.
  */
 function smoke(responses) {
   const dir = mkdtempSync(join(tmpdir(), 'weatherhub-smoke-'))
@@ -75,7 +75,7 @@ url=\${@: -1}
 headers=''
 prev=''
 for arg in "$@"; do
-  [ "$prev" = -H ] && headers+="#$arg"
+  [[ $prev = -[Hd] ]] && headers+="#$arg"
   prev=$arg
 done
 if [[ " $* " == *" -w "* ]]; then key=redirect/\${url#http://x.test/}; else key=/\${url#https://x.test/}$headers; fi
@@ -232,7 +232,7 @@ for (const [name, changes, reason] of [
   ],
   [
     'an API that gets no request with a body',
-    { '/api/smoke#Content-Type: application/json': 'HTTP/2 503\r\n\r\n' },
+    { '/api/smoke#Content-Type: application/json#{"smoke":true}': 'HTTP/2 503\r\n\r\n' },
     /check_api_body.*HTTP 404/
   ],
   [
