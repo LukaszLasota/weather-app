@@ -18,13 +18,16 @@
 #             prepare the climate normals of a few more Polish cells with the
 #             current release; its line goes to the API log and stdout
 #
-# The API is a plain `node` process listening on 127.0.0.1:$PORT behind the
-# `.htaccess` proxy. The loopback interface and its ports are shared by every
-# account on the server, so an answer on the port proves nothing:
+# The API is a plain `node` process listening on the unix socket run/api.sock,
+# which no other account can open; the web server reaches it through the relay
+# (relay/app.cjs). A release without web/api/.htaccess is older than the relay
+# and listens on 127.0.0.1:$PORT behind a proxy rule. The loopback interface
+# and its ports are shared by every account on the server, so an answer there
+# proves nothing:
 # - a process is ours only when its command line is the one start() runs;
 # - a start counts only when the new process logs that it listens (main.ts),
-#   which it can do only while it holds the port;
-# - the API is never started while something else answers on the port.
+#   which it can do only while it holds the address;
+# - the API is never started while something else answers on the address.
 #
 # Layout under $WEATHERHUB_HOME (default ~/weatherhub), see README "Deployment":
 #   current -> releases/<id>   shared/.env   shared/deploy.conf   run/   logs/
@@ -37,6 +40,7 @@ BASE=$(cd -- "$BASE" && pwd -P)
 PIDFILE=$BASE/run/api.pid
 FAILFILE=$BASE/run/api.failures
 LOG=$BASE/logs/api.log
+SOCKET=$BASE/run/api.sock
 MAX_LOG_BYTES=${WEATHERHUB_MAX_LOG_BYTES:-$((5 * 1024 * 1024))}
 # G15: about 256 MB for the API. The heap flags below cap only the JS heap.
 MAX_RSS_KB=${WEATHERHUB_MAX_RSS_KB:-$((256 * 1024))}
@@ -131,9 +135,21 @@ our_pid() {
   return 1
 }
 
+# True when the current release listens on the socket, not on the port.
+on_socket() {
+  [ -f "$BASE/current/web/api/.htaccess" ]
+}
+
+# Where the current release listens, as main.ts logs it.
+address() {
+  if on_socket; then echo "$SOCKET"; else echo "127.0.0.1:$PORT"; fi
+}
+
 # The HTTP status of /api/health, or 000 when nothing answers.
 health() {
-  curl -s -o /dev/null --max-time 3 -w '%{http_code}' "http://127.0.0.1:$PORT/api/health" || true
+  local target=("http://127.0.0.1:$PORT/api/health")
+  if on_socket; then target=(--unix-socket "$SOCKET" http://localhost/api/health); fi
+  curl -s -o /dev/null --max-time 3 -w '%{http_code}' "${target[@]}" || true
 }
 
 # 503 means the API runs but its database is down: still alive.
@@ -166,11 +182,19 @@ kill_pid() {
 }
 
 start() {
-  local release node pid offset deadline
+  local release node address pid offset deadline
+  local environment=(HOME="$HOME" PATH=/usr/bin:/bin NO_COLOR=1)
   release=$(cd -P -- "$BASE/current/api" 2> /dev/null && pwd) || die "no current release to start"
   node=$(conf "$BASE/shared/deploy.conf" NODE_BIN)
+  address=$(address)
   if answers; then
-    die "port $PORT answers, but not from our process; not starting (another account may hold it)"
+    die "$address answers, but not from our process; not starting"
+  fi
+  # A killed API leaves its socket file behind, and nothing can listen on it again.
+  rm -f "$SOCKET"
+  if on_socket; then
+    chmod 700 "$BASE/run"
+    environment+=(API_SOCKET="$SOCKET")
   fi
   rotate_log
   # The start is confirmed by a line in the log: on a full disk, make room.
@@ -186,7 +210,7 @@ start() {
   # shared/.env. Closing fds 8 and 9 matters: they hold the deploy and
   # ensure-api locks, which the API would otherwise keep for as long as it runs.
   (cd -- "$release" &&
-    exec env -i HOME="$HOME" PATH=/usr/bin:/bin NO_COLOR=1 \
+    exec env -i "${environment[@]}" \
       setsid "$node" "${NODE_FLAGS[@]}" "${API_ARGS[@]}" \
       >> "$LOG" 2>&1 < /dev/null 8>&- 9>&-) &
   pid=$!
@@ -195,9 +219,9 @@ start() {
   while [ "$SECONDS" -lt "$deadline" ]; do
     sleep 0.5
     alive "$pid" || die "the API exited while starting (see $LOG)"
-    # main.ts logs this line only once it holds the port. Not a pipeline:
+    # main.ts logs this line only once it holds the address. Not a pipeline:
     # grep -q stops reading early, and tail's SIGPIPE would fail it.
-    if grep -qF "Listening on 127.0.0.1:$PORT (pid $pid)" < <(tail -c +"$((offset + 1))" "$LOG") &&
+    if grep -qF "Listening on $address (pid $pid)" < <(tail -c +"$((offset + 1))" "$LOG") &&
       is_ours "$pid" && answers; then
       rm -f "$FAILFILE"
       log "API is up (pid $pid, HTTP $(health))"
@@ -216,8 +240,8 @@ stop() {
     kill_pid "$pid"
   fi
   rm -f "$PIDFILE"
-  # Wait for the port to close, so start() does not take our old process
-  # for a stranger.
+  # Wait until nothing answers, so start() does not take our old process for
+  # a stranger.
   for ((i = 0; i < 10; i++)); do
     answers || return 0
     sleep 0.5

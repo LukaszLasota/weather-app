@@ -1,0 +1,9 @@
+# /api: LiteSpeed starts the relay (server/relay/app.cjs) as our user and hands
+# it every request below this address; the relay passes them to the API's unix
+# socket. remote.sh fills in the two paths. No rewrite rules here: any would
+# switch off the ones in the document root, HTTPS among them.
+PassengerAppRoot "__RELAY_DIR__"
+PassengerBaseURI "/api"
+PassengerNodejs "__NODE_BIN__"
+PassengerAppType node
+PassengerStartupFile app.cjs

@@ -81,7 +81,7 @@ fi
 
 # CI cannot update the server scripts, so a change to them must be installed
 # (install-server.sh) before it is deployed.
-expected=$(cd -- "$here/server" && sha256sum remote.sh ensure-api.sh)
+expected=$(cd -- "$here/server" && sha256sum remote.sh ensure-api.sh relay/app.cjs)
 actual=$(remote version)
 if [ "$expected" != "$actual" ]; then
   echo "push: the server scripts differ from scripts/deploy/server; run install-server.sh first" >&2

@@ -3,7 +3,10 @@ import { type AuthSetup, loadAuthSetup } from '../auth/auth-config.js'
 
 export interface AppConfig {
   databaseUrl: string
+  /** The port on the loopback interface; not used when `socket` is set. */
   port: number
+  /** The unix socket to listen on instead of the port, as on the server. */
+  socket?: string | undefined
   /** The API package version, reported by GET /api/health. */
   version: string
   /** Accounts are optional: their settings never stop the API (see AuthSetup). */
@@ -25,7 +28,13 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
   const databaseUrl = env.DATABASE_URL
   if (!databaseUrl) throw new Error('DATABASE_URL is not set')
   assertMysqlUrl(databaseUrl)
-  return { databaseUrl, port: parsePort(env.PORT), version, auth: loadAuthSetup(env) }
+  return {
+    databaseUrl,
+    port: parsePort(env.PORT),
+    socket: parseSocket(env.API_SOCKET),
+    version,
+    auth: loadAuthSetup(env)
+  }
 }
 
 /**
@@ -61,4 +70,10 @@ function parsePort(value: string | undefined): number {
   const port = /^\d+$/.test(value) ? Number(value) : Number.NaN
   if (!(port >= 1 && port <= 65535)) throw new Error('PORT must be a whole number from 1 to 65535')
   return port
+}
+
+function parseSocket(value: string | undefined): string | undefined {
+  if (!value) return undefined
+  if (!value.startsWith('/')) throw new Error('API_SOCKET must be an absolute path')
+  return value
 }

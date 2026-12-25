@@ -4,13 +4,15 @@ How a merge to `main` reaches the shared host, and how the server is set up. Bac
 
 ## Overview
 
-Production is a shared host (CloudLinux, LiteSpeed, DirectAdmin) that also runs other sites under the same account. The front end is static files in the subdomain's document root; the API is one `node` process on `127.0.0.1:$PORT`, reached through a proxy rule in `.htaccess` (`scripts/deploy/htaccess`).
+Production is a shared host (CloudLinux, LiteSpeed, DirectAdmin) that also runs other sites under the same account. The front end is static files in the subdomain's document root; the API is one `node` process that listens on a unix socket, `~/weatherhub/run/api.sock`.
+
+**The way to the API.** Every account on the server shares the loopback interface. On a port there, another account could call the API past the web server, and take the port while the API is down to read the cookies and passwords sent to it. Only our account can open the socket, and only the web server can write to the one between LiteSpeed and the relay. LiteSpeed cannot proxy from `.htaccess` to a socket, so it starts a small relay as our user (the `Passenger` directives in `scripts/deploy/htaccess-api`, published as `api/.htaccess`) and hands it every request under `/api`. The relay (`scripts/deploy/server/relay/app.cjs`) passes them to the socket, keeps nothing and logs nothing; while the API is down it answers 503. It takes about 55 MB, and LiteSpeed starts it again within a second when it stops.
 
 Every push to `main` (and "Run workflow" on `main`) runs CI, then:
 
 1. `package` builds `weatherhub-release.tgz` with `scripts/deploy/pack.sh`: `api/` (`pnpm deploy --prod`) and `web/` (`nuxt generate` plus the `.htaccess` templates, and the Storybook build in `web/storybook/` with its own `.htaccess`: stories show in a frame of the same site, which the rest of the site denies). It builds in the working tree, like `pnpm build`.
 2. `deploy` sends it with `scripts/deploy/push.sh`, unless the server already runs a newer commit (a re-run of an old workflow) or nothing the release is built from changed since the deployed commit (a docs-only merge) and that release passed the smoke test. "Run workflow" deploys anyway. On the server `remote.sh deploy` unpacks it into `~/weatherhub/releases/<time>-<commit>/`, applies its database migrations (see below; on failure the running release stays), points `current` at it, restarts the API and waits until the new process logs that it listens and `/api/health` answers (200, or 503 while the database is down), then copies the front into the document root. If either step fails, the previous release comes back.
-3. `scripts/deploy/smoke.sh` checks the live site: the root language redirect, pages, deep links, the public Storybook and its framing header, `/api/health` with `"status":"ok"`, the OpenAPI document, a rejected invalid query (400), the HTTPS redirect and the security headers. It never calls the weather source, so an Open-Meteo outage cannot roll back a deploy. If it passes, `remote.sh confirm` records the release as checked; if it fails, `remote.sh rollback` restores the previous release and the job fails.
+3. `scripts/deploy/smoke.sh` checks the live site: the root language redirect, pages, deep links, the public Storybook and its framing header, `/api/health` with `"status":"ok"`, the OpenAPI document, a rejected invalid query (400), the HTTPS redirect (also under `/api`) and the security headers. It never calls the weather source, so an Open-Meteo outage cannot roll back a deploy. If it passes, `remote.sh confirm` records the release as checked; if it fails, `remote.sh rollback` restores the previous release and the job fails.
 
 The deploy secrets live in the GitHub environment `production` (Settings → Environments, deployment branches: `main` only), not in repository secrets: the repository is public. They are `SSH_HOST`, `SSH_PORT`, `SSH_USER`, `SSH_KEY` (the CI deploy key), `SSH_KNOWN_HOSTS` (the output of `ssh-keyscan -p <port> <host>`, so lines start with `[host]:port`) and `DEPLOY_BASE_URL` (`https://<host>`). The deploy key may run `remote.sh` only. A release still runs as the account's user, so the key is as sensitive as the account.
 
@@ -34,6 +36,8 @@ When a deploy fails with `remote: migrations failed`, the old release keeps runn
 ```
 ~/weatherhub/
   bin/remote.sh, bin/ensure-api.sh   installed by scripts/deploy/install-server.sh
+  relay/app.cjs                      the relay, installed by it too; LiteSpeed adds stderr.log and tmp/
+  run/api.sock                       where the API listens; run/ is open to our account only
   shared/.env                        PORT=<35100-35599> and DATABASE_URL (chmod 600)
   shared/deploy.conf                 WEB_DIR=<document root> and NODE_BIN=<node 24 binary>
   releases/<time>-<commit>/          the newest 3, plus the one named by previous if not among them (.passed: passed smoke.sh once)
@@ -42,16 +46,18 @@ When a deploy fails with `remote: migrations failed`, the old release keeps runn
   logs/api.log                       API and watchdog log, rotated at 5 MB
 ```
 
-`ensure-api.sh check` runs from cron every 15 minutes (the host advises against running it every minute). It starts the API when it is not running, and restarts it after three checks in a row without an answer or when it uses more than 256 MB, so a dead process is back within 15 minutes and a hung one within 45. It never starts the API while something else answers on the port: the loopback interface is shared with other accounts.
+`ensure-api.sh check` runs from cron every 15 minutes (the host advises against running it every minute). It starts the API when it is not running, and restarts it after three checks in a row without an answer or when it uses more than 256 MB, so a dead process is back within 15 minutes and a hung one within 45. It never starts the API while something else answers at its address.
 
-`shared/.env` and `shared/deploy.conf` are plain `KEY=value` lines, read without a shell: no quotes, no `export`, no comments after a value. After changing `PORT`, run `weatherhub/bin/remote.sh restart` with your own key right away: it restarts the API on the new port and writes the new port into `.htaccess`. Without it the watchdog moves the API to the new port within 45 minutes (three checks) while the proxy still points at the old one.
+`shared/.env` and `shared/deploy.conf` are plain `KEY=value` lines, read without a shell: no quotes, no `export`, no comments after a value. After a change, run `weatherhub/bin/remote.sh restart` with your own key: it restarts the API and writes the `.htaccess` files again.
+
+**Going back to the port.** Releases from before the relay listen on `127.0.0.1:$PORT`, so `PORT` stays in `shared/.env`, and a rollback to one of them brings the port and its proxy rule back by itself (LiteSpeed follows within about five seconds). If something else holds the port by then, the rollback refuses and the newer release keeps running: put another `PORT` into `shared/.env` and roll back again. If the host ever stops running the relay, do the same with a new release: delete `scripts/deploy/htaccess-api` (and everything about `web/api` in `pack.sh`) and put `RewriteRule ^api(/.*)?$ http://127.0.0.1:__API_PORT__/api$1 [P,L]` after the HTTPS rule in `scripts/deploy/htaccess`. The server scripts follow the release and need no change. When a deploy or a rollback between the two is cut off half-way, run it again: the watchdog restarts the API where the current release listens, but only a deploy, a rollback or `remote.sh restart` publishes the `.htaccess` files. Do not leave accounts switched on over the port.
 
 ## One-time setup
 
 With your own SSH key (`SSH_HOST`, `SSH_PORT`, `SSH_USER` set):
 
 1. Create the database and its user in the panel, then set its character set: `ALTER DATABASE <name> CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci` (the server default is utf8mb3). A user the panel creates for `localhost` only connects through the socket: see `apps/api/.env.example`.
-2. `scripts/deploy/install-server.sh` creates `~/weatherhub/` and installs the server scripts. Run it again whenever `scripts/deploy/server/` changes: CI checks that the installed scripts match the repo and refuses to deploy otherwise.
+2. `scripts/deploy/install-server.sh` creates `~/weatherhub/` and installs the server scripts and the relay. Run it again whenever `scripts/deploy/server/` changes: CI checks that the installed scripts match the repo and refuses to deploy otherwise.
 3. Write `~/weatherhub/shared/.env` and `~/weatherhub/shared/deploy.conf` (see `apps/api/.env.example`) and create an empty `.weatherhub-deploy` file in the document root. `remote.sh` refuses to sync into a directory without it.
 4. Add the cron line `*/15 * * * * $HOME/weatherhub/bin/ensure-api.sh check >/dev/null 2>&1`, with `$HOME` written out. DirectAdmin keeps the crontab in sync both ways on this host, so `crontab -e` and the panel's cron page both work; `remote.sh status` reports whether the line is there, and `push.sh` warns when it is not.
 5. Add the nightly climate fill: `30 2 * * * $HOME/weatherhub/bin/ensure-api.sh climate-fill >/dev/null 2>&1`, with `$HOME` written out. 02:30 Polish time is after midnight UTC all year, so the run starts a fresh budget day; it takes about an hour, and up to two while the climate archive is being filled (the first week).

@@ -9,7 +9,7 @@
 #   rollback          go back to the release before the current one, once
 #   confirm <id>      record that the current release <id> passed smoke.sh
 #   restart           restart the API and republish the current front (after
-#                     a PORT change in shared/.env)
+#                     a change in shared/.env or shared/deploy.conf)
 #   status            print the current release, whether it passed smoke.sh,
 #                     the API state and whether the cron line is there
 #   version           print the checksums of the installed server scripts
@@ -19,6 +19,7 @@
 #
 # Layout under $WEATHERHUB_HOME (default ~/weatherhub), see README "Deployment":
 #   bin/ (this script, ensure-api.sh)   releases/<UTC time>-<commit>/{api,web}
+#   relay/app.cjs (started by the web server, passes /api to run/api.sock)
 #   current -> releases/<id>   previous (the release before current)
 #   checked (the last release that passed smoke.sh)
 #   shared/.env (PORT, DATABASE_URL)   shared/deploy.conf (WEB_DIR, NODE_BIN)
@@ -80,27 +81,57 @@ api_port() {
   printf '%s\n' "$port"
 }
 
+# NODE_BIN from shared/deploy.conf. It and our own path go into sed and into
+# quoted Apache directives, so they may hold plain characters only.
+node_bin() {
+  local node
+  # `|| return 1`: set -e does not apply inside $( ).
+  node=$(conf "$BASE/shared/deploy.conf" NODE_BIN) || return 1
+  [[ $BASE$node =~ ^[A-Za-z0-9._/-]+$ ]] ||
+    die "unexpected characters in the path of weatherhub or in NODE_BIN"
+  printf '%s\n' "$node"
+}
+
+# True when the API of release directory $1 is reached through the relay.
+behind_relay() {
+  [ -f "$1/web/api/.htaccess" ]
+}
+
+# Writes the template $2 to $3 with the sed script $1, in one step.
+fill_in() {
+  sed "$1" "$2" > "$3.new" && chmod 644 "$3.new" && mv -f "$3.new" "$3"
+}
+
 # Publishes a release's front. Refuses a WEB_DIR without our marker file, so a
 # wrong path can never wipe another site. Checksums, not size and time: two
 # builds can produce same-size files within one second. New files go in
 # together at the end; /.well-known/ holds the certificate renewal challenges.
-# .htaccess gets the port of today's shared/.env, also for an older release.
+# The .htaccess files get today's paths and port, also for an older release.
+# One from before the relay has no api/.htaccess: rsync then takes ours away,
+# and its proxy rule sends /api to the port again.
 sync_web() {
-  local web_dir port
+  local web_dir port node values
+  local relay=()
   # `|| return 1`: set -e does not apply where sync_web is a condition.
   web_dir=$(conf "$BASE/shared/deploy.conf" WEB_DIR) || return 1
   port=$(api_port) || return 1
+  node=$(node_bin) || return 1
+  values="s|__API_PORT__|$port|g; s|__RELAY_DIR__|$BASE/relay|g; s|__NODE_BIN__|$node|g"
+  if behind_relay "$BASE/$1"; then
+    relay=(--exclude=/api/.htaccess --exclude=/api/.htaccess.new)
+  fi
   if [ ! -f "$web_dir/.weatherhub-deploy" ]; then
     echo "remote: no .weatherhub-deploy marker in WEB_DIR, not touching it" >&2
     return 1
   fi
   rsync -a -c --delete-after --delay-updates --chmod=D755,F644 \
     --exclude=/.weatherhub-deploy --exclude=/cgi-bin/ --exclude=/.well-known/ \
-    --exclude=/.htaccess --exclude=/.htaccess.new \
+    --exclude=/.htaccess --exclude=/.htaccess.new "${relay[@]}" \
     "$BASE/$1/web/" "$web_dir/" || return 1
-  sed "s/__API_PORT__/$port/g" "$BASE/$1/web/.htaccess" > "$web_dir/.htaccess.new" &&
-    chmod 644 "$web_dir/.htaccess.new" &&
-    mv -f "$web_dir/.htaccess.new" "$web_dir/.htaccess"
+  if behind_relay "$BASE/$1"; then
+    fill_in "$values" "$BASE/$1/web/api/.htaccess" "$web_dir/api/.htaccess" || return 1
+  fi
+  fill_in "$values" "$BASE/$1/web/.htaccess" "$web_dir/.htaccess"
 }
 
 # True when release $1 (releases/<id>) is the one that last passed smoke.sh.
@@ -162,6 +193,7 @@ deploy() {
   lock
   # Everything that does not depend on the upload is checked first.
   api_port > /dev/null
+  node_bin > /dev/null
   web_dir=$(conf "$BASE/shared/deploy.conf" WEB_DIR)
   [ -f "$web_dir/.weatherhub-deploy" ] || die "no .weatherhub-deploy marker in WEB_DIR"
   rm -rf -- "$BASE"/releases/.incoming-*
@@ -181,8 +213,15 @@ deploy() {
   for f in api/dist/main.js api/dist/migrate.js api/package.json web/index.html web/200.html web/.htaccess; do
     [ -f "$dir/$f" ] || die "the release has no $f"
   done
-  # sync_web fills in the port when it publishes the front.
-  grep -q '__API_PORT__' "$dir/web/.htaccess" || die "web/.htaccess has no __API_PORT__ placeholder"
+  # sync_web fills in the way to the API when it publishes the front.
+  if behind_relay "$dir"; then
+    grep -q '__RELAY_DIR__' "$dir/web/api/.htaccess" ||
+      die "web/api/.htaccess has no __RELAY_DIR__ placeholder"
+    [ -f "$BASE/relay/app.cjs" ] || die "no relay/app.cjs; run install-server.sh first"
+  else
+    grep -q '__API_PORT__' "$dir/web/.htaccess" ||
+      die "web/.htaccess has no __API_PORT__ placeholder"
+  fi
   [ ! -e "$BASE/releases/$id" ] || die "release $id already exists"
   # Before the switch, while the old API still serves: migrations must only
   # add (README "Deployment"). On failure nothing has changed yet, and the
@@ -256,7 +295,7 @@ confirm() {
   mv -f "$BASE/checked.new" "$BASE/checked"
 }
 
-# Restarts the API and republishes the current front with today's PORT.
+# Restarts the API and republishes the current front with today's settings.
 restart() {
   local cur
   lock
@@ -264,7 +303,7 @@ restart() {
   [ -n "$cur" ] || die "no current release"
   rm -f "$BASE/checked"
   "$BIN/ensure-api.sh" restart ||
-    die "the API did not start (is PORT free?); fix shared/.env and run restart again"
+    die "the API did not start (see logs/api.log); fix shared/.env and run restart again"
   sync_web "$cur" || die "could not publish the front"
   echo "restarted ${cur#releases/}"
 }
@@ -294,7 +333,9 @@ status() {
 }
 
 version() {
-  cd -- "$BIN" && sha256sum remote.sh ensure-api.sh
+  (cd -- "$BIN" && sha256sum remote.sh ensure-api.sh)
+  # Missing until install-server.sh runs: push.sh then sees a difference.
+  (cd -- "$BASE" && sha256sum relay/app.cjs 2> /dev/null) || true
 }
 
 main() {

@@ -11,6 +11,15 @@ describe('loadConfig', () => {
     expect(config.version).toMatch(/^\d+\.\d+\.\d+/)
   })
 
+  it('reads the unix socket to listen on, which is off when empty', () => {
+    const socket = '/home/someone/weatherhub/run/api.sock'
+    expect(loadConfig({ DATABASE_URL, API_SOCKET: socket }).socket).toBe(socket)
+    expect(loadConfig({ DATABASE_URL, API_SOCKET: '' }).socket).toBeUndefined()
+    expect(loadConfig({ DATABASE_URL }).socket).toBeUndefined()
+    // Node would take a bare name for a file in the current directory.
+    expect(() => loadConfig({ DATABASE_URL, API_SOCKET: 'api.sock' })).toThrow(/API_SOCKET/)
+  })
+
   it('starts with wrong account settings: accounts stay off', () => {
     const config = loadConfig({ DATABASE_URL, APP_ORIGIN: 'nonsense', GOOGLE_CLIENT_ID: 'x' })
     expect(config.databaseUrl).toBe(DATABASE_URL)
