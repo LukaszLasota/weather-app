@@ -15,6 +15,7 @@ test('a script that someone gets into a page does not run', async ({ browser, po
   await refused
   await expect(page).not.toHaveTitle('hacked')
   expect(policy.splice(0)).toHaveLength(1)
+  await page.context().close()
 })
 
 test('the documentation of the API works under its own policy', async ({ page }) => {

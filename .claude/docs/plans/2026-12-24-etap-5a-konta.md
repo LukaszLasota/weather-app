@@ -187,7 +187,17 @@ Zgoda Łukasza z 2026-12-25 po pytaniu, czy zabezpieczenia są zgodne ze standar
 - [x] **Krok 1, hasła:** odmowa haseł łatwych do odgadnięcia (10 000 najpopularniejszych, nazwa strony, imię i adres), scrypt według OWASP (N=2^14, r=8, p=5: 16 MB zamiast 32) bez nowych paczek, stare skróty działają i odnawiają się przy logowaniu, mail do właściciela po ustawieniu nowego hasła.
 - [x] **Krok 2, nagłówki:** CSP ze skrótami skryptów liczonymi przy pakowaniu, `Permissions-Policy`, `Cross-Origin-Opener-Policy`; testy w przeglądarce działają pod tą samą polityką, `smoke.sh` sprawdza ją po wdrożeniu.
 - [x] **Krok 3:** `docs/security.md` z tym, co jest, i z listą świadomych braków.
-- [ ] **Krok 4:** gate, Fable, PR, merge, produkcja, tag i GitHub Release `v2.4.1`.
+- [x] **Krok 4:** gate, Fable, PR, merge, produkcja, tag i GitHub Release `v2.4.1` (2026-12-25).
+
+## Zadanie 9: Boty, wycieki haseł i paczki, wydanie `v2.4.2`
+
+Zgoda Łukasza z 2026-12-25 na cztery punkty po przeglądzie zaleceń OWASP, pnpm i GitHuba. Bez captchy i bez nowych paczek; dużego ataku DDoS aplikacja nie zatrzyma, to zadanie hostingu.
+
+- [x] **Krok 1, wycieki:** nowe hasło sprawdzane w Have I Been Pwned (wychodzi 5 z 40 znaków skrótu); bez odpowiedzi hasło przechodzi; limit 10 zapytań na minutę i 30 na godzinę na klienta.
+- [x] **Krok 2, boty:** ukryte pole-pułapka w rejestracji i w prośbie o nowe hasło; wypełnione dostaje zwykłą odpowiedź i nic się nie dzieje.
+- [x] **Krok 3, paczki:** 7 dni czekania na nowe wersje, bez skryptów instalacyjnych i bez źródeł spoza npm (`pnpm-workspace.yaml`).
+- [x] **Krok 4, repo na GitHubie:** wykrywanie kluczy z blokadą wypychania, alerty o paczkach, CodeQL, prywatne zgłoszenia luk (`.github/SECURITY.md`).
+- [ ] **Krok 5:** gate, Fable, PR, merge, produkcja, tag i GitHub Release `v2.4.2`.
 
 ## Poza zakresem
 
