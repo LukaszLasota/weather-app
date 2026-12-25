@@ -140,6 +140,15 @@ export function ApiTooManyAttempts(): MethodDecorator {
   })
 }
 
+/** The 400 of a route that takes a new password. */
+export function ApiWeakPassword(more = ''): MethodDecorator {
+  return ApiResponse({
+    status: 400,
+    description: `Invalid body, or the password is too easy to guess (\`weak_password\`)${more}`,
+    schema: ref('ApiError')
+  })
+}
+
 /** The 400 of a route that takes the token from a mail. */
 export function ApiInvalidToken(): MethodDecorator {
   return ApiResponse({

@@ -92,7 +92,7 @@ describe('accounts switched on', () => {
       confirm: { token: link, password },
       'sign-in': { email, password },
       forgot: { lang: 'pl', email },
-      reset: { token, password }
+      reset: { lang: 'pl', token, password }
     })) {
       const response = await request(server)
         .post(`/api/auth/password/${action}`)

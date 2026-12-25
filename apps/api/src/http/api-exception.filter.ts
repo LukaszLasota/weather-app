@@ -19,6 +19,7 @@ import {
   NotSignedInError,
   SessionNotFreshError,
   VersionConflictError,
+  WeakPasswordError,
   WrongCredentialsError
 } from '../auth/auth-errors.js'
 import { BudgetExhaustedError } from '../budget/budget.service.js'
@@ -94,6 +95,8 @@ export class ApiExceptionFilter implements ExceptionFilter {
       return ours(403, 'session_not_fresh', 'Sign in again first')
     if (exception instanceof WrongCredentialsError)
       return ours(403, 'wrong_credentials', 'Wrong address or password')
+    if (exception instanceof WeakPasswordError)
+      return ours(400, 'weak_password', 'This password is too easy to guess')
     if (exception instanceof InvalidTokenError)
       return ours(400, 'invalid_token', 'The link is too old or was used')
     if (exception instanceof TooManyAttemptsError)

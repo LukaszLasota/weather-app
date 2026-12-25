@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 
 // A place of its own per project: Kraków's ERA5 cell, which other tests ask
 // for, can be ready (about three minutes) before this test runs.

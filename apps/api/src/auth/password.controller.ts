@@ -20,7 +20,8 @@ import {
   ApiAccountsUnavailable,
   ApiSameOrigin,
   ApiThrottled,
-  ApiTooManyAttempts
+  ApiTooManyAttempts,
+  ApiWeakPassword
 } from '../docs/openapi.js'
 import { NO_STORE } from '../http/cache-headers.js'
 import { currentRequest } from '../http/request-context.js'
@@ -53,6 +54,7 @@ export class PasswordController {
   })
   @ApiJsonBody('SignUp')
   @ApiNoContentResponse({ description: 'A mail is on its way, unless the address got too many' })
+  @ApiWeakPassword()
   @ApiSameOrigin()
   @ApiTooManyAttempts()
   @ApiMailErrors()
@@ -132,11 +134,12 @@ export class PasswordController {
   @ApiOperation({
     operationId: 'resetPassword',
     summary: 'Sets a new password and signs out every device',
-    description: 'With the token from the mail, which works for an hour and once.'
+    description:
+      'With the token from the mail, which works for an hour and once. A mail tells the owner.'
   })
   @ApiJsonBody('PasswordReset')
   @ApiNoContentResponse({ description: 'The new password works; no one is signed in' })
-  @ApiInvalidToken()
+  @ApiWeakPassword(', or the link is too old or was used (`invalid_token`)')
   @ApiSameOrigin()
   @ApiThrottled()
   @ApiAccountsUnavailable()

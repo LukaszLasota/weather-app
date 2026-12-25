@@ -6,8 +6,7 @@ import {
   ComboboxInput,
   ComboboxItem,
   ComboboxPortal,
-  ComboboxRoot,
-  ComboboxViewport
+  ComboboxRoot
 } from 'reka-ui'
 import { MAX_QUERY_LENGTH, usePlaceSearch } from '~/composables/usePlaceSearch'
 import { climatePath, placePath } from '~/utils/place-path'
@@ -140,7 +139,8 @@ async function go(place: Place | undefined) {
           :side-offset="4"
           class="z-20 max-h-popover w-(--reka-combobox-trigger-width) rounded-xl border border-border bg-surface p-1.5 shadow-popover"
         >
-          <ComboboxViewport>
+          <!-- Not ComboboxViewport: it writes a <style> into the page, which our policy refuses. -->
+          <div role="presentation" class="relative flex-1 overflow-auto">
             <ComboboxItem
               v-for="place in results"
               :key="place.id"
@@ -151,7 +151,7 @@ async function go(place: Place | undefined) {
               <span class="font-semibold">{{ place.name }}</span>
               <span v-if="where(place)" class="text-sm text-muted">{{ where(place) }}</span>
             </ComboboxItem>
-          </ComboboxViewport>
+          </div>
         </ComboboxContent>
       </ComboboxPortal>
     </ComboboxRoot>

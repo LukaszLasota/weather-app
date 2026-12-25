@@ -93,6 +93,7 @@ Lighthouse on the live site (the median of three runs each; the start, place, cl
 
 - [API](docs/api.md): routes, errors, caching and the call budget, climate normals
 - [Operations](docs/operations.md): logs, live counters, scaling
+- [Security](docs/security.md): headers, passwords, sessions, and the known gaps
 - [Sign-in providers](docs/sign-in-providers.md): setting up Google and GitHub
 - [Deployment](docs/deployment.md): CI deploy, migrations, GeoNames, server layout
 - [Development](docs/development.md): setup, DDEV, front-end structure, languages

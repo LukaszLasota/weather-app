@@ -1,4 +1,4 @@
-import { type Browser, type Page, expect, test } from '@playwright/test'
+import { type Browser, type Page, expect, test } from './test'
 import { readFile } from 'node:fs/promises'
 import { expectNoAxeViolations } from './axe'
 import { GITHUB, expectSaved, savedIds, signIn, somebody, standInFor } from './sign-in'

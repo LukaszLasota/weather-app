@@ -6,6 +6,7 @@ import {
   signInMethodsSchema
 } from '@weatherhub/shared'
 import { createEmailVerificationToken } from 'better-auth/api'
+import { hashPassword } from 'better-auth/crypto'
 import { eq } from 'drizzle-orm'
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -22,6 +23,7 @@ import { clearTables, openTestDb, testDatabaseUrl, type TestDb } from '../../tes
 import { stubProviders } from '../../test/providers.js'
 import { accountMails, authAccounts, authVerifications, sessions, users } from '../db/schema.js'
 import type { Mail } from './mail-sender.js'
+import { isOutdated } from './password-hashing.js'
 import { PasswordService } from './password.service.js'
 
 const google = { clientId: 'google-id', clientSecret: 'google-secret' }
@@ -78,7 +80,7 @@ const signIn = (password = PASSWORD, cookie?: string) =>
   post('sign-in', { email: JAN, password }, cookie)
 const confirm = (token: string, password = PASSWORD) => post('confirm', { token, password })
 const forgot = (email = JAN) => post('forgot', { lang: 'pl', email })
-const reset = (token: string, password = OTHER) => post('reset', { token, password })
+const reset = (token: string, password = OTHER) => post('reset', { lang: 'pl', token, password })
 
 const errorOf = (response: { body: unknown }) => apiErrorSchema.parse(response.body).error
 const cookieOf = (response: { headers: Record<string, unknown> }) =>
@@ -189,11 +191,33 @@ it('answers 503, not 500, when a password cannot be hashed', async () => {
   expect(await testDb.db.$count(users)).toBe(0)
 })
 
-it('hashes two passwords at once, and lets 40 wait', { timeout: 30_000 }, async () => {
+it('hashes two passwords at once, and lets 24 wait', { timeout: 30_000 }, async () => {
   const { password } = await app.get(PasswordService)['auth']!.$context
-  const hashed = await Promise.allSettled(Array.from({ length: 43 }, () => password.hash(PASSWORD)))
+  const hashed = await Promise.allSettled(Array.from({ length: 27 }, () => password.hash(PASSWORD)))
   const refused = hashed.filter(({ status }) => status === 'rejected')
   expect(refused).toMatchObject([{ reason: { code: 'busy' } }])
+})
+
+it('leaves no session behind when a sign-in is cut short', async () => {
+  await open()
+  const before = await sessionCount()
+  const { password } = await app.get(PasswordService)['auth']!.$context
+  const another = await password.hash(PASSWORD)
+  // The hash is made anew by another sign-in, and then there is no room to check it.
+  const verify = vi
+    .spyOn(password, 'verify')
+    .mockImplementationOnce(async () => {
+      await testDb.db.update(authAccounts).set({ password: another })
+      return true
+    })
+    .mockRejectedValueOnce(new Error('busy'))
+  try {
+    expect(errorOf(await signIn().expect(503))).toBe('accounts_unavailable')
+    expect(verify).toHaveBeenCalledTimes(2)
+  } finally {
+    verify.mockRestore()
+  }
+  expect(await sessionCount()).toBe(before)
 })
 
 it(
@@ -201,6 +225,8 @@ it(
   { timeout: 30_000 },
   async () => {
     await open()
+    // Checked with other settings than an address without an account.
+    await testDb.db.update(authAccounts).set({ password: await hashPassword(PASSWORD) })
     const service = app.get(PasswordService)
     const evenMs = 600
     Object.assign(service, { evenMs })
@@ -211,11 +237,74 @@ it(
           await (ask === signUp ? signUp(PASSWORD, email) : forgot(email)).expect(204)
           expect(performance.now() - start).toBeGreaterThanOrEqual(evenMs - 5)
         }
+      for (const email of [JAN, 'nobody@example.com']) {
+        const start = performance.now()
+        await post('sign-in', { email, password: OTHER }).expect(403)
+        expect(performance.now() - start).toBeGreaterThanOrEqual(evenMs - 5)
+      }
     } finally {
       Object.assign(service, { evenMs: 0 })
     }
   }
 )
+
+describe('an easy password', () => {
+  it('is refused when signing up, before anything counts or is written', async () => {
+    for (let n = 0; n < 6; n++)
+      expect(errorOf(await signUp('1234567890').expect(400))).toBe('weak_password')
+    expect(errorOf(await signUp('jan kowalski').expect(400))).toBe('weak_password')
+    expect(mails).toEqual([])
+    expect(await testDb.db.$count(users)).toBe(0)
+    await signUp().expect(204)
+  })
+
+  it('is refused for a new one, whose link goes on working', async () => {
+    await open()
+    await forgot().expect(204)
+    const token = tokenIn()
+    for (const easy of ['1234567890', 'kowalski2026'])
+      expect(errorOf(await reset(token, easy).expect(400))).toBe('weak_password')
+    await signIn().expect(204)
+    await reset(token).expect(204)
+    // Of a link that no longer works nothing else is said, used or too old.
+    await forgot().expect(204)
+    const late = tokenIn()
+    expect(late).not.toBe(token)
+    await testDb.db.update(authVerifications).set({ expiresAt: new Date(Date.now() - 1000) })
+    expect(errorOf(await reset(late, '1234567890').expect(400))).toBe('invalid_token')
+    expect(errorOf(await reset(token, '1234567890').expect(400))).toBe('invalid_token')
+  })
+})
+
+describe('a hash from before', () => {
+  const stored = async () =>
+    (await testDb.db.select({ hash: authAccounts.password }).from(authAccounts))[0]?.hash ?? ''
+  const age = async (password = PASSWORD) => {
+    const hash = await hashPassword(password)
+    await testDb.db.update(authAccounts).set({ password: hash })
+    return hash
+  }
+
+  it('lets its owner in, and is made anew then', async () => {
+    await open()
+    const before = await age()
+    await signIn(OTHER).expect(403)
+    expect(await stored()).toBe(before)
+    await signIn().expect(204)
+    const now = await stored()
+    expect(isOutdated(now)).toBe(false)
+    await signIn().expect(204)
+    expect(await stored()).toBe(now)
+  })
+
+  it('lets in two browsers that sign in at once', async () => {
+    await open()
+    await age()
+    const answers = await Promise.all([signIn(), signIn(), signIn()])
+    expect(answers.map(({ status }) => status)).toEqual([204, 204, 204])
+    expect(await sessionCount()).toBe(4)
+  })
+})
 
 describe('confirming the address', () => {
   it('needs the password chosen when signing up', async () => {
@@ -406,13 +495,17 @@ describe('a new password', () => {
     const kept = JSON.stringify(await testDb.db.select().from(authVerifications))
     expect(kept).not.toContain(first)
 
-    const response = await reset(tokenIn()).expect(204)
+    const link = tokenIn()
+    const response = await reset(link).expect(204)
     expect(setCookies(response)).toEqual([])
+    // The owner hears of it, also when it was someone else.
+    expect(mails).toHaveLength(3)
+    expect(mails[2]).toMatchObject({ to: JAN, subject: 'W WeatherHub ustawiono nowe hasło' })
     await from('/account', cookie).get().expect(401)
     expect(errorOf(await signIn().expect(403))).toBe('wrong_credentials')
     await signIn(OTHER).expect(204)
     // Neither this link nor the one sent before works any more.
-    for (const token of [tokenIn(), first])
+    for (const token of [link, first])
       expect(errorOf(await reset(token, PASSWORD).expect(400))).toBe('invalid_token')
   })
 

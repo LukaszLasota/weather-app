@@ -7,3 +7,9 @@ PassengerBaseURI "/api"
 PassengerNodejs "__NODE_BIN__"
 PassengerAppType node
 PassengerStartupFile app.cjs
+<IfModule mod_headers.c>
+  # In place of the policy of the pages. JSON needs none of it; this is what
+  # Swagger UI (/api/docs) needs, which writes its styles into the page.
+  Header always unset Content-Security-Policy
+  Header always set Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+</IfModule>

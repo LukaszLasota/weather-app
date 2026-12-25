@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 
 const KRAKOW = /\/pl\/place\/3094802-krakow\/?$/
 

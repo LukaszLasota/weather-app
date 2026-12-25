@@ -32,6 +32,7 @@ describe('apiErrorCodeSchema', () => {
       'session_not_fresh',
       'last_sign_in_method',
       'wrong_credentials',
+      'weak_password',
       'too_many_attempts',
       'invalid_token',
       'mail_limited'

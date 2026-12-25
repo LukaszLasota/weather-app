@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 
 const SCRIPTS = fileURLToPath(new URL('../../.output/public/_nuxt/', import.meta.url))
 

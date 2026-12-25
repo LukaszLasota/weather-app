@@ -68,7 +68,7 @@ Rozstrzygnięcia Claude'a (do korekty):
 - **Google może odmówić klienta na tym adresie.** GitHub i hasło działają niezależnie.
 - **Wspólna domena `vot.pl`** (skutek Q1): inna strona `*.vot.pl` może przepełnić pulę ciasteczek i wylogować użytkownika. Podłożyć własnej sesji nie może dzięki `__Host-` i filtrowi nazw w API (`ownCookies`): przegląd z 2026-12-25 pokazał, że sam `__Host-` da się obejść niełamliwą spacją przed nazwą, bo Better Auth ją obcina.
 - **Obcy może na godzinę zablokować komuś logowanie hasłem** (100 nieudanych prób; do 2026-12-25 na dobę, ale mógł przy tym zużyć też limit linków do resetu). Zdejmuje to reset hasła, który ma osobny limit maili; Google i GitHub działają dalej.
-- **Swagger UI i Storybook** są pod tym samym adresem co sesja; nagłówek CSP dopiero w etapie 6.
+- **Swagger UI i Storybook** są pod tym samym adresem co sesja. Nagłówek CSP: zadanie 8; Storybook musi mieć w nim `unsafe-inline` i `unsafe-eval`.
 
 ## Review Focus
 
@@ -178,8 +178,17 @@ Rozstrzygnięcia Claude'a (do korekty):
 - [x] **Krok 2 (zgoda Łukasza 2026-12-25):** sekrety są w `shared/.env` na serwerze, konta włączone w API o 15:08 UTC, publicznie od PR #88 (wdrożony 2026-12-25). Próba na żywej stronie: Google ze zdjęciem, dołączenie GitHuba, synchronizacja po wylogowaniu i zalogowaniu, rejestracja z mailem i potwierdzeniem, mail „konto już istnieje”, nowe hasło z maila, wylogowanie, pobranie danych i usunięcie konta (204 dochodzi do przeglądarki jako 204, w bazie nic nie zostaje). Maile trafiają do odebranych. Nie sprawdzone: czy limit czasu potrafi zabić zawieszony `sendmail`, który zmienia użytkownika. Aplikacja Google jest opublikowana („W wersji produkcyjnej”); logowania drugim kontem Google nie próbowaliśmy. Awaryjnie: wyłączamy dostawców i `MAIL_*` w `shared/.env` (zostają `APP_ORIGIN` i `AUTH_SECRET`). Nie wracamy do wydania sprzed kont, ani `remote.sh rollback`, ani cofnięciem PR-a (jego polityka mówi „bez kont”, a dane zostają w bazie): poprawiamy nowym wydaniem.
 - [x] **Krok 3:** `smoke.sh` sprawdza nazwę ciasteczka od początku (`__Host-`), `Secure`, `HttpOnly`, `no-store` i `accounts` w `/api/status` (PR #87). Od włączenia kont wymaga `accounts: on`. Po wpisaniu sekretów uruchomić go ręcznie, zanim ruszy jakiekolwiek wdrożenie.
 - [x] **Krok 4:** audyt dostępności, Lighthouse, README, `docs/accessibility.md`, wersje, `master-plan.md`.
-- [ ] **Krok 5:** gate, PR, merge, tag i GitHub Release.
+- [x] **Krok 5:** gate, PR, merge, tag i GitHub Release (PR #89, `v2.4.0`, 2026-12-25).
+
+## Zadanie 8: Wzmocnienie logowania i wydanie `v2.4.1`
+
+Zgoda Łukasza z 2026-12-25 po pytaniu, czy zabezpieczenia są zgodne ze standardami: trzy poprawki i przegląd według OWASP ASVS 5.0 (rozdziały 3, 6 i 7). Minimum hasła zostaje na 10 znakach, hosting się nie zmienia.
+
+- [x] **Krok 1, hasła:** odmowa haseł łatwych do odgadnięcia (10 000 najpopularniejszych, nazwa strony, imię i adres), scrypt według OWASP (N=2^14, r=8, p=5: 16 MB zamiast 32) bez nowych paczek, stare skróty działają i odnawiają się przy logowaniu, mail do właściciela po ustawieniu nowego hasła.
+- [x] **Krok 2, nagłówki:** CSP ze skrótami skryptów liczonymi przy pakowaniu, `Permissions-Policy`, `Cross-Origin-Opener-Policy`; testy w przeglądarce działają pod tą samą polityką, `smoke.sh` sprawdza ją po wdrożeniu.
+- [x] **Krok 3:** `docs/security.md` z tym, co jest, i z listą świadomych braków.
+- [ ] **Krok 4:** gate, Fable, PR, merge, produkcja, tag i GitHub Release `v2.4.1`.
 
 ## Poza zakresem
 
-Passkeys, logowanie dwuskładnikowe, zmiana adresu e-mail, wgrywanie zdjęć, profile aktywności i alerty. Nagłówek CSP: etap 6.
+Passkeys, logowanie dwuskładnikowe, zmiana adresu e-mail, wgrywanie zdjęć, profile aktywności i alerty. Większe braki wobec ASVS są na liście w `docs/security.md`; decyduje o nich Łukasz.

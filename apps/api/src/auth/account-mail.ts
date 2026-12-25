@@ -3,10 +3,10 @@ import type { Language } from './sign-in-pages.js'
 
 /**
  * `confirm`: is this address yours; `exists`: someone signed up with an
- * address that has an account; `reset`: a new password.
+ * address that has an account; `reset`: a new password; `changed`: there is one.
  */
 export type AccountMail = { to: string; lang: Language } & (
-  { kind: 'exists' } | { kind: 'confirm' | 'reset'; token: string }
+  { kind: 'exists' } | { kind: 'changed' } | { kind: 'confirm' | 'reset'; token: string }
 )
 
 interface Texts {
@@ -39,6 +39,14 @@ const TEXTS: Record<Language, Record<AccountMail['kind'], Texts>> = {
         'Ktoś, pewnie Ty, poprosił o nowe hasło do konta w WeatherHub na ten adres. Aby je ustawić, otwórz link. Działa godzinę i tylko raz, a zmiana wyloguje wszystkie urządzenia.',
       link: 'Ustaw nowe hasło',
       after: 'To nie Ty? Nic nie rób. Dotychczasowy sposób logowania działa dalej.'
+    },
+    changed: {
+      subject: 'W WeatherHub ustawiono nowe hasło',
+      before:
+        'Na koncie w WeatherHub z tym adresem ustawiono właśnie nowe hasło, a wszystkie urządzenia zostały wylogowane. Jeśli to Ty, nie musisz nic robić.',
+      link: 'Ustaw nowe hasło',
+      after:
+        'To nie Ty? Ktoś ma dostęp do Twojej poczty. Zmień najpierw hasło do poczty, a potem pod tym linkiem hasło do WeatherHub.'
     }
   },
   en: {
@@ -63,6 +71,14 @@ const TEXTS: Record<Language, Record<AccountMail['kind'], Texts>> = {
         'Someone, probably you, asked for a new password for the WeatherHub account with this address. To set it, open the link. It works for an hour and only once, and the change signs out every device.',
       link: 'Set a new password',
       after: 'Not you? Do nothing. You can still sign in the way you did before.'
+    },
+    changed: {
+      subject: 'A new password was set in WeatherHub',
+      before:
+        'A new password has just been set for the WeatherHub account with this address, and every device has been signed out. If it was you, there is nothing to do.',
+      link: 'Set a new password',
+      after:
+        'Not you? Someone can read your mail. Change the password of your mailbox first, and then, with this link, the one of WeatherHub.'
     }
   }
 }
@@ -95,6 +111,7 @@ export function composeMail(mail: AccountMail, origin: string): Mail {
  */
 function pageOf(mail: AccountMail): string {
   if (mail.kind === 'exists') return 'sign-in/'
-  const page = mail.kind === 'confirm' ? 'confirm' : 'new-password'
-  return `${page}/#token=${encodeURIComponent(mail.token)}`
+  if (mail.kind === 'changed') return 'forgot/'
+  const token = encodeURIComponent(mail.token)
+  return `${mail.kind === 'confirm' ? 'confirm' : 'new-password'}/#token=${token}`
 }

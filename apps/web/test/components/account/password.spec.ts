@@ -202,7 +202,7 @@ describe('a link from a mail', () => {
     await fill({ password: PASSWORD })
     await submit()
     await vi.waitFor(() => expect(main.text()).toContain('Hasło zostało zmienione'))
-    expect(sent).toEqual([['reset', { token: 'second', password: PASSWORD }]])
+    expect(sent).toEqual([['reset', { lang: 'pl', token: 'second', password: PASSWORD }]])
     expect(main.find('form').exists()).toBe(false)
 
     await useRouter().push('/pl/account/new-password#token=third')

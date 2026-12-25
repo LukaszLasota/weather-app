@@ -19,6 +19,7 @@ scripts/deploy/build-storybook.sh
 pnpm --filter @weatherhub/api deploy --prod "$stage/api"
 cp -R apps/web/.output/public "$stage/web"
 cp scripts/deploy/htaccess "$stage/web/.htaccess"
+node scripts/deploy/inline-scripts.mjs "$stage/web"
 mkdir "$stage/web/api"
 cp scripts/deploy/htaccess-api "$stage/web/api/.htaccess"
 cp scripts/deploy/htaccess-assets "$stage/web/_nuxt/.htaccess"
@@ -29,7 +30,7 @@ cp scripts/deploy/htaccess-storybook "$stage/web/storybook/.htaccess"
 rm -f "$stage/web/storybook/robots.txt" "$stage/web/storybook/project.json"
 # Fail here, not on the server.
 for f in api/dist/main.js api/dist/migrate.js api/dist/geonames-import.js api/dist/climate-fill.js \
-  api/drizzle/meta/_journal.json api/package.json \
+  api/drizzle/meta/_journal.json api/data/common-passwords.txt api/package.json \
   api/node_modules/@weatherhub/shared/data/counties.topo.json \
   web/index.html web/200.html web/.htaccess web/api/.htaccess web/_nuxt/.htaccess \
   web/storybook/index.html web/storybook/iframe.html web/storybook/index.json web/storybook/.htaccess; do

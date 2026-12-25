@@ -1,4 +1,4 @@
-import { type Page, expect, test } from '@playwright/test'
+import { type Page, expect, test } from './test'
 import { GITHUB, GOOGLE, somebody, standInFor } from './sign-in'
 
 /** The requests to our API about accounts that the page has made. */

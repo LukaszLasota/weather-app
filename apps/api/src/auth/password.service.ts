@@ -19,11 +19,15 @@ import type { AuthSetup } from './auth-config.js'
 import {
   AccountsUnavailableError,
   InvalidTokenError,
+  WeakPasswordError,
   WrongCredentialsError
 } from './auth-errors.js'
+import { logAuth } from './auth-log.js'
 import { unavailable } from './auth.service.js'
 import { type Auth, CONFIRMATION_SECONDS } from './auth.js'
 import { type PasswordFlow, passwordFlow } from './password-flow.js'
+import { isOutdated } from './password-hashing.js'
+import { isWeakPassword } from './weak-passwords.js'
 
 /**
  * The least time an answer takes that must not tell whether an address has an
@@ -67,6 +71,7 @@ export class PasswordService {
    */
   async signUp({ lang, name, email, password }: SignUp, client: string): Promise<void> {
     const { auth, mailer, secret } = this.required()
+    if (isWeakPassword(password, [name, email])) throw new WeakPasswordError()
     this.limits.signUps.take(client)
     await mailer.assertOpen('account')
     await this.evenly(async () => {
@@ -87,10 +92,20 @@ export class PasswordService {
     })
   }
 
-  /** The cookies of the new session. */
+  /**
+   * The cookies of the new session. A wrong password is not answered at once:
+   * checking it against a hash made with other settings takes another time
+   * than against one that is not there, which would tell of an account.
+   */
   async signIn({ email, password }: PasswordSignIn, client: string): Promise<string[]> {
     this.required()
-    return this.guarded(client, email, () => this.openSession(email, password))
+    const even = delay(this.evenMs)
+    try {
+      return await this.guarded(client, email, () => this.openSession(email, password))
+    } catch (error) {
+      if (error instanceof WrongCredentialsError) await even
+      throw error
+    }
   }
 
   /**
@@ -152,8 +167,10 @@ export class PasswordService {
    * the link came to it. Also the way to add a password to an account opened
    * with Google or GitHub.
    */
-  async reset({ token, password }: PasswordReset): Promise<void> {
-    const { auth } = this.required()
+  async reset({ lang, token, password }: PasswordReset): Promise<void> {
+    const { auth, mailer } = this.required()
+    // The link still works after this answer.
+    if (isWeakPassword(password, await this.ownerOf(token))) throw new WeakPasswordError()
     const flow: PasswordFlow = {}
     await known(
       passwordFlow.run(flow, () =>
@@ -183,6 +200,22 @@ export class PasswordService {
     )
     // Another sign-up with the address may have replaced the one that waited.
     if (!there) throw new InvalidTokenError()
+    // Not counted: there is one at most for each link, and those are.
+    mailer.post({ kind: 'changed', to: user.email, lang })
+  }
+
+  /** The name and the address of the person a link for a new password was sent to. */
+  private async ownerOf(token: string): Promise<string[]> {
+    const { internalAdapter } = await known(this.required().auth.$context)
+    const link = await known(internalAdapter.findVerificationValue(`reset-password:${token}`))
+    if (!link || link.expiresAt <= this.clock()) throw new InvalidTokenError()
+    const [owner] = await query(() =>
+      this.db
+        .select({ name: users.name, email: users.email })
+        .from(users)
+        .where(eq(users.id, link.value))
+    )
+    return owner ? [owner.name, owner.email] : []
   }
 
   /** The id of the new account, or null when the address has a confirmed one. */
@@ -232,11 +265,37 @@ export class PasswordService {
         )
         .for('update')
     )
-    if (now?.hash !== flow.hash) {
-      await query(() => this.db.delete(sessions).where(eq(sessions.token, response.token)))
-      throw new WrongCredentialsError()
+    // The hash can also be another one of the same password: see `renewHash`.
+    const { password: hashing } = await auth.$context
+    const hash = now?.hash
+    let right = false
+    try {
+      right = !!hash && (hash === flow.hash || (await hashing.verify({ hash, password })))
+    } finally {
+      if (!right)
+        await query(() => this.db.delete(sessions).where(eq(sessions.token, response.token)))
     }
+    if (!hash || !right) throw new WrongCredentialsError()
+    if (isOutdated(hash)) await this.renewHash(response.user.id, hash, password)
     return headers.getSetCookie()
+  }
+
+  /** Only now is the password there to be hashed with the settings in use. */
+  private async renewHash(userId: string, outdated: string, password: string): Promise<void> {
+    try {
+      const { password: hashing } = await this.required().auth.$context
+      const hash = await hashing.hash(password)
+      await query(() =>
+        this.db
+          .update(authAccounts)
+          .set({ password: hash })
+          // Not over a password set since.
+          .where(and(eq(authAccounts.userId, userId), eq(authAccounts.password, outdated)))
+      )
+    } catch (error) {
+      // The person is signed in all the same; the next time will do.
+      logAuth('warn', 'A password hash was not renewed', error)
+    }
   }
 
   /** Runs a check of a password within the limits; only a wrong one counts against the address. */

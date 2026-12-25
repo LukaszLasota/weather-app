@@ -52,6 +52,14 @@ export class SessionNotFreshError extends Error {
   }
 }
 
+/** A new password that is among the first a stranger would try. */
+export class WeakPasswordError extends Error {
+  constructor() {
+    super('Weak password')
+    this.name = 'WeakPasswordError'
+  }
+}
+
 /** The address or the password is wrong; which of the two is never said. */
 export class WrongCredentialsError extends Error {
   constructor() {
