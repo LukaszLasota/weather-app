@@ -32,6 +32,8 @@ const DOWN = JSON.stringify({
   message: 'The API does not answer now'
 })
 
+// Headers that the visitor names in Connection are passed on, not dropped: it
+// could name X-Forwarded-For and lose the address the rate limits count by.
 function requestHeaders(req) {
   const headers = {}
   for (const [name, value] of Object.entries(req.headers))

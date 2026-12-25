@@ -856,10 +856,10 @@ test('install-server.sh stops the relay that runs the old file, and nothing else
       process.execPath,
       [
         '-e',
-        'process.title = process.argv[1]; setInterval(() => {}, 1000); console.log("up")',
+        'process.title = process.argv[1]; process.stdin.on("data", () => console.log("here")); console.log("up")',
         title
       ],
-      { stdio: ['ignore', 'pipe', 'ignore'] }
+      { stdio: ['pipe', 'pipe', 'ignore'] }
     )
     strangers.push(child)
     await once(child.stdout, 'data')
@@ -882,7 +882,14 @@ test('install-server.sh stops the relay that runs the old file, and nothing else
   })
   assert.equal(result.status, 0, result.stderr)
   assert.deepEqual(await stopped, [null, 'SIGTERM'])
-  assert.equal(other.exitCode ?? other.signalCode, null)
+  // Its exit could be reported later, so it has to answer.
+  const answer = Promise.race([
+    once(other.stdout, 'data').then(([data]) => String(data).trim()),
+    once(other, 'exit').then(() => 'stopped')
+  ])
+  other.stdin.on('error', () => {})
+  other.stdin.write('?')
+  assert.equal(await answer, 'here')
 })
 
 test('only the current release can be confirmed, and status reports it', async () => {

@@ -79,6 +79,14 @@ async function echo(req, res) {
 
 const valuesOf = (raw, name) => raw.filter((_, i) => i % 2 && raw[i - 1].toLowerCase() === name)
 
+test('a visitor cannot take the address from LiteSpeed off a request', async () => {
+  const { ask } = await relayTo(echo)
+  const { body } = await ask('GET', '/api/x', {
+    headers: { connection: 'close, X-Forwarded-For', 'x-forwarded-for': '203.0.113.5' }
+  })
+  assert.equal(JSON.parse(body).headers['x-forwarded-for'], '203.0.113.5')
+})
+
 test('passes the method, the address, the headers and the body unchanged', async () => {
   const { ask } = await relayTo(echo)
   const url = '/api/auth/callback/google?code=4%2f0A&scope=a+b%20c'
