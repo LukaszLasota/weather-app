@@ -11,6 +11,7 @@ import { AccountMismatchError, AccountsUnavailableError, NotSignedInError } from
 import { logAuth } from './auth-log.js'
 import { type Auth, COOKIE_PREFIX } from './auth.js'
 import type { Picture } from './avatar-store.js'
+import { ownCookies } from './own-cookies.js'
 import { type SignInFlow, signInFlow } from './sign-in-flow.js'
 import { type Language, linkPages, returnAddress, signInPages } from './sign-in-pages.js'
 
@@ -300,7 +301,8 @@ export function unavailable(error: unknown): AccountsUnavailableError {
 function passed(headers: IncomingHttpHeaders): Headers {
   const result = new Headers()
   for (const name of PASSED_HEADERS) {
-    const value = headers[name]
+    const header = headers[name]
+    const value = name === 'cookie' ? ownCookies(header ?? '') : header
     if (typeof value === 'string') result.set(name, value)
   }
   return result

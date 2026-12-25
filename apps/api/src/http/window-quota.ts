@@ -30,6 +30,9 @@ type Entry = Record<Kind, Window>
  * these two. A flood of addresses then limits its newcomers together, and new
  * visitors get through again within an hour after it stops, instead of being
  * locked out for the rest of the day. A restart forgets the counts.
+ *
+ * With `replace` a new client takes the place of the one that took the least
+ * in this hour instead. That is for keys a stranger can make up at no cost.
  */
 export abstract class WindowQuota {
   private readonly entries = new Map<string, Entry>()
@@ -39,7 +42,8 @@ export abstract class WindowQuota {
 
   constructor(
     private readonly limits: WindowLimits,
-    private readonly clock: () => number = () => Date.now()
+    private readonly clock: () => number = () => Date.now(),
+    private readonly pastCap: 'share' | 'replace' = 'share'
   ) {}
 
   /** The error for a client whose window is full until `retryAt`. */
@@ -97,10 +101,24 @@ export abstract class WindowQuota {
     if (this.entries.size >= MAX_TRACKED_CLIENTS) {
       // A day may have ended since the last sweep: make room before sharing.
       if (windowStart('day', new Date(now)).getTime() !== this.sweptDay) this.sweep(now, true)
-      if (this.entries.size >= MAX_TRACKED_CLIENTS)
+      if (this.entries.size >= MAX_TRACKED_CLIENTS && this.pastCap === 'replace')
+        this.dropLeastUsed(now)
+      else if (this.entries.size >= MAX_TRACKED_CLIENTS)
         return [OVERFLOW, this.entries.get(OVERFLOW) ?? this.add(OVERFLOW, now)]
     }
     return [client, this.add(client, now)]
+  }
+
+  /** Of those that took the same, the one tracked the longest. */
+  private dropLeastUsed(now: number): void {
+    const start = windowStart('hour', new Date(now)).getTime()
+    let least: [string, number] | undefined
+    for (const [key, { hour }] of this.entries) {
+      const count = hour.start === start ? hour.count : 0
+      if (least === undefined || count < least[1]) least = [key, count]
+      if (count === 0) break
+    }
+    if (least) this.entries.delete(least[0])
   }
 
   private add(key: string, now: number): Entry {

@@ -22,6 +22,40 @@ describe('PasswordLimits', () => {
   })
 })
 
+describe('the wrong passwords of one address', () => {
+  it('are a hundred an hour, so a stranger locks it for no longer', () => {
+    let now = START
+    const { failures } = new PasswordLimits(() => now)
+    const take = (times: number) => {
+      for (let i = 0; i < times; i++) failures.take('jan@example.com')
+    }
+    take(100)
+    expect(() => take(1)).toThrow(
+      expect.objectContaining({ retryAt: new Date('2026-12-24T13:00:00Z') })
+    )
+    now += 60 * 60_000
+    take(100)
+    expect(() => take(1)).toThrow(TooManyAttemptsError)
+  })
+
+  it('do not lock out others when someone makes up thousands of addresses', () => {
+    let now = START
+    const { failures } = new PasswordLimits(() => now)
+    for (let i = 0; i < 100; i++) failures.take('guessed@example.com')
+    for (let i = 0; i < MAX_TRACKED_CLIENTS + 500; i++) failures.take(`${i}@made-up.example`)
+    expect(failures.size).toBe(MAX_TRACKED_CLIENTS)
+    for (let i = 0; i < 100; i++) failures.take('jan@example.com')
+    // Nor do they make room for more guesses.
+    expect(() => failures.take('guessed@example.com')).toThrow(TooManyAttemptsError)
+    expect(() => failures.take('jan@example.com')).toThrow(TooManyAttemptsError)
+    // An hour later the old counts are worth nothing, whoever had them.
+    now += 60 * 60_000
+    failures.take('new@example.com')
+    expect(failures.size).toBe(MAX_TRACKED_CLIENTS)
+    failures.take('jan@example.com')
+  })
+})
+
 describe('AttemptLimiter', () => {
   it('refuses until the window ends, and limits only the windows it was given', () => {
     let now = START

@@ -97,6 +97,17 @@ describe('the account tables', () => {
 })
 
 describe('AuthService', () => {
+  it('does not take a cookie that a site next door has set for ours', async () => {
+    const jan = await addUser()
+    const other = await addUser('other@example.com')
+    const { headers } = await signIn(jan.id)
+    const planted = `\u00a0${(await signIn(other.id)).headers.cookie}`
+    // Browsers send the one with the longer path first, and the first one counts.
+    const both = await service.person({ cookie: `${planted}; ${headers.cookie}` })
+    expect(both.value?.account.id).toBe(jan.id)
+    expect((await service.person({ cookie: planted })).value).toBeNull()
+  })
+
   it('knows the person by the cookie', async () => {
     const user = await addUser()
     const { headers } = await signIn(user.id)

@@ -24,6 +24,17 @@ const MAX_WAITING = 20
 const HOUR = 60 * 60_000
 const DAY = 24 * HOUR
 
+const GMAIL = /@(?:gmail|googlemail)\.com$/
+
+/**
+ * One name for all the addresses of an inbox, only for counting: mail to
+ * `name+shop@…` lands at `name@…`, and Gmail ignores dots too.
+ */
+function inboxOf(email: string): string {
+  const inbox = email.toLowerCase().replace(/(?<=^[^+@]+)\+[^@]*(?=@)/, '')
+  return GMAIL.test(inbox) ? `${inbox.replace(GMAIL, '').replaceAll('.', '')}@gmail.com` : inbox
+}
+
 /**
  * Counts the mails of the last 24 hours in the database, so a deployment does
  * not start the counts anew. A row holds no address, only an HMAC of it.
@@ -100,10 +111,10 @@ export class MailLimits {
       .where(eq(accountMails.addressHash, this.hashOf(email)))
   }
 
-  /** What `name+shop@…` gets lands in the inbox of `name@…`, so the two count together. */
   private hashOf(email: string): string {
-    const inbox = email.toLowerCase().replace(/(?<=^[^+@]+)\+[^@]*(?=@)/, '')
-    return createHmac('sha256', this.secret).update(`mail:${inbox}`).digest('hex')
+    return createHmac('sha256', this.secret)
+      .update(`mail:${inboxOf(email)}`)
+      .digest('hex')
   }
 
   private before(ms: number): Date {
