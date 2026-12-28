@@ -36,7 +36,7 @@ type Method = SignInMethods['methods'][number]['method']
  */
 const REMOVE_TIMEOUT_MS = 10_000
 
-/** What we keep for a person: places and settings, the ways to sign in, the export, the end of it all. */
+/** What we keep for a person: places, settings, dashboard, ways to sign in, the export, the end of it all. */
 export class AccountStore {
   constructor(
     private readonly db: MySql2Database,
@@ -50,9 +50,10 @@ export class AccountStore {
     const [row] = await query(() =>
       this.db.select().from(accountData).where(eq(accountData.userId, accountId))
     )
-    if (!row) return { accountId, version: 0, places: [], settings: null, saves: [] }
-    const { version, places, settings, saves } = row
-    return accountDataSchema.parse({ accountId, version, places, settings, saves })
+    if (!row)
+      return { accountId, version: 0, places: [], settings: null, dashboard: null, saves: [] }
+    const { version, places, settings, dashboard, saves } = row
+    return accountDataSchema.parse({ accountId, version, places, settings, dashboard, saves })
   }
 
   /**
@@ -66,10 +67,13 @@ export class AccountStore {
     return { version: save.version + 1 }
   }
 
-  private async insert({ accountId, saveId, places, settings }: AccountSave): Promise<boolean> {
-    const row = { version: 1, places, settings, saves: [saveId], updatedAt: this.clock() }
+  private async insert(save: AccountSave): Promise<boolean> {
+    const { accountId: userId, saveId, places, settings, dashboard } = save
+    const row = { version: 1, places, settings, dashboard, saves: [saveId] }
     try {
-      await query(() => this.db.insert(accountData).values({ userId: accountId, ...row }))
+      await query(() =>
+        this.db.insert(accountData).values({ userId, ...row, updatedAt: this.clock() })
+      )
       return true
     } catch (error) {
       const code = error instanceof AccountsUnavailableError ? error.code : undefined
@@ -81,13 +85,21 @@ export class AccountStore {
   }
 
   private async update(save: AccountSave): Promise<boolean> {
-    const { accountId, version, saveId, places, settings } = save
+    // Without a dashboard in the save, `set` leaves the column alone.
+    const { accountId, version, saveId, places, settings, dashboard } = save
     const longer = sql`JSON_ARRAY_INSERT(${accountData.saves}, '$[0]', ${saveId})`
     const saves = sql`JSON_REMOVE(${longer}, ${`$[${REMEMBERED_SAVES}]`})`
     const [result] = await query(() =>
       this.db
         .update(accountData)
-        .set({ version: version + 1, places, settings, saves, updatedAt: this.clock() })
+        .set({
+          version: version + 1,
+          places,
+          settings,
+          dashboard,
+          saves,
+          updatedAt: this.clock()
+        })
         .where(and(eq(accountData.userId, accountId), eq(accountData.version, version)))
     )
     return result.affectedRows === 1
@@ -155,7 +167,7 @@ export class AccountStore {
 
   /** Everything we keep about a person, for them to take away. */
   async exportOf(account: Account): Promise<AccountExport> {
-    const [{ places, settings }, signInMethods, photo, signedIn] = await Promise.all([
+    const [{ places, settings, dashboard }, signInMethods, photo, signedIn] = await Promise.all([
       this.read(account.id),
       this.methodRows(account.id),
       this.avatars.read(account.id),
@@ -176,7 +188,8 @@ export class AccountStore {
         expiresAt: expiresAt.toISOString()
       })),
       places,
-      settings
+      settings,
+      dashboard
     })
   }
 

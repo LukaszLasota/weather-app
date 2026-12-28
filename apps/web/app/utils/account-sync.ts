@@ -15,6 +15,9 @@ export interface Content {
   settings: AccountSettings
 }
 
+/** What the account has. Its dashboard is not read here yet. */
+export type Remote = Omit<AccountData, 'dashboard'>
+
 /** What the browser and the account last had in common. */
 export interface Shared {
   version: number
@@ -78,7 +81,7 @@ export function confirm(copy: Copy, saveId: string, version: number): Copy {
 export function receive(
   copy: Copy,
   local: Content,
-  remote: AccountData
+  remote: Remote
 ): { copy: Copy; local: Content; added: number; dropped: SavedPlace[] } {
   let { shared, sent } = copy
   if (remote.version < shared.version) {

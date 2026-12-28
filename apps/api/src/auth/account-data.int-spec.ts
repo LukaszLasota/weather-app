@@ -5,6 +5,8 @@ import {
   accountDataConflictSchema,
   accountDataSchema,
   accountExportSchema,
+  type DashboardTile,
+  type TileKind,
   apiErrorSchema,
   mergePlaces
 } from '@weatherhub/shared'
@@ -87,7 +89,7 @@ const saved = async (cookie = jan.cookie) =>
 describe('the places and settings of an account', () => {
   it('are empty at version 0 until the first save', async () => {
     const response = await get('/data').expect(200)
-    const nothing = { version: 0, places: [], settings: null, saves: [] }
+    const nothing = { version: 0, places: [], settings: null, dashboard: null, saves: [] }
     expect(response.body).toEqual({ accountId: jan.id, ...nothing })
     expect(response.headers['cache-control']).toBe('no-store')
   })
@@ -95,11 +97,11 @@ describe('the places and settings of an account', () => {
   it('come back as they were saved, one version later', async () => {
     const first = save(0, 1, 2)
     expect((await put(first).expect(200)).body).toEqual({ version: 1 })
-    expect(await saved()).toEqual({ ...data(1, 1, 2), saves: [first.saveId] })
+    expect(await saved()).toEqual({ ...data(1, 1, 2), dashboard: null, saves: [first.saveId] })
     const second = { ...save(1), settings: null }
     expect((await put(second).expect(200)).body).toEqual({ version: 2 })
     const saves = [second.saveId, first.saveId]
-    expect(await saved()).toEqual({ ...data(2), settings: null, saves })
+    expect(await saved()).toEqual({ ...data(2), settings: null, dashboard: null, saves })
   })
 
   it('refuse a save over a version it has not seen, and show what is there', async () => {
@@ -214,6 +216,51 @@ describe('the places and settings of an account', () => {
   })
 })
 
+describe('the dashboard of an account', () => {
+  const tile = (kind: TileKind, id = 1): DashboardTile => ({ kind, size: 'wide', place: place(id) })
+  const tiles = [tile('warnings', 2), tile('now'), tile('climate')]
+  const withTiles = (version: number, dashboard: DashboardTile[] | null) => ({
+    ...save(version, 1),
+    dashboard
+  })
+
+  it('comes back as it was saved, in its order', async () => {
+    await put(withTiles(0, tiles)).expect(200)
+    expect((await saved()).dashboard).toEqual(tiles)
+    const other = tiles.toReversed()
+    await put(withTiles(1, other)).expect(200)
+    expect((await saved()).dashboard).toEqual(other)
+  })
+
+  it('stays when a page from before it saves the places', async () => {
+    await put(withTiles(0, tiles)).expect(200)
+    await put(save(1, 7)).expect(200)
+    expect(await saved()).toMatchObject({ ...data(2, 7), dashboard: tiles })
+  })
+
+  it('tells one with no tiles from one never made', async () => {
+    await put(save(0)).expect(200)
+    expect((await saved()).dashboard).toBeNull()
+    await put(withTiles(1, [])).expect(200)
+    expect((await saved()).dashboard).toEqual([])
+    await put(withTiles(2, null)).expect(200)
+    expect((await saved()).dashboard).toBeNull()
+  })
+
+  it('is in the answer to a device that comes second', async () => {
+    await put(withTiles(0, tiles)).expect(200)
+    const response = await put(withTiles(0, [])).expect(409)
+    expect(accountDataConflictSchema.parse(response.body).current.dashboard).toEqual(tiles)
+  })
+
+  it('must fit the schema, and keeps nothing else', async () => {
+    await put({ ...save(0), dashboard: [tile('now'), tile('now')] }).expect(400)
+    await put({ ...save(0), dashboard: [{ ...tile('now'), kind: 'radar' }] }).expect(400)
+    await put({ ...save(0), dashboard: [{ ...tile('now'), note: 'x' }] }).expect(200)
+    expect((await saved()).dashboard).toEqual([tile('now')])
+  })
+})
+
 /** Every row of every table that mentions the text, as `table`. */
 async function tablesWith(text: string): Promise<string[]> {
   const found: string[] = []
@@ -250,7 +297,8 @@ async function fill(userId: string, email: string) {
 describe('the export', () => {
   it('is a file with everything kept, but the password hash and the tokens', async () => {
     await fill(jan.id, 'jan@example.com')
-    await put(save(0, 1)).expect(200)
+    const dashboard = [{ kind: 'air', size: 'small', place: place(2) }]
+    await put({ ...save(0, 1), dashboard }).expect(200)
     const response = await get('/export').expect(200)
     expect(response.headers['content-disposition']).toBe(
       'attachment; filename="weatherhub-account.json"'
@@ -265,13 +313,14 @@ describe('the export', () => {
       ['password', null]
     ])
     expect(file.sessions).toHaveLength(1)
-    expect(file).toMatchObject({ places: [place(1)], settings })
+    expect(file).toMatchObject({ places: [place(1)], settings, dashboard })
     expect(response.text).not.toMatch(/salt:hash|token/)
   })
 
   it('works before the first save', async () => {
     const file = accountExportSchema.parse((await get('/export').expect(200)).body)
-    expect(file).toMatchObject({ signInMethods: [], places: [], settings: null, photo: null })
+    const nothing = { signInMethods: [], places: [], settings: null, dashboard: null, photo: null }
+    expect(file).toMatchObject(nothing)
   })
 })
 

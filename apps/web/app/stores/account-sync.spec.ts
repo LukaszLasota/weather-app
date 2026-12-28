@@ -1,4 +1,4 @@
-import type { AccountData, SavedPlace } from '@weatherhub/shared'
+import type { SavedPlace } from '@weatherhub/shared'
 import { registerEndpoint } from '@nuxt/test-utils/runtime'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +6,7 @@ import { accountFixture, apiError, askedFor, sentTo } from '../../test/account-f
 import { withLocks } from '../../test/fake-locks'
 import { ACCOUNT_KEY, useAccountStore } from './account'
 import { useAccountSyncStore } from './account-sync'
+import type { Remote } from '../utils/account-sync'
 import { locked } from '../utils/locked'
 import { LAST_PLACE_KEY, PLACES_KEY, usePlacesStore } from './places'
 import { SETTINGS_KEY, useSettingsStore } from './settings'
@@ -22,12 +23,12 @@ const place = (id: number): SavedPlace => ({
 /** The API as this browser sees it: who its cookie belongs to, and what each account has. */
 const server = {
   who: 'account-1' as string | null,
-  data: {} as Record<string, AccountData>,
+  data: {} as Record<string, Remote>,
   log: [] as string[],
   /** Answers instead of the API, for the next requests to a path. */
   fail: {} as Record<string, (() => unknown)[]>
 }
-const empty = (accountId: string): AccountData => ({
+const empty = (accountId: string): Remote => ({
   accountId,
   version: 0,
   places: [],
@@ -52,7 +53,7 @@ function route(method: 'GET' | 'PUT' | 'POST' | 'DELETE', path: string, answer: 
 }
 type Answer = (who: string, body: string, asked: string | null) => unknown
 function put(who: string, body: string) {
-  const { accountId, saveId, version, places, settings } = JSON.parse(body) as AccountData & {
+  const { accountId, saveId, version, places, settings } = JSON.parse(body) as Remote & {
     saveId: string
   }
   const data = has(who)
