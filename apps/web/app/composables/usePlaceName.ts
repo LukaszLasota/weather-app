@@ -1,8 +1,9 @@
 import type { Place } from '@weatherhub/shared'
 import { computed, onMounted, watch } from 'vue'
 import { useDashboardStore } from '~/stores/dashboard'
-import { usePlacesStore, type LastPlace, type PlaceLanguage } from '~/stores/places'
+import { usePlacesStore, type LastPlace } from '~/stores/places'
 import { ApiFailure, apiGet } from '~/utils/api'
+import type { PlaceLanguage } from '~/utils/stored-place'
 import { formatCoordinates } from '~/utils/units'
 
 // Names come from the same per-address quota of new places as forecasts, so

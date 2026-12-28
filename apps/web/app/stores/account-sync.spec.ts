@@ -706,8 +706,8 @@ describe('the dashboard', () => {
     server.log = []
   }
   /** What a tab from before release 2.5.0 does to sign one person out, and another in. */
-  function oldTabSignsIn(id: string | null) {
-    const shared = { version: 0, places: [], settings: null }
+  function oldTabSignsIn(id: string | null, version = 0) {
+    const shared = { version, places: [], settings: null }
     localStorage.setItem(PLACES_KEY, '[]')
     localStorage.setItem(ACCOUNT_KEY, JSON.stringify(id && { id, copy: { shared, sent: null } }))
     server.who = id
@@ -893,6 +893,23 @@ describe('the dashboard', () => {
       await page.account.load()
       await idle()
       expect(has('account-2').dashboard).toBeNull()
+    })
+
+    it('that signs someone else in after a guest: the read comes before any save', async () => {
+      await signedInWith()
+      await page.sync.signOut('account-1')
+      for (const one of theirs) page.dashboard.add(one)
+      server.data['account-2'] = { ...has('account-2'), dashboard: mine }
+      const down = () => apiError(503, 'accounts_unavailable')
+      // A read that fails is repeated once by itself.
+      server.fail['GET /api/account/data'] = [down, down]
+      oldTabSignsIn('account-2', 2)
+      await vi.waitFor(() => expect(page.sync.failure).not.toBeNull())
+      page.places.add(place(1))
+      await page.sync.sync()
+      expect(has('account-2').dashboard).toEqual(mine)
+      expect(listOf('account-2')).toEqual([1])
+      expect(page.dashboard.tiles).toEqual(mine)
     })
 
     it('that takes in a newer version without it: the next save leaves the newer one', async () => {

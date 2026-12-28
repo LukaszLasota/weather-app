@@ -14,8 +14,6 @@ import {
   readPlace
 } from '~/utils/stored-place'
 
-export type { PlaceLanguage }
-
 /**
  * The place viewed last: the "Forecast" link and the start page's "Now" card
  * when no place is saved. A position has no id and no names.

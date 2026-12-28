@@ -55,6 +55,8 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
   /** The note about the first join is for once, also when the save after it has to wait. */
   let told = false
   let readAt = 0
+  /** Whose data that was. */
+  let readFor: string | null = null
   /** The API was rolled back to one that keeps no dashboard. */
   let noDashboard = false
   /** Until when the API asked to be left alone (Retry-After). */
@@ -121,8 +123,9 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
       const { copy: before } = account.reread()
       const accountId = account.id
       if (accountId === null) return true
-      // Also before the first save of a visit: only an answer tells what the API keeps.
-      if (!before || readAt === 0) read = true
+      // Also before the first save for each account in this tab: only an answer
+      // tells what the API keeps, and what is in the account by now.
+      if (!before || readFor !== accountId) read = true
       try {
         if (read) {
           const remote = readData(await apiGet<unknown>('/api/account/data', {}))
@@ -130,6 +133,7 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
           if (remote.accountId !== accountId) return false
           if (!join(remote)) return true
           readAt = Date.now()
+          readFor = accountId
           perhapsDeleted = false
           read = false
         }
