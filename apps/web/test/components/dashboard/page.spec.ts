@@ -195,7 +195,8 @@ describe('someone signed in, with no layout in this browser', () => {
     signIn('slow', null)
     const shared = { version: 2, places: [], settings: null }
     store(ACCOUNT_KEY, { id: 'slow', copy: { shared, sent: null } })
-    data = () => new Promise(() => {})
+    let answer = (_: unknown) => {}
+    data = () => new Promise((resolve) => (answer = resolve))
     store(DASHBOARD_KEY, { owner: 'slow', tiles: [tileFixture('now', 1)], shared: null })
     const page = await open()
     const press = async (name: RegExp) => {
@@ -210,6 +211,11 @@ describe('someone signed in, with no layout in this browser', () => {
     await press(/^Done/)
     await vi.waitFor(() => expect(page.text()).toContain('Checking whether your account'))
     await vi.waitFor(() => expect(document.activeElement).toBe(page.main.get('h1').element))
+    // All tests share the store: a request left open would hold up the next one.
+    await vi.waitFor(() => {
+      answer(content('slow', null))
+      expect(page.text()).toContain('Make a dashboard of your own')
+    })
     page.wrapper.unmount()
   })
 
