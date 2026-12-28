@@ -61,6 +61,8 @@ describe('installing the app', () => {
     expect(event.defaultPrevented).toBe(true)
     await mount()
     expect(button().text()).toBe('Zainstaluj aplikację')
+    // The browser's own question, not a window of the page.
+    expect(button().attributes('aria-haspopup')).toBeUndefined()
     await button().trigger('click')
     expect(event.prompt).toHaveBeenCalledOnce()
     await vi.waitFor(() => expect(button().exists()).toBe(false))
@@ -111,6 +113,7 @@ describe('installing the app', () => {
   it('says how to do it on an iPhone, and gives the focus back', async () => {
     inSafari({ standalone: false, touch: 5 })
     await mount()
+    expect(button().attributes('aria-haspopup')).toBe('dialog')
     await button().trigger('click')
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     expect(dialog()!.textContent).toContain('Do ekranu początkowego')

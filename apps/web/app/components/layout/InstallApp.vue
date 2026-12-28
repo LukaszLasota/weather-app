@@ -22,6 +22,7 @@ async function install() {
     <button
       ref="button"
       type="button"
+      :aria-haspopup="way === 'byHand' ? 'dialog' : undefined"
       class="cursor-pointer text-text underline underline-offset-2"
       @click="install"
     >

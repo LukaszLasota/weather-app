@@ -171,6 +171,7 @@ watch(
         <UiButton
           :variant="editing ? 'secondary' : 'primary'"
           :disabled="view !== 'board'"
+          aria-haspopup="dialog"
           @click="openDialog()"
         >
           <span aria-hidden="true">+</span>{{ t('dashboard.edit.add') }}

@@ -49,7 +49,11 @@ function start() {
         <UiButton v-if="place" variant="primary" class="text-left" @click="start">
           {{ t('dashboard.start.ready', { place: name }) }}
         </UiButton>
-        <UiButton :variant="place ? 'secondary' : 'primary'" @click="emit('add')">
+        <UiButton
+          :variant="place ? 'secondary' : 'primary'"
+          aria-haspopup="dialog"
+          @click="emit('add')"
+        >
           {{ t('dashboard.start.first') }}
         </UiButton>
         <NuxtLink
