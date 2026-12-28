@@ -1,9 +1,10 @@
-import { type AccountData, MAX_SAVED_PLACES, type SavedPlace } from '@weatherhub/shared'
+import { MAX_SAVED_PLACES, type SavedPlace } from '@weatherhub/shared'
 import { describe, expect, it } from 'vitest'
 import {
   type Content,
   type Copy,
   NOTHING_SHARED,
+  type Remote,
   type Save,
   confirm,
   isUnsaved,
@@ -24,7 +25,7 @@ const content = (...ids: number[]): Content => ({ places: ids.map((id) => place(
 const ids = ({ places }: Pick<Content, 'places'>) => places.map(({ id }) => id)
 const guest: Copy = { shared: NOTHING_SHARED, sent: null }
 
-const account = (version: number, places: number[], more: Partial<AccountData> = {}) => ({
+const account = (version: number, places: number[], more: Partial<Remote> = {}) => ({
   accountId: 'a',
   version,
   saves: [],
@@ -131,7 +132,7 @@ function random(seed: number) {
  */
 function run(seed: number) {
   const pick = random(seed)
-  let account: AccountData = { accountId: 'a', version: 0, places: [], settings: null, saves: [] }
+  let account: Remote = { accountId: 'a', version: 0, places: [], settings: null, saves: [] }
   const late: Save[] = []
   let made = 0
   const added = new Set<number>()

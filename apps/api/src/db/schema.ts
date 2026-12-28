@@ -253,6 +253,7 @@ export const accountData = mysqlTable('account_data', {
   version: int('version', { unsigned: true }).notNull(),
   places: json('places').notNull(),
   settings: json('settings'),
+  dashboard: json('dashboard'),
   /** The ids of the last saves, the latest first (see accountDataSchema). */
   saves: json('saves').notNull(),
   updatedAt: time('updated_at')

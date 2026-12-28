@@ -1,11 +1,13 @@
 import { z } from 'zod'
 import type { SavedPlace } from './account-data.js'
+import { type DashboardTile, TILE_KINDS, TILE_SIZES, tileKey } from './dashboard.js'
 import { apiErrorSchema } from './errors.js'
 import {
   EMAIL_PATTERN,
   MAX_EMAIL_LENGTH,
   MAX_NAME_LENGTH,
   MAX_SAVED_PLACES,
+  MAX_TILES,
   PASSWORD_LENGTH
 } from './limits.js'
 import { MAX_PLACE_ID, languageSchema } from './places.js'
@@ -158,6 +160,25 @@ const savedPlacesSchema = z
     message: 'Each place once'
   })
 
+export const dashboardTileSchema = z.object({
+  kind: z.enum(TILE_KINDS),
+  size: z.enum(TILE_SIZES),
+  place: savedPlaceSchema
+}) satisfies z.ZodType<DashboardTile>
+
+/**
+ * The tiles in their order; null for a person who has not made a dashboard.
+ * A tile with nothing to show for its place (see `canShow`) is not refused:
+ * the list of cities may change, and the tile itself says so.
+ */
+const dashboardSchema = z
+  .array(dashboardTileSchema)
+  .max(MAX_TILES)
+  .refine((tiles) => new Set(tiles.map(tileKey)).size === tiles.length, {
+    message: 'Each kind once for a place'
+  })
+  .nullable()
+
 /** Saves an account remembers by their ids, the latest first. */
 export const REMEMBERED_SAVES = 20
 
@@ -175,6 +196,7 @@ const accountContent = {
  */
 export const accountDataSchema = z.object({
   ...accountContent,
+  dashboard: dashboardSchema,
   /** 0 until the first save, then one more with each. */
   version: z.number().int().min(0),
   /**
@@ -188,6 +210,8 @@ export type AccountData = z.infer<typeof accountDataSchema>
 /** The body of PUT /api/account/data. */
 export const accountSaveSchema = z.object({
   ...accountContent,
+  /** Without it the saved one stays: a page opened before release 2.5.0 does not know of it. */
+  dashboard: dashboardSchema.optional(),
   /** The version this save changes; over any other one it is refused. */
   version: z.number().int().min(0),
   /** Made up by the device, a new one for each save. */
@@ -221,6 +245,7 @@ export const accountExportSchema = z.object({
   ),
   sessions: z.array(z.object({ signedInAt: z.iso.datetime(), expiresAt: z.iso.datetime() })),
   places: savedPlacesSchema,
-  settings: accountSettingsSchema.nullable()
+  settings: accountSettingsSchema.nullable(),
+  dashboard: dashboardSchema
 })
 export type AccountExport = z.infer<typeof accountExportSchema>

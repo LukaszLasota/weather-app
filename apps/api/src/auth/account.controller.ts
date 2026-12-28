@@ -126,8 +126,11 @@ export class AccountController {
   /** GET /api/account/data */
   @Get('data')
   @UseGuards(SessionGuard)
-  @ApiOperation({ operationId: 'getAccountData', summary: 'Saved places and settings' })
-  @ApiOkBody('AccountData', 'The saved places and settings; version 0 when there are none yet')
+  @ApiOperation({ operationId: 'getAccountData', summary: 'Saved places, settings and dashboard' })
+  @ApiOkBody(
+    'AccountData',
+    'The saved places, settings and dashboard; version 0 when there are none yet'
+  )
   @ApiAccountErrors()
   @Header('Cache-Control', NO_STORE)
   data(@SignedIn() account: Account): Promise<AccountData> {
@@ -139,9 +142,9 @@ export class AccountController {
   @UseGuards(SessionGuard)
   @ApiOperation({
     operationId: 'putAccountData',
-    summary: 'Saves the places and settings',
+    summary: 'Saves the places, settings and dashboard',
     description:
-      'Send the version you changed and a new `saveId`. When another device saved meanwhile, the answer is 409 with what it saved in `current`: join the two and send again with that version. After a lost answer, look for the `saveId` in `saves`.'
+      'Without `dashboard` the saved one stays. Send the version you changed and a new `saveId`. When another device saved meanwhile, the answer is 409 with what it saved in `current`: join the two and send again with that version. After a lost answer, look for the `saveId` in `saves`.'
   })
   @ApiJsonBody('AccountSave')
   @ApiOkBody('AccountSaved', 'Saved, under this version')
@@ -164,7 +167,10 @@ export class AccountController {
     operationId: 'exportAccount',
     summary: 'Everything kept for the account, as a file'
   })
-  @ApiOkBody('AccountExport', 'The profile, the ways to sign in, the sessions, places and settings')
+  @ApiOkBody(
+    'AccountExport',
+    'The profile, the ways to sign in, the sessions, places, settings and dashboard'
+  )
   @ApiAccountErrors()
   @Header('Cache-Control', NO_STORE)
   @Header('Content-Disposition', 'attachment; filename="weatherhub-account.json"')

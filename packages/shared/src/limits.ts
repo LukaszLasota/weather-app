@@ -23,6 +23,9 @@ export const CHANGE_RECENT_YEARS = 10
 /** Places on the "my places" list, in the browser and in an account alike. */
 export const MAX_SAVED_PLACES = 20
 
+/** Tiles on a dashboard, in the browser and in an account alike. */
+export const MAX_TILES = 12
+
 /** Characters in a password. Long ones need no rules about digits and symbols. */
 export const PASSWORD_LENGTH = { min: 10, max: 128 } as const
 /** Characters in an e-mail address. */

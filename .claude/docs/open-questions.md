@@ -412,7 +412,7 @@ Szczegóły w [plans/2026-12-23-etap-4b-dane-z-polski.md](plans/2026-12-23-etap-
 
 # Plan etapu 5 (rozmowa, 2026-12-24)
 
-Konta: [plans/2026-12-24-etap-5a-konta.md](plans/2026-12-24-etap-5a-konta.md), sekcja „Decyzje”. Pulpit dostanie osobny plan przed 5b.
+Konta: [plans/2026-12-24-etap-5a-konta.md](plans/2026-12-24-etap-5a-konta.md), sekcja „Decyzje”. Pulpit: [plans/2026-12-25-etap-5b-pulpit.md](plans/2026-12-25-etap-5b-pulpit.md).
 
 | # | Pytanie | Status |
 |---|---|---|

@@ -1,11 +1,10 @@
-import type { AccountData } from '@weatherhub/shared'
 import { defineStore } from 'pinia'
 import { onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useAccountStore } from '~/stores/account'
 import { readPlaces, usePlacesStore } from '~/stores/places'
 import { isSettings, useSettingsStore } from '~/stores/settings'
 import { isRefused } from '~/utils/account'
-import { type Save, confirm, isUnsaved, nextSave, receive } from '~/utils/account-sync'
+import { type Remote, type Save, confirm, isUnsaved, nextSave, receive } from '~/utils/account-sync'
 import { ApiFailure, apiGet, apiSend, asFailure } from '~/utils/api'
 import { locked } from '~/utils/locked'
 
@@ -17,8 +16,8 @@ const RETRY_AFTER = 60_000
 /** Two devices saving at once: each lost turn costs a read and a save. */
 const MAX_LOST = 5
 
-function readData(value: unknown): AccountData | null {
-  const v = value as Partial<Record<keyof AccountData, unknown>> | null | undefined
+function readData(value: unknown): Remote | null {
+  const v = value as Partial<Record<keyof Remote, unknown>> | null | undefined
   if (typeof v?.accountId !== 'string' || typeof v.version !== 'number') return null
   if (!Array.isArray(v.saves) || !Array.isArray(v.places)) return null
   return {
@@ -58,7 +57,7 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
   let timer: ReturnType<typeof setTimeout> | undefined
 
   /** False: meanwhile the browser is someone else's, or no one's. */
-  function join(remote: AccountData): boolean {
+  function join(remote: Remote): boolean {
     const cutShort = !account.reread().copy
     if (account.id !== remote.accountId) return false
     // A tab was closed halfway through clearing the browser: done here.

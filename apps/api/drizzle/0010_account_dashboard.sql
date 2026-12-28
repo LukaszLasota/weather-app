@@ -1,0 +1,1 @@
+ALTER TABLE `account_data` ADD IF NOT EXISTS `dashboard` json;
