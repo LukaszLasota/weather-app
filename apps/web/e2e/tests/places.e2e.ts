@@ -100,8 +100,9 @@ test.describe('my location, before the page came alive', () => {
     await expect(page).toHaveURL(/\/pl\/place\/(@|%40)50\.06(,|%2C)19\.94\/?$/)
     await expect(page.getByRole('heading', { level: 1, name: /Kraków/ })).toBeVisible()
 
-    // The start page opened again waits for a tap of its own.
-    await page.getByRole('link', { name: 'WeatherHub, strona startowa' }).click()
+    // The start page opened again waits for a tap of its own. Going back is
+    // no tap, so the script still keeps the one from before.
+    await page.goBack()
     await expect(button).toBeVisible()
     await expect(page.getByText('Pełna prognoza na 16 dni')).toBeVisible()
     await expect(page).toHaveURL(/\/pl\/?$/)

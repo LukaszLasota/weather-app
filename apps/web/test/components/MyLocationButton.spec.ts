@@ -30,6 +30,16 @@ describe('MyLocationButton', () => {
     wrapper.unmount()
   })
 
+  it('leaves alone a tap on a button that is gone', async () => {
+    const ask = vi.fn()
+    geolocation(ask)
+    window.earlyTap = document.createElement('button')
+    const wrapper = await mountSuspended(MyLocationButton)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(ask).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('answers a tap from before the page came alive, once', async () => {
     const ask = vi.fn()
     geolocation(ask)
