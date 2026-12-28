@@ -26,6 +26,7 @@ export interface WithCookies<T> {
 
 export interface Person {
   account: Account
+  sessionId: string
   /** When this session began; renewing it does not change that. */
   signedInAt: Date
 }
@@ -192,7 +193,11 @@ export class AuthService implements OnModuleInit {
   async person(headers: IncomingHttpHeaders): Promise<WithCookies<Person | null>> {
     const { value, cookies } = await this.session(headers)
     return {
-      value: value && { account: toAccount(value.user), signedInAt: value.session.createdAt },
+      value: value && {
+        account: toAccount(value.user),
+        sessionId: value.session.id,
+        signedInAt: value.session.createdAt
+      },
       cookies
     }
   }

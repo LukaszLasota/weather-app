@@ -49,6 +49,11 @@ export const SignedIn = createParamDecorator(
   (_data: unknown, context: ExecutionContext) => personOf(context).account
 )
 
+/** The id of the session such a request came with. */
+export const CurrentSession = createParamDecorator(
+  (_data: unknown, context: ExecutionContext) => personOf(context).sessionId
+)
+
 export function setCookies(response: ServerResponse, cookies: string[]): void {
   if (cookies.length > 0) response.appendHeader('Set-Cookie', cookies)
 }

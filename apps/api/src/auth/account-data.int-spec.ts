@@ -17,7 +17,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { CLEARED, ORIGIN, addSignedIn, setCookies, startAccountApp } from '../../test/accounts.js'
 import type { App } from '../../test/api-test-app.js'
 import { clearTables, openTestDb, testDatabaseUrl, type TestDb } from '../../test/int-db.js'
-import { accountData, authAccounts, authVerifications, userAvatars, users } from '../db/schema.js'
+import {
+  accountData,
+  authAccounts,
+  authVerifications,
+  sessions,
+  userAvatars,
+  users
+} from '../db/schema.js'
 import { AccountStore } from './account-store.js'
 import { NotSignedInError } from './auth-errors.js'
 import { SESSION_DAYS } from './auth.js'
@@ -312,6 +319,7 @@ describe('the export', () => {
     await fill(jan.id, 'jan@example.com')
     const dashboard = [{ kind: 'air', size: 'small', place: place(2) }]
     await put({ ...save(0, 1), dashboard }).expect(200)
+    await testDb.db.update(sessions).set({ device: 'Firefox, Linux' })
     const response = await get('/export').expect(200)
     expect(response.headers['content-disposition']).toBe(
       'attachment; filename="weatherhub-account.json"'
@@ -325,7 +333,13 @@ describe('the export', () => {
       ['google', 'google-jan@example.com'],
       ['password', null]
     ])
-    expect(file.sessions).toHaveLength(1)
+    expect(file.sessions).toEqual([
+      {
+        device: 'Firefox, Linux',
+        signedInAt: expect.any(String) as string,
+        expiresAt: expect.any(String) as string
+      }
+    ])
     expect(file).toMatchObject({ places: [place(1)], settings, dashboard })
     expect(response.text).not.toMatch(/salt:hash|token/)
   })

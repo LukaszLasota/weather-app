@@ -1,14 +1,20 @@
-import { REMEMBERED_SAVES, accountDataSchema, accountExportSchema } from '@weatherhub/shared'
+import {
+  MAX_LISTED_SESSIONS,
+  REMEMBERED_SAVES,
+  accountDataSchema,
+  accountExportSchema
+} from '@weatherhub/shared'
 import type {
   Account,
   AccountData,
   AccountExport,
   AccountSave,
   AccountSaved,
+  AccountSessions,
   SignInMethods,
   SignInProvider
 } from '@weatherhub/shared'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, sql } from 'drizzle-orm'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import {
   accountData,
@@ -165,6 +171,45 @@ export class AccountStore {
     }))
   }
 
+  /** Where the account is signed in: the session `currentId` first, then those used last. */
+  async sessionsOf(accountId: string, currentId: string): Promise<AccountSessions> {
+    const rows = await query(() =>
+      this.db
+        .select({
+          id: sessions.id,
+          device: sessions.device,
+          signedInAt: sessions.createdAt,
+          lastUsedAt: sessions.updatedAt
+        })
+        .from(sessions)
+        .where(and(eq(sessions.userId, accountId), gt(sessions.expiresAt, this.clock())))
+        .orderBy(
+          desc(eq(sessions.id, currentId)),
+          desc(sessions.updatedAt),
+          desc(sessions.createdAt)
+        )
+        .limit(MAX_LISTED_SESSIONS)
+    )
+    return {
+      sessions: rows.map(({ id, device, signedInAt, lastUsedAt }) => ({
+        id,
+        device,
+        signedInAt: signedInAt.toISOString(),
+        lastUsedAt: lastUsedAt.toISOString(),
+        current: id === currentId
+      }))
+    }
+  }
+
+  /** Signs one device out; also succeeds when that session has ended by itself. */
+  async endSession(accountId: string, sessionId: string): Promise<void> {
+    await query(() =>
+      this.db
+        .delete(sessions)
+        .where(and(eq(sessions.id, sessionId), eq(sessions.userId, accountId)))
+    )
+  }
+
   /** Everything we keep about a person, for them to take away. */
   async exportOf(account: Account): Promise<AccountExport> {
     const [{ places, settings, dashboard }, signInMethods, photo, signedIn] = await Promise.all([
@@ -173,7 +218,11 @@ export class AccountStore {
       this.avatars.read(account.id),
       query(() =>
         this.db
-          .select({ signedInAt: sessions.createdAt, expiresAt: sessions.expiresAt })
+          .select({
+            device: sessions.device,
+            signedInAt: sessions.createdAt,
+            expiresAt: sessions.expiresAt
+          })
           .from(sessions)
           .where(eq(sessions.userId, account.id))
       )
@@ -183,7 +232,8 @@ export class AccountStore {
       account,
       photo: photo && `data:${photo.type};base64,${photo.content.toString('base64')}`,
       signInMethods,
-      sessions: signedIn.map(({ signedInAt, expiresAt }) => ({
+      sessions: signedIn.map(({ device, signedInAt, expiresAt }) => ({
+        device,
         signedInAt: signedInAt.toISOString(),
         expiresAt: expiresAt.toISOString()
       })),

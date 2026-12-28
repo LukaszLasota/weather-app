@@ -1,0 +1,1 @@
+ALTER TABLE `sessions` ADD IF NOT EXISTS `device` varchar(40);

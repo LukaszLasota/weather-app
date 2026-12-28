@@ -150,7 +150,7 @@ const time = (name: string) => datetime(name, { mode: 'date', fsp: 3 }).notNull(
 /**
  * People with an account. The four tables below belong to Better Auth, which
  * finds the columns by their property names; the columns it also knows but we
- * do not want (client address, browser, tokens of Google and GitHub) are left
+ * do not want (client address, user agent, tokens of Google and GitHub) are left
  * out, so they cannot be stored even by mistake (see src/auth/auth.ts).
  */
 export const users = mysqlTable(
@@ -181,7 +181,10 @@ export const sessions = mysqlTable(
     userId: userId(),
     token: exactText('token', { length: 64 }).notNull(),
     expiresAt: time('expires_at'),
+    /** Browser and system or device, like "Chrome, Windows"; null when not known, and before release 2.6.0. */
+    device: varchar('device', { length: 40 }),
     createdAt: time('created_at'),
+    /** Renewed once a day at most, while the session is in use. */
     updatedAt: time('updated_at')
   },
   (table) => [

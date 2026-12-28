@@ -120,6 +120,7 @@ describe('AuthService', () => {
           image: null,
           createdAt: user.createdAt.toISOString()
         },
+        sessionId: expect.any(String) as string,
         signedInAt: expect.any(Date) as Date
       },
       cookies: []
@@ -220,11 +221,12 @@ describe('AuthService', () => {
     expect((await service.signOutEverywhere(phone.headers, jan.id)).value).toBe(false)
   })
 
-  it('stores nothing about the browser', async () => {
+  it('stores of the browser no more than its name', async () => {
     await signIn((await addUser()).id)
     const [row] = await testDb.db.select().from(sessions)
     expect(Object.keys(row!).sort()).toEqual([
       'createdAt',
+      'device',
       'expiresAt',
       'id',
       'token',

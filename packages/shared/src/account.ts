@@ -5,6 +5,7 @@ import { apiErrorSchema } from './errors.js'
 import {
   EMAIL_PATTERN,
   MAX_EMAIL_LENGTH,
+  MAX_LISTED_SESSIONS,
   MAX_NAME_LENGTH,
   MAX_SAVED_PLACES,
   MAX_TILES,
@@ -126,6 +127,34 @@ const signInMethod = {
 export const signInMethodsSchema = z.object({ methods: z.array(z.object(signInMethod)) })
 export type SignInMethods = z.infer<typeof signInMethodsSchema>
 
+const session = {
+  /** Browser and system, like "Chrome, Windows"; null when not known. */
+  device: z.string().min(1).nullable(),
+  signedInAt: z.iso.datetime()
+}
+const sessionId = z.string().min(1).max(36)
+
+/** The body of GET /api/account/sessions: where the account is signed in, this device first. */
+export const accountSessionsSchema = z.object({
+  sessions: z
+    .array(
+      z.object({
+        id: sessionId,
+        ...session,
+        /** Noted once a day at most, so it can be a day behind. */
+        lastUsedAt: z.iso.datetime(),
+        /** Whether it is the session of this request. */
+        current: z.boolean()
+      })
+    )
+    .max(MAX_LISTED_SESSIONS)
+})
+export type AccountSessions = z.infer<typeof accountSessionsSchema>
+
+/** The body of POST /api/account/sessions/end. */
+export const sessionRefSchema = accountRefSchema.extend({ sessionId })
+export type SessionRef = z.infer<typeof sessionRefSchema>
+
 const placeText = z
   .string()
   .max(200)
@@ -243,7 +272,7 @@ export const accountExportSchema = z.object({
       providerAccountId: z.string().nullable()
     })
   ),
-  sessions: z.array(z.object({ signedInAt: z.iso.datetime(), expiresAt: z.iso.datetime() })),
+  sessions: z.array(z.object({ ...session, expiresAt: z.iso.datetime() })),
   places: savedPlacesSchema,
   settings: accountSettingsSchema.nullable(),
   dashboard: dashboardSchema
