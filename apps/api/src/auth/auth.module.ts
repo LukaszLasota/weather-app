@@ -14,6 +14,7 @@ import { MailLimits } from './mail-limits.js'
 import { type MailSender, createMailSender } from './mail-sender.js'
 import { PasswordController } from './password.controller.js'
 import { EVEN_MS, EVEN_MS_DEFAULT, PasswordService } from './password.service.js'
+import { SessionsController } from './sessions.controller.js'
 import { SignInMethodsController } from './sign-in-methods.controller.js'
 import { type Auth, createAuth } from './auth.js'
 
@@ -30,7 +31,13 @@ export class AuthModule {
     const config = setup.state === 'on' ? setup.config : null
     return {
       module: AuthModule,
-      controllers: [AccountController, AuthController, PasswordController, SignInMethodsController],
+      controllers: [
+        AccountController,
+        AuthController,
+        PasswordController,
+        SessionsController,
+        SignInMethodsController
+      ],
       providers: [
         {
           provide: AUTH,

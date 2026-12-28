@@ -489,6 +489,18 @@ describe('a stranger who signs up with the address of someone else', () => {
 })
 
 describe('signing in', () => {
+  it('keeps the browser and the system by name, and nothing else of the client', async () => {
+    const windows =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36'
+    await signUp().expect(204)
+    await confirm(tokenIn()).set('User-Agent', windows).expect(204)
+    const edge = `${windows} Edg/143.0.0.0`
+    await signIn().set('User-Agent', edge).expect(204)
+    const rows = await testDb.db.select().from(sessions)
+    expect(rows.map(({ device }) => device).sort()).toEqual(['Chrome, Windows', 'Edge, Windows'])
+    expect(JSON.stringify(rows)).not.toMatch(/Mozilla|143|203\.0\.113/)
+  })
+
   it('ends the session this browser had before', async () => {
     const before = await open()
     const after = cookieOf(await signIn(PASSWORD, before).expect(204))

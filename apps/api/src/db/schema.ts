@@ -181,7 +181,10 @@ export const sessions = mysqlTable(
     userId: userId(),
     token: exactText('token', { length: 64 }).notNull(),
     expiresAt: time('expires_at'),
+    /** Browser and system, like "Chrome, Windows"; null when not known, and before release 2.6.0. */
+    device: varchar('device', { length: 40 }),
     createdAt: time('created_at'),
+    /** Renewed once a day at most, while the session is in use. */
     updatedAt: time('updated_at')
   },
   (table) => [

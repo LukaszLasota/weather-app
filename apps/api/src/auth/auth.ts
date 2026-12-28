@@ -3,6 +3,7 @@ import { betterAuth } from 'better-auth/minimal'
 import { PASSWORD_LENGTH } from '@weatherhub/shared'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { authAccounts, authVerifications, sessions, users } from '../db/schema.js'
+import { currentRequest } from '../http/request-context.js'
 import type { AuthConfig } from './auth-config.js'
 import { logAuth } from './auth-log.js'
 import { passwordHashing } from './password-hashing.js'
@@ -32,6 +33,8 @@ const RESET_SECONDS = 60 * 60
 
 /** Fields Better Auth would store and we have no columns for. */
 const NO_CLIENT = { ipAddress: undefined, userAgent: undefined }
+/** What we keep of the browser instead. Outside a request, and for one we cannot name, nothing changes. */
+const client = () => ({ ...NO_CLIENT, device: currentRequest()?.device ?? undefined })
 const NO_TOKENS = {
   accessToken: undefined,
   refreshToken: undefined,
@@ -40,11 +43,12 @@ const NO_TOKENS = {
   refreshTokenExpiresAt: undefined,
   scope: undefined
 }
-const without = (fields: Record<string, undefined>) => () => Promise.resolve({ data: fields })
+type Fields = Record<string, string | undefined>
+const write = (fields: () => Fields) => () => Promise.resolve({ data: fields() })
 /** Before a new row; an `async` function, so that refusing is a rejection. */
-const newWithout = (fields: Record<string, undefined>) => async () => {
+const writeNew = (fields: () => Fields) => async () => {
   refuseWhenOver()
-  return without(fields)()
+  return write(fields)()
 }
 const noteWhose = ({ userId }: { userId: string }) => Promise.resolve(noteInFlow({ userId }))
 
@@ -90,7 +94,8 @@ export function createAuth(config: AuthConfig, db: MySql2Database) {
     session: {
       expiresIn: SESSION_DAYS * DAY,
       updateAge: DAY,
-      freshAge: FRESH_SESSION_SECONDS
+      freshAge: FRESH_SESSION_SECONDS,
+      additionalFields: { device: { type: 'string', required: false, input: false } }
     },
     account: {
       // The same address at Google and in an account here proves nothing about
@@ -101,12 +106,12 @@ export function createAuth(config: AuthConfig, db: MySql2Database) {
     },
     databaseHooks: {
       session: {
-        create: { before: newWithout(NO_CLIENT), after: noteWhose },
-        update: { before: without(NO_CLIENT) }
+        create: { before: writeNew(client), after: noteWhose },
+        update: { before: write(client) }
       },
       account: {
-        create: { before: newWithout(NO_TOKENS), after: noteWhose },
-        update: { before: without(NO_TOKENS) }
+        create: { before: writeNew(() => NO_TOKENS), after: noteWhose },
+        update: { before: write(() => NO_TOKENS) }
       }
     },
     advanced: {

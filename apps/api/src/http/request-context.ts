@@ -3,13 +3,16 @@ import { randomUUID } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { CacheOutcome } from '../observability/metrics.service.js'
 import { clientIp } from './client-ip.js'
+import { deviceOf } from './device.js'
 
-/** Who asked, for logs and per-client limits. */
+/** Who asked, for logs, per-client limits and the list of a person's sessions. */
 export interface RequestContext {
   /** A new UUID per request; an id sent by the client is not trusted. */
   requestId: string
   /** See clientIp: for limits only. */
   clientIp: string
+  /** See deviceOf: kept with a session, never logged. */
+  device: string | null
   /** The worst cache outcome of the entries the response was built from, for the request log. */
   cache?: CacheOutcome
 }
@@ -29,7 +32,8 @@ export function requestContextMiddleware(
 ): void {
   const context: RequestContext = {
     requestId: randomUUID(),
-    clientIp: clientIp(req.socket.remoteAddress, req.headers['x-forwarded-for'])
+    clientIp: clientIp(req.socket.remoteAddress, req.headers['x-forwarded-for']),
+    device: deviceOf(req.headers['user-agent'])
   }
   storage.run(context, next)
 }

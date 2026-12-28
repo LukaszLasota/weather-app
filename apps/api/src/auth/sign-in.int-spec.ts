@@ -210,6 +210,17 @@ describe('coming back signed in', () => {
     expect(account.body).toMatchObject({ name: 'Jan Kowalski', email: 'jan@example.com' })
   })
 
+  it('keeps the name of the browser with the session', async () => {
+    providers.google(JAN)
+    const { browser, state } = await leave('/auth/sign-in/google')
+    await comeBack('google', { code: 'code', state }, browser).set(
+      'User-Agent',
+      'Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0'
+    )
+    const rows = await testDb.db.select().from(sessions)
+    expect(rows.map(({ device }) => device)).toEqual(['Firefox, Linux'])
+  })
+
   it('keeps no token of the provider anywhere', async () => {
     providers.google(JAN)
     await signIn('google')

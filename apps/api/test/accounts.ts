@@ -68,13 +68,13 @@ export function sessionCookie(token: string): string {
 export async function addSignedIn(
   db: MySql2Database,
   { name = 'Jan', email = 'jan@example.com', days = SESSION_DAYS, minutesAgo = 0 } = {}
-): Promise<{ id: string; cookie: string }> {
+): Promise<{ id: string; cookie: string; sessionId: string }> {
   const now = Date.now()
   const createdAt = new Date(now - minutesAgo * 60_000)
   const times = { createdAt, updatedAt: createdAt }
-  const [id, token] = [randomUUID(), randomUUID()]
+  const [id, sessionId, token] = [randomUUID(), randomUUID(), randomUUID()]
   await db.insert(users).values({ id, name, email, emailVerified: true, ...times })
   const expiresAt = new Date(now + days * DAY_MS)
-  await db.insert(sessions).values({ id, userId: id, token, expiresAt, ...times })
-  return { id, cookie: sessionCookie(token) }
+  await db.insert(sessions).values({ id: sessionId, userId: id, token, expiresAt, ...times })
+  return { id, sessionId, cookie: sessionCookie(token) }
 }

@@ -26,6 +26,9 @@ export const MAX_SAVED_PLACES = 20
 /** Tiles on a dashboard, in the browser and in an account alike. */
 export const MAX_TILES = 12
 
+/** Sessions GET /api/account/sessions lists: those used last. */
+export const MAX_LISTED_SESSIONS = 50
+
 /** Characters in a password. Long ones need no rules about digits and symbols. */
 export const PASSWORD_LENGTH = { min: 10, max: 128 } as const
 /** Characters in an e-mail address. */
