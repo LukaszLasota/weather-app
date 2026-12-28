@@ -54,6 +54,8 @@ When a deploy fails with `remote: migrations failed`, the old release keeps runn
 
 **Going back to a release before 2.4.1.** It cannot read the password hashes that 2.4.1 and later write, also when `push.sh` rolls back by itself: whoever signed up, set a password or signed in with one meanwhile needs a new password by mail (Google and GitHub are not affected).
 
+**Going back to a release before 2.6.0.** Its privacy page says that we do not keep the name of the browser, and its export leaves it out. Clear the names that are already there: `UPDATE sessions SET device = NULL;`. They come back by themselves with a newer release.
+
 **Closing accounts in an emergency.** Remove the values of `GOOGLE_*`, `GITHUB_*` and `MAIL_*` from `shared/.env` and run `remote.sh restart`: nobody can sign in any more, and deploys still pass. Those who are signed in keep their account and can download its data; deleting it needs a fresh sign-in, so until the ways to sign in are back, do that by hand for whoever asks. Leave `APP_ORIGIN` and `AUTH_SECRET`: without them every account answers 503 and every deploy rolls back. Never go back to a release from before accounts were public: its privacy page says there are none, while the database keeps them. Take a bad change back with a new release.
 
 ## One-time setup
