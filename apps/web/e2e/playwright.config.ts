@@ -28,7 +28,10 @@ export default defineConfig({
     baseURL: ORIGIN,
     locale: 'pl-PL',
     timezoneId: 'Europe/Warsaw',
-    trace: 'retain-on-failure'
+    trace: 'retain-on-failure',
+    // `page.route` does not see what goes through a service worker. Only
+    // tests/offline.e2e.ts lets it in.
+    serviceWorkers: 'block'
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },

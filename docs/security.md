@@ -8,6 +8,7 @@ What protects the site and its accounts, checked against [OWASP ASVS 5.0](https:
 
 - **`Content-Security-Policy`.** A page runs only scripts from our own address and the few written into it, which are named by their hashes. Those change with every build, so `pack.sh` computes them from the finished pages (`inline-scripts.mjs`). The map's background (`tiles.openfreemap.org`) is the only other site a page can reach, and no site can frame ours. The end-to-end tests run under the same policy and fail when a page breaks it (`e2e/tests/test.ts`).
 - **The API** allows nothing but what Swagger UI at `/api/docs` needs. **Storybook** needs inline and compiled scripts (`unsafe-inline`, `unsafe-eval`), so its policy only keeps other sites out. It is on the same address as the accounts, takes no data from anyone and has no way to send a form.
+- **The service worker** (`/sw.js`) is our own file under the same policy. It keeps files of the site only, never an answer of the API, and does not touch requests to `/api`, so signing in goes past it.
 - **The rest:** `Strict-Transport-Security` for a year, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` (only the location, for "My location"), `Cross-Origin-Opener-Policy`, and `X-Frame-Options` for browsers without `frame-ancestors`.
 
 ## Passwords

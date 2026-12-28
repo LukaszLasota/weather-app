@@ -1,3 +1,4 @@
+import { noBackground } from './no-background'
 import { type Page, expect, test } from './test'
 
 /** Where the map, still showing all of Poland, has a point: as `fitBounds` of WeatherMap puts it. */
@@ -13,12 +14,7 @@ async function onMap(page: Page, lat: number, lon: number) {
   }
 }
 
-test.beforeEach(({ page }) =>
-  // The background comes from another service: here it is empty.
-  page.route('https://tiles.openfreemap.org/**', (route) =>
-    route.fulfill({ json: { version: 8, sources: {}, layers: [] } })
-  )
-)
+test.beforeEach(({ page }) => noBackground(page))
 
 test('the warnings colour their counties, and a click opens those of one', async ({ page }) => {
   await page.goto('/pl/map')

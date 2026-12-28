@@ -1,5 +1,6 @@
 <script setup lang="ts">
 useAppHead()
+useServiceWorker()
 </script>
 
 <template>

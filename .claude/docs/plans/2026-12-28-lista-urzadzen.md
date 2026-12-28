@@ -13,7 +13,7 @@ Zgoda: 2026-12-28, bez pytania o każdy PR, scalenie i wdrożenie z migracją ba
 ## Zadania
 
 - [x] **PR 1, API** (`feat/account-devices`): kolumna `sessions.device` (migracja `0011`), `GET /api/account/sessions`, `POST /api/account/sessions/end`, nazwa w eksporcie, polityka prywatności (od tego wdrożenia nazwa się zapisuje), testy, `docs/api.md`.
-- [ ] **PR 2, strona i wydanie** (`feat/account-devices-page`): karta po polsku i angielsku, testy z klawiaturą i dwiema przeglądarkami, dokumenty, wersja 2.6.0, tag i Release.
+- [x] **PR 2, strona i wydanie** (`feat/account-devices-page`): karta po polsku i angielsku, testy z klawiaturą i dwiema przeglądarkami, dokumenty, wersja 2.6.0, tag i Release.
 
 ## Poza zakresem
 

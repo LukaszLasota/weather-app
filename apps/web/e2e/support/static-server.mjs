@@ -32,6 +32,9 @@ const policyIn = (htaccess) =>
   /^\s*Header always set Content-Security-Policy "(.+)"$/m.exec(htaccess)[1]
 const PAGES_POLICY = policyIn(withInlineScripts(rules('htaccess'), ROOT))
 const API_POLICY = policyIn(rules('htaccess-api'))
+// The rule that waits there for an emergency; a test lets it in with a cookie.
+// Let in for real, it must not stop these tests, and the deploy with them.
+const SW_OFF = /^(?:# )?RewriteRule \^sw\\\.js\$ \/(\S+) \[L\]$/m.exec(rules('htaccess'))[1]
 
 // Every request through the proxy gets its own client address, so the
 // per-client limits (tested on their own in the API) never slow the tests.
@@ -110,6 +113,10 @@ createServer((req, res) => {
     res.writeHead(400)
     return res.end()
   }
+  const asked = (cookie) => (req.headers.cookie ?? '').split('; ').includes(cookie)
+  if (pathname === '/sw.js' && asked('e2e_sw=off')) return send(res, join(ROOT, SW_OFF))
+  // A page that never comes, as on a train.
+  if (req.headers['sec-fetch-mode'] === 'navigate' && asked('e2e_page=silent')) return
   if (isFile(path)) return send(res, path)
   if (isFile(join(path, 'index.html'))) return send(res, join(path, 'index.html'))
   // Missing build assets, message files and Storybook files stay 404; any

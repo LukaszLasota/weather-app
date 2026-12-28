@@ -25,14 +25,17 @@ cp scripts/deploy/htaccess-api "$stage/web/api/.htaccess"
 cp scripts/deploy/htaccess-assets "$stage/web/_nuxt/.htaccess"
 cp -R apps/web/storybook-static "$stage/web/storybook"
 cp scripts/deploy/htaccess-storybook "$stage/web/storybook/.htaccess"
-# The build also copies apps/web/public (robots.txt means nothing below the
-# root) and Storybook's telemetry metadata: neither belongs on the site.
-rm -f "$stage/web/storybook/robots.txt" "$stage/web/storybook/project.json"
+# The build also copies apps/web/public (robots.txt and the files of the
+# installed app mean nothing below the root) and Storybook's telemetry
+# metadata: neither belongs on the site.
+rm -rf "$stage/web/storybook/robots.txt" "$stage/web/storybook/project.json" \
+  "$stage/web/storybook/sw-off.js" "$stage/web/storybook/icons" "$stage"/web/storybook/manifest.*.webmanifest
 # Fail here, not on the server.
 for f in api/dist/main.js api/dist/migrate.js api/dist/geonames-import.js api/dist/climate-fill.js \
   api/drizzle/meta/_journal.json api/data/common-passwords.txt api/package.json \
   api/node_modules/@weatherhub/shared/data/counties.topo.json \
   web/index.html web/200.html web/.htaccess web/api/.htaccess web/_nuxt/.htaccess \
+  web/sw.js web/sw-off.js web/manifest.pl.webmanifest web/manifest.en.webmanifest web/icons/icon-192.png \
   web/storybook/index.html web/storybook/iframe.html web/storybook/index.json web/storybook/.htaccess; do
   [ -f "$stage/$f" ] || {
     echo "pack: the release has no $f" >&2

@@ -1,5 +1,8 @@
 import { TEMPERATURE_UNITS, WIND_UNITS } from './units'
 
+/** The header's colour (--wh-surface of tokens.css), for the bar of a phone's browser or the app's window. */
+export const THEME_COLORS = { light: '#ffffff', dark: '#111a2e' } as const
+
 const oneOf = (values: readonly string[]) => JSON.stringify(values)
 
 /**

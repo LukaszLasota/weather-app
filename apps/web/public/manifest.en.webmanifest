@@ -1,0 +1,44 @@
+{
+  "id": "/",
+  "name": "WeatherHub",
+  "short_name": "WeatherHub",
+  "description": "A 16-day weather forecast for anywhere in the world, and the last days against the 1991–2020 climate normal. Open data, no ads or tracking.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/en/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#111a2e",
+  "theme_color": "#111a2e",
+  "categories": ["weather"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Dashboard",
+      "url": "/en/dashboard/"
+    },
+    {
+      "name": "Map",
+      "url": "/en/map/"
+    }
+  ]
+}

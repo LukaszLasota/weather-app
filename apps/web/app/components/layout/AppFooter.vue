@@ -31,6 +31,7 @@ const REPOSITORY = 'https://github.com/LukaszLasota/weather-app'
           <li>
             <a href="/storybook/" class="text-text underline underline-offset-2">Storybook</a>
           </li>
+          <InstallApp />
         </ul>
       </nav>
     </div>
