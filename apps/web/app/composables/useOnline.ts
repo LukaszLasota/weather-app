@@ -33,27 +33,44 @@ export const AFTER_COPY_MS = [5_000, 61_000]
  * Calls `again` when the network comes back, and twice more soon after: it
  * should ask for what is still missing, if anything is. `soon` has it called
  * after a copy came although there is a network, once until `reset`, which
- * is for a new answer and for a new thing to ask about.
+ * is for a new answer and for a new thing to ask about. While it is going to
+ * be called anyway, `soon` changes nothing: the first try after the network
+ * comes back often brings a copy again, and must not put off the next one.
  */
 export function useAskAgain(again: () => void) {
   let timers: ReturnType<typeof setTimeout>[] = []
+  let afterCopy = AFTER_COPY_MS
+  /** How many calls are still to come. */
+  let ahead = 0
   let spent = false
-  const stop = () => timers.forEach(clearTimeout)
+  const stop = () => {
+    timers.forEach(clearTimeout)
+    ahead = 0
+  }
   const start = (waits: number[]) => {
     stop()
-    timers = waits.map((ms) => setTimeout(again, ms))
+    ahead = waits.length
+    timers = waits.map((ms) =>
+      setTimeout(() => {
+        ahead--
+        again()
+      }, ms)
+    )
   }
   function reset() {
     stop()
     spent = false
+    afterCopy = AFTER_COPY_MS
   }
   function soon() {
-    if (spent || !navigator.onLine) return
+    if (spent || ahead > 0 || !navigator.onLine) return
     spent = true
-    start(AFTER_COPY_MS)
+    start(afterCopy)
   }
   function back() {
     spent = false
+    // These are tries enough for one minute.
+    afterCopy = AFTER_COPY_MS.slice(-1)
     start(BACK_ONLINE_MS)
   }
   if (import.meta.client) {

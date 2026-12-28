@@ -2,16 +2,21 @@ import { FORGET_ANSWERS, isKeptAnswer, isKeptFile } from '~/utils/kept'
 
 /** So many addresses of the API at most: it answers 60 a minute. */
 const MAX_ASKED_AGAIN = 30
+/** What was on its way when the service worker came is here by then: apiGet waits no longer. */
+export const LATE_MS = 10_000
 
 /** When someone signed out here last, on the clock of `performance`. */
 let forgottenAt = -Infinity
 
-/** Of what the page has loaded: the files and answers to keep, none from before a sign-out. */
-export function loadedToKeep(): string[] {
+/**
+ * Of what the page asked for before `until` and has by now: the files and
+ * answers to keep, none from before a sign-out.
+ */
+export function loadedToKeep(until = Infinity): string[] {
   const loaded = performance
     .getEntriesByType('resource')
     .map(({ name, startTime }) => ({ url: new URL(name), startTime }))
-    .filter(({ url }) => url.origin === location.origin)
+    .filter(({ url, startTime }) => url.origin === location.origin && startTime < until)
   const files = loaded.filter(({ url }) => isKeptFile(url.pathname))
   const answers = loaded
     .filter(({ url, startTime }) => isKeptAnswer(url.pathname) && startTime > forgottenAt)
@@ -24,8 +29,21 @@ export function loadedToKeep(): string[] {
  * so that a first visit is enough to open the same page without a connection.
  * The browser has most of it still, so little goes to the server.
  */
-function keepWhatIsHere() {
-  for (const url of loadedToKeep()) fetch(url).catch(() => {})
+export function handOver(): void {
+  const now = performance.now()
+  const handed = new Set<string>()
+  const pass = () => {
+    for (const url of loadedToKeep(now)) {
+      if (handed.has(url)) continue
+      handed.add(url)
+      // Read to its end: the browser would go on holding the request open.
+      fetch(url)
+        .then((answer) => answer.arrayBuffer())
+        .catch(() => {})
+    }
+  }
+  pass()
+  setTimeout(pass, LATE_MS)
 }
 
 /**
@@ -40,7 +58,7 @@ export function useServiceWorker(): void {
     const { serviceWorker } = navigator
     // Not when a new one takes over from an old, which has kept what it saw.
     if (!serviceWorker.controller)
-      serviceWorker.addEventListener('controllerchange', keepWhatIsHere, { once: true })
+      serviceWorker.addEventListener('controllerchange', handOver, { once: true })
     serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {})
   })
 }

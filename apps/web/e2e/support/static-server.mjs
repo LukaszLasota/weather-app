@@ -102,7 +102,7 @@ createServer((req, res) => {
   const asked = (cookie) => (req.headers.cookie ?? '').split('; ').includes(cookie)
   if (pathname === '/api' || pathname.startsWith('/api/')) {
     if (asked(`e2e_silent=${pathname}`)) return
-    if (asked(`e2e_slow=${pathname}`)) return setTimeout(() => proxy(req, res), 1_000)
+    if (asked(`e2e_slow=${pathname}`)) return setTimeout(() => proxy(req, res), 2_000)
     return proxy(req, res)
   }
   if (pathname === '/') {

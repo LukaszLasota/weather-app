@@ -99,6 +99,16 @@ test('a place seen once opens without a connection, with the time of its data', 
   await expect(page.getByRole('heading', { level: 1, name: /Kraków/ })).toBeVisible()
 })
 
+test('an answer on its way when the service worker comes is kept as well', async ({
+  page,
+  context,
+  baseURL
+}) => {
+  await context.addCookies([{ name: 'e2e_slow', value: '/api/forecast', url: baseURL! }])
+  await visit(page, KRAKOW)
+  await expect.poll(() => answers(page), { timeout: 20_000 }).toContain('/api/forecast')
+})
+
 test('a server that says nothing: what was kept, and the new by itself', async ({
   page,
   context,
