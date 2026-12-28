@@ -926,10 +926,10 @@
       "export": "Pobierz wszystko, co mamy na koncie, w jednym pliku JSON.",
       "exportButton": "Pobierz dane",
       "exportFailed": "Nie udało się pobrać danych",
-      "delete": "Usunięcie konta kasuje je od razu razem ze wszystkimi danymi. Lista miejsc zniknie też z tej przeglądarki.",
+      "delete": "Usunięcie konta kasuje je od razu razem ze wszystkimi danymi. Lista miejsc i pulpit znikną też z tej przeglądarki.",
       "deleteButton": "Usuń konto…",
       "confirmTitle": "Usunąć konto?",
-      "confirmText": "Usuniemy konto {email}, listę miejsc, ustawienia i zdjęcie. Tego nie da się cofnąć.",
+      "confirmText": "Usuniemy konto {email}, listę miejsc, pulpit, ustawienia i zdjęcie. Tego nie da się cofnąć.",
       "confirm": "Usuń konto",
       "cancel": "Anuluj",
       "deleteFailed": "Konto nie zostało usunięte",
@@ -940,7 +940,7 @@
       }
     },
     "left": {
-      "signedOut": "Wylogowano. Lista miejsc zniknęła z tej przeglądarki.",
+      "signedOut": "Wylogowano. Lista miejsc i pulpit zniknęły z tej przeglądarki.",
       "everywhere": "Wylogowano na wszystkich urządzeniach.",
       "deleted": "Konto i jego dane zostały usunięte.",
       "unknown": "Sesja w tej przeglądarce już się skończyła i nie wiemy, czy konto zostało usunięte. Zaloguj się, żeby to sprawdzić; jeśli konta już nie ma, powstanie nowe, puste."

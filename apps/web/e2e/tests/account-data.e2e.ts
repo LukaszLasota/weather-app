@@ -83,7 +83,7 @@ test('signing out takes the list out of the browser, not out of the account', as
   await add(page, KRAKOW)
   await signIn(page, person)
   await page.getByRole('button', { name: 'Wyloguj', exact: true }).click()
-  await expect(page.getByText('Lista miejsc zniknęła z tej przeglądarki')).toBeVisible()
+  await expect(page.getByText('Lista miejsc i pulpit zniknęły z tej przeglądarki')).toBeVisible()
   await expect(page.getByRole('main')).toBeFocused()
   expect(await savedIds(page)).toEqual([])
   expect(await page.evaluate(() => localStorage.getItem('weatherhub:last-place:v2'))).toBe('null')

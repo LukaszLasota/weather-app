@@ -926,10 +926,10 @@
       "export": "Download everything the account holds, in one JSON file.",
       "exportButton": "Download data",
       "exportFailed": "The data could not be downloaded",
-      "delete": "Deleting the account removes it at once with all its data. The list of places leaves this browser too.",
+      "delete": "Deleting the account removes it at once with all its data. The list of places and the dashboard leave this browser too.",
       "deleteButton": "Delete account…",
       "confirmTitle": "Delete the account?",
-      "confirmText": "The account {email}, its list of places, settings and photo will be deleted. This cannot be undone.",
+      "confirmText": "The account {email}, its list of places, dashboard, settings and photo will be deleted. This cannot be undone.",
       "confirm": "Delete account",
       "cancel": "Cancel",
       "deleteFailed": "The account was not deleted",
@@ -940,7 +940,7 @@
       }
     },
     "left": {
-      "signedOut": "You are signed out. The list of places has left this browser.",
+      "signedOut": "You are signed out. The list of places and the dashboard have left this browser.",
       "everywhere": "You are signed out on every device.",
       "deleted": "The account and its data are deleted.",
       "unknown": "The session in this browser is over, and we do not know whether the account was deleted. Sign in to find out; if the account is gone, a new, empty one will be opened."
