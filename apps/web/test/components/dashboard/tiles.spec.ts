@@ -445,6 +445,13 @@ describe('river', () => {
     await tile.ready()
     expect(tile.text()).toMatch(/No river warnings from IMGW \(.+\), data from 12:06\./)
     tile.wrapper.unmount()
+
+    // Old and with a part missing: both are said.
+    const partial = await show('river', 'wide', KRAKOW, { rivers: { ...rivers, complete: false } })
+    await partial.ready()
+    expect(partial.text()).toContain('Not all of IMGW’s river warnings could be read')
+    expect(partial.text()).toContain('12:06')
+    partial.wrapper.unmount()
   })
 
   it.each([
