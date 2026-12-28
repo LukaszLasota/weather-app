@@ -316,6 +316,11 @@
     "attribution": "Dane pogodowe: Open-Meteo (CC BY 4.0). Ostrzeżenia i rzeki: IMGW-PIB. Powietrze: CAMS, GIOŚ. Nazwy miejsc: GeoNames (CC BY 4.0).",
     "privacy": "Prywatność"
   },
+  "offline": {
+    "title": "Brak internetu",
+    "text": "Pokazujemy dane zapamiętane w tej przeglądarce, z godziną pobrania. Nie wiemy, czy są nowe ostrzeżenia. Mapa, wyszukiwarka i logowanie działają tylko z internetem.",
+    "noChart": "Nie udało się wczytać wykresu. Te same liczby są w tabeli poniżej."
+  },
   "install": {
     "button": "Zainstaluj aplikację",
     "title": "Dodaj WeatherHub do ekranu początkowego",
@@ -419,6 +424,7 @@
       "label": "{day}: maksimum {value}, zwykle {mean}, {verdict}"
     },
     "state": {
+      "old": "Dane z {time}. Nowszych nie udało się teraz pobrać.",
       "standIn": "przybliżenie",
       "standInPending": "Wstępna norma z NASA POWER (oczko ok. 55 × 45 km). Dokładniejszą z ERA5 przygotowujemy w tle, zwykle w 1–3 minuty; strona podmieni ją sama.",
       "standInFinal": "Norma z NASA POWER (oczko ok. 55 × 45 km): dokładniejsza z ERA5 nie jest teraz dostępna.",
@@ -575,6 +581,7 @@
     },
     "more": "Po przybliżeniu mapy widać więcej miast. Wszystkie są w tabeli.",
     "unsupported": "Ta przeglądarka nie może pokazać mapy (potrzebny jest WebGL 2). Pogoda we wszystkich miastach jest w tabeli.",
+    "missing": "Nie udało się wczytać mapy. Do jej pokazania potrzebny jest internet.",
     "noBackground": "Podkład mapy się nie wczytał. Dane na mapie działają bez niego.",
     "outdated": "Nie ma teraz aktualnej prognozy dla miast. Spróbuj ponownie za kilka minut.",
     "time": {
@@ -805,6 +812,7 @@
     "device": {
       "title": "Na twoim urządzeniu",
       "storage": "W pamięci przeglądarki (localStorage) zapisujemy ustawienia (jednostki, motyw), listę „Moje miejsca”, miejsce oglądane ostatnio i układ pulpitu (kafelki, każdy ze swoim miejscem), a po zalogowaniu także identyfikator konta, ostatnią kopię listy, układu i ustawień wspólną z kontem oraz zapis, który czeka na potwierdzenie. Bez konta zostają tylko na tym urządzeniu. Żeby pokazać pogodę, przeglądarka pyta nasze API o prognozę po współrzędnych albo identyfikatorze miejsca. Usuniesz te dane, czyszcząc dane strony w przeglądarce; po wylogowaniu lista, układ pulpitu i ostatnie miejsce znikają same. Miejsce zapisane w kafelku znika razem z kafelkiem, a nie po usunięciu go z „Moich miejsc”. Storybook pod /storybook/ zapisuje tam tylko własny układ panelu i ostatnio oglądane historie; nie zmienia ustawień ani listy aplikacji.",
+      "offline": "Żeby strona otwierała się bez internetu, przeglądarka zachowuje jej pliki i ostatnie odpowiedzi o miejscach, które oglądasz (prognoza, powietrze, rzeka, klimat, nazwa), razem z ich współrzędnymi. Używamy ich tylko bez połączenia z serwerem i najdłużej przez dwie doby. Jest ich najwyżej 140, a przestarzałe znikają przy zapisie następnych. Nie ma wśród nich niczego o koncie. Po wylogowaniu odpowiedzi znikają same; bez konta usuniesz je razem z danymi strony.",
       "cookie": "Ciasteczko {cookie} zapamiętuje ostatnio używany język strony, żeby strona główna otwierała się w nim; ważne przez rok. Nie służy do śledzenia ani statystyk. Ciasteczka logowania opisujemy niżej, przy koncie.",
       "none": "Nie używamy analityki, reklam ani skryptów z innych serwisów; czcionki też przychodzą z naszego serwera."
     },

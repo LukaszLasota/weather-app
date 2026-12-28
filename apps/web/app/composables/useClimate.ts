@@ -4,6 +4,7 @@ import { ApiFailure, apiGet, asFailure } from '~/utils/api'
 import { isClimate } from '~/utils/climate'
 import { DATA_REFRESH_MS, DATA_RETRIES, DATA_RETRY_MS } from './useApiData'
 import type { Coordinates } from './useForecast'
+import { useBackOnline } from './useOnline'
 import { useTicks } from './useTicks'
 
 export type ClimateStatus = 'loading' | 'ready' | 'error'
@@ -131,13 +132,19 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
       missed.value = why
       // A failed second look leaves the first answer on screen and tries again.
       if (look === 'poll' && climate.value) return later()
-      if (!holds()) giveUp()
+      // Without a connection: what the browser kept is better than nothing.
+      if (climate.value === null && isClimate(why.kept)) climate.value = why.kept
+      if (holds()) status.value = 'ready'
+      else giveUp()
       misses++
       const wait = misses <= DATA_RETRIES ? DATA_RETRY_MS : DATA_REFRESH_MS
       plan(Math.max(wait, (why.retryAfterSeconds ?? 0) * 1000))
     }
   }
 
+  useBackOnline(() => {
+    if (missed.value?.kind === 'network') void ask(climate.value ? 'refresh' : 'new')
+  })
   if (refresh) {
     useTicks(() => {
       if (document.hidden || !next) return

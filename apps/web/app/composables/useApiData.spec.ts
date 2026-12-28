@@ -9,6 +9,7 @@ import {
   DATA_TICK_MS,
   useApiData
 } from './useApiData'
+import { BACK_ONLINE_MS } from './useOnline'
 
 vi.mock('../utils/api', async (original) => ({
   ...(await original<typeof import('../utils/api')>()),
@@ -194,6 +195,49 @@ describe('useApiData', () => {
     await vi.advanceTimersByTimeAsync(DATA_TICK_MS)
     expect(says()).toEqual(['loading', null])
     wrapper.unmount()
+  })
+
+  describe('without a connection', () => {
+    const offline = (kept: Answer | null) => () =>
+      Promise.reject(new ApiFailure('network', null, { kept }))
+
+    it('shows what the browser kept, as old, and the new once there is a network', async () => {
+      vi.mocked(apiGet).mockImplementation(offline(answer(1)))
+      const { says, stale, wrapper } = page()
+      await flush()
+      expect(says()).toEqual(['ready', 1])
+      expect(stale.value).toBe(true)
+      // The browser says so a moment too early.
+      window.dispatchEvent(new Event('online'))
+      await vi.advanceTimersByTimeAsync(BACK_ONLINE_MS[0]!)
+      expect(apiGet).toHaveBeenCalledTimes(2)
+      expect(says()).toEqual(['ready', 1])
+      vi.mocked(apiGet).mockImplementation(async () => answer(2))
+      await vi.advanceTimersByTimeAsync(BACK_ONLINE_MS[1]!)
+      expect(says()).toEqual(['ready', 2])
+      expect(stale.value).toBe(false)
+      // Nothing is missing now.
+      await vi.advanceTimersByTimeAsync(BACK_ONLINE_MS[2]!)
+      expect(apiGet).toHaveBeenCalledTimes(3)
+      wrapper.unmount()
+    })
+
+    it('shows nothing kept that stopped holding', async () => {
+      vi.mocked(apiGet).mockImplementation(offline(answer(1, NOW - 1)))
+      const { says, failure, wrapper } = page()
+      await flush()
+      expect(says()).toEqual(['error', null])
+      expect(failure.value?.kind).toBe('network')
+      wrapper.unmount()
+    })
+
+    it('drops from what was kept the parts that do not hold', async () => {
+      vi.mocked(apiGet).mockImplementation(offline(answer(1)))
+      const { says, wrapper } = page(MIELEC, (kept) => ({ ...kept, value: 7 }))
+      await flush()
+      expect(says()).toEqual(['ready', 7])
+      wrapper.unmount()
+    })
   })
 
   it('asks again when the clock is set back', async () => {

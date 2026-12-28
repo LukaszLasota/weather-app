@@ -1,7 +1,7 @@
 import { registerEndpoint } from '@nuxt/test-utils/runtime'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sentTo } from '../../test/account-fixture'
-import { ApiFailure, apiGet, apiSend } from './api'
+import { ApiFailure, apiGet, apiSend, orKept } from './api'
 
 /** An error response from our API (the shape of its exception filter). */
 function failing(status: number, error: string, retryAfter?: string) {
@@ -38,6 +38,17 @@ describe('apiGet', () => {
     })
     await expect(apiGet('/api/test/echo', { q: 'Kraków', n: 2 })).resolves.toEqual({ ok: true })
     expect(decodeURIComponent(url)).toContain('/api/test/echo?q=Kraków&n=2')
+  })
+
+  it('gives what the browser kept only along with a failure', async () => {
+    const headers = { 'content-type': 'application/json', 'x-kept-at': '1' }
+    registerEndpoint('/api/test/kept', () => new Response('{"value":1}', { headers }))
+    const failure = await failureOf(apiGet('/api/test/kept', {}))
+    expect(failure.kind).toBe('network')
+    expect(failure.kept).toEqual({ value: 1 })
+    await expect(orKept(apiGet('/api/test/kept', {}))).resolves.toEqual({ value: 1 })
+    const other = await failureOf(orKept(Promise.reject(new ApiFailure('network'))))
+    expect(other.kept).toBeNull()
   })
 
   it('maps 503 budget_exhausted to unavailable, with Retry-After', async () => {

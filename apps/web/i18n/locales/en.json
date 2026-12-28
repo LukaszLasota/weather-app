@@ -316,6 +316,11 @@
     "attribution": "Weather data: Open-Meteo (CC BY 4.0). Warnings and rivers: IMGW-PIB. Air: CAMS, GIOŚ. Place names: GeoNames (CC BY 4.0).",
     "privacy": "Privacy"
   },
+  "offline": {
+    "title": "No internet connection",
+    "text": "You see data kept in this browser, with the time they were fetched. We cannot tell whether there are new warnings. The map, the search and signing in only work with a connection.",
+    "noChart": "The chart could not be loaded. The same numbers are in the table below."
+  },
   "install": {
     "button": "Install the app",
     "title": "Add WeatherHub to your Home Screen",
@@ -419,6 +424,7 @@
       "label": "{day}: high {value}, usually {mean}, {verdict}"
     },
     "state": {
+      "old": "Data from {time}. Newer ones could not be fetched now.",
       "standIn": "approximate",
       "standInPending": "A first normal from NASA POWER (cells of about 55 × 45 km). The more precise ERA5 normal is being prepared, usually in 1–3 minutes; the page will switch to it by itself.",
       "standInFinal": "A normal from NASA POWER (cells of about 55 × 45 km): the more precise ERA5 normal is not available right now.",
@@ -575,6 +581,7 @@
     },
     "more": "Zoom in to see more cities. All of them are in the table.",
     "unsupported": "This browser cannot show the map (it needs WebGL 2). The weather in every city is in the table.",
+    "missing": "The map could not be loaded. It needs an internet connection.",
     "noBackground": "The map’s background did not load. The data on the map work without it.",
     "outdated": "There is no current forecast for the cities right now. Try again in a few minutes.",
     "time": {
@@ -805,6 +812,7 @@
     "device": {
       "title": "On your device",
       "storage": "Browser storage (localStorage) keeps your settings (units, theme), the \"My places\" list, the place viewed last and the layout of the dashboard (its tiles, each with its place), and once you are signed in also the id of the account, the last copy of the list, layout and settings it shares with the account, and a save that waits to be confirmed. Without an account they stay on this device only. To show the weather, the browser asks our API for the forecast by a place’s coordinates or id. Clear the site data in your browser to delete them; when you sign out, the list, the layout and the last place go by themselves. The place kept in a tile goes with the tile, not when you remove it from \"My places\". Storybook at /storybook/ keeps only its own panel layout and the stories viewed last there; it does not change the app's settings or list.",
+      "offline": "So that the site opens without a connection, the browser keeps its files and the last answers about the places you look at (forecast, air, river, climate, name), with their coordinates. They are used only when the server cannot be reached, and for two days at most. There are 140 of them at most, and outdated ones go when the next are kept. Nothing about an account is among them. When you sign out the answers go by themselves; without an account you delete them with the site data.",
       "cookie": "The cookie {cookie} remembers the language you last used the site in, so the start page opens in it; it lasts a year. It is not used for tracking or statistics. The cookies for signing in are described below, with the account.",
       "none": "There are no analytics, ads or scripts from other services; the fonts come from our own server too."
     },

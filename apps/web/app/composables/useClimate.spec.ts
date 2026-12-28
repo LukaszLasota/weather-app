@@ -151,6 +151,29 @@ describe('useClimate', () => {
     expect(kept.stalled.value).toBe(false)
   })
 
+  it('without a connection shows what the browser kept, for two days, as old', async () => {
+    const kept = climateFixture()
+    vi.setSystemTime(Date.parse(kept.meta.recentFetchedAt) + 47 * 3_600_000)
+    vi.mocked(apiGet).mockRejectedValue(new ApiFailure('network', null, { kept }))
+    const state = page(ref<Coordinates | null>(KRAKOW))
+    await flush()
+    expect(state.status.value).toBe('ready')
+    expect(state.stale.value).toBe(true)
+    vi.mocked(apiGet).mockResolvedValue(climateFixture())
+    window.dispatchEvent(new Event('online'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(state.stale.value).toBe(false)
+    state.wrapper.unmount()
+
+    vi.setSystemTime(Date.parse(kept.meta.recentFetchedAt) + 49 * 3_600_000)
+    vi.mocked(apiGet).mockRejectedValue(new ApiFailure('network', null, { kept }))
+    const later = page(ref<Coordinates | null>(KRAKOW))
+    await flush()
+    expect(later.status.value).toBe('error')
+    expect(later.climate.value).toBeNull()
+    later.wrapper.unmount()
+  })
+
   it('refuses a body of another shape', async () => {
     vi.mocked(apiGet).mockResolvedValueOnce('<!doctype html>')
     const state = page(ref(KRAKOW))

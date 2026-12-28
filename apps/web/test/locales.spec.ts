@@ -24,6 +24,7 @@ const AREAS = [
   'sources',
   'footer',
   'install',
+  'offline',
   'climate',
   'map',
   'privacy',

@@ -1,3 +1,5 @@
+import { KEPT_AT } from './kept'
+
 export type ApiFailureKind =
   | 'rate_limited'
   | 'unavailable'
@@ -12,22 +14,36 @@ export type ApiFailureKind =
 export class ApiFailure extends Error {
   /** What our API calls it (`not_signed_in`); null for an answer that is not from it. */
   readonly code: string | null
+  /** An earlier answer the browser kept, when there is no connection; else null. */
+  readonly kept: unknown
 
   constructor(
     readonly kind: ApiFailureKind,
     /** From Retry-After (429, and 503 budget_exhausted); null without one. */
     readonly retryAfterSeconds: number | null = null,
-    { code = null, ...options }: ErrorOptions & { code?: string | null } = {}
+    {
+      code = null,
+      kept = null,
+      ...options
+    }: ErrorOptions & { code?: string | null; kept?: unknown } = {}
   ) {
     super(kind, options)
     this.name = 'ApiFailure'
     this.code = code
+    this.kept = kept
   }
 }
 
 /** Anything thrown on the way, as a failure the page can explain. */
 export const asFailure = (error: unknown): ApiFailure =>
   error instanceof ApiFailure ? error : new ApiFailure('unknown', null, { cause: error })
+
+/** What `asking` gives; without a connection what the browser kept of it, for answers that do not age. */
+export const orKept = <T>(asking: Promise<T>): Promise<T> =>
+  asking.catch((error: unknown) => {
+    if (error instanceof ApiFailure && error.kept !== null) return error.kept as T
+    throw error
+  })
 
 const TIMEOUT_MS = 10_000
 
@@ -112,12 +128,16 @@ async function call<T>(
       })
     )
     if (controller.signal.aborted) throw controller.signal.reason
-    return await Promise.race([
-      $fetch<T>(path, { method, query, body, keepalive, signal: controller.signal, retry: 0 }),
+    const answer = await Promise.race([
+      $fetch.raw<T>(path, { method, query, body, keepalive, signal: controller.signal, retry: 0 }),
       stopped
     ])
+    // The service worker had no connection and gave what it kept. That is a
+    // failure all the same, so nobody takes it for news by mistake.
+    if (answer.headers.has(KEPT_AT)) throw new ApiFailure('network', null, { kept: answer._data })
+    return answer._data as T
   } catch (error) {
-    if (signal?.aborted) throw error
+    if (signal?.aborted || error instanceof ApiFailure) throw error
     // $fetch's FetchError carries the response; read it by shape, as `ofetch`
     // is Nuxt's dependency, not ours.
     const { response, data } = (error ?? {}) as { response?: Response; data?: unknown }

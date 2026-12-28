@@ -2,6 +2,7 @@ import type { Account, SavedPlace } from '@weatherhub/shared'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { usePersisted } from '~/composables/usePersistedRef'
+import { forgetAnswers } from '~/composables/useServiceWorker'
 import { readDashboard, useDashboardStore } from '~/stores/dashboard'
 import { readPlaces, usePlacesStore } from '~/stores/places'
 import { isSettings, useSettingsStore } from '~/stores/settings'
@@ -155,6 +156,8 @@ export const useAccountStore = defineStore('account', () => {
     if (marker.value) write({ id: marker.value.id, copy: null })
     places.clear()
     dashboard.clear()
+    // The forecasts kept for offline tell which places were on the list.
+    void forgetAnswers()
     begin(next)
   }
 

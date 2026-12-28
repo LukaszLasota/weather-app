@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, nextTick, ref } from 'vue'
+import { effectScope, nextTick, ref, watch } from 'vue'
 import { forecastFixture, krakow, zakopane } from '../../test/forecast-fixture'
 import { ApiFailure, apiGet } from '../utils/api'
 import { LAST_PLACE_KEY, usePlacesStore } from '../stores/places'
@@ -403,6 +403,66 @@ describe('usePlaceForecast', () => {
     expect(status.value).toBe('error')
     expect(failure.value?.kind).toBe('unknown')
     stop()
+  })
+
+  describe('without a connection', () => {
+    const offline = (kept: unknown = null) => {
+      throw new ApiFailure('network', null, { kept })
+    }
+    /** A forecast fetched so many hours ago. */
+    const fetched = (hours: number) =>
+      forecastFixture((f) => {
+        f.meta.forecastFetchedAt = new Date(Date.now() - hours * 3_600_000).toISOString()
+      })
+
+    it('shows what the browser kept, as old, until the network is back', async () => {
+      answers.set('/api/places/3094802', () => offline(krakow))
+      answers.set('/api/forecast', () => offline(fetched(47)))
+      const { place, forecast, status, stop } = start('3094802-krakow', 'pl')
+      await settled(status)
+      expect(status.value).toBe('ready')
+      expect(place.value?.name).toBe('Kraków')
+      expect(forecast.value?.meta.stale).toBe(true)
+
+      answers.set('/api/places/3094802', () => krakow)
+      answers.set('/api/forecast', () => fetched(0))
+      const seen: unknown[] = []
+      watch([status, forecast], ([now, shown]) => seen.push([now, shown !== null]), {
+        flush: 'sync'
+      })
+      window.dispatchEvent(new Event('online'))
+      await vi.waitFor(() => expect(forecast.value?.meta.stale).toBe(false))
+      // The old one stayed there meanwhile.
+      expect(seen).toEqual([['ready', true]])
+      stop()
+    })
+
+    it('shows no forecast older than two days, and asks again with the network', async () => {
+      answers.set('/api/forecast', () => offline(fetched(49)))
+      const { forecast, status, failure, stop } = start('3094802-krakow')
+      await settled(status)
+      expect(status.value).toBe('error')
+      expect(failure.value?.kind).toBe('network')
+      expect(forecast.value).toBeNull()
+      answers.set('/api/forecast', () => fetched(0))
+      window.dispatchEvent(new Event('online'))
+      await vi.waitFor(() => expect(status.value).toBe('ready'))
+      stop()
+    })
+
+    it('knows a place of this browser whose name was never asked for here', async () => {
+      usePlacesStore().add({ ...zakopane, names: { pl: 'Zakopane PL' } })
+      answers.set('/api/places/3080866', () => offline())
+      answers.set('/api/forecast', () => offline(fetched(1)))
+      const { place, status, stop } = start('3080866-zakopane', 'en')
+      await settled(status)
+      expect(status.value).toBe('ready')
+      expect(place.value).toMatchObject({ id: 3080866, name: 'Zakopane PL' })
+      // Not a name in English to keep.
+      expect(usePlacesStore().places[0]?.names).toEqual({ pl: 'Zakopane PL' })
+      expect(usePlacesStore().lastPlace).toBeNull()
+      stop()
+    })
   })
 
   it('keeps going when storage is blocked', async () => {

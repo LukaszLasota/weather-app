@@ -2,7 +2,7 @@ import type { ForecastResponse } from '@weatherhub/shared'
 import { computed } from 'vue'
 import { ApiFailure, apiGet } from '~/utils/api'
 import { DATA_REFRESH_MS } from './useApiData'
-import { isForecast } from './usePlaceForecast'
+import { forecastHolds, isForecast } from './usePlaceForecast'
 import { usePointData } from './usePointData'
 
 export interface Coordinates {
@@ -14,8 +14,6 @@ export interface Coordinates {
 const REUSE_MS = 5 * 60_000
 /** The same for an old one: a newer may come any minute. */
 const REUSE_STALE_MS = 30_000
-/** A forecast is shown no longer than the API itself would give it (docs/api.md). */
-const HOLDS_MS = 48 * 3_600_000
 
 // A page can show a place in a few cards: one request serves them all.
 // Failures are not kept, so a retry asks again.
@@ -54,7 +52,7 @@ export function useForecast(point: () => Coordinates | null, { refresh = false }
   const { data, status, stale, failure, retry } = usePointData<ForecastResponse>(point, {
     path: '/api/forecast',
     isAnswer: isForecast,
-    holdsUntil: ({ meta }) => Date.parse(meta.forecastFetchedAt) + HOLDS_MS,
+    holdsUntil: forecastHolds,
     isStale: ({ meta }) => meta.stale,
     every: refresh ? DATA_REFRESH_MS : Infinity,
     get: request

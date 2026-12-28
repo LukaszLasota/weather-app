@@ -1,5 +1,6 @@
 import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { ApiFailure, apiGet, asFailure } from '~/utils/api'
+import { useBackOnline } from './useOnline'
 import { TICK_MS, useTicks } from './useTicks'
 
 /** `off`: nothing to ask for. */
@@ -108,10 +109,16 @@ export function useApiData<T>(
       misses = isStale(body) || !holds() ? misses + 1 : 0
     } catch (error) {
       if (current.signal.aborted) return
-      missed.value = asFailure(error)
+      const why = asFailure(error)
+      missed.value = why
       misses++
-      if (!holds()) giveUp()
-      else if (data.value) data.value = prune(data.value, Date.now())
+      // Without a connection: what the browser kept is better than nothing.
+      if (data.value === null && why.kept !== null && isAnswer(why.kept)) data.value = why.kept
+      if (data.value === null || !holds()) giveUp()
+      else {
+        data.value = prune(data.value, Date.now())
+        status.value = 'ready'
+      }
     }
     if (every === Infinity) return
     const soon = misses > 0 && misses <= DATA_RETRIES
@@ -136,6 +143,11 @@ export function useApiData<T>(
   }
 
   useTicks(look)
+  useBackOnline(() => {
+    if (missed.value?.kind !== 'network') return
+    askAt = 0
+    look()
+  })
   onMounted(() => {
     void startOver()
     watch(() => JSON.stringify([address(), query()]), startOver)
