@@ -4,6 +4,7 @@
     "label": "Main navigation",
     "home": "WeatherHub, home page",
     "start": "Home",
+    "dashboard": "Dashboard",
     "sources": "Data sources",
     "otherLanguage": {
       "code": "PL",
@@ -671,6 +672,7 @@
   },
   "dashboard": {
     "title": "Dashboard",
+    "description": "A weather dashboard of your own: up to 12 tiles for places you choose. Forecast, normals, air, warnings, rivers and the climate since 1940 on one page.",
     "count": "{count} of {max} tiles · layout saved in this browser",
     "countAccount": "{count} of {max} tiles · layout saved in your account",
     "tiles": "Tiles",
@@ -841,7 +843,7 @@
     },
     "signIn": {
       "title": "Sign in",
-      "intro": "An account is optional. It takes the “My places” list and your settings from one device to another; everything else works without it. The first sign-in with Google or GitHub opens the account.",
+      "intro": "An account is optional. It takes the “My places” list, your dashboard and your settings from one device to another; everything else works without it. The first sign-in with Google or GitHub opens the account.",
       "with": "Continue with {provider}",
       "leaving": "Opening {provider}…",
       "startFailed": "Signing in could not start",
@@ -883,7 +885,7 @@
       "attemptsSoon": "Too many tries. Try again later.",
       "mailLimited": "We cannot send any more mail today. Please try tomorrow."
     },
-    "synced": "Your \"My places\" list and settings are the same on every device you sign in on.",
+    "synced": "Your \"My places\" list, dashboard and settings are the same on every device you sign in on.",
     "notSynced": "Synchronising does not work now; changes wait in this browser",
     "signInAgain": "Sign in again",
     "methods": {
@@ -911,7 +913,7 @@
     },
     "signOut": {
       "title": "Signing out",
-      "text": "When you sign out, the list of places leaves this browser and stays in the account. Units and theme stay as they are.",
+      "text": "When you sign out, the list of places and the dashboard leave this browser and stay in the account. Units and theme stay as they are.",
       "here": "Sign out",
       "everywhere": "Sign out everywhere",
       "busy": "Signing out…",
@@ -924,10 +926,10 @@
       "export": "Download everything the account holds, in one JSON file.",
       "exportButton": "Download data",
       "exportFailed": "The data could not be downloaded",
-      "delete": "Deleting the account removes it at once with all its data. The list of places leaves this browser too.",
+      "delete": "Deleting the account removes it at once with all its data. The list of places and the dashboard leave this browser too.",
       "deleteButton": "Delete account…",
       "confirmTitle": "Delete the account?",
-      "confirmText": "The account {email}, its list of places, settings and photo will be deleted. This cannot be undone.",
+      "confirmText": "The account {email}, its list of places, dashboard, settings and photo will be deleted. This cannot be undone.",
       "confirm": "Delete account",
       "cancel": "Cancel",
       "deleteFailed": "The account was not deleted",
@@ -938,7 +940,7 @@
       }
     },
     "left": {
-      "signedOut": "You are signed out. The list of places has left this browser.",
+      "signedOut": "You are signed out. The list of places and the dashboard have left this browser.",
       "everywhere": "You are signed out on every device.",
       "deleted": "The account and its data are deleted.",
       "unknown": "The session in this browser is over, and we do not know whether the account was deleted. Sign in to find out; if the account is gone, a new, empty one will be opened."

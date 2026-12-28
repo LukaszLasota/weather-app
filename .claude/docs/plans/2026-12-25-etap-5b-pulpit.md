@@ -109,7 +109,7 @@ Rozstrzygnięcia Claude'a (do korekty):
 - [x] **Krok 5:** `DashboardStart` (pierwsze wejście) i wczytywanie: do końca hydracji i, u zalogowanego bez lokalnego układu, do pierwszej odpowiedzi konta widać puste kafelki; nieudany odczyt daje komunikat z „Spróbuj ponownie”. Na razie jest tu tylko „Zacznij od gotowego układu” (`starterTiles(place)` w `utils/dashboard.ts`), a bez miejsca z identyfikatorem odnośnik do wyszukiwarki na stronie głównej; „Dodaj pierwszy kafelek” dochodzi z oknem w zadaniu 4. Bez przeskoku układu (wskazówka w `<head>` jak `NOW_HINT_SCRIPT`, CLS poniżej 0,05 w teście e2e).
 - [x] **Krok 6:** Storybook, axe w obu motywach, e2e na podstawionych źródłach: gotowy układ, przeładowanie strony, jedno źródło nie działa, strona po północy (sztuczny zegar), 320 px bez przewijania w bok.
 - [x] **Krok 7:** Prywatność (układ w przeglądarce, na koncie i w pobranym pliku; data zmiany), bo od tego wdrożenia układ da się zapisać.
-- [ ] **Krok 8:** gate, Fable, PR, merge, produkcja (oba języki, prawdziwe dane, liczba zapytań na wejście).
+- [x] **Krok 8:** gate, Fable, PR, merge, produkcja (oba języki, prawdziwe dane, liczba zapytań na wejście).
 
 ## Zadanie 4: Układanie
 
@@ -123,15 +123,15 @@ Rozstrzygnięcia Claude'a (do korekty):
 - [x] **Krok 4, fokus:** „Zmień układ” ↔ „Gotowe”; po przesunięciu i zmianie rozmiaru ten sam przycisk; po usunięciu „Cofnij”; po cofnięciu „usuń” przywróconego kafelka; po dodaniu link w nagłówku nowego kafelka; po zmianie „zmień” tego kafelka; po anulowaniu miejsce, z którego otwarto okno. Test na każde przejście.
 - [x] **Krok 5, przeciąganie:** `tile-drag.ts` (czysta funkcja: prostokąty kafelków i punkt → nowe miejsce) i `useTileDrag`: próg 5 px, `setPointerCapture`, `touch-action: none` tylko na uchwycie, przewijanie strony przy górnej i dolnej krawędzi. Bez latającej kopii: kafelek zostaje w siatce z obwódką i przechodzi na nowe miejsce od razu. Następna zmiana dopiero, gdy wskaźnik wejdzie na inny kafelek niż ten, pod którym się znalazł po poprzedniej (test: mały i szeroki, nieruchomy wskaźnik, jedna zmiana). Zapis dopiero po puszczeniu. Cofają: Esc, `pointercancel`, `lostpointercapture`, drugi wskaźnik, zmiana rozmiaru okna, ukrycie karty i zmiana układu z innej karty albo z konta. Przy `prefers-reduced-motion` bez animacji.
 - [x] **Krok 6:** e2e: cały pulpit ułożony samą klawiaturą; przeciąganie myszą i palcem (projekt `phone`), także za krawędź ekranu; Esc w trakcie; dwie karty; dwa urządzenia na jednym koncie; wylogowanie czyści pulpit; pulpit gościa po zalogowaniu na konto puste i na konto z układem; axe w trybie zmiany i w oknie.
-- [ ] **Krok 7:** gate, Fable, PR, merge, produkcja.
+- [x] **Krok 7:** gate, Fable, PR, merge, produkcja.
 
 ## Zadanie 5: Menu, dokumenty i wydanie `v2.5.0`
 
 **Gałąź:** `feat/dashboard-menu`.
 
-- [ ] **Krok 1:** „Pulpit” / „Dashboard” w menu po „Start”; poniżej `lg` bez „Start” i z ciaśniejszymi odstępami; „Data sources” po angielsku dopiero tam, gdzie się mieści. Test e2e: wysokość nagłówka przy 320, 360, 375, 390, 412, 768, 820, 1024 i 1280 px w obu językach nie większa niż dziś, z ostatnio oglądanym miejscem i bez.
-- [ ] **Krok 2:** strona jest widoczna dla wyszukiwarek jak reszta (własny opis, bez `noindex`); strona konta (co się synchronizuje), README (jedno zdanie, bez zdjęć), `docs/accessibility.md`.
-- [ ] **Krok 3:** Lighthouse na telefonie i komputerze (mediana z 3): pulpit z ośmioma kafelkami, start, strona miejsca i mapa bez regresu; audyt WCAG 2.1 AA strony, trybu zmiany i okna.
+- [x] **Krok 1:** „Pulpit” / „Dashboard” w menu po „Start”; poniżej `lg` bez „Start” i z ciaśniejszymi odstępami; „Data sources” po angielsku dopiero tam, gdzie się mieści. Test e2e: wysokość nagłówka przy 320, 360, 375, 390, 412, 768, 820, 1024 i 1280 px w obu językach nie większa niż dziś, z ostatnio oglądanym miejscem i bez.
+- [x] **Krok 2:** strona jest widoczna dla wyszukiwarek jak reszta (własny opis, bez `noindex`); strona konta (co się synchronizuje), README (jedno zdanie, bez zdjęć), `docs/accessibility.md`.
+- [x] **Krok 3:** Lighthouse na telefonie i komputerze (mediana z 3): pulpit z ośmioma kafelkami, start, strona miejsca i mapa bez regresu; audyt WCAG 2.1 AA strony, trybu zmiany i okna.
 - [ ] **Krok 4:** gate, Fable, PR, merge, produkcja: menu, pulpit gościa, a synchronizacja na koncie testowym lokalnie (na produkcji konto ma tylko Łukasz).
 - [ ] **Krok 5:** tag i GitHub Release `v2.5.0`, `master-plan.md`, `open-questions.md`, pamięć projektu.
 

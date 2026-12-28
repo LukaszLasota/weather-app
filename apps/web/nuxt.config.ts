@@ -74,7 +74,6 @@ export default defineNuxtConfig({
     },
     // The footer links to Storybook, a separate static site that pack.sh adds
     // to the release under /storybook/: not a page of this app to prerender.
-    // Nothing links to the dashboard yet, so the crawler would not find it.
-    prerender: { ignore: ['/storybook'], routes: ['/pl/dashboard', '/en/dashboard'] }
+    prerender: { ignore: ['/storybook'] }
   }
 })

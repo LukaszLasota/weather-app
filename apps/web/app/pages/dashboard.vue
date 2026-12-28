@@ -14,6 +14,7 @@ import { usePlacesStore } from '~/stores/places'
 // screen, so the footer does not jump when the tiles come.
 const { t } = useI18n()
 useHead({ title: () => `${t('dashboard.title')} · WeatherHub` })
+useSeoMeta({ description: () => t('dashboard.description') })
 
 // Created first, so what they keep is read before `hydrated` turns true.
 const dashboard = useDashboardStore()
@@ -47,7 +48,8 @@ const undoButton = useTemplateRef<Button>('undoButton')
 async function focusAfter(target: () => Button | null) {
   await nextTick()
   const next = target()?.$el as HTMLElement | undefined
-  ;(next ?? title.value)?.focus()
+  // The account may be asked now, with the buttons there but not working yet.
+  ;(next && !next.hasAttribute('disabled') ? next : title.value)?.focus()
 }
 
 /** For screen readers. */
@@ -136,8 +138,12 @@ watch(
 <template>
   <div class="flex min-h-svh flex-col gap-4">
     <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <div class="flex flex-col gap-1.5">
-        <h1 ref="title" tabindex="-1" class="font-display text-title font-bold focus:outline-none">
+      <div class="flex min-w-0 flex-col gap-1.5">
+        <h1
+          ref="title"
+          tabindex="-1"
+          class="font-display text-title font-bold break-words focus:outline-none"
+        >
           {{ t('dashboard.title') }}
         </h1>
         <p v-if="view === 'board'" class="text-sm text-muted">

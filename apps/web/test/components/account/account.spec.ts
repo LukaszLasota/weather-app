@@ -390,7 +390,7 @@ describe('the account page', () => {
   })
 
   it.each([
-    ['Wyloguj', 'Lista miejsc zniknęła z tej przeglądarki'],
+    ['Wyloguj', 'Lista miejsc i pulpit zniknęły z tej przeglądarki'],
     ['Wyloguj wszędzie', 'Wylogowano na wszystkich urządzeniach']
   ])('signs out: %s', async (name, text) => {
     const { wrapper, main, click } = await openSignedIn()
@@ -417,7 +417,7 @@ describe('the account page', () => {
     await vi.waitFor(() => expect(main.text()).toContain('nie zapisały się na koncie'))
     expect(main.get('h2').text()).toBe('Jan Kowalski')
     await click('Wyloguj mimo to')
-    await vi.waitFor(() => expect(main.text()).toContain('Lista miejsc zniknęła'))
+    await vi.waitFor(() => expect(main.text()).toContain('Lista miejsc i pulpit zniknęły'))
     wrapper.unmount()
   })
 

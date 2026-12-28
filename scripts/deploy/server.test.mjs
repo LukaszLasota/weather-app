@@ -184,8 +184,8 @@ async function deployLater(home, tag, n) {
 }
 
 /** A deploy that passed smoke.sh, as push.sh records it. */
-function deployChecked(home, tag, n) {
-  const result = deploy(home, tag, n)
+function deployChecked(home, tag, n, options) {
+  const result = deploy(home, tag, n, options)
   assert.equal(result.code, 0, result.err)
   const id = result.out.match(/^deployed (\S+)$/m)[1]
   assert.equal(run(home, 'remote.sh', ['confirm', id]).code, 0)
@@ -388,21 +388,28 @@ test('a rollback whose API does not start keeps the current release', async () =
 
 test('keeps the three newest releases and always the current one', async () => {
   const { home } = await makeHome()
-  for (let n = 1; n <= 5; n++) deployChecked(home, `R${n}`, n)
+  // Release ids start with the time, and their order tells which are the newest.
+  // The test has a clock of its own: `date` of Ubuntu 26.04 (uutils 0.10) drops
+  // the leading zeros of %3N, so .007 becomes .708 and sorts after .650.
+  const clock = join(home, 'clock')
+  mkdirSync(clock)
+  const at = (n) => {
+    const time = `20260101T00000${n}.000Z`
+    writeFileSync(join(clock, 'date'), `#!/bin/sh\necho ${time}\n`, { mode: 0o755 })
+    return { env: { PATH: `${clock}:${process.env.PATH}` } }
+  }
+  for (let n = 1; n <= 5; n++) deployChecked(home, `R${n}`, n, at(n))
   let kept = releases(home)
-  assert.equal(kept.length, 3)
-  // Compare the commits as a set: release ids start with the wall-clock time,
-  // and a runner clock that steps back between two deploys reorders them.
   assert.deepEqual(
-    kept.map((id) => id.split('-')[1]).sort(),
-    [commit(3), commit(4), commit(5)].sort()
+    kept.toSorted(),
+    [3, 4, 5].map((n) => `20260101T00000${n}.000Z-${commit(n)}`)
   )
   assert.equal(await healthTag(home), 'R5')
   // Releases dated later than the current one (a clock that went back).
   for (const n of [7, 8, 9]) {
     mkdirSync(join(home, 'releases', `20991231T000000.00${n}Z-${commit(n)}`))
   }
-  deployChecked(home, 'R6', 6)
+  deployChecked(home, 'R6', 6, at(6))
   kept = releases(home)
   assert.ok(
     kept.some((id) => id.endsWith(commit(6))),

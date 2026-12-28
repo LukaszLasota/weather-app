@@ -275,23 +275,27 @@ describe('the window with a tile', () => {
     expect(key('a')).toBe(true)
   })
 
-  it('says when there is nothing about the place found, and takes no other for it', async () => {
+  it('says when there is nothing about the place found, also the second time', async () => {
     store(PLACES_KEY, [KRAKOW])
     keep([of('now')])
     page = await open()
     await press('Add a tile')
     await choose('Warnings')
-    for (let time = 0; time < 2; time++) {
+    const said = new Set()
+    for (let time = 1; time <= 2; time++) {
       type('oslo')
       await listed()
       key('ArrowDown')
       await nextTick()
       key('Enter')
-      await vi.waitFor(() =>
+      await vi.waitFor(() => {
         expect(alert()).toBe(
           'There is no “Warnings” for Oslo. Pick another place, or something else to show.'
         )
-      )
+        // Another element, so that a screen reader says it again.
+        said.add(dialog()!.querySelector('[role="alert"]'))
+        expect(said.size).toBe(time)
+      })
       expect(document.activeElement).toBe(search())
       expect(radio('Oslo').disabled).toBe(true)
     }

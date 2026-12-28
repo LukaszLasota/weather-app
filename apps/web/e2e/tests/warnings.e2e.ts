@@ -13,7 +13,7 @@ test('a place in Poland shows its warnings, and its card on the start page marks
   await expect(section.getByText('miasto Kraków')).toBeVisible()
 
   await page.getByRole('button', { name: 'Dodaj do moich miejsc' }).click()
-  await page.getByRole('link', { name: 'Start', exact: true }).click()
+  await page.getByRole('link', { name: 'WeatherHub, strona startowa' }).click()
   const places = page.getByRole('region', { name: 'Twoje miejsca' })
   await expect(
     places.getByRole('link', { name: /Kraków.*Ostrzeżenie 2\. stopnia: Silny wiatr/ })
