@@ -21,6 +21,7 @@ What protects the site and its accounts, checked against [OWASP ASVS 5.0](https:
 ## Sessions
 
 - A session ends 30 days after the last visit (it is extended once a day at most), on signing out, on "sign out everywhere", with a new password and with the account. Any number can be open at once.
+- The account page lists the devices that are signed in, by the general name of the browser and system, and signs out any of them at once. We keep no more of a device than that name: no version, model or IP address.
 - Deleting the account and changing the ways to sign in need a sign-in from the last 10 minutes.
 - To end every session at once: `DELETE FROM sessions;`.
 
@@ -42,7 +43,8 @@ What protects the site and its accounts, checked against [OWASP ASVS 5.0](https:
 Chosen for a site that keeps a name, an address and a list of places, and nothing worth money:
 
 - No second factor and no passkeys. Whoever wants one signs in with Google or GitHub, which have them.
-- No list of open sessions to end one by one, only "sign out everywhere" (the export of the account has their dates), and no longest time a session in use can last.
+- No longest time a session in use can last, and no mail about a sign-in on a new device. The list of devices is there to check.
+- Ending the session on another device, or on all of them, needs no new sign-in, though ASVS asks for one (7.5.2): whoever sees a stranger's device should be able to act at once, and the most a thief of a session gains by it is signing the owner out.
 - The minimum is 10 characters; ASVS strongly recommends 15.
 - `Strict-Transport-Security` has no `includeSubDomains` or preload: the parent domain is not ours.
 - Violations of the policy are not reported anywhere.

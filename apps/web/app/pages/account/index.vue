@@ -78,6 +78,7 @@ useSeoMeta({ robots: 'noindex' })
       </UiCard>
       <AccountFailure v-if="sync.failure" :title="t('account.notSynced')" :failure="sync.failure" />
       <AccountMethods :key="store.account.id" :account="store.account" />
+      <AccountDevices :key="`devices-${store.account.id}`" :account-id="store.account.id" />
       <AccountSignOut :account-id="store.account.id" />
       <AccountData :account="store.account" />
     </template>

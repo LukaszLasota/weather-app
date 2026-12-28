@@ -911,6 +911,20 @@
       "passwordFailed": "The link could not be sent",
       "passwordSince": "Added on {date}"
     },
+    "devices": {
+      "title": "Signed-in devices",
+      "text": "Is there one you do not know? Sign it out and change your password; if you sign in with Google or GitHub, check that account too. The date of the last use is saved once a day at most.",
+      "unknown": "Unknown device",
+      "current": "this device",
+      "since": "Signed in on {date}",
+      "used": "Last used on {date}",
+      "end": "Sign out",
+      "endOne": "Sign out: {device}, signed in on {date}",
+      "ending": "Signing out: {device}…",
+      "ended": "Signed out: {device}. The list of places and the dashboard leave that browser when someone opens this site in it.",
+      "loadFailed": "The list of devices could not be loaded",
+      "endFailed": "The device could not be signed out"
+    },
     "signOut": {
       "title": "Signing out",
       "text": "When you sign out, the list of places and the dashboard leave this browser and stay in the account. Units and theme stay as they are.",

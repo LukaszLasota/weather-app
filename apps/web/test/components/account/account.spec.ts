@@ -1,4 +1,5 @@
 import { mockNuxtImport, mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import type { DOMWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
 import App from '~/app.vue'
@@ -36,6 +37,19 @@ registerEndpoint(
       methods: methods.map((method) => ({ method, addedAt: '2026-12-24T12:00:00.000Z' }))
     }
 )
+const DEVICE = 'Firefox, Linux'
+/** The list of devices has tests of its own, in devices.spec.ts. */
+registerEndpoint('/api/account/sessions', () => ({
+  sessions: [
+    {
+      id: 'session-1',
+      device: DEVICE,
+      signedInAt: `2026-12-${(account() as { id?: string }).id === 'account-2' ? 11 : 24}T12:00:00.000Z`,
+      lastUsedAt: '2026-12-24T12:00:00.000Z',
+      current: true
+    }
+  ]
+}))
 registerEndpoint('/api/account/sign-in-methods/github', {
   method: 'DELETE',
   handler: (event) => {
@@ -102,6 +116,10 @@ afterEach(async () => {
   document.body.innerHTML = ''
   await useNuxtApp().$i18n.setLocale('en')
 })
+
+/** The rows of the ways to sign in: the only other list has the one device. */
+const ways = (main: DOMWrapper<Element>) =>
+  main.findAll('li').filter((row) => !row.text().startsWith(DEVICE))
 
 async function open(path: string, lang: 'pl' | 'en' = 'pl') {
   await useNuxtApp().$i18n.setLocale(lang)
@@ -210,8 +228,10 @@ describe('the account page', () => {
     expect(main.text()).toContain('jan@example.com')
     expect(main.text()).toContain('Konto od 24 grudnia 2026')
     const button = wrapper.get('header a[href="/pl/account"]')
-    expect(button.attributes('aria-label')).toBe('Twoje konto: Jan Kowalski')
-    expect(button.text()).toBe('JK')
+    expect(button.findAll('span').map((part) => part.text())).toContain('JK')
+    expect(button.text()).toMatch(/^Twoje konto: Jan Kowalski/)
+    // The initials are to be seen, so they are part of its name too.
+    expect(button.find('[aria-hidden]').exists()).toBe(false)
     await expectNoAxeViolations(document.body)
     wrapper.unmount()
 
@@ -239,7 +259,7 @@ describe('the account page', () => {
     account = () => accountFixture()
     const page = await open(path, lang)
     const { main } = page
-    await vi.waitFor(() => expect(main.findAll('li').length).toBeGreaterThan(0))
+    await vi.waitFor(() => expect(ways(main).length).toBeGreaterThan(0))
     const click = (name: string) =>
       main
         .findAll('button')
@@ -293,8 +313,10 @@ describe('the account page', () => {
     data = { ...data, accountId: 'account-2' }
     await click('Odłącz GitHub')
     await vi.waitFor(() => expect(main.get('h2').text()).toBe('Ada'))
-    await vi.waitFor(() => expect(main.findAll('li').length).toBeGreaterThan(0))
+    await vi.waitFor(() => expect(ways(main).length).toBeGreaterThan(0))
     expect(methods).toEqual(['google', 'github'])
+    // The devices are Ada's too, not those of the page from before.
+    await vi.waitFor(() => expect(main.text()).toContain('Zalogowano 11 gru 2026'))
     wrapper.unmount()
   })
 
@@ -325,10 +347,10 @@ describe('the account page', () => {
     options = () => apiError(503, 'accounts_unavailable')
     const { wrapper, main, click } = await openSignedIn()
     await vi.waitFor(() => expect(main.get('[role="alert"]').text()).toContain('Nie udało się'))
-    expect(main.get('li').text()).toContain('Google')
+    expect(ways(main)[0]!.text()).toContain('Google')
     options = () => ({ password: false, google: true, github: true })
     await click('Spróbuj ponownie')
-    await vi.waitFor(() => expect(main.findAll('li')).toHaveLength(2))
+    await vi.waitFor(() => expect(ways(main)).toHaveLength(2))
     expect(main.find('[role="alert"]').exists()).toBe(false)
     wrapper.unmount()
   })
@@ -366,9 +388,9 @@ describe('the account page', () => {
     methods = ['password']
     options = () => ({ ...PROVIDERS, google: false, github: false })
     const { wrapper, main } = await openSignedIn()
-    expect(main.get('li').text()).toContain('E-mail i hasło')
-    expect(main.get('li').text()).toContain('Dodano 24 grudnia 2026')
-    expect(main.get('li').find('button').exists()).toBe(false)
+    expect(ways(main)[0]!.text()).toContain('E-mail i hasło')
+    expect(ways(main)[0]!.text()).toContain('Dodano 24 grudnia 2026')
+    expect(ways(main)[0]!.find('button').exists()).toBe(false)
     wrapper.unmount()
   })
 
