@@ -1,6 +1,6 @@
 import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
-import { NOW_HINT_SCRIPT, THEME_SCRIPT } from './theme-script'
+import { DASHBOARD_HINT_SCRIPT, NOW_HINT_SCRIPT, THEME_SCRIPT } from './theme-script'
 
 /** Runs the head script with a fake browser; returns the classes on <html>. */
 function run(stored: string | null, prefersDark = false, failStorage = false): string[] {
@@ -55,10 +55,12 @@ describe('THEME_SCRIPT', () => {
   })
 })
 
-describe('NOW_HINT_SCRIPT', () => {
-  function hint(stored: Record<string, string>, failStorage = false): boolean {
+/** Whether a script of the page's head has marked the page. */
+const marks =
+  (script: string, mark: string) =>
+  (stored: Record<string, string>, failStorage = false): boolean => {
     const attributes = new Set<string>()
-    runInNewContext(NOW_HINT_SCRIPT, {
+    runInNewContext(script, {
       localStorage: {
         getItem: (key: string) => {
           if (failStorage) throw new Error('denied')
@@ -67,8 +69,11 @@ describe('NOW_HINT_SCRIPT', () => {
       },
       document: { documentElement: { setAttribute: (name: string) => attributes.add(name) } }
     })
-    return attributes.has('data-now')
+    return attributes.has(mark)
   }
+
+describe('NOW_HINT_SCRIPT', () => {
+  const hint = marks(NOW_HINT_SCRIPT, 'data-now')
 
   it('marks the page when a place is saved or was viewed', () => {
     expect(hint({ 'weatherhub:places:v1': '[{"id":1}]' })).toBe(true)
@@ -85,5 +90,23 @@ describe('NOW_HINT_SCRIPT', () => {
     expect(hint({ 'weatherhub:places:v1': '[1,null,{"id":"1"}]' })).toBe(false)
     expect(hint({ 'weatherhub:last-place:v2': '[]' })).toBe(false)
     expect(hint({ 'weatherhub:last-place:v2': '{"name":"A"}' })).toBe(false)
+  })
+})
+
+describe('DASHBOARD_HINT_SCRIPT', () => {
+  const hint = marks(DASHBOARD_HINT_SCRIPT, 'data-dashboard')
+
+  it('marks the page with tiles here, or perhaps in the account', () => {
+    expect(hint({ 'weatherhub:dashboard:v1': '{"tiles":[{}]}' })).toBe(true)
+    expect(hint({ 'weatherhub:account:v1': '{"id":"a","copy":null}' })).toBe(true)
+  })
+
+  it('leaves it alone otherwise, also when storage fails', () => {
+    expect(hint({})).toBe(false)
+    expect(hint({ 'weatherhub:dashboard:v1': '{"tiles":[]}' })).toBe(false)
+    expect(hint({ 'weatherhub:dashboard:v1': '{"tiles":null}' })).toBe(false)
+    expect(hint({ 'weatherhub:dashboard:v1': '{not json' })).toBe(false)
+    expect(hint({ 'weatherhub:account:v1': '{"id":null}' })).toBe(false)
+    expect(hint({ 'weatherhub:account:v1': '{"id":"a"}' }, true)).toBe(false)
   })
 })

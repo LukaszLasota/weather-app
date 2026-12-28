@@ -1,5 +1,5 @@
 import tailwindcss from '@tailwindcss/vite'
-import { NOW_HINT_SCRIPT, THEME_SCRIPT } from './app/utils/theme-script'
+import { DASHBOARD_HINT_SCRIPT, NOW_HINT_SCRIPT, THEME_SCRIPT } from './app/utils/theme-script'
 
 // Built as a static site (`nuxt generate`); the API is served under /api on the same host.
 export default defineNuxtConfig({
@@ -23,7 +23,8 @@ export default defineNuxtConfig({
       // Before the first paint, so a reload never flashes the other theme.
       script: [
         { innerHTML: THEME_SCRIPT, tagPosition: 'head' },
-        { innerHTML: NOW_HINT_SCRIPT, tagPosition: 'head' }
+        { innerHTML: NOW_HINT_SCRIPT, tagPosition: 'head' },
+        { innerHTML: DASHBOARD_HINT_SCRIPT, tagPosition: 'head' }
       ]
     }
   },
@@ -73,6 +74,7 @@ export default defineNuxtConfig({
     },
     // The footer links to Storybook, a separate static site that pack.sh adds
     // to the release under /storybook/: not a page of this app to prerender.
-    prerender: { ignore: ['/storybook'] }
+    // Nothing links to the dashboard yet, so the crawler would not find it.
+    prerender: { ignore: ['/storybook'], routes: ['/pl/dashboard', '/en/dashboard'] }
   }
 })

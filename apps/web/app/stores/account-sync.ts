@@ -65,7 +65,9 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
   let told = false
   let readAt = 0
   /** Whose data that was. */
-  let readFor: string | null = null
+  const readFor = ref<string | null>(null)
+  /** This tab knows what the account on the page has: what is not here is not there either. */
+  const hasRead = computed(() => account.id !== null && readFor.value === account.id)
   /** The API was rolled back to one that keeps no dashboard. */
   let noDashboard = false
   /** Until when the API asked to be left alone (Retry-After). */
@@ -137,7 +139,7 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
       if (accountId === null) return true
       // Also before the first save for each account in this tab: only an answer
       // tells what the API keeps, and what is in the account by now.
-      if (!before || readFor !== accountId) read = true
+      if (!before || readFor.value !== accountId) read = true
       // An API that keeps no dashboard gets none, so there is nothing to ask about.
       if (before && !noDashboard && mustReadFirst(before, here)) read = true
       try {
@@ -147,7 +149,7 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
           if (remote.accountId !== accountId) return false
           if (!join(remote)) return true
           readAt = Date.now()
-          readFor = accountId
+          readFor.value = accountId
           perhapsDeleted = false
           read = false
         }
@@ -356,5 +358,5 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
       true
     )
 
-  return { syncing, failure, ended, start, sync, signOut, deleteAccount }
+  return { syncing, failure, ended, hasRead, start, sync, signOut, deleteAccount }
 })

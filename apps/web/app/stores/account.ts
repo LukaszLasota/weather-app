@@ -11,6 +11,7 @@ import {
   NOTHING_SHARED,
   type Shared,
   isUnsaved,
+  sameLayout,
   samePlaces
 } from '~/utils/account-sync'
 import { type ApiFailure, apiGet, asFailure } from '~/utils/api'
@@ -118,6 +119,10 @@ export const useAccountStore = defineStore('account', () => {
     const copy = marker.value?.copy
     return !!copy && samePlaces(places.places, copy.shared.places)
   })
+  /** The same of the dashboard. */
+  const dashboardSaved = computed(
+    () => !!marker.value?.copy && sameLayout(dashboard.tiles, dashboard.shared)
+  )
 
   /** Everything as the storage has it now, whatever this tab has missed. */
   function reread(): { copy: Copy | null; local: Content } {
@@ -239,6 +244,7 @@ export const useAccountStore = defineStore('account', () => {
     id,
     signedIn,
     listSaved,
+    dashboardSaved,
     loading,
     failure,
     notice,

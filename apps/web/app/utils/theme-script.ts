@@ -19,3 +19,9 @@ export const THEME_SCRIPT = `(function(){var t;try{var s=JSON.parse(localStorage
  * the card itself checks the stored values. Plain ES5, as above.
  */
 export const NOW_HINT_SCRIPT = `(function(){try{var p=JSON.parse(localStorage.getItem('weatherhub:places:v1')||'null'),l=JSON.parse(localStorage.getItem('weatherhub:last-place:v2')||'null');var some=false;if(Object.prototype.toString.call(p)==='[object Array]')for(var i=0;i<p.length;i++)if(p[i]&&typeof p[i].id==='number')some=true;if(some||(l&&typeof l.slug==='string'))document.documentElement.setAttribute('data-now','')}catch(e){}})()`
+
+/**
+ * The same for the dashboard: data-dashboard, when this browser keeps a
+ * layout, or someone is signed in, whose account may have one.
+ */
+export const DASHBOARD_HINT_SCRIPT = `(function(){try{var d=JSON.parse(localStorage.getItem('weatherhub:dashboard:v1')||'null'),a=JSON.parse(localStorage.getItem('weatherhub:account:v1')||'null');if((d&&d.tiles&&d.tiles.length>0)||(a&&typeof a.id==='string'))document.documentElement.setAttribute('data-dashboard','')}catch(e){}})()`
