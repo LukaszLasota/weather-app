@@ -1,10 +1,5 @@
-import { expect, test, type Page } from './test'
-
-/** The background comes from another service: here it is empty. */
-const noBackground = (page: Page) =>
-  page.route('https://tiles.openfreemap.org/**', (route) =>
-    route.fulfill({ json: { version: 8, sources: {}, layers: [] } })
-  )
+import { noBackground } from './no-background'
+import { expect, test } from './test'
 
 test.beforeEach(({ page }) => noBackground(page))
 

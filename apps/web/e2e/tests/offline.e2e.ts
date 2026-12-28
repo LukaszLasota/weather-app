@@ -1,8 +1,10 @@
 import type { BrowserContext, Page } from '@playwright/test'
+import { noBackground } from './no-background'
 import { signIn, somebody } from './sign-in'
 import { expect, test } from './test'
 
 test.use({ serviceWorkers: 'allow' })
+test.beforeEach(({ page }) => noBackground(page))
 
 const KRAKOW = '/pl/place/3094802-krakow'
 
@@ -107,7 +109,7 @@ test('the map works through it, and its code is kept once used', async ({ page }
   const code = async () => (await kept(page)).filter((url) => /WeatherMap|maplibre/.test(url))
   expect(await code()).toEqual([])
   await page.goto('/pl/map/')
-  await expect(page.locator('canvas').first()).toBeVisible()
+  await expect(page.locator('.maplibregl-canvas')).toBeVisible()
   await expect.poll(async () => (await code()).length).toBeGreaterThan(1)
 })
 
