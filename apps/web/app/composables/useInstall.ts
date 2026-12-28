@@ -3,8 +3,8 @@ import type { InstallOffer } from '~/utils/install'
 
 /**
  * How this browser puts the site among the apps: `ask`, it does so itself
- * once asked; `byHand`, only the visitor can, from a menu (iOS); null, not at
- * all, or it is there already.
+ * once asked; `byHand`, only the visitor can, from a menu (iOS and iPadOS);
+ * null, not at all, or it is there already.
  */
 export type InstallWay = 'ask' | 'byHand' | null
 
@@ -35,7 +35,8 @@ export function useInstall() {
 
   onMounted(() => {
     take()
-    byHand.value = navigator.standalone === false
+    // Safari on a Mac says so too, but has other menus than these steps name.
+    byHand.value = navigator.standalone === false && navigator.maxTouchPoints > 0
     window.addEventListener('beforeinstallprompt', take)
     window.addEventListener('appinstalled', drop)
   })

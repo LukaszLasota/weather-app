@@ -94,23 +94,47 @@ test('signing in works through it, and no answer of the API is kept', async ({ p
   expect(urls.filter((url) => new URL(url).pathname.startsWith('/api'))).toEqual([])
 })
 
+test('the API answers for itself, also to a page of its own', async ({ page, context }) => {
+  await visit(page)
+  await context.setOffline(true)
+  // Signing in with Google comes back to such an address: no app shell there.
+  for (const path of ['/api/status', '/api?x=1'])
+    await expect(page.goto(path)).rejects.toThrow('ERR_INTERNET_DISCONNECTED')
+})
+
+test('the map works through it, and its code is kept once used', async ({ page }) => {
+  await visit(page)
+  const code = async () => (await kept(page)).filter((url) => /WeatherMap|maplibre/.test(url))
+  expect(await code()).toEqual([])
+  await page.goto('/pl/map/')
+  await expect(page.locator('canvas').first()).toBeVisible()
+  await expect.poll(async () => (await code()).length).toBeGreaterThan(1)
+})
+
 test('the rule for an emergency takes it out of the browser, with all it kept', async ({
   page,
   context,
   baseURL
 }) => {
   await visit(page)
+  await page.goto('/pl/map/')
+  const notes = () => page.evaluate(async () => (await indexedDB.databases()).length)
+  await expect.poll(notes).toBe(1)
   expect(await kept(page)).not.toEqual([])
   await context.addCookies([{ name: 'e2e_sw', value: 'off', url: baseURL! }])
   await page.reload()
   await expect
-    .poll(() =>
-      page.evaluate(async () => [
-        (await navigator.serviceWorker.getRegistrations()).length,
-        (await caches.keys()).length
-      ])
+    .poll(
+      () =>
+        page.evaluate(async () => [
+          (await navigator.serviceWorker.getRegistrations()).length,
+          (await caches.keys()).length,
+          (await indexedDB.databases()).length
+        ]),
+      // The browser looks for a new file in its own time.
+      { timeout: 15_000 }
     )
-    .toEqual([0, 0])
+    .toEqual([0, 0, 0])
   // The site goes on without it.
   await page.goto(KRAKOW)
   await expect(page.getByRole('heading', { level: 1, name: /Kraków/ })).toBeVisible()

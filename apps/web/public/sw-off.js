@@ -6,6 +6,8 @@ self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) => {
   const clear = async () => {
     for (const name of await caches.keys()) await caches.delete(name)
+    // Workbox's notes on when each file was used.
+    indexedDB.deleteDatabase('workbox-expiration')
     await self.registration.unregister()
   }
   event.waitUntil(clear())

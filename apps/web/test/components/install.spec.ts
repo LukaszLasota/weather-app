@@ -19,9 +19,10 @@ const offer = (event: Offer) => {
   return event
 }
 
-/** How iOS says whether the page runs as an app; other systems say nothing. */
-function onIos(standalone: boolean) {
+/** How Safari says whether the page runs as an app; other browsers say nothing. */
+function inSafari({ standalone, touch }: { standalone: boolean; touch: number }) {
   Object.defineProperty(navigator, 'standalone', { value: standalone, configurable: true })
+  vi.spyOn(navigator, 'maxTouchPoints', 'get').mockReturnValue(touch)
 }
 
 let wrapper: Awaited<ReturnType<typeof mountSuspended>> | undefined
@@ -42,7 +43,8 @@ afterEach(async () => {
   wrapper?.unmount()
   wrapper = undefined
   document.body.innerHTML = ''
-  window.dispatchEvent(new Event('appinstalled'))
+  window.installOffer = undefined
+  vi.restoreAllMocks()
   Reflect.deleteProperty(navigator, 'standalone')
   await useNuxtApp().$i18n.setLocale('en')
 })
@@ -107,7 +109,7 @@ describe('installing the app', () => {
   })
 
   it('says how to do it on an iPhone, and gives the focus back', async () => {
-    onIos(false)
+    inSafari({ standalone: false, touch: 5 })
     await mount()
     await button().trigger('click')
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
@@ -120,7 +122,13 @@ describe('installing the app', () => {
   })
 
   it('shows nothing in the app itself', async () => {
-    onIos(true)
+    inSafari({ standalone: true, touch: 5 })
+    await mount()
+    expect(button().exists()).toBe(false)
+  })
+
+  it('shows nothing on a Mac, where these steps are not to be found', async () => {
+    inSafari({ standalone: false, touch: 0 })
     await mount()
     expect(button().exists()).toBe(false)
   })

@@ -318,7 +318,7 @@
   },
   "install": {
     "button": "Zainstaluj aplikację",
-    "title": "Dodaj WeatherHub do ekranu",
+    "title": "Dodaj WeatherHub do ekranu początkowego",
     "close": "Zamknij",
     "share": "Otwórz menu „Udostępnij” (kwadrat ze strzałką w górę). W nowszych systemach jest pod przyciskiem „…”.",
     "add": "Wybierz „Do ekranu początkowego”.",

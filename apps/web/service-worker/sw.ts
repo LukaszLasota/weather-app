@@ -35,7 +35,7 @@ cleanupOutdatedCaches()
 registerRoute(
   new NavigationRoute(
     ({ request, url }) => serverFirst(request, url.pathname === '/' ? '/index.html' : '/200.html'),
-    { denylist: [/^\/api(?:\/|$)/, /^\/storybook(?:\/|$)/] }
+    { denylist: [/^\/api(?:[/?]|$)/, /^\/storybook(?:[/?]|$)/] }
   )
 )
 precacheAndRoute(self.__WB_MANIFEST)

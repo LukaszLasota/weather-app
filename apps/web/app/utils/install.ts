@@ -10,7 +10,7 @@ declare global {
     installOffer?: InstallOffer
   }
   interface Navigator {
-    /** Only on iOS and iPadOS: whether the page runs from the Home Screen. */
+    /** Only in Safari and its kin: whether the page runs as an app (from the Home Screen, the Dock). */
     readonly standalone?: boolean
   }
 }

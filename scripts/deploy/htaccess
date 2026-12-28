@@ -37,7 +37,7 @@ RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME}/index.html !-f
 RewriteRule ^ /200.html [L]
 
-# With nosniff, a browser wants the right type of a manifest.
+# The type a manifest should have; the server may not know it.
 <IfModule mod_mime.c>
   AddType application/manifest+json .webmanifest
 </IfModule>

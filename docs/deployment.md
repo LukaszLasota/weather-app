@@ -56,7 +56,7 @@ When a deploy fails with `remote: migrations failed`, the old release keeps runn
 
 **Going back to a release before 2.6.0.** Its privacy page says that we do not keep the name of the browser, and its export leaves it out. Clear the names that are already there: `UPDATE sessions SET device = NULL;`. They come back by themselves with a newer release.
 
-**Going back to a release before the service worker.** Browsers keep the one they have: the old release answers `/sw.js` with the app shell, which they refuse. That does no harm. With a connection the service worker takes every page from the server and leaves the API alone, so people see the older release at once; only without a connection do they get the newer shell.
+**Going back to a release before the service worker.** Browsers keep the one they have: the old release answers `/sw.js` with the app shell, which they refuse. That does no harm. With a connection the service worker takes every page from the server and leaves the API alone, so people see the older release at once; only without a connection, or when it does not answer in five seconds, do they get the newer shell.
 
 **Taking the service worker out of browsers.** Should it ever do harm, let in the rule that waits in `scripts/deploy/htaccess` (`RewriteRule ^sw\.js$ /sw-off.js [L]`) and deploy. Each browser gets `sw-off.js` on its next visit; it deletes everything the site kept for offline use and removes itself. The rule has to stay for as long as such browsers may come back.
 

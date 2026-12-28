@@ -80,7 +80,7 @@ export default defineNuxtConfig({
     server: { allowedHosts: ['weatherhub.ddev.site'] }
   },
   // Only builds /sw.js, with the list of files to keep for a visit without a
-  // connection. Our own code registers it (app/plugins/service-worker.client.ts)
+  // connection. Our own code registers it (composables/useServiceWorker.ts)
   // and the manifests are files of public/, one for each language.
   pwa: {
     strategies: 'buildSW',

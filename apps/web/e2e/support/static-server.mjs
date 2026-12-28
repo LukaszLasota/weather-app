@@ -33,7 +33,8 @@ const policyIn = (htaccess) =>
 const PAGES_POLICY = policyIn(withInlineScripts(rules('htaccess'), ROOT))
 const API_POLICY = policyIn(rules('htaccess-api'))
 // The rule that waits there for an emergency; a test lets it in with a cookie.
-const SW_OFF = /^# RewriteRule \^sw\\\.js\$ \/(\S+) \[L\]$/m.exec(rules('htaccess'))[1]
+// Let in for real, it must not stop these tests, and the deploy with them.
+const SW_OFF = /^(?:# )?RewriteRule \^sw\\\.js\$ \/(\S+) \[L\]$/m.exec(rules('htaccess'))[1]
 
 // Every request through the proxy gets its own client address, so the
 // per-client limits (tested on their own in the API) never slow the tests.
