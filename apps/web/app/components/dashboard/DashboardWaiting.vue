@@ -12,10 +12,7 @@ const SIZES = ['small', 'small', 'wide', 'wide', 'small', 'small'] as const
 <template>
   <div aria-busy="true" class="flex flex-col gap-4">
     <p v-if="text" class="text-sm text-muted">{{ text }}</p>
-    <template v-else>
-      <p class="sr-only">{{ t('dashboard.loading') }}</p>
-      <UiSkeleton class="h-lh w-72 text-sm" />
-    </template>
+    <p v-else class="sr-only">{{ t('dashboard.loading') }}</p>
     <div class="grid grid-dashboard gap-4">
       <div
         v-for="(size, i) in SIZES"

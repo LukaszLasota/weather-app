@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { DashboardTile } from '@weatherhub/shared'
+import { type DashboardTile, tileKey } from '@weatherhub/shared'
 import { usePlaceName } from '~/composables/usePlaceName'
 import type { usePlaceWarnings } from '~/composables/usePlaceWarnings'
 import { climatePath, placePath } from '~/utils/place-path'
@@ -12,6 +12,10 @@ const { tile, imgw } = defineProps<{
   tile: DashboardTile
   imgw: Pick<ReturnType<typeof usePlaceWarnings>, 'at' | 'riversAt' | 'retry'>
 }>()
+defineSlots<{
+  /** While the layout is being changed: what can be done with this tile. */
+  tools?: (props: { tileName: string }) => unknown
+}>()
 const { t, locale } = useI18n()
 
 const place = computed(() => tile.place)
@@ -21,6 +25,9 @@ const settled = ref(false)
 const name = usePlaceName(
   () => place.value,
   () => settled.value
+)
+const tileName = computed(() =>
+  t('dashboard.edit.tile', { kind: t(`dashboard.kind.${tile.kind}`), place: name.value })
 )
 const to = computed(() => {
   const page = placePath(locale.value, placeSlug({ id: place.value.id, name: name.value }))
@@ -36,6 +43,7 @@ const body = computed(() => ({
 
 <template>
   <li
+    :data-tile="tileKey(tile)"
     class="@container flex min-w-0 flex-col gap-2.5 rounded-2xl border border-border bg-surface p-4"
     :class="{ 'tile-wide': wide }"
   >
@@ -63,5 +71,6 @@ const body = computed(() => ({
     />
     <TileRiver v-else-if="tile.kind === 'river'" v-bind="body" :warnings="imgw.riversAt(place)" />
     <TileClimate v-else v-bind="body" />
+    <slot name="tools" :tile-name="tileName" />
   </li>
 </template>

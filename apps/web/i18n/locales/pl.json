@@ -720,11 +720,66 @@
       "noteAbroad": "Gotowy układ ma pięć kafelków: teraz, na tle normy, 48 godzin, kilka dni i powietrze.",
       "noPlace": "Gotowy układ potrzebuje miejsca. Wyszukaj je i otwórz jego prognozę, a potem wróć tutaj.",
       "search": "Wyszukaj miejsce",
-      "done": "Pulpit jest gotowy. Liczba kafelków: {count}."
+      "done": "Pulpit jest gotowy. Liczba kafelków: {count}.",
+      "first": "Dodaj pierwszy kafelek"
     },
     "account": {
       "loading": "Sprawdzamy, czy na Twoim koncie jest już pulpit…",
       "failed": "Nie udało się sprawdzić, czy na Twoim koncie jest już pulpit."
+    },
+    "edit": {
+      "start": "Zmień układ",
+      "done": "Gotowe",
+      "add": "Dodaj kafelek",
+      "hint": "Przeciągnij kafelek za uchwyt albo przesuń go strzałkami. Każda zmiana zapisuje się od razu.",
+      "tile": "{kind}, {place}",
+      "tools": "Kafelek: {tile}",
+      "grab": "Przeciągnij",
+      "earlier": "Przesuń wcześniej: {tile}",
+      "later": "Przesuń dalej: {tile}",
+      "widen": "Poszerz: {tile}",
+      "narrow": "Zmniejsz: {tile}",
+      "change": "Zmień dane lub miejsce: {tile}",
+      "remove": "Usuń: {tile}",
+      "place": "{tile}: miejsce {index} z {count}",
+      "sized": {
+        "small": "{tile}: mały kafelek",
+        "wide": "{tile}: szeroki kafelek"
+      },
+      "removed": "Usunięto kafelek „{tile}”.",
+      "undo": "Cofnij"
+    },
+    "dialog": {
+      "add": "Dodaj kafelek",
+      "change": "Zmień kafelek",
+      "close": "Zamknij",
+      "kind": "Co pokazać",
+      "place": "Miejsce",
+      "other": "Inne miejsce",
+      "city": "Miasto z archiwum",
+      "pickCity": "Wybierz miasto",
+      "size": "Rozmiar",
+      "small": "Mały",
+      "wide": "Szeroki",
+      "submitAdd": "Dodaj",
+      "submitChange": "Zapisz",
+      "cancel": "Anuluj",
+      "about": {
+        "now": "Temperatura, wiatr, opad",
+        "hours": "Temperatura i opad co godzinę",
+        "days": "Najwyższa i najniższa",
+        "normal": "Dziś wobec lat 1991–2020",
+        "air": "Indeks i pyły",
+        "warnings": "IMGW, tylko w Polsce",
+        "river": "Najbliższy wodowskaz, w Polsce",
+        "climate": "21 miast z mapy"
+      },
+      "problem": {
+        "place": "Wybierz miejsce.",
+        "exists": "Taki kafelek już jest na pulpicie: {tile}.",
+        "full": "Masz już {max} kafelków, więcej się nie zmieści. Usuń któryś, żeby dodać nowy.",
+        "missing": "Tego kafelka nie ma już na pulpicie: układ zmienił się w innej karcie albo na innym urządzeniu."
+      }
     }
   },
   "privacy": {

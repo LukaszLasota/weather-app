@@ -720,11 +720,66 @@
       "noteAbroad": "The ready layout has five tiles: now, against the normal, 48 hours, a few days and air.",
       "noPlace": "The ready layout needs a place. Find one and open its forecast, then come back here.",
       "search": "Find a place",
-      "done": "The dashboard is ready. Number of tiles: {count}."
+      "done": "The dashboard is ready. Number of tiles: {count}.",
+      "first": "Add the first tile"
     },
     "account": {
       "loading": "Checking whether your account has a dashboard already…",
       "failed": "We could not check whether your account has a dashboard already."
+    },
+    "edit": {
+      "start": "Change the layout",
+      "done": "Done",
+      "add": "Add a tile",
+      "hint": "Drag a tile by its handle or move it with the arrows. Every change is saved at once.",
+      "tile": "{kind}, {place}",
+      "tools": "Tile: {tile}",
+      "grab": "Drag",
+      "earlier": "Move earlier: {tile}",
+      "later": "Move later: {tile}",
+      "widen": "Make wider: {tile}",
+      "narrow": "Make smaller: {tile}",
+      "change": "Change the data or the place: {tile}",
+      "remove": "Remove: {tile}",
+      "place": "{tile}: place {index} of {count}",
+      "sized": {
+        "small": "{tile}: a small tile",
+        "wide": "{tile}: a wide tile"
+      },
+      "removed": "The tile “{tile}” has been removed.",
+      "undo": "Undo"
+    },
+    "dialog": {
+      "add": "Add a tile",
+      "change": "Change the tile",
+      "close": "Close",
+      "kind": "What to show",
+      "place": "Place",
+      "other": "Another place",
+      "city": "A city with an archive",
+      "pickCity": "Pick a city",
+      "size": "Size",
+      "small": "Small",
+      "wide": "Wide",
+      "submitAdd": "Add",
+      "submitChange": "Save",
+      "cancel": "Cancel",
+      "about": {
+        "now": "Temperature, wind, precipitation",
+        "hours": "Temperature and precipitation by the hour",
+        "days": "Highs and lows",
+        "normal": "Today against 1991–2020",
+        "air": "The index and particles",
+        "warnings": "IMGW, only in Poland",
+        "river": "The nearest gauge, in Poland",
+        "climate": "21 cities of the map"
+      },
+      "problem": {
+        "place": "Pick a place.",
+        "exists": "This tile is on the dashboard already: {tile}.",
+        "full": "You have {max} tiles already and no more will fit. Remove one to add another.",
+        "missing": "This tile is no longer on the dashboard: the layout has changed in another tab or on another device."
+      }
     }
   },
   "privacy": {

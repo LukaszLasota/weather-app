@@ -1,32 +1,19 @@
-import { mockComponent, mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
-import type { DashboardTile, SavedPlace } from '@weatherhub/shared'
+import { mockComponent, registerEndpoint } from '@nuxt/test-utils/runtime'
+import type { DashboardTile } from '@weatherhub/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
-import App from '~/app.vue'
 import { clearSharedForecasts } from '~/composables/useForecast'
 import { clearKnownCounties } from '~/composables/usePlaceWarnings'
 import { ACCOUNT_KEY, useAccountStore } from '~/stores/account'
-import { DASHBOARD_KEY } from '~/stores/dashboard'
 import { LAST_PLACE_KEY, PLACES_KEY } from '~/stores/places'
 import { accountFixture, apiError } from '../../account-fixture'
-import { airFixture } from '../../air-fixture'
 import { expectNoAxeViolations } from '../../axe'
-import { climateFixture } from '../../climate-fixture'
 import { placeFixture, tileFixture } from '../../dashboard-fixture'
-import { forecastFixture } from '../../forecast-fixture'
-import { gaugeFixture, nearestGaugeFixture } from '../../rivers-fixture'
+import { KRAKOW, OSLO, answerTiles, keep, kept, open, store } from '../../dashboard-page'
 import { KRAKOW_COUNTY, warningsFixture } from '../../warnings-fixture'
 
 // What a tile shows is in tiles.spec.ts; here only which tiles there are.
 mockComponent('TileState', { template: '<div><slot /></div>' })
-
-const KRAKOW = placeFixture(3094802, { pl: 'Kraków', en: 'Kraków' })
-const OSLO: SavedPlace = {
-  ...placeFixture(3143244, { pl: 'Oslo', en: 'Oslo' }),
-  country: 'Norway',
-  latitude: 59.91,
-  longitude: 10.75
-}
 
 let account: () => unknown
 let data: () => unknown
@@ -34,12 +21,7 @@ let calls: { warnings: number; counties: string[] }
 registerEndpoint('/api/account', () => account())
 registerEndpoint('/api/account/data', () => data())
 registerEndpoint('/api/account/data', { method: 'PUT', handler: () => ({ version: 4 }) })
-registerEndpoint('/api/forecast', () => forecastFixture())
-registerEndpoint('/api/climate', () => climateFixture())
-registerEndpoint('/api/air', () => airFixture({}, Date.now()))
-registerEndpoint('/api/rivers/nearest', () =>
-  nearestGaugeFixture(gaugeFixture({}, Date.now()), { now: Date.now() })
-)
+answerTiles()
 registerEndpoint('/api/warnings', () => {
   calls.warnings++
   return warningsFixture([], { now: Date.now() })
@@ -54,16 +36,6 @@ registerEndpoint('/api/counties', (event: { path: string }) => {
       .map(() => KRAKOW_COUNTY)
   }
 })
-
-/** Puts a value in storage as another tab would, so the store picks it up. */
-function store(key: string, value: unknown) {
-  const raw = value === null ? null : JSON.stringify(value)
-  if (raw === null) localStorage.removeItem(key)
-  else localStorage.setItem(key, raw)
-  window.dispatchEvent(new StorageEvent('storage', { key, newValue: raw }))
-}
-const kept = () => JSON.parse(localStorage.getItem(DASHBOARD_KEY) ?? 'null') as unknown
-const keep = (tiles: DashboardTile[]) => store(DASHBOARD_KEY, { owner: null, tiles, shared: null })
 
 beforeEach(() => {
   clearSharedForecasts()
@@ -83,20 +55,12 @@ afterEach(async () => {
   await useNuxtApp().$i18n.setLocale('en')
 })
 
-async function open(route = '/en/dashboard') {
-  const wrapper = await mountSuspended(App, { route, attachTo: document.body })
-  const main = wrapper.get('main')
-  const text = () => main.text().replaceAll('\u00a0', ' ')
-  const tiles = () => main.findAll('ul > li h2').map((h2) => h2.text())
-  return { wrapper, main, text, tiles }
-}
-
 describe('the first visit', () => {
   it('has nothing to start with until a place is known, and says where to find one', async () => {
     const { wrapper, main, text } = await open()
     expect(main.get('h1').text()).toBe('Dashboard')
     expect(main.get('h2').text()).toBe('Make a dashboard of your own')
-    expect(main.find('button').exists()).toBe(false)
+    expect(main.findAll('button').map((button) => button.text())).toEqual(['Add the first tile'])
     expect(main.get('section a').attributes('href')).toBe('/en')
     expect(text()).toContain('The ready layout needs a place.')
     expect(main.find('[aria-busy="true"]').exists()).toBe(false)
