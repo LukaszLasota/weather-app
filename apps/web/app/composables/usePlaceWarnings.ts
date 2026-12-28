@@ -106,5 +106,5 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
   const key = computed(() => near().map(keyOf).join(';'))
   onMounted(() => watch(key, restart))
 
-  return { at, riversAt }
+  return { at, riversAt, retry: restart }
 }

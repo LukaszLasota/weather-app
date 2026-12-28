@@ -2,6 +2,7 @@ import type { WarningsResponse } from '@weatherhub/shared'
 import { onMounted, onScopeDispose, ref, shallowRef } from 'vue'
 import { apiGet } from '~/utils/api'
 import { clockSkew, isWarnings } from '~/utils/warnings'
+import { TICK_MS, useTicks } from './useTicks'
 
 /** How old a list gets before a page left open looks again: as old as the API lets it. */
 export const WARNINGS_REFRESH_MS = 10 * 60_000
@@ -15,7 +16,7 @@ export const EARLY_WARNINGS_RETRIES = 3
  * How often an open page sees what is due: a warning that ended, a list that
  * got old. By the clock, not one long timer, so it holds after a sleep too.
  */
-export const WARNINGS_TICK_MS = 30_000
+export const WARNINGS_TICK_MS = TICK_MS
 
 export type WarningsStatus = 'loading' | 'ready' | 'error'
 
@@ -56,7 +57,6 @@ export function useWarnings(
   /** The time to pick the warnings by (ms), right also when this computer's clock is not. */
   const now = ref(0)
   let controller: AbortController | undefined
-  let timer: ReturnType<typeof setInterval> | undefined
   let skew = 0
   let asking = false
   /** When to look again, by this computer's clock; null before the first answer. */
@@ -148,16 +148,9 @@ export function useWarnings(
     }
   }
 
-  onMounted(() => {
-    void ask()
-    timer = setInterval(look, WARNINGS_TICK_MS)
-    document.addEventListener('visibilitychange', look)
-  })
-  onScopeDispose(() => {
-    controller?.abort()
-    clearInterval(timer)
-    if (import.meta.client) document.removeEventListener('visibilitychange', look)
-  })
+  onMounted(() => void ask())
+  useTicks(look)
+  onScopeDispose(() => controller?.abort())
 
   return { meteo, hydro, status, missed, now, known, look, restart }
 }

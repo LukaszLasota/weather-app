@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref, type Ref } from 'vue'
 import { forecastFixture } from '../../test/forecast-fixture'
 import { ApiFailure, apiGet } from '../utils/api'
+import { DATA_REFRESH_MS, DATA_RETRY_MS } from './useApiData'
 import { clearSharedForecasts, useForecast, type Coordinates } from './useForecast'
+import { TICK_MS } from './useTicks'
 
 vi.mock('../utils/api', async (original) => ({
   ...(await original<typeof import('../utils/api')>()),
@@ -14,12 +16,12 @@ const KRAKOW = { latitude: 50.06, longitude: 19.94 }
 const LIZBONA = { latitude: 38.72, longitude: -9.14 }
 
 /** Mounts a card using the forecast for `point`; returns its state. */
-function card(point: Ref<Coordinates | null>) {
+function card(point: Ref<Coordinates | null>, options?: { refresh: boolean }) {
   let state!: ReturnType<typeof useForecast>
   const wrapper = mount(
     defineComponent({
       setup() {
-        state = useForecast(() => point.value)
+        state = useForecast(() => point.value, options)
         return () => h('div')
       }
     })
@@ -114,5 +116,68 @@ describe('useForecast', () => {
     await nextTick()
     expect(a.status.value).toBe('loading')
     expect(apiGet).not.toHaveBeenCalled()
+  })
+
+  describe('on a page left open', () => {
+    const flush = async () => {
+      for (let i = 0; i < 8; i++) await Promise.resolve()
+      await nextTick()
+    }
+    const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms + TICK_MS)
+    const open = () => card(ref(KRAKOW), { refresh: true })
+
+    beforeEach(() => void vi.useFakeTimers({ now: Date.parse('2026-12-17T14:10:00Z') }))
+    afterEach(() => void vi.useRealTimers())
+
+    it('asks again every ten minutes, once for all the cards of a place', async () => {
+      const [a, b] = [open(), open()]
+      await flush()
+      expect(apiGet).toHaveBeenCalledTimes(1)
+      vi.mocked(apiGet).mockImplementation(async () =>
+        forecastFixture((f) => (f.current.temperature = 15))
+      )
+      await pass(DATA_REFRESH_MS)
+      expect(apiGet).toHaveBeenCalledTimes(2)
+      expect(a.forecast.value?.current.temperature).toBe(15)
+      expect(b.forecast.value).toBe(a.forecast.value)
+      a.wrapper.unmount()
+      b.wrapper.unmount()
+    })
+
+    it('but not for a card that is not told to', async () => {
+      const a = card(ref(KRAKOW))
+      await flush()
+      await pass(3 * DATA_REFRESH_MS)
+      expect(apiGet).toHaveBeenCalledTimes(1)
+      vi.mocked(apiGet).mockRejectedValue(new ApiFailure('unavailable'))
+      await a.retry()
+      await pass(3 * DATA_REFRESH_MS)
+      expect(apiGet).toHaveBeenCalledTimes(2)
+      a.wrapper.unmount()
+    })
+
+    it('keeps the last forecast through a failure, and tries again soon', async () => {
+      const a = open()
+      await flush()
+      vi.mocked(apiGet).mockRejectedValueOnce(new ApiFailure('unavailable'))
+      await pass(DATA_REFRESH_MS)
+      expect(a.status.value).toBe('ready')
+      expect(a.stale.value).toBe(true)
+      await pass(DATA_RETRY_MS)
+      expect(a.stale.value).toBe(false)
+      expect(apiGet).toHaveBeenCalledTimes(3)
+      a.wrapper.unmount()
+    })
+
+    it('asks soon for a newer one than the old one it was given', async () => {
+      vi.mocked(apiGet).mockResolvedValueOnce(forecastFixture((f) => (f.meta.stale = true)))
+      const a = open()
+      await flush()
+      expect(a.stale.value).toBe(true)
+      await pass(DATA_RETRY_MS)
+      expect(apiGet).toHaveBeenCalledTimes(2)
+      expect(a.stale.value).toBe(false)
+      a.wrapper.unmount()
+    })
   })
 })

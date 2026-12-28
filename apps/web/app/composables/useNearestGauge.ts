@@ -13,7 +13,7 @@ const holdsUntil = ({ gauge, fetchedAt }: NearestGaugeResponse) =>
  * there is none within 20 km, `off` that the point is far from Poland.
  */
 export function useNearestGauge(point: () => Coordinates | null) {
-  const { data, status, stale } = usePointData(point, {
+  const { data, status, stale, failure, retry } = usePointData(point, {
     path: '/api/rivers/nearest',
     isAnswer: isNearestGauge,
     holdsUntil,
@@ -23,6 +23,8 @@ export function useNearestGauge(point: () => Coordinates | null) {
   return {
     gauge: computed(() => data.value?.gauge ?? null),
     status,
-    stale
+    stale,
+    failure,
+    retry
   }
 }

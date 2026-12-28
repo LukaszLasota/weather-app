@@ -12,13 +12,13 @@ vi.mock('../utils/api', async (original) => ({
 const fetchMock = vi.mocked(apiGet)
 afterEach(() => void fetchMock.mockReset())
 
-function setup(first: number | null = 3094802) {
+function setup(first: number | null = 3094802, options?: { refresh: boolean }) {
   const id = ref(first)
   let result!: ReturnType<typeof useClimateArchive>
   const wrapper = mount(
     defineComponent({
       setup() {
-        result = useClimateArchive(() => id.value)
+        result = useClimateArchive(() => id.value, options)
         return () => h('div')
       }
     })
@@ -58,6 +58,21 @@ describe('useClimateArchive', () => {
     retry()
     await flushPromises()
     expect([status.value, failure.value]).toEqual(['ready', null])
+  })
+
+  it('asks again now and then on a page left open, when told to', async () => {
+    vi.useFakeTimers()
+    fetchMock.mockResolvedValue({ status: 'pending', years: 5, of: 86 })
+    const [once, open] = [setup(), setup(3094802, { refresh: true })]
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    fetchMock.mockResolvedValue(archiveFixture())
+    await vi.advanceTimersByTimeAsync(3_630_000)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect([once.archive.value?.status, open.archive.value?.status]).toEqual(['pending', 'ready'])
+    once.wrapper.unmount()
+    open.wrapper.unmount()
+    vi.useRealTimers()
   })
 
   it('asks for nothing without a city', async () => {
