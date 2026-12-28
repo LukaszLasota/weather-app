@@ -43,6 +43,11 @@ describe('deviceOf', () => {
     expect(deviceOf(userAgent)).toBe(name)
   })
 
+  it('reads no more of a long header than a browser would send', () => {
+    expect(deviceOf(`${'x'.repeat(480)} Firefox/146.0`)).toBe('Firefox')
+    expect(deviceOf(`${'x'.repeat(512)} Firefox/146.0`)).toBeNull()
+  })
+
   it('names the half it knows, and nothing it does not', () => {
     expect(deviceOf('Something/1.0 (Windows NT 10.0)')).toBe('Windows')
     expect(deviceOf('Firefox/146.0')).toBe('Firefox')

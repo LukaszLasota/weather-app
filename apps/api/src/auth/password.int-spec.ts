@@ -498,7 +498,7 @@ describe('signing in', () => {
     await signIn().set('User-Agent', edge).expect(204)
     const rows = await testDb.db.select().from(sessions)
     expect(rows.map(({ device }) => device).sort()).toEqual(['Chrome, Windows', 'Edge, Windows'])
-    expect(JSON.stringify(rows)).not.toMatch(/Mozilla|143|203\.0\.113/)
+    expect(JSON.stringify(rows)).not.toMatch(/Mozilla|Chrome\/|143\.0|203\.0\.113/)
   })
 
   it('ends the session this browser had before', async () => {

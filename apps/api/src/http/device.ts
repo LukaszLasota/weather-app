@@ -19,12 +19,16 @@ const SYSTEMS: [name: string, pattern: RegExp][] = [
   ['Linux', /\bLinux\b/]
 ]
 
+const MAX_LENGTH = 512
+
 /**
  * What a person would call their browser, like "Chrome, Windows", or null.
  * Made of the names above only: no version, no model, nothing a client wrote.
  */
 export function deviceOf(userAgent: string | undefined): string | null {
-  const find = (list: typeof BROWSERS) => list.find(([, pattern]) => pattern.test(userAgent ?? ''))
+  // Runs for every request, and a header can be 16 KB; browsers send far less.
+  const text = userAgent?.slice(0, MAX_LENGTH) ?? ''
+  const find = (list: typeof BROWSERS) => list.find(([, pattern]) => pattern.test(text))
   const names = [find(BROWSERS), find(SYSTEMS)].flatMap((found) => (found ? [found[0]] : []))
   return names.length > 0 ? names.join(', ') : null
 }

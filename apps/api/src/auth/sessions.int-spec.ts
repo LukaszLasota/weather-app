@@ -47,7 +47,7 @@ beforeEach(async () => {
 const send = (method: 'get' | 'post', path: string, cookie = jan.cookie, userAgent = '') => {
   const agent = request(app.getHttpServer())
   return agent[method](`/api/account${path}`).set({
-    'X-Forwarded-For': `203.0.114.${visitor}`,
+    'X-Forwarded-For': `198.51.100.${visitor}`,
     Origin: ORIGIN,
     'User-Agent': userAgent,
     Cookie: cookie
@@ -104,7 +104,8 @@ describe('the list of devices', () => {
   })
 
   it('stops at a number, and has this device also when it was used least', async () => {
-    const last = await addDevice('Chrome, Android', 5)
+    // Half a day ago: too soon for this request to renew it, and so to move it up.
+    const last = await addDevice('Chrome, Android', 0.5)
     const now = new Date()
     await testDb.db.insert(sessions).values(
       Array.from({ length: MAX_LISTED_SESSIONS }, () => ({
@@ -118,7 +119,11 @@ describe('the list of devices', () => {
     )
     const found = await list(last.cookie)
     expect(found).toHaveLength(MAX_LISTED_SESSIONS)
-    expect(found[0]).toMatchObject({ id: last.id, current: true })
+    expect(found[0]).toMatchObject({
+      id: last.id,
+      current: true,
+      lastUsedAt: last.updatedAt.toISOString()
+    })
   })
 
   it('needs someone signed in', async () => {
@@ -143,6 +148,14 @@ describe('signing one device out', () => {
     const response = await end(jan.sessionId).expect(204)
     expect(setCookies(response).some((cookie) => CLEARED.test(cookie))).toBe(true)
     await send('get', '').expect(401)
+  })
+
+  it('takes the cookie along also when the request has just renewed it', async () => {
+    const phone = await addDevice('Safari, iPhone', 2)
+    const cookies = setCookies(await end(phone.id, { cookie: phone.cookie }).expect(204))
+    // A browser keeps the last one of a name.
+    expect(cookies.filter((cookie) => /session_token=/.test(cookie)).at(-1)).toMatch(CLEARED)
+    expect(await stored(phone.id)).toBeUndefined()
   })
 
   it('reaches no session of someone else', async () => {
