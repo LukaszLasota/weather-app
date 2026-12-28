@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from './test'
 
 const KRAKOW = /\/pl\/place\/3094802-krakow\/?$/
@@ -25,16 +26,22 @@ test('search finds a place, opens its forecast and saves it to my places', async
   await expect(places.getByRole('link', { name: /Kraków/ })).toBeVisible()
 })
 
-test('a search typed before the page came alive is not lost', async ({ page }) => {
-  let release = () => {}
-  const typed = new Promise<void>((resolve) => (release = resolve))
+/** Opens the start page as it is before its scripts have come; gives what lets them through. */
+async function openAsleep(page: Page) {
+  let wake = () => {}
+  const awake = new Promise<void>((resolve) => (wake = resolve))
   await page.route('**/_nuxt/*.js', async (route) => {
-    await typed
+    await awake
     await route.continue()
   })
   await page.goto('/pl/', { waitUntil: 'commit' })
+  return wake
+}
+
+test('a search typed before the page came alive is not lost', async ({ page }) => {
+  const wake = await openAsleep(page)
   await page.getByLabel('Szukaj miejsca').fill('Krak')
-  release()
+  wake()
   await expect(page.getByRole('option', { name: /Kraków/ }).first()).toBeVisible()
 })
 
@@ -63,6 +70,25 @@ test.describe('my location', () => {
     const places = page.getByRole('region', { name: 'Twoje miejsca' })
     await places.getByRole('link', { name: /Kraków/ }).click()
     await expect(page).toHaveURL(KRAKOW)
+  })
+})
+
+test.describe('my location, before the page came alive', () => {
+  test.use({ geolocation: { latitude: 50.0614, longitude: 19.9366 }, permissions: ['geolocation'] })
+
+  test('a tap is answered once the page is alive, and none is made up', async ({ page }) => {
+    const wake = await openAsleep(page)
+    const button = page.getByRole('button', { name: 'Moja lokalizacja' })
+    await button.click()
+    wake()
+    await expect(page).toHaveURL(/\/pl\/place\/(@|%40)50\.06(,|%2C)19\.94\/?$/)
+    await expect(page.getByRole('heading', { level: 1, name: /Kraków/ })).toBeVisible()
+
+    // The start page opened again waits for a tap of its own.
+    await page.getByRole('link', { name: 'WeatherHub, strona startowa' }).click()
+    await expect(button).toBeVisible()
+    await expect(page.getByText('Pełna prognoza na 16 dni')).toBeVisible()
+    await expect(page).toHaveURL(/\/pl\/?$/)
   })
 })
 

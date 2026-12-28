@@ -18,6 +18,15 @@ beforeEach(() => navigate.mockReset())
 afterEach(() => vi.unstubAllGlobals())
 
 describe('MyLocationButton', () => {
+  it('asks for no position before it is tapped', async () => {
+    const ask = vi.fn()
+    geolocation(ask)
+    const wrapper = await mountSuspended(MyLocationButton)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(ask).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('opens the forecast for the rounded position, as the visitor’s own', async () => {
     geolocation((ok) =>
       ok({ coords: { latitude: 50.06143, longitude: 19.93658 } } as GeolocationPosition)
