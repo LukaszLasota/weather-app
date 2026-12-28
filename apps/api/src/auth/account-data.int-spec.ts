@@ -238,6 +238,19 @@ describe('the dashboard of an account', () => {
     expect(await saved()).toMatchObject({ ...data(2, 7), dashboard: tiles })
   })
 
+  it('is not touched by the release before it, if that has to come back', async () => {
+    const names = sql`account_data (user_id, version, places, settings, saves, updated_at)`
+    await testDb.db.execute(
+      sql`INSERT INTO ${names} VALUES (${jan.id}, 1, '[]', NULL, '[]', NOW(3))`
+    )
+    expect(await saved()).toMatchObject({ version: 1, dashboard: null })
+    await put(withTiles(1, tiles)).expect(200)
+    await testDb.db.execute(
+      sql`UPDATE account_data SET version = 3, places = '[]' WHERE user_id = ${jan.id}`
+    )
+    expect(await saved()).toMatchObject({ version: 3, places: [], dashboard: tiles })
+  })
+
   it('tells one with no tiles from one never made', async () => {
     await put(save(0)).expect(200)
     expect((await saved()).dashboard).toBeNull()
@@ -332,7 +345,8 @@ describe('deleting the account', () => {
       [ola, 'ola@example.com']
     ] as const) {
       await fill(person.id, email)
-      await put({ ...save(0, 1), accountId: person.id }, person.cookie).expect(200)
+      const dashboard = [{ kind: 'now', size: 'small', place: place(3) }]
+      await put({ ...save(0, 1), accountId: person.id, dashboard }, person.cookie).expect(200)
     }
     const everywhere = [
       'account_data',

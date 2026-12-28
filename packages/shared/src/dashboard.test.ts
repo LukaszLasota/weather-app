@@ -34,7 +34,8 @@ describe('tileKey', () => {
   it('is the kind and the place, whatever the size and the name', () => {
     const renamed = { ...krakow, names: { en: 'Krakow' } }
     expect(tileKey(tile('air'))).toBe('air:3094802')
-    expect(tileKey({ kind: 'air', size: 'wide', place: renamed })).toBe('air:3094802')
+    const wide: DashboardTile = { kind: 'air', size: 'wide', place: renamed }
+    expect(tileKey(wide)).toBe('air:3094802')
     expect(tileKey(tile('air', berlin))).not.toBe(tileKey(tile('air')))
     expect(tileKey(tile('now'))).not.toBe(tileKey(tile('air')))
   })
