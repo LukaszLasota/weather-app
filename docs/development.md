@@ -37,7 +37,7 @@ Mail (confirming an address, a new password) goes nowhere: DDEV's Mailpit catche
 
 ## End-to-end tests
 
-`apps/web/e2e` runs Playwright (Chromium, a desktop and a phone viewport) against what production serves: the static build behind a small server with the rewrite rules of `scripts/deploy/htaccess`, and the API from its build on its own database. `fetch` in the API answers for Open-Meteo (the recorded Kraków responses, moved to today), NASA POWER (a made-up seasonal series), IMGW, GIOŚ and the sign-ins of Google and GitHub, so the tests need no network. Every run empties the database first. `page.route` does not see what goes through a service worker, so only `offline.e2e.ts` lets it in.
+`apps/web/e2e` runs Playwright (Chromium, a desktop and a phone viewport) against what production serves: the static build behind a small server with the rewrite rules of `scripts/deploy/htaccess`, and the API from its build on its own database. `fetch` in the API answers for Open-Meteo (the recorded Kraków responses, moved to today), NASA POWER (a made-up seasonal series), IMGW, GIOŚ and the sign-ins of Google and GitHub, so the tests need no network. Every run empties the database first. `page.route` does not see what goes through a service worker, so only `offline.e2e.ts` and `offline-data.e2e.ts` let it in.
 
 ```sh
 pnpm build

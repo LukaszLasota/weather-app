@@ -29,7 +29,7 @@ const meta = {
   render: ({ tile }) => ({
     components: { TileDialog, UiButton },
     setup: () => ({ tile, open: ref(true) }),
-    template: `<UiButton @click="open = true">Open</UiButton>
+    template: `<UiButton aria-haspopup="dialog" @click="open = true">Open</UiButton>
       <TileDialog v-model="open" :tile="tile" @done="open = false" />`
   })
 } satisfies Meta<typeof TileDialog>
