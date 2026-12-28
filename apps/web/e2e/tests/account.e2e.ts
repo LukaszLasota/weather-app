@@ -50,7 +50,12 @@ test('signs in with Google, and stays signed in', async ({ page }) => {
     ['/en/', everywhere],
     [
       '/en/account/',
-      [...everywhere, 'GET /api/account/options', 'GET /api/account/sign-in-methods']
+      [
+        ...everywhere,
+        'GET /api/account/options',
+        'GET /api/account/sessions',
+        'GET /api/account/sign-in-methods'
+      ]
     ]
   ] as const) {
     asked.length = 0

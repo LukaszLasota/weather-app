@@ -3,8 +3,12 @@ import type { Account } from '@weatherhub/shared'
 import { initials } from '~/utils/account'
 
 // The account's photo, or initials: without one, and when it does not load.
-// Decoration: what it stands for is named beside it or by the link it is in.
-const { account } = defineProps<{ account: Pick<Account, 'name' | 'email' | 'image'> }>()
+// Decoration, as the name stands beside it. `readable` is for a button with no
+// other text to see: its name must have what it shows (WCAG 2.5.3).
+const { account, readable = false } = defineProps<{
+  account: Pick<Account, 'name' | 'email' | 'image'>
+  readable?: boolean
+}>()
 
 const broken = ref(false)
 </script>
@@ -19,7 +23,7 @@ const broken = ref(false)
   />
   <span
     v-else
-    aria-hidden="true"
+    :aria-hidden="readable ? undefined : true"
     class="flex size-full items-center justify-center rounded-full bg-accent-soft font-semibold text-accent"
     >{{ initials(account) }}</span
   >

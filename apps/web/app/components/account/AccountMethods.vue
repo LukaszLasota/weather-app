@@ -7,7 +7,7 @@ import {
 } from '@weatherhub/shared'
 import { PROVIDER_NAMES } from '~/composables/useSignIn'
 import { useAccountStore } from '~/stores/account'
-import { ApiFailure, apiGet, apiSend } from '~/utils/api'
+import { type ApiFailure, apiSend } from '~/utils/api'
 import { focusPage } from '~/utils/focus'
 
 // The ways to sign in to this account. Read from the API each time: neither
@@ -18,12 +18,6 @@ const store = useAccountStore()
 const { options, failure: optionsFailure, load: loadOptions } = useSignInOptions()
 const { leavingFor, startFailure, link } = useSignIn()
 
-const methods = shallowRef<SignInMethods['methods'] | null>(null)
-const loadFailure = shallowRef<ApiFailure | null>(null)
-/** Something of the list is missing. */
-const incomplete = computed(
-  () => (methods.value ? null : loadFailure.value) ?? optionsFailure.value
-)
 const removing = ref<SignInProvider | null>(null)
 const removed = ref<SignInProvider | null>(null)
 const removeFailure = shallowRef<ApiFailure | null>(null)
@@ -38,17 +32,16 @@ const isMethods = (value: unknown): value is SignInMethods => {
   )
 }
 
-async function load() {
-  loadFailure.value = null
-  try {
-    const body = await apiGet<unknown>('/api/account/sign-in-methods', {})
-    if (!isMethods(body)) throw new ApiFailure('unknown')
-    methods.value = body.methods
-  } catch (error) {
-    loadFailure.value = store.explain(error)
-  }
-}
-onMounted(load)
+const {
+  data,
+  failure: loadFailure,
+  load
+} = useAccountRead('/api/account/sign-in-methods', isMethods)
+const methods = computed(() => data.value?.methods ?? null)
+/** Something of the list is missing. */
+const incomplete = computed(
+  () => (methods.value ? null : loadFailure.value) ?? optionsFailure.value
+)
 
 function onRetry() {
   if (!methods.value) void load()
@@ -113,7 +106,9 @@ async function remove(provider: SignInProvider) {
   try {
     const query = { accountId: account.id }
     await apiSend('DELETE', `/api/account/sign-in-methods/${provider}`, { query })
-    methods.value = methods.value?.filter(({ method }) => method !== provider) ?? null
+    data.value = {
+      methods: methods.value?.filter(({ method }) => method !== provider) ?? []
+    }
   } catch (error) {
     why = store.explain(error)
     if (why.code === 'account_mismatch') {

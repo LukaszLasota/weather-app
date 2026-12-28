@@ -132,8 +132,8 @@ Rozstrzygnięcia Claude'a (do korekty):
 - [x] **Krok 1:** „Pulpit” / „Dashboard” w menu po „Start”; poniżej `lg` bez „Start” i z ciaśniejszymi odstępami; „Data sources” po angielsku dopiero tam, gdzie się mieści. Test e2e: wysokość nagłówka przy 320, 360, 375, 390, 412, 768, 820, 1024 i 1280 px w obu językach nie większa niż dziś, z ostatnio oglądanym miejscem i bez.
 - [x] **Krok 2:** strona jest widoczna dla wyszukiwarek jak reszta (własny opis, bez `noindex`); strona konta (co się synchronizuje), README (jedno zdanie, bez zdjęć), `docs/accessibility.md`.
 - [x] **Krok 3:** Lighthouse na telefonie i komputerze (mediana z 3): pulpit z ośmioma kafelkami, start, strona miejsca i mapa bez regresu; audyt WCAG 2.1 AA strony, trybu zmiany i okna.
-- [ ] **Krok 4:** gate, Fable, PR, merge, produkcja: menu, pulpit gościa, a synchronizacja na koncie testowym lokalnie (na produkcji konto ma tylko Łukasz).
-- [ ] **Krok 5:** tag i GitHub Release `v2.5.0`, `master-plan.md`, `open-questions.md`, pamięć projektu.
+- [x] **Krok 4:** gate, Fable, PR, merge, produkcja: menu, pulpit gościa, a synchronizacja na koncie testowym lokalnie (na produkcji konto ma tylko Łukasz).
+- [x] **Krok 5:** tag i GitHub Release `v2.5.0`, `master-plan.md`, `open-questions.md`, pamięć projektu.
 
 ## Poza zakresem
 

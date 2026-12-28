@@ -911,6 +911,20 @@
       "passwordFailed": "Nie udało się wysłać linku",
       "passwordSince": "Dodano {date}"
     },
+    "devices": {
+      "title": "Zalogowane urządzenia",
+      "text": "Nie poznajesz któregoś? Wyloguj je i zmień hasło, a jeśli logujesz się przez Google albo GitHub, sprawdź też tamto konto. Datę ostatniego użycia zapisujemy najwyżej raz na dobę.",
+      "unknown": "Nieznane urządzenie",
+      "current": "to urządzenie",
+      "since": "Zalogowano {date}",
+      "used": "Ostatnio używane {date}",
+      "end": "Wyloguj",
+      "endOne": "Wyloguj: {device}, zalogowano {date}",
+      "ending": "Wylogowuję: {device}…",
+      "ended": "Wylogowano: {device}. Lista miejsc i pulpit znikną z tamtej przeglądarki, gdy ktoś otworzy w niej tę stronę.",
+      "loadFailed": "Nie udało się wczytać listy urządzeń",
+      "endFailed": "Nie udało się wylogować urządzenia"
+    },
     "signOut": {
       "title": "Wylogowanie",
       "text": "Po wylogowaniu lista miejsc i pulpit znikną z tej przeglądarki, a zostaną na koncie. Jednostki i motyw zostaną bez zmian.",

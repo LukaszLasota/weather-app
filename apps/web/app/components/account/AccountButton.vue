@@ -15,11 +15,11 @@ const label = computed(() => {
 <template>
   <NuxtLinkLocale
     :to="store.signedIn ? '/account' : '/account/sign-in'"
-    :aria-label="label"
     class="inline-flex size-11 items-center justify-center rounded-lg border border-border bg-surface text-text no-underline hover:bg-accent-soft"
   >
+    <span class="sr-only">{{ label }}</span>
     <span v-if="store.account" class="size-8 text-caption">
-      <AccountAvatar :account="store.account" />
+      <AccountAvatar :account="store.account" readable />
     </span>
     <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="2" />
