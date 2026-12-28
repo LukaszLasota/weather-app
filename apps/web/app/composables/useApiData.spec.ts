@@ -261,6 +261,33 @@ describe('useApiData', () => {
     wrapper.unmount()
   })
 
+  it('leaves the API alone for as long as a refusal says', async () => {
+    vi.mocked(apiGet).mockRejectedValueOnce(new ApiFailure('rate_limited', 300))
+    const { says, wrapper } = page()
+    await flush()
+    expect(says()).toEqual(['error', null])
+    await vi.advanceTimersByTimeAsync(300_000 - DATA_TICK_MS)
+    expect(apiGet).toHaveBeenCalledTimes(1)
+    await pass(0)
+    expect(says()).toEqual(['ready', 1])
+    wrapper.unmount()
+  })
+
+  it('shows nothing that stopped holding while it may not ask', async () => {
+    vi.mocked(apiGet).mockImplementationOnce(async () => answer(1, NOW + DATA_REFRESH_MS + 60_000))
+    vi.mocked(apiGet).mockRejectedValue(new ApiFailure('rate_limited', 3600))
+    const { says, failure, stale, wrapper } = page()
+    await flush()
+    await pass(DATA_REFRESH_MS)
+    expect(says()).toEqual(['ready', 1])
+    expect(stale.value).toBe(true)
+    await pass(60_000)
+    expect(says()).toEqual(['error', null])
+    expect(failure.value?.kind).toBe('rate_limited')
+    expect(apiGet).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
   it('says what went wrong, and asks again when told', async () => {
     vi.mocked(apiGet).mockRejectedValue(new ApiFailure('rate_limited'))
     const { says, failure, retry, wrapper } = page()

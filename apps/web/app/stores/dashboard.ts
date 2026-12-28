@@ -121,6 +121,12 @@ export const useDashboardStore = defineStore('dashboard', () => {
   const indexOf = (key: string) => (tiles.value ?? []).findIndex((tile) => tileKey(tile) === key)
   const has = (tile: DashboardTile) => indexOf(tileKey(tile)) !== -1
 
+  /** The first layout, unless another tab has just made one. */
+  function begin(first: DashboardTile[]) {
+    reread()
+    if (!tiles.value?.length) put(first)
+  }
+
   function add(tile: DashboardTile): 'added' | 'exists' | 'full' {
     reread()
     const list = tiles.value ?? []
@@ -204,6 +210,7 @@ export const useDashboardStore = defineStore('dashboard', () => {
     setShared,
     clear,
     claim,
+    begin,
     add,
     change,
     move,

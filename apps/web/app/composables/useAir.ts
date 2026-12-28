@@ -18,7 +18,9 @@ export function useAir(point: () => Coordinates | null) {
   const {
     data: air,
     status,
-    failed
+    failed,
+    failure,
+    retry
   } = usePointData(point, {
     path: '/api/air',
     isAnswer: isAir,
@@ -30,6 +32,8 @@ export function useAir(point: () => Coordinates | null) {
     air,
     status,
     // Only a missing model is no news: the card says so itself.
-    stale: computed(() => air.value !== null && failed.value)
+    stale: computed(() => air.value !== null && failed.value),
+    failure,
+    retry
   }
 }

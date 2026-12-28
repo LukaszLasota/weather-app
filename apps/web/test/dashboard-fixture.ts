@@ -4,7 +4,7 @@ export const placeFixture = (id: number, names: SavedPlace['names'] = { pl: `Mie
   id,
   names,
   admin1: null,
-  country: 'PL',
+  country: 'Polska',
   latitude: 50,
   longitude: 20
 })

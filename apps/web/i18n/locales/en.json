@@ -398,6 +398,7 @@
     },
     "band": {
       "label": "{value}, {verdict}. Usually {mean}, in 9 years out of 10 between {p10} and {p90}, record {record} in {year}.",
+      "labelSmall": "{value}, {verdict}. Usually {mean}, in 9 years out of 10 between {p10} and {p90}.",
       "range": "9 years in 10",
       "mean": "usually",
       "value": "today",
@@ -668,6 +669,64 @@
       "failed": "The water levels could not be loaded"
     }
   },
+  "dashboard": {
+    "title": "Dashboard",
+    "count": "{count} of {max} tiles · layout saved in this browser",
+    "countAccount": "{count} of {max} tiles · layout saved in your account",
+    "tiles": "Tiles",
+    "loading": "Loading…",
+    "old": "Data from: {time}. Newer data could not be fetched now.",
+    "oldAge": "As of {age}. Newer data could not be fetched now.",
+    "asOf": "Data from: {time}",
+    "kind": {
+      "now": "Now",
+      "hours": "48 hours",
+      "days": "A few days",
+      "normal": "Against the normal",
+      "air": "Air",
+      "warnings": "Warnings",
+      "river": "River",
+      "climate": "Climate since 1940"
+    },
+    "now": {
+      "summary": "Feels like {feelsLike} · wind {wind}"
+    },
+    "hours": {
+      "cell": "{time}: {weather}, {temperature}",
+      "summary": "Over 48 hours from {min} to {max}, precipitation {precipitation}."
+    },
+    "normal": {
+      "usually": "Today up to {value}, usually {mean}."
+    },
+    "warnings": {
+      "none": "No weather warnings from IMGW.",
+      "more": "More warnings: {count}. All of them are on the place's page."
+    },
+    "climate": {
+      "years": "{recentFrom}–{recentTo} against {from}–{to}"
+    },
+    "none": {
+      "warnings": "IMGW's warnings are only for places in Poland.",
+      "river": "IMGW's river levels are only for places in Poland.",
+      "climate": "The archive since 1940 is there for the 21 cities of the map."
+    },
+    "sources": "Sources: Open-Meteo, IMGW-PIB (processed data), the CAMS model, GIOŚ stations, the ERA5 reanalysis.",
+    "sourcesLink": "More about the data",
+    "start": {
+      "title": "Make a dashboard of your own",
+      "text": "Choose what you want to see and for which places: the weather at home, the air at work or the river near your cottage. The layout stays in this browser and, once you sign in, in your account too.",
+      "ready": "Start with a ready layout: {place}",
+      "note": "The ready layout has six tiles: now, against the normal, 48 hours, a few days, air and warnings.",
+      "noteAbroad": "The ready layout has five tiles: now, against the normal, 48 hours, a few days and air.",
+      "noPlace": "The ready layout needs a place. Find one and open its forecast, then come back here.",
+      "search": "Find a place",
+      "done": "The dashboard is ready. Number of tiles: {count}."
+    },
+    "account": {
+      "loading": "Checking whether your account has a dashboard already…",
+      "failed": "We could not check whether your account has a dashboard already."
+    }
+  },
   "privacy": {
     "title": "Privacy",
     "intro": "WeatherHub is a portfolio project with no ads or analytics. An account is optional. This page says exactly what happens to data when you use it.",
@@ -678,7 +737,7 @@
     },
     "device": {
       "title": "On your device",
-      "storage": "Browser storage (localStorage) keeps your settings (units, theme), the \"My places\" list and the place viewed last, and once you are signed in also the id of the account, the last copy of the list and settings it shares with the account, and a save that waits to be confirmed. Without an account they stay on this device only. To show the weather, the browser asks our API for the forecast by a place’s coordinates or id. Clear the site data in your browser to delete them; when you sign out, the list and the last place go by themselves. Storybook at /storybook/ keeps only its own panel layout and the stories viewed last there; it does not change the app's settings or list.",
+      "storage": "Browser storage (localStorage) keeps your settings (units, theme), the \"My places\" list, the place viewed last and the layout of the dashboard (its tiles, each with its place), and once you are signed in also the id of the account, the last copy of the list, layout and settings it shares with the account, and a save that waits to be confirmed. Without an account they stay on this device only. To show the weather, the browser asks our API for the forecast by a place’s coordinates or id. Clear the site data in your browser to delete them; when you sign out, the list, the layout and the last place go by themselves. The place kept in a tile goes with the tile, not when you remove it from \"My places\". Storybook at /storybook/ keeps only its own panel layout and the stories viewed last there; it does not change the app's settings or list.",
       "cookie": "The cookie {cookie} remembers the language you last used the site in, so the start page opens in it; it lasts a year. It is not used for tracking or statistics. The cookies for signing in are described below, with the account.",
       "none": "There are no analytics, ads or scripts from other services; the fonts come from our own server too."
     },
@@ -704,7 +763,7 @@
     },
     "account": {
       "title": "Account (optional)",
-      "what": "An account gives you the same places and settings on several devices. The database keeps: your name and e-mail address (from Google, GitHub or the sign-up form), your id from Google or GitHub, a small copy of your profile photo, a hash of your password from which it cannot be read, the \"My places\" list, your settings, and dates: when the account was opened, when each session began, was extended and ends, when each way to sign in was added and last used (for a password: last changed), and when the list and the photo were last saved. With an account we do not keep your IP address, the name of your browser, or keys to your Google or GitHub account.",
+      "what": "An account gives you the same places, dashboard and settings on several devices. The database keeps: your name and e-mail address (from Google, GitHub or the sign-up form), your id from Google or GitHub, a small copy of your profile photo, a hash of your password from which it cannot be read, the \"My places\" list, the layout of your dashboard with the places of its tiles, your settings, and dates: when the account was opened, when each session began, was extended and ends, when each way to sign in was added and last used (for a password: last changed), and when these data and the photo were last saved. With an account we do not keep your IP address, the name of your browser, or keys to your Google or GitHub account.",
       "why": "We do this only to run the account you open (Article 6(1)(b) of the GDPR). The data are passed on to no one and not used for ads or statistics; they are on a server of cyber_Folks.",
       "providers": "Signing in with Google or GitHub happens on their page. That service learns that you are signing in to WeatherHub, and gives us your id, name, e-mail address and the address of your photo. We do not keep the rest of what it sends (such as the public profile and your other e-mail addresses from GitHub). Our server fetches the photo at each sign-in and the pages load it from us, so Google and GitHub do not see when you look at them.",
       "cookies": "The cookie {session} remembers that you are signed in: a random session key, valid for 30 days and extended while you use the site. During the sign-in itself, for 10 minutes at most, there is also {start}. Both are needed for signing in and used for nothing else; without signing in there are none.",

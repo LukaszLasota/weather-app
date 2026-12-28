@@ -1,8 +1,10 @@
 import type { ClimateResponse } from '@weatherhub/shared'
-import { onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue'
-import { ApiFailure, apiGet } from '~/utils/api'
+import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { ApiFailure, apiGet, asFailure } from '~/utils/api'
 import { isClimate } from '~/utils/climate'
+import { DATA_REFRESH_MS, DATA_RETRIES, DATA_RETRY_MS } from './useApiData'
 import type { Coordinates } from './useForecast'
+import { useTicks } from './useTicks'
 
 export type ClimateStatus = 'loading' | 'ready' | 'error'
 
@@ -16,6 +18,15 @@ export const isPending = (climate: ClimateResponse) =>
   climate.normals.status === 'preparing' ||
   (climate.normals.status === 'ready' && climate.normals.pending)
 
+/** How often a page that refreshes asks again: the API keeps the days for an hour. */
+export const CLIMATE_REFRESH_MS = 3_600_000
+/** The days are shown no longer than the API itself would give them (docs/api.md). */
+const HOLDS_MS = 48 * 3_600_000
+const DAY_MS = 24 * 3_600_000
+
+/** `new`: for a point, from nothing; `poll`: for its normals; `refresh`: for newer days. */
+type Look = 'new' | 'poll' | 'refresh'
+
 /**
  * The climate of a point (recent days, the week ahead and the 1991–2020
  * normals). Asks after the component is mounted and when the point changes.
@@ -23,42 +34,80 @@ export const isPending = (climate: ClimateResponse) =>
  * answer on screen, also after a failed look. After 6 minutes it stops and
  * says so (`stalled`), so the page can offer to ask again. A limit
  * (`unavailable` with its time) is not asked about again by itself.
+ *
+ * With `refresh`, for a page left open, it also asks every hour and at the
+ * place's midnight, when a limit ends, and by itself after a failure, but
+ * only while the page is seen.
  */
-export function useClimate(point: () => Coordinates | null) {
+export function useClimate(point: () => Coordinates | null, { refresh = false } = {}) {
   const climate = shallowRef<ClimateResponse | null>(null)
   const status = ref<ClimateStatus>('loading')
   const failure = shallowRef<ApiFailure | null>(null)
+  /** Why the last look failed: what is shown is from one before. */
+  const missed = shallowRef<ApiFailure | null>(null)
   /** The normals were still pending when asking again stopped. */
   const stalled = ref(false)
   let controller: AbortController | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let startedAt = 0
   let active = true
+  /** When to refresh, and how long that is from when it was planned; null: not planned. */
+  let next: { at: number; wait: number } | null = null
+  let misses = 0
+
+  const holds = () =>
+    climate.value !== null && Date.parse(climate.value.meta.recentFetchedAt) + HOLDS_MS > Date.now()
 
   function stop() {
     controller?.abort()
     clearTimeout(timer)
+    next = null
   }
 
-  /** Asks again in 15 s, or gives up once the time for it has passed. */
+  function giveUp() {
+    climate.value = null
+    failure.value = missed.value
+    status.value = 'error'
+  }
+
+  function plan(wait: number) {
+    if (refresh) next = { at: Date.now() + wait, wait }
+  }
+
+  /** After an answer that will not change by itself: in an hour, or sooner when its days or its limit end. */
+  function planNewer({ normals, location }: ClimateResponse) {
+    const intoDay = (Date.now() + location.utcOffsetSeconds * 1000) % DAY_MS
+    const limit =
+      normals.status === 'unavailable' ? Date.parse(normals.retryAt) - Date.now() : Infinity
+    plan(Math.min(CLIMATE_REFRESH_MS, DAY_MS - intoDay, Math.max(limit, DATA_RETRY_MS)))
+  }
+
+  /** Asks for the normals again in 15 s, or gives up once the time for it has passed. */
   function later() {
+    const refused = (missed.value?.retryAfterSeconds ?? 0) * 1000
     if (Date.now() - startedAt < CLIMATE_POLL_LIMIT_MS) {
-      timer = setTimeout(() => void ask(true), CLIMATE_POLL_MS)
-    } else stalled.value = true
+      timer = setTimeout(() => void ask('poll'), Math.max(CLIMATE_POLL_MS, refused))
+    } else {
+      stalled.value = true
+      plan(Math.max(DATA_REFRESH_MS, refused))
+    }
   }
 
-  async function ask(again: boolean) {
+  async function ask(look: Look) {
     stop()
     const target = point()
     const current = new AbortController()
     controller = current
-    if (!again) {
+    if (look === 'new') {
       climate.value = null
       failure.value = null
+      missed.value = null
       status.value = 'loading'
       stalled.value = false
-      startedAt = Date.now()
+      misses = 0
     }
+    // Normals that took too long already get one look at a time.
+    if (look !== 'poll' && !stalled.value) startedAt = Date.now()
     if (!target) return
     try {
       const body = await apiGet<unknown>(
@@ -70,26 +119,48 @@ export function useClimate(point: () => Coordinates | null) {
       if (!isClimate(body)) throw new ApiFailure('unknown')
       climate.value = body
       status.value = 'ready'
+      failure.value = null
+      missed.value = null
+      misses = 0
+      if (isPending(body)) return later()
       stalled.value = false
-      if (isPending(body)) later()
+      planNewer(body)
     } catch (error) {
       if (current.signal.aborted || !active) return
+      const why = asFailure(error)
+      missed.value = why
       // A failed second look leaves the first answer on screen and tries again.
-      if (again && climate.value) return later()
-      failure.value =
-        error instanceof ApiFailure ? error : new ApiFailure('unknown', null, { cause: error })
-      status.value = 'error'
+      if (look === 'poll' && climate.value) return later()
+      if (!holds()) giveUp()
+      misses++
+      const wait = misses <= DATA_RETRIES ? DATA_RETRY_MS : DATA_REFRESH_MS
+      plan(Math.max(wait, (why.retryAfterSeconds ?? 0) * 1000))
     }
   }
 
+  if (refresh) {
+    useTicks(() => {
+      if (document.hidden || !next) return
+      const wait = next.at - Date.now()
+      // Longer than planned: the clock was set back meanwhile.
+      const expired = climate.value !== null && !holds()
+      if (wait > 0 && wait <= next.wait) {
+        // They stopped holding before the API lets anyone ask again.
+        if (expired && missed.value) giveUp()
+        return
+      }
+      // Days past their time make room for new ones; a failure stays until there is an answer.
+      void ask(expired ? 'new' : 'refresh')
+    })
+  }
   onMounted(() => {
-    void ask(false)
+    void ask('new')
     watch(
       () => {
         const target = point()
         return target ? `${target.latitude},${target.longitude}` : ''
       },
-      () => void ask(false)
+      () => void ask('new')
     )
   })
   onScopeDispose(() => {
@@ -97,5 +168,15 @@ export function useClimate(point: () => Coordinates | null) {
     stop()
   })
 
-  return { climate, status, failure, stalled, retry: () => void ask(false) }
+  return {
+    climate,
+    status,
+    /** There may be newer days that could not be had. */
+    stale: computed(
+      () => climate.value !== null && (missed.value !== null || climate.value.meta.stale)
+    ),
+    failure,
+    stalled,
+    retry: () => void ask('new')
+  }
 }

@@ -1,11 +1,18 @@
 import type { ClimateResponse } from '@weatherhub/shared'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, nextTick, ref, type Ref } from 'vue'
+import { defineComponent, h, nextTick, ref, type Ref, watch } from 'vue'
 import { climateFixture } from '../../test/climate-fixture'
 import { ApiFailure, apiGet } from '../utils/api'
-import { CLIMATE_POLL_LIMIT_MS, CLIMATE_POLL_MS, useClimate } from './useClimate'
+import { DATA_REFRESH_MS, DATA_RETRIES, DATA_RETRY_MS } from './useApiData'
+import {
+  CLIMATE_POLL_LIMIT_MS,
+  CLIMATE_POLL_MS,
+  CLIMATE_REFRESH_MS,
+  useClimate
+} from './useClimate'
 import type { Coordinates } from './useForecast'
+import { TICK_MS } from './useTicks'
 
 vi.mock('../utils/api', async (original) => ({
   ...(await original<typeof import('../utils/api')>()),
@@ -14,12 +21,12 @@ vi.mock('../utils/api', async (original) => ({
 
 const KRAKOW = { latitude: 50.06, longitude: 19.94 }
 
-function page(point: Ref<Coordinates | null>) {
+function page(point: Ref<Coordinates | null>, options?: { refresh: boolean }) {
   let state!: ReturnType<typeof useClimate>
   const wrapper = mount(
     defineComponent({
       setup() {
-        state = useClimate(() => point.value)
+        state = useClimate(() => point.value, options)
         return () => h('div')
       }
     })
@@ -167,5 +174,166 @@ describe('useClimate', () => {
     const calls = vi.mocked(apiGet).mock.calls.length
     await vi.advanceTimersByTimeAsync(CLIMATE_POLL_MS * 3)
     expect(vi.mocked(apiGet).mock.calls.length).toBe(calls)
+  })
+
+  describe('on a page left open', () => {
+    // 14:10 in Kraków, five minutes after the answer was fetched.
+    const NOW = Date.parse('2026-12-17T13:10:00Z')
+    const HOUR = 3_600_000
+    const open = () => page(ref(KRAKOW), { refresh: true })
+    const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms + TICK_MS)
+    const fetchedNow = (change: Partial<ClimateResponse> = {}): ClimateResponse => ({
+      ...climateFixture(),
+      meta: { recentFetchedAt: new Date().toISOString(), stale: false },
+      ...change
+    })
+
+    beforeEach(() => {
+      vi.setSystemTime(NOW)
+      vi.mocked(apiGet).mockImplementation(async () => fetchedNow())
+    })
+
+    it('asks again every hour, showing the last answer meanwhile', async () => {
+      const state = open()
+      await flush()
+      await vi.advanceTimersByTimeAsync(CLIMATE_REFRESH_MS - TICK_MS)
+      expect(apiGet).toHaveBeenCalledTimes(1)
+      const seen: string[] = []
+      vi.mocked(apiGet).mockImplementationOnce(async () => {
+        seen.push(state.status.value)
+        return fetchedNow()
+      })
+      await pass(0)
+      expect(seen).toEqual(['ready'])
+      expect(apiGet).toHaveBeenCalledTimes(2)
+      state.wrapper.unmount()
+      await pass(CLIMATE_REFRESH_MS)
+      expect(apiGet).toHaveBeenCalledTimes(2)
+    })
+
+    it("asks at the place's midnight, when every date moves", async () => {
+      vi.setSystemTime(Date.parse('2026-12-17T22:50:00Z'))
+      const state = open()
+      await flush()
+      await vi.advanceTimersByTimeAsync(10 * 60_000 - TICK_MS)
+      expect(apiGet).toHaveBeenCalledTimes(1)
+      await pass(0)
+      expect(apiGet).toHaveBeenCalledTimes(2)
+      state.wrapper.unmount()
+    })
+
+    it('asks when the limit on new normals ends', async () => {
+      const retryAt = new Date(NOW + 20 * 60_000).toISOString()
+      vi.mocked(apiGet).mockResolvedValueOnce(
+        fetchedNow({ normals: { status: 'unavailable', retryAt } })
+      )
+      const state = open()
+      await flush()
+      await vi.advanceTimersByTimeAsync(20 * 60_000 - TICK_MS)
+      expect(apiGet).toHaveBeenCalledTimes(1)
+      await pass(0)
+      expect(state.climate.value?.normals.status).toBe('ready')
+      state.wrapper.unmount()
+    })
+
+    it('waits while hidden, and asks at once when seen', async () => {
+      const state = open()
+      await flush()
+      const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+      await pass(2 * CLIMATE_REFRESH_MS)
+      expect(apiGet).toHaveBeenCalledTimes(1)
+      hidden.mockRestore()
+      document.dispatchEvent(new Event('visibilitychange'))
+      expect(apiGet).toHaveBeenCalledTimes(2)
+      state.wrapper.unmount()
+    })
+
+    it('keeps the days through failures, says so, and drops them after two days', async () => {
+      const state = open()
+      await flush()
+      expect(state.stale.value).toBe(false)
+      vi.mocked(apiGet).mockRejectedValue(new ApiFailure('unavailable'))
+      await pass(CLIMATE_REFRESH_MS)
+      expect(state.status.value).toBe('ready')
+      expect(state.stale.value).toBe(true)
+      for (let i = 1; i < DATA_RETRIES; i++) await pass(DATA_RETRY_MS)
+      await pass(DATA_RETRY_MS)
+      const calls = vi.mocked(apiGet).mock.calls.length
+      expect(calls).toBe(2 + DATA_RETRIES)
+      await pass(DATA_RETRY_MS)
+      expect(apiGet).toHaveBeenCalledTimes(calls)
+      await pass(DATA_REFRESH_MS)
+      expect(apiGet).toHaveBeenCalledTimes(calls + 1)
+      await pass(48 * HOUR)
+      expect(state.status.value).toBe('error')
+      expect(state.climate.value).toBeNull()
+      expect(state.failure.value?.kind).toBe('unavailable')
+      state.wrapper.unmount()
+    })
+
+    it('tries again by itself after a failure, no sooner than a refusal says', async () => {
+      vi.mocked(apiGet).mockRejectedValueOnce(new ApiFailure('rate_limited', 240))
+      const state = open()
+      await flush()
+      expect(state.status.value).toBe('error')
+      await vi.advanceTimersByTimeAsync(240_000 - TICK_MS)
+      expect(apiGet).toHaveBeenCalledTimes(1)
+      await pass(0)
+      expect(state.status.value).toBe('ready')
+      state.wrapper.unmount()
+    })
+
+    it('drops the days once they are too old, also while a refusal holds', async () => {
+      const state = open()
+      await flush()
+      vi.mocked(apiGet).mockRejectedValue(new ApiFailure('unavailable'))
+      await pass(47 * HOUR)
+      vi.mocked(apiGet).mockRejectedValue(new ApiFailure('rate_limited', 7200))
+      await pass(DATA_REFRESH_MS)
+      expect(state.status.value).toBe('ready')
+      const calls = vi.mocked(apiGet).mock.calls.length
+      await pass(HOUR)
+      expect(state.status.value).toBe('error')
+      expect(state.climate.value).toBeNull()
+      expect(state.failure.value?.kind).toBe('rate_limited')
+      expect(apiGet).toHaveBeenCalledTimes(calls)
+      state.wrapper.unmount()
+    })
+
+    it('keeps saying so while more tries fail, ever less often', async () => {
+      vi.mocked(apiGet).mockRejectedValue(new ApiFailure('unavailable'))
+      const state = open()
+      await flush()
+      const seen = new Set<string>()
+      watch(state.status, (now) => seen.add(now), { flush: 'sync' })
+      for (let i = 1; i <= DATA_RETRIES; i++) await pass(DATA_RETRY_MS)
+      expect(apiGet).toHaveBeenCalledTimes(1 + DATA_RETRIES)
+      await pass(DATA_RETRY_MS)
+      expect(apiGet).toHaveBeenCalledTimes(1 + DATA_RETRIES)
+      await pass(DATA_REFRESH_MS)
+      expect(apiGet).toHaveBeenCalledTimes(2 + DATA_RETRIES)
+      expect(state.status.value).toBe('error')
+      expect(seen.size).toBe(0)
+      state.wrapper.unmount()
+    })
+
+    it('looks for normals that took too long now and then, one look at a time', async () => {
+      vi.mocked(apiGet).mockImplementation(async () =>
+        fetchedNow({ normals: { status: 'preparing' } })
+      )
+      const state = open()
+      await flush()
+      await vi.advanceTimersByTimeAsync(CLIMATE_POLL_LIMIT_MS + CLIMATE_POLL_MS)
+      expect(state.stalled.value).toBe(true)
+      const calls = vi.mocked(apiGet).mock.calls.length
+      await pass(DATA_REFRESH_MS)
+      expect(apiGet).toHaveBeenCalledTimes(calls + 1)
+      expect(state.stalled.value).toBe(true)
+      vi.mocked(apiGet).mockImplementation(async () => fetchedNow())
+      await pass(DATA_REFRESH_MS)
+      expect(state.stalled.value).toBe(false)
+      expect(state.climate.value?.normals.status).toBe('ready')
+      state.wrapper.unmount()
+    })
   })
 })

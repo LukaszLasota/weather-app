@@ -465,4 +465,17 @@ describe('usePlaceWarnings', () => {
     expect(riversAt(KRAKOW)).toMatchObject({ status: 'ready', warnings: [{ id: 'Krakowie-7' }] })
     wrapper.unmount()
   })
+
+  it('asks once for a place that has more than one tile, whatever the order', async () => {
+    const { at, points, wrapper } = page(KRAKOW, MIELEC, KRAKOW)
+    await flush()
+    expect(calls('/api/counties')).toEqual([
+      ['/api/counties', { lat: '50.06,50.29', lon: '19.94,21.42' }, expect.anything()]
+    ])
+    points.value = [MIELEC, KRAKOW]
+    await flush()
+    expect(calls('/api/warnings')).toHaveLength(1)
+    expect(at(KRAKOW).warnings).toHaveLength(1)
+    wrapper.unmount()
+  })
 })

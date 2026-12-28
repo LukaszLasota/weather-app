@@ -32,6 +32,9 @@ export const BAND_CLASS: Record<AirBand, string> = {
   extreme: BAD
 }
 
+/** What the model gives, the dust first (`air.pollutant.*`). */
+export const POLLUTANTS = ['pm25', 'pm10', 'no2', 'o3'] as const
+
 /** The Polish index by its number, 0 to 5: its word (`air.polish.*`) and colour. */
 export const POLISH_INDEX = [
   { word: 'veryGood', color: CALM },

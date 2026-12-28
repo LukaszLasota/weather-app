@@ -120,6 +120,16 @@ describe('the tiles', () => {
     expect(dashboard.tiles).toEqual([tile('air', 1, 'wide')])
   })
 
+  it('begin with the ready layout only where no other tab has just made one', () => {
+    const dashboard = useDashboardStore()
+    store({ owner: null, tiles: [tile('air')], shared: null })
+    dashboard.begin([tile('now'), tile('days')])
+    expect(keys(dashboard.tiles)).toEqual(['air:1'])
+    dashboard.remove('air:1')
+    dashboard.begin([tile('now'), tile('days')])
+    expect(keys(dashboard.tiles)).toEqual(['now:1', 'days:1'])
+  })
+
   it('learn the name and the position of their place, all at once', () => {
     const dashboard = withTiles(tile('now'), tile('now', 2), tile('air'))
     dashboard.learn(1, { names: { en: 'Place 1' } })

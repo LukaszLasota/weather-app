@@ -7,7 +7,7 @@
 const { t, d } = useI18n()
 
 const EMAIL = 'lukaszlasota89r@gmail.com'
-const UPDATED = new Date('2026-12-25T12:00:00Z')
+const UPDATED = new Date('2026-12-28T12:00:00Z')
 
 useHead({ title: () => `${t('privacy.title')} · WeatherHub` })
 </script>

@@ -784,6 +784,24 @@ describe('the dashboard', () => {
     expect(page.account.notice).toBeNull()
   })
 
+  it('is asked about again when the same person signs in after a sign-out elsewhere', async () => {
+    await signedInWith()
+    expect(page.sync.hasRead).toBe(true)
+    oldTabSignsIn(null)
+    await vi.waitFor(() => expect(page.account.signedIn).toBe(false))
+    let answer = () => {}
+    const asked = new Promise<void>((resolve) => (answer = resolve))
+    server.fail['GET /api/account/data'] = [() => asked.then(() => has('account-1'))]
+    oldTabSignsIn('account-1')
+    await vi.waitFor(() => expect(server.log).toContain('GET /api/account/data'))
+    expect(page.account.signedIn).toBe(true)
+    expect(page.sync.hasRead).toBe(false)
+    answer()
+    await vi.waitFor(() => expect(page.sync.hasRead).toBe(true))
+    await idle()
+    expect(page.dashboard.tiles).toEqual(mine)
+  })
+
   it('is not written over by a name learnt here', async () => {
     await signedInWith()
     server.data['account-1'] = { ...has('account-1'), version: 9, dashboard: [mine[1]!] }

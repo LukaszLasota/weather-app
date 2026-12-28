@@ -1,12 +1,16 @@
 <script setup lang="ts">
-const { tone = 'neutral' } = defineProps<{ tone?: 'neutral' | 'accent' | 'warm' }>()
+const { tone = 'neutral' } = defineProps<{
+  /** `none`: the colours of what it stands for come as a class. */
+  tone?: 'neutral' | 'accent' | 'warm' | 'none'
+}>()
 
 const toneClass = computed(
   () =>
     ({
       neutral: 'border border-border text-muted',
       accent: 'bg-accent-soft text-accent',
-      warm: 'bg-warm-soft text-warm'
+      warm: 'bg-warm-soft text-warm',
+      none: 'border'
     })[tone]
 )
 </script>

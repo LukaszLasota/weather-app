@@ -20,6 +20,8 @@ const PAGES = [
   '/pl/map?layer=warnings',
   '/en/map?layer=air',
   '/pl/map?layer=rivers',
+  '/pl/dashboard',
+  '/en/dashboard',
   '/pl/sources',
   '/en/sources',
   '/pl/privacy',
