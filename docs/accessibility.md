@@ -44,7 +44,7 @@ The target is WCAG 2.1 AA. Back to the [README](../README.md).
   - **The window:** it keeps the focus inside; Escape closes the list of suggestions first, then the window, and the focus goes back to the button that opened it.
   - **Screen reader's view:** the tiles are a list, each with a heading that names the data and the place. The buttons of a tile name it too, a move is announced ("Now, Kraków: place 2 of 8"), and the small charts have a sentence instead.
   - **Reflow and text resize:** nothing scrolls sideways at 320 px, nor with text at 200% at 390, 768 and 1280 px. The English heading, one long word, did by 8 px on a phone with text at 200%. Fixed, and tested since at 375 px.
-  - **Lighthouse** (on production, with eight tiles, the median of three runs each): accessibility, best practices and SEO 100; performance 95 on a phone, 100 on a desktop. The other pages have not got slower: on a phone 100 on the start page and the map and 92 on a place, on a desktop 99 or 100.
+  - **Lighthouse** (on production, with eight tiles, the median of three runs each): accessibility, best practices and SEO 100; performance 95 on a phone, 100 on a desktop. The other pages that day: on a phone 100 on the start page and the map and 92 on a place, on a desktop 99 or 100. The place had 97 on 2026-12-25; measured locally side by side on the same data, 2.4.2 and this version are within a point of each other (the largest paint comes about 0.2 s later, with 26 KB more script), so the dashboard explains little of the drop.
 
 ## Not covered
 
