@@ -42,31 +42,7 @@ const today = computed(() => {
   const r = day && reading(day, 'max')
   return r && { ...r, tone: TONE[verdictTone(r.verdict)] }
 })
-const days = computed(() =>
-  climate && ready.value
-    ? weekOf(climate).flatMap((day, i) => {
-        const r = reading(day, 'max')
-        if (!r) return []
-        const name = i === 0 ? t('climate.day.today') : f.day(day.date, 'short')
-        return [
-          {
-            date: day.date,
-            name,
-            value: f.degrees(r.value),
-            difference: f.temperatureDelta(r.value - r.normal.mean),
-            short: t(`climate.verdictShort.${r.verdict}`),
-            tone: TONE[verdictTone(r.verdict)],
-            label: t('climate.day.label', {
-              day: i === 0 ? t('climate.day.today') : f.day(day.date, 'long'),
-              value: f.temperature(r.value),
-              mean: f.temperature(r.normal.mean),
-              verdict: t(`climate.verdict.${r.verdict}`)
-            })
-          }
-        ]
-      })
-    : []
-)
+const days = computed(() => (climate ? weekOf(climate) : []))
 /** Waiting for the first answer, or for normals the page still asks about. */
 const waiting = computed(
   () => status === 'loading' || (normals.value?.status === 'preparing' && !stalled)
@@ -118,26 +94,7 @@ const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase() + text.
       <ClimateBand :value="today.value" :normal="today.normal" />
       <div>
         <h3 class="mb-2 text-sm font-semibold text-muted">{{ t('climate.card.nextDays') }}</h3>
-        <ul class="grid grid-day-tiles gap-2">
-          <li
-            v-for="day in days"
-            :key="day.date"
-            class="flex flex-col gap-0.5 rounded-lg border border-border px-2.5 py-2"
-          >
-            <!-- One sentence for screen readers instead of the tile's pieces. -->
-            <span class="sr-only">{{ day.label }}</span>
-            <span aria-hidden="true" class="text-caption text-muted">{{ day.name }}</span>
-            <span aria-hidden="true" class="font-bold">{{ day.value }}</span>
-            <span
-              aria-hidden="true"
-              class="flex flex-col text-caption font-semibold"
-              :class="day.tone"
-            >
-              <span class="whitespace-nowrap">{{ day.difference }}</span>
-              <span class="whitespace-nowrap">{{ day.short }}</span>
-            </span>
-          </li>
-        </ul>
+        <ClimateDayTiles :days="days" :today="days[0]?.date" />
       </div>
     </template>
     <p v-else-if="ready" class="text-muted">{{ t('climate.card.noToday') }}</p>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { AirResponse } from '@weatherhub/shared'
 import type { DataStatus } from '~/composables/useApiData'
-import { BAND_CLASS, POLISH_INDEX, airBand } from '~/utils/air'
+import { BAND_CLASS, POLISH_INDEX, POLLUTANTS, airBand } from '~/utils/air'
 
 // The air at the place: the CAMS model for this hour, and next to it what
 // the nearest GIOŚ station measured. Two indexes with scales of their own,
@@ -33,16 +33,6 @@ const hour = computed(() =>
   model.value && utcOffsetSeconds !== undefined
     ? f.placeMoment(model.value.time, utcOffsetSeconds)
     : null
-)
-const pollutants = computed(
-  () =>
-    model.value &&
-    ([
-      ['pm25', model.value.pm25],
-      ['pm10', model.value.pm10],
-      ['no2', model.value.no2],
-      ['o3', model.value.o3]
-    ] as const)
 )
 const measured = computed(() => {
   const reading = station.value?.reading
@@ -81,9 +71,9 @@ const measured = computed(() => {
           </span>
         </p>
         <dl class="grid grid-cols-2 gap-x-4 gap-y-2">
-          <div v-for="[key, value] in pollutants" :key="key" class="flex flex-col justify-between">
+          <div v-for="key in POLLUTANTS" :key="key" class="flex flex-col justify-between">
             <dt class="text-caption text-muted">{{ t(`air.pollutant.${key}`) }}</dt>
-            <dd class="font-semibold">{{ f.concentration(value) }}</dd>
+            <dd class="font-semibold">{{ f.concentration(model[key]) }}</dd>
           </div>
         </dl>
         <p class="text-sm text-muted">
@@ -94,11 +84,9 @@ const measured = computed(() => {
       <div v-if="station && measured" class="flex flex-col gap-1.5 border-t border-border pt-3">
         <h3 class="text-sm font-semibold">{{ t('air.station.title') }}</h3>
         <p>
-          <span
-            class="inline-block rounded-full border px-2.5 py-0.5 text-sm font-semibold"
-            :class="measured.color"
-            >{{ t(`air.polish.${measured.word}`) }}</span
-          >
+          <UiBadge tone="none" :class="measured.color">{{
+            t(`air.polish.${measured.word}`)
+          }}</UiBadge>
         </p>
         <p class="text-sm">
           <span lang="pl">{{ station.name }}</span>,
