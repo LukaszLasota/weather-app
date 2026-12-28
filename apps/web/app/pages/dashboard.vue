@@ -120,11 +120,13 @@ function onClosed() {
   else if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
 }
 
-// The person has signed out, perhaps in another tab.
+// The person has signed out, perhaps in another tab: a place picked in the
+// window may be theirs, also when they had no dashboard.
 watch(
-  () => dashboard.tiles === null,
-  (none) => {
-    if (!none) return
+  () => [dashboard.user, dashboard.tiles === null] as const,
+  ([user, none], [before, noneBefore]) => {
+    const left = before !== null && user !== before
+    if (!left && (!none || noneBefore)) return
     editing.value = false
     dialog.value = false
   }
@@ -146,20 +148,23 @@ watch(
             })
           }}
         </p>
+        <p v-else-if="view === 'asking'" class="text-sm text-muted">
+          {{ t('dashboard.account.loading') }}
+        </p>
         <UiSkeleton v-else-if="view === 'unknown'" class="if-dashboard h-lh w-72 text-sm" />
       </div>
       <!-- There before they work, so that nothing moves. -->
       <div
-        v-if="view === 'board' || view === 'unknown'"
+        v-if="view === 'board' || view === 'unknown' || view === 'asking'"
         class="flex flex-wrap gap-2"
         :class="{ 'if-dashboard': view === 'unknown' }"
       >
-        <UiButton v-if="!editing" ref="startButton" :disabled="view === 'unknown'" @click="edit">
+        <UiButton v-if="!editing" ref="startButton" :disabled="view !== 'board'" @click="edit">
           {{ t('dashboard.edit.start') }}
         </UiButton>
         <UiButton
           :variant="editing ? 'secondary' : 'primary'"
-          :disabled="view === 'unknown'"
+          :disabled="view !== 'board'"
           @click="openDialog()"
         >
           <span aria-hidden="true">+</span>{{ t('dashboard.edit.add') }}
@@ -198,7 +203,7 @@ watch(
         <UiButton @click="onRetry">{{ t('place.error.retry') }}</UiButton>
       </div>
     </UiAlert>
-    <DashboardWaiting v-else-if="view === 'asking'" :text="t('dashboard.account.loading')" />
+    <DashboardWaiting v-else-if="view === 'asking'" />
     <!-- Which of the two, the head script knows before the page can (main.css). -->
     <template v-else>
       <DashboardWaiting v-if="view === 'unknown'" class="if-dashboard" />

@@ -1,4 +1,4 @@
-import { expect, test } from './test'
+import { type Page, expect, test } from './test'
 import { expectNoAxeViolations } from './axe'
 import { ALL, KRAKOW, keepTiles, settled, sideways, tile, tiles } from './dashboard-page'
 import { expectSaved, signIn, somebody } from './sign-in'
@@ -77,9 +77,10 @@ test('an open page moves on after midnight, asking for the new day', async ({ pa
   await expect(days.first()).toContainText(range[1]!)
 })
 
-test('nothing moves while the tiles fill in', async ({ page }) => {
-  await keepTiles(page, ALL)
-  await page.addInitScript(() => {
+/** How much of the page has moved by itself since it was opened. */
+const moved = (page: Page) => page.evaluate(() => (window as unknown as { cls: number }).cls)
+const watchMoves = (page: Page) =>
+  page.addInitScript(() => {
     const shifts = window as unknown as { cls: number }
     shifts.cls = 0
     new PerformanceObserver((list) => {
@@ -90,9 +91,13 @@ test('nothing moves while the tiles fill in', async ({ page }) => {
         if (!entry.hadRecentInput) shifts.cls += entry.value
     }).observe({ type: 'layout-shift', buffered: true })
   })
+
+test('nothing moves while the tiles fill in', async ({ page }) => {
+  await keepTiles(page, ALL)
+  await watchMoves(page)
   await page.goto('/pl/dashboard/')
   await settled(page)
-  expect(await page.evaluate(() => (window as unknown as { cls: number }).cls)).toBeLessThan(0.05)
+  expect(await moved(page)).toBeLessThan(0.05)
 })
 
 test('fits in 320 px, and on a phone with text at 200%', async ({ page }) => {
@@ -136,5 +141,19 @@ test('a layout made by a guest goes to the account and to another device', async
   await other.goto('/pl/dashboard/')
   await expect(tiles(other)).toHaveCount(2)
   await expectSaved(other)
+
+  // Nothing here, and an account that takes its time: the tiles come where their places are.
+  await other.goto('/pl/privacy/')
+  await other.evaluate(() => localStorage.removeItem('weatherhub:dashboard:v1'))
+  await other.route('**/api/account/data', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    await route.continue()
+  })
+  await watchMoves(other)
+  await other.goto('/pl/dashboard/')
+  await expect(other.getByText('Sprawdzamy, czy na Twoim koncie jest już pulpit')).toBeVisible()
+  await expect(tiles(other)).toHaveCount(2)
+  await settled(other)
+  expect(await moved(other)).toBeLessThan(0.05)
   await context.close()
 })

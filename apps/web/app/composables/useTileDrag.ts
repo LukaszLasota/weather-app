@@ -65,7 +65,9 @@ export function useTileDrag(options: {
     }
 
     function scroll(now: number) {
-      const by = (scrollSpeed(at.y, window.innerHeight) * Math.min(now - time, 50)) / 1000
+      // The first frame can bear a time from just before the drag.
+      const passed = Math.min(Math.max(now - time, 0), 50)
+      const by = (scrollSpeed(at.y, window.innerHeight) * passed) / 1000
       time = now
       if (by !== 0) {
         window.scrollBy({ top: by, behavior: 'instant' })
@@ -102,9 +104,10 @@ export function useTileDrag(options: {
       preview.value = null
     }
 
+    // Throws when the pointer has gone meanwhile: then there is no drag to end.
+    handle.setPointerCapture(pointerId)
     stop = end
     const { signal } = ends
-    handle.setPointerCapture(pointerId)
     handle.addEventListener('pointermove', move, { signal })
     handle.addEventListener('pointerup', up, { signal })
     handle.addEventListener('pointercancel', end, { signal })

@@ -97,6 +97,28 @@ test('a dashboard is made and arranged with the keyboard alone', async ({ page, 
   expect(await keptKinds(page)).toBe('now hours')
 })
 
+test('a place is searched for in the window, with Enter too early and then with a click or a tap', async ({
+  page,
+  isMobile
+}) => {
+  await keepPlaces(page, [MIELEC])
+  await open(page, [['air', 'small', MIELEC]])
+  await button(page, 'Dodaj kafelek').click()
+  const dialog = page.getByRole('dialog', { name: 'Dodaj kafelek' })
+  await dialog.getByLabel('Inne miejsce').pressSequentially('Krak')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('option').first()).toBeVisible()
+  await expect(dialog).toBeVisible()
+  expect(await keptKinds(page)).toBe('air')
+  const option = page.getByRole('option', { name: /^Kraków/ }).first()
+  await (isMobile ? option.tap() : option.click())
+  await expect(dialog.getByRole('radio', { name: 'Kraków' })).toBeChecked()
+  await button(page, 'Dodaj').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(tile(page, /^Teraz/).getByRole('link')).toContainText('Kraków')
+  expect(await keptKinds(page)).toBe('air now')
+})
+
 /** The middle of an element, on the screen. */
 async function middle(of: Locator) {
   const box = (await of.boundingBox())!

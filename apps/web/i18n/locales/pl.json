@@ -731,7 +731,7 @@
       "start": "Zmień układ",
       "done": "Gotowe",
       "add": "Dodaj kafelek",
-      "hint": "Przeciągnij kafelek za uchwyt albo przesuń go strzałkami. Każda zmiana zapisuje się od razu.",
+      "hint": "Przeciągnij kafelek za uchwyt albo przesuń go przyciskami ze strzałkami. Każda zmiana zapisuje się od razu.",
       "tile": "{kind}, {place}",
       "tools": "Kafelek: {tile}",
       "grab": "Przeciągnij",
@@ -776,6 +776,7 @@
       },
       "problem": {
         "place": "Wybierz miejsce.",
+        "unfit": "Dla miejsca {place} nie ma danych „{kind}”. Wybierz inne miejsce albo co innego do pokazania.",
         "exists": "Taki kafelek już jest na pulpicie: {tile}.",
         "full": "Masz już {max} kafelków, więcej się nie zmieści. Usuń któryś, żeby dodać nowy.",
         "missing": "Tego kafelka nie ma już na pulpicie: układ zmienił się w innej karcie albo na innym urządzeniu."

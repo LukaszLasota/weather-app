@@ -44,7 +44,7 @@ const size = ref<TileSize>('small')
 const picked = shallowRef<SavedPlace | null>(null)
 /** Found in this window. */
 const found = shallowRef<SavedPlace[]>([])
-type Problem = 'place' | 'exists' | 'full' | 'missing'
+type Problem = 'place' | 'unfit' | 'exists' | 'full' | 'missing'
 const problem = ref<Problem | null>(null)
 
 watch(
@@ -92,7 +92,11 @@ async function onFound({ id, name, admin1, country, latitude, longitude }: Place
   const one = known ?? { id, names: { [lang.value]: name }, admin1, country, latitude, longitude }
   if (!known) found.value = [...found.value, one]
   picked.value = one
+  // Away first, so that the same words are said again.
+  problem.value = null
   await nextTick()
+  // The focus stays in the search: another place, now picked instead, is not the one meant.
+  if (!canShow(kind.value, one)) return (problem.value = 'unfit')
   choices.value?.querySelector<HTMLInputElement>('input:checked')?.focus()
 }
 function onCity(id: number) {
@@ -110,6 +114,11 @@ function onCity(id: number) {
 const problemText = computed(() => {
   const of = place.value
   switch (problem.value) {
+    case 'unfit':
+      return t('dashboard.dialog.problem.unfit', {
+        kind: t(`dashboard.kind.${kind.value}`),
+        place: picked.value ? nameIn(picked.value.names, lang.value) : ''
+      })
     case 'exists':
       return t('dashboard.dialog.problem.exists', {
         tile: t('dashboard.edit.tile', {

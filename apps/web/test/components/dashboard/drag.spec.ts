@@ -150,6 +150,15 @@ describe('dragging a tile', () => {
     expect(order()).toBe('abc')
   })
 
+  it('does not scroll back when the first frame is from before the drag', async () => {
+    vi.stubGlobal('innerHeight', 240)
+    await open('abcd')
+    const { move } = take('a', 90)
+    await move(239)
+    frames.splice(0).forEach((run) => run(performance.now() - 1000))
+    expect(scrolled).toBe(0)
+  })
+
   it('scrolls the page near its edge, and goes on changing places', async () => {
     vi.stubGlobal('innerHeight', 240)
     await open('abcd')
@@ -215,6 +224,33 @@ describe('what ends a drag without a change', () => {
     // The next drag works.
     const next = take('a', 90)
     await next.move(keys.value.length === 4 ? 150 : 151)
+    expect(board().dragged).toBe('a')
+  })
+
+  it('the board going away', async () => {
+    await open('abcd')
+    const { move } = take('a', 90)
+    await move(150)
+    expect(frames).not.toEqual([])
+    wrapper.unmount()
+    expect(frames).toEqual([])
+    await move(260)
+    expect(drop).not.toHaveBeenCalled()
+  })
+
+  it('a pointer that cannot be captured, which does not stop the next drag', async () => {
+    await open('abcd')
+    const span = handle('a')
+    span.setPointerCapture = () => {
+      throw new DOMException('gone', 'NotFoundError')
+    }
+    const { config } = wrapper.vm.$.appContext
+    const { errorHandler } = config
+    config.errorHandler = () => {}
+    span.dispatchEvent(pointer('pointerdown', 90))
+    config.errorHandler = errorHandler
+    const { move } = take('a', 90)
+    await move(150)
     expect(board().dragged).toBe('a')
   })
 

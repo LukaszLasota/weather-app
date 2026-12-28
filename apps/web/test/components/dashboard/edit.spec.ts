@@ -17,15 +17,20 @@ registerEndpoint('/api/account', () => apiError(401, 'not_signed_in'))
 answerTiles()
 registerEndpoint('/api/warnings', () => warningsFixture([], { now: Date.now() }))
 registerEndpoint('/api/counties', () => ({ counties: [KRAKOW_COUNTY] }))
-registerEndpoint('/api/places/search', () => ({
-  results: [
-    {
-      ...{ id: 3091300, name: 'Mielec', latitude: 50.3, longitude: 21.4, country: 'Poland' },
-      ...{ admin1: 'Subcarpathia', admin2: null, countryCode: 'PL', timezone: null },
-      population: null
-    }
-  ]
-}))
+const FOUND = [
+  { id: 3091300, name: 'Mielec', latitude: 50.3, longitude: 21.4, country: 'Poland' },
+  { id: 3143244, name: 'Oslo', latitude: 59.91, longitude: 10.75, country: 'Norway' }
+]
+registerEndpoint('/api/places/search', (event: { path: string }) => {
+  const text = new URL(event.path, 'http://x').searchParams.get('q')!.toLowerCase()
+  const more = { admin1: null, admin2: null, countryCode: null, timezone: null, population: null }
+  return {
+    results: FOUND.filter(({ name }) => name.toLowerCase().startsWith(text)).map((place) => ({
+      ...place,
+      ...more
+    }))
+  }
+})
 
 const of = (
   kind: DashboardTile['kind'],
@@ -84,6 +89,20 @@ async function choose(name: string) {
   radio(name).click()
   await nextTick()
 }
+
+const search = () => dialog()!.querySelector<HTMLInputElement>('input[type="search"]')!
+function type(text: string) {
+  search().focus()
+  search().value = text
+  search().dispatchEvent(new Event('input', { bubbles: true }))
+}
+const listed = () =>
+  vi.waitFor(() => expect(document.querySelector('[role="option"]')).not.toBeNull())
+/** Presses a key in the search; true when the browser does with it what it does by itself. */
+const key = (name: string) =>
+  search().dispatchEvent(
+    new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })
+  )
 
 async function edit(tiles: DashboardTile[] = THREE) {
   keep(tiles)
@@ -227,31 +246,59 @@ describe('the window with a tile', () => {
     // Nothing saved: no place to pick until one is found.
     await press('Add')
     await vi.waitFor(() => expect(alert()).toBe('Pick a place.'))
-    const input = dialog()!.querySelector<HTMLInputElement>('input[type="search"]')!
-    const type = async (text: string) => {
-      input.focus()
-      input.value = text
-      input.dispatchEvent(new Event('input', { bubbles: true }))
-      await vi.waitFor(() => expect(document.querySelector('[role="option"]')).not.toBeNull())
-    }
-    const key = (name: string) =>
-      input.dispatchEvent(
-        new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })
-      )
-    await type('mie')
+    type('mie')
+    await listed()
     key('Escape')
     await vi.waitFor(() => expect(document.querySelector('[role="option"]')).toBeNull())
     expect(dialog()).not.toBeNull()
-    await type('miel')
+    type('miel')
+    await listed()
     key('ArrowDown')
     await nextTick()
     key('Enter')
     await vi.waitFor(() => expect(document.activeElement).toBe(radio('Mielec')))
     expect(radio('Mielec').checked).toBe(true)
-    expect(input.value).toBe('')
+    expect(search().value).toBe('')
     expect(alert()).toBeUndefined()
     await press('Add')
     await vi.waitFor(() => expect(layout()).toEqual(['now small Kraków', 'now small Mielec']))
+  })
+
+  it('takes Enter in the search for no answer to the whole window', async () => {
+    store(PLACES_KEY, [KRAKOW])
+    keep([of('air')])
+    page = await open()
+    await press('Add a tile')
+    type('os')
+    // With no list to pick from the browser would send the form, for Kraków.
+    expect(key('Enter')).toBe(false)
+    expect(key('a')).toBe(true)
+  })
+
+  it('says when there is nothing about the place found, and takes no other for it', async () => {
+    store(PLACES_KEY, [KRAKOW])
+    keep([of('now')])
+    page = await open()
+    await press('Add a tile')
+    await choose('Warnings')
+    for (let time = 0; time < 2; time++) {
+      type('oslo')
+      await listed()
+      key('ArrowDown')
+      await nextTick()
+      key('Enter')
+      await vi.waitFor(() =>
+        expect(alert()).toBe(
+          'There is no “Warnings” for Oslo. Pick another place, or something else to show.'
+        )
+      )
+      expect(document.activeElement).toBe(search())
+      expect(radio('Oslo').disabled).toBe(true)
+    }
+    await expectNoAxeViolations(dialog()!)
+    await choose('Air')
+    expect(alert()).toBeUndefined()
+    expect(radio('Oslo').checked).toBe(true)
   })
 
   it('has a list of cities for the climate since 1940', async () => {
@@ -339,6 +386,16 @@ describe('the window with a tile', () => {
     await press('Add')
     await vi.waitFor(() => expect(layout()).toEqual(['now small Oslo']))
     await focusOn('NowOslo →')
+  })
+
+  it('says nothing of the place of a tile that went away just before', async () => {
+    await edit()
+    const later = button('Move later: Now, Kraków')
+    keep([of('hours'), of('air')])
+    later.click()
+    await nextTick()
+    expect(said()).toBe('')
+    expect(layout()).toHaveLength(2)
   })
 
   it('goes away with the dashboard of someone who signs out elsewhere', async () => {

@@ -731,7 +731,7 @@
       "start": "Change the layout",
       "done": "Done",
       "add": "Add a tile",
-      "hint": "Drag a tile by its handle or move it with the arrows. Every change is saved at once.",
+      "hint": "Drag a tile by its handle or move it with its arrow buttons. Every change is saved at once.",
       "tile": "{kind}, {place}",
       "tools": "Tile: {tile}",
       "grab": "Drag",
@@ -776,6 +776,7 @@
       },
       "problem": {
         "place": "Pick a place.",
+        "unfit": "There is no “{kind}” for {place}. Pick another place, or something else to show.",
         "exists": "This tile is on the dashboard already: {tile}.",
         "full": "You have {max} tiles already and no more will fit. Remove one to add another.",
         "missing": "This tile is no longer on the dashboard: the layout has changed in another tab or on another device."

@@ -43,6 +43,8 @@ const keys = () => tiles.value.map(tileKey)
 function moveTo(key: string, index: number, name: string) {
   dashboard.move(key, index)
   const place = keys().indexOf(key) + 1
+  // Taken off in another tab just before.
+  if (place === 0) return
   emit('say', t('dashboard.edit.place', { tile: name, index: place, count: tiles.value.length }))
 }
 async function moveBy(key: string, by: -1 | 1, name: string) {

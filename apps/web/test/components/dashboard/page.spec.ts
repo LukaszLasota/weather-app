@@ -161,10 +161,14 @@ describe('someone signed in, with no layout in this browser', () => {
       expect(page.text()).toContain('Checking whether your account has a dashboard already…')
     )
     expect(page.text()).not.toContain('Make a dashboard of your own')
+    // Already there, so that the tiles come where their places are.
+    const buttons = () => page.main.findAll('button').map((one) => one.attributes('disabled'))
+    expect(buttons()).toEqual(['', ''])
     await vi.waitFor(() => {
       answer(content('waits', tiles))
       expect(page.tiles()).toHaveLength(2)
     })
+    expect(buttons()).toEqual([undefined, undefined])
     expect(page.text()).toContain('2 of 12 tiles · layout saved in your account')
     page.wrapper.unmount()
   })
@@ -199,10 +203,18 @@ describe('someone signed in, with no layout in this browser', () => {
     page.wrapper.unmount()
   })
 
-  it('offers the start once the account is known to have none', async () => {
+  it('offers the start once the account is known to have none; its window goes with them', async () => {
     signIn('none', null)
     const page = await open()
     await vi.waitFor(() => expect(page.text()).toContain('Make a dashboard of your own'))
+    const add = page.main.findAll('section button').at(-1)!
+    expect(add.text()).toBe('Add the first tile')
+    await add.trigger('click')
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+    // Signed out in another tab: a place picked in the window was theirs.
+    account = () => apiError(401, 'not_signed_in')
+    store(ACCOUNT_KEY, null)
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
     page.wrapper.unmount()
   })
 

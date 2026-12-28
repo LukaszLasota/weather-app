@@ -106,6 +106,11 @@ function onEscape(event: KeyboardEvent) {
   wantOpen.value = false
 }
 
+/** In a window's form Enter would send all of it, for a place picked before. */
+function onEnter(event: KeyboardEvent) {
+  if (target === 'pick') event.preventDefault()
+}
+
 async function go(place: Place | undefined) {
   if (!place) return
   wantOpen.value = false
@@ -120,8 +125,12 @@ async function go(place: Place | undefined) {
 </script>
 
 <template>
-  <!-- Escape from the box bubbles here (ComboboxInput keeps its own keydown). -->
-  <div class="flex min-w-0 flex-col gap-1.5 sm:flex-1" @keydown.esc="onEscape">
+  <!-- Keys from the box bubble here (ComboboxInput keeps its own keydown). -->
+  <div
+    class="flex min-w-0 flex-col gap-1.5 sm:flex-1"
+    @keydown.esc="onEscape"
+    @keydown.enter="onEnter"
+  >
     <label :for="inputId" class="font-semibold">{{ label || t('search.label') }}</label>
     <ComboboxRoot
       v-model:open="open"
