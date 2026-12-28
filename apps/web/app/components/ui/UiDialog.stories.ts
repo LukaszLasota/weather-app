@@ -15,7 +15,7 @@ const meta = {
       const onClosed = () => nextTick(() => (opener.value?.$el as HTMLElement).focus())
       return { title, close, open: ref(false), onClosed }
     },
-    template: `<UiButton ref="opener" @click="open = true">Open</UiButton>
+    template: `<UiButton ref="opener" aria-haspopup="dialog" @click="open = true">Open</UiButton>
       <UiDialog v-model="open" :title="title" :close="close" @closed="onClosed">
         <p>The page waits behind the window. On a phone the window takes the whole screen.</p>
         <UiButton class="self-start" @click="open = false">Done</UiButton>

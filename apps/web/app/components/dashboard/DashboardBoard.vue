@@ -109,6 +109,7 @@ const orderOf = (key: string) => {
       <li v-if="editing" class="flex min-w-0">
         <button
           type="button"
+          aria-haspopup="dialog"
           class="min-h-22 grow rounded-2xl border-2 border-dashed border-input-border font-semibold text-muted hover:bg-accent-soft"
           @click="emit('add')"
         >

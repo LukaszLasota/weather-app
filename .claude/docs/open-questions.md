@@ -434,3 +434,4 @@ Konta: [plans/2026-12-24-etap-5a-konta.md](plans/2026-12-24-etap-5a-konta.md), s
 | S16 | API na wspólnym serwerze | sprawdzone 2026-12-24: przed włączeniem kont API schodzi z portu na gniazdo uniksowe, a ruch podaje mu mały przekaźnik w Node uruchamiany przez LiteSpeed na naszym koncie; szczegóły w zadaniu 0 planu 5a |
 | S17 | Wysyłka maili | sprawdzone 2026-12-24: przez `/usr/sbin/sendmail`, bez hasła; najwyżej 100 dziennie |
 | S18 | Lista urządzeń | ustalone 2026-12-28: tak, z ogólną nazwą przeglądarki i systemu (np. „Chrome, Windows”), bez wersji, modelu i IP; wydanie `v2.6.0` |
+| S19 | Aplikacja (PWA) | ustalone 2026-12-28: tak, z pakietem `@vite-pwa/nuxt`; kopia tylko, gdy serwer nie odpowiada (brak sieci albo kilka sekund ciszy), zawsze z godziną danych; ostrzeżeń IMGW nie pokazujemy z kopii; nic o koncie w kopii, wylogowanie kasuje zapamiętane dane; wydanie `v2.7.0` |

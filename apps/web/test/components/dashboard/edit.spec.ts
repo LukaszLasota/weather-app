@@ -208,6 +208,16 @@ describe('the window with a tile', () => {
     await focusOn('Climate since 1940Kraków →')
   })
 
+  it('says of the buttons that open the window that they do', async () => {
+    await edit([THREE[0]!])
+    const opens = [...document.querySelectorAll('main button[aria-haspopup="dialog"]')]
+    expect(opens.map((one) => one.getAttribute('aria-label') ?? one.textContent!.trim())).toEqual([
+      '+Add a tile',
+      'Change the data or the place: Now, Kraków',
+      '+ Add a tile'
+    ])
+  })
+
   it.each(['Cancel', 'Close', 'Escape'])(
     '%s changes nothing and gives the focus back',
     async (way) => {

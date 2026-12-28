@@ -237,6 +237,7 @@ describe('someone signed in, with no layout in this browser', () => {
     await vi.waitFor(() => expect(page.text()).toContain('Make a dashboard of your own'))
     const add = page.main.findAll('section button').at(-1)!
     expect(add.text()).toBe('Add the first tile')
+    expect(add.attributes('aria-haspopup')).toBe('dialog')
     await add.trigger('click')
     expect(document.querySelector('[role="dialog"]')).not.toBeNull()
     // Signed out in another tab: a place picked in the window was theirs.

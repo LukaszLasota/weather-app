@@ -59,9 +59,8 @@ wyłącznie z darmowych API, które nie wymagają klucza ani rejestracji.
   (limit liczony wtedy na IP odwiedzającego). Wymaga drugiej kopii przeliczania danych we froncie (G4).
 - **Porównanie modeli i weryfikacja prognoz.** Backend codziennie zapisuje prognozy modeli (ECMWF, ICON, GFS) i porównuje je
   z pomiarami IMGW. Aplikacja pokazuje, który model najlepiej trafia w danym mieście.
-- **Alerty.** Reguły użytkownika (np. „mróz jutro w Krakowie”, „ostrzeżenie IMGW dla powiatu”), sprawdzane cyklicznie,
+- **Alerty.** (Service worker, który je odbierze, jest od `v2.7.0`.) Reguły użytkownika (np. „mróz jutro w Krakowie”, „ostrzeżenie IMGW dla powiatu”), sprawdzane cyklicznie,
   powiadomienia Web Push.
-- **PWA.** Instalacja na telefonie, działanie offline.
 - **Passkeys.** (Hasło z potwierdzeniem adresu weszło do etapu 5a.)
 - **Kolorowe pola na mapie** (temperatura, wiatr, np. animacja wiatru nad Polską): żadne darmowe API bez klucza ich nie daje,
   trzeba by je liczyć na backendzie z siatki Open-Meteo.
@@ -139,7 +138,7 @@ klient wznawia połączenie; dopóki strumień dłuższy niż 5 min nie przejdzi
 | 4c | Archiwum klimatu | archiwum od 1940 dla stałej listy miast (pobierane partiami przez ok. tydzień), trend, rekordy i porównanie miast, cron | archiwum klimatu, wydanie `v2.3.0` |
 | 5a | Konta | Better Auth; Google, GitHub, e-mail i hasło; zapisane miejsca i ustawienia na koncie, przeniesienie danych gościa, eksport danych i usunięcie konta ([plan](plans/2026-12-24-etap-5a-konta.md)) | synchronizacja między urządzeniami, wydanie `v2.4.0` |
 | 5b | Pulpit | osobna strona z kafelkami (rodzaj danych i miejsce), kolejność i rozmiar zmieniane przeciąganiem albo klawiaturą, układ na koncie lub w przeglądarce gościa | własny pulpit, wydanie `v2.5.0` |
-| 6 | Dopracowanie | audyt WCAG 2.1 AA, Lighthouse i testy e2e dla mapy, kont i pulpitu; README uzupełnione o nowe funkcje | dopracowana wersja |
+| 6 | Aplikacja i praca bez internetu | instalacja na telefonie i komputerze, ostatnio oglądane miejsca i pulpit bez sieci, z godziną danych ([plan](plans/2026-12-28-pwa.md)); planowane tu dopracowanie (audyt WCAG, Lighthouse, e2e, README) weszło do każdego z wydań od etapu 4a | aplikacja PWA, wydanie `v2.7.0` |
 
 Szczegółowe plany etapów są w [plans/](plans/): każdy pisany przed startem etapu, etapy wdrażane po kolei, jeden po drugim.
 Etap 0: [plans/2026-12-15-etap-0-fundamenty.md](plans/2026-12-15-etap-0-fundamenty.md).
@@ -151,6 +150,7 @@ Etap 4c: [plans/2026-12-23-etap-4c-archiwum-klimatu.md](plans/2026-12-23-etap-4c
 Etap 5a: [plans/2026-12-24-etap-5a-konta.md](plans/2026-12-24-etap-5a-konta.md) (zrobiony 2026-12-25, wydanie `v2.4.0`: Google, GitHub i hasło, synchronizacja miejsc i ustawień, pobranie danych i usunięcie konta; API na prywatnym gnieździe zamiast portu). Wydanie `v2.4.1`: mocniejsze hasła i skróty, nagłówek CSP, przegląd według OWASP ASVS ([docs/security.md](../../docs/security.md)). Wydanie `v2.4.2`: hasła z wycieków, pułapka na boty, ostrożniejsze paczki, ochrona repo na GitHubie.
 Etap 5b: [plans/2026-12-25-etap-5b-pulpit.md](plans/2026-12-25-etap-5b-pulpit.md) (zrobiony 2026-12-28, wydanie `v2.5.0`: osiem rodzajów kafelków z wybranym miejscem, układanie myszą, palcem i klawiaturą, układ w przeglądarce gościa albo na koncie; plan i makiety zaakceptowane 2026-12-28).
 Po etapie 5: [plans/2026-12-28-lista-urzadzen.md](plans/2026-12-28-lista-urzadzen.md) (wydanie `v2.6.0`: lista zalogowanych urządzeń na stronie konta, z ogólną nazwą przeglądarki i wylogowaniem każdego z osobna).
+Etap 6: [plans/2026-12-28-pwa.md](plans/2026-12-28-pwa.md) (wydanie `v2.7.0`: instalacja, strona i dane bez internetu, wyłącznik service workera).
 Etap 3: [plans/2026-12-20-etap-3-klimat-wydanie.md](plans/2026-12-20-etap-3-klimat-wydanie.md) (zrobiony 2026-12-21, wydanie `v2.0.0`; plan po rozmowie 2026-12-20: norma ERA5 per oczko z pulą 4000 wywołań dziennie, zapas NASA POWER, nocne wypełnianie oczek polskich miast).
 Makiety ekranów (Start, Prognoza, Klimat, Mapa) zaakceptowane 2026-12-15: https://claude.ai/artifact/DUydnHSwC4VsaMcYJzQ6kp
 

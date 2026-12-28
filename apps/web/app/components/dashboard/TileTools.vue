@@ -92,6 +92,7 @@ const tools = computed(() => [
       :aria-label="tool.label"
       :title="tool.label"
       :aria-disabled="tool.off || undefined"
+      :aria-haspopup="tool.key === 'change' ? 'dialog' : undefined"
       class="inline-flex size-11 items-center justify-center rounded-lg hover:bg-accent-soft aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent"
       :class="{ 'ml-auto': tool.key === 'resize' }"
       @click="tool.off || tool.run()"

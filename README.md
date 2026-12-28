@@ -18,7 +18,7 @@ Weather and climate from open public data, in Polish and English: forecasts for 
 ![Reka UI](https://img.shields.io/badge/Reka_UI-2-10B981)
 ![Playwright](https://img.shields.io/badge/Playwright-1.66-2EAD33)
 
-- **Front end:** Nuxt 4 (Vue 3, Composition API, TypeScript) generated as static pages, Pinia, `@nuxtjs/i18n`, Tailwind CSS 4 with its own tokens, Reka UI primitives, ECharts, MapLibre GL.
+- **Front end:** Nuxt 4 (Vue 3, Composition API, TypeScript) generated as static pages, a service worker (Workbox), Pinia, `@nuxtjs/i18n`, Tailwind CSS 4 with its own tokens, Reka UI primitives, ECharts, MapLibre GL.
 - **API:** NestJS on Express, Drizzle with MariaDB, Zod schemas shared with the front end and turned into OpenAPI.
 - **Data:** Open-Meteo (forecasts, search, air quality, ERA5 archive), IMGW-PIB (Polish warnings and river gauges), GIOŚ (Polish air quality stations), NASA POWER, GeoNames, OpenFreeMap (the map's background). None of them needs an API key.
 - **Repo:** a pnpm workspace: `apps/web`, `apps/api`, `packages/shared`.
@@ -34,6 +34,7 @@ Weather and climate from open public data, in Polish and English: forecasts for 
 - **Map** of Poland, one layer at a time: the weather in 21 cities hour by hour for two days, with a slider that can play, and a click anywhere shows the weather there now; the warnings by county; 289 air quality stations; 600 river gauges. Each layer is also a list or a table beside the map, and these work without WebGL.
 - **A dashboard of your own:** up to 12 tiles of eight kinds, each for a place you choose, arranged by dragging or with the keyboard alone.
 - **An account, if you want one:** sign in with Google, GitHub or a password, and your saved places, dashboard, units and theme follow you to other devices. You can see where you are signed in and end it, download your data and delete the account. Without one they stay in the browser.
+- **An app on your screen, also without a connection:** install the site on a phone or a computer. Without a network the places you looked at last and the dashboard still open, with the time of their data; warnings are never shown from the copy.
 - **Accessible:** WCAG 2.1 AA as the target: keyboard use everywhere, visible focus, live regions for loading and errors; every chart can be read as a table, and whole pages are checked with axe in tests.
 
 ## Architecture
@@ -66,6 +67,7 @@ The front end gets all its data from our own API, at `/api` on the same address,
 - **Static Nuxt, no SSR.** The site runs on shared hosting next to other sites: static files plus one small Node process are cheap and fast.
 - **Own design system** on Reka UI and Tailwind tokens, no component library: every component is built and tested here, and the base components have Storybook stories, public at `/storybook/` on the live site.
 - **Free sources, used carefully.** A database cache with stale-while-revalidate, a call budget, and per-client limits keep the app within the free tiers.
+- **Offline as a fallback, never as a source.** Pages and data come from the server; the service worker's copy opens only when it does not answer: without a network, or after a few seconds of silence. The service worker hands out old answers as failures, so no code can take them for news, and keeps nothing about an account.
 - **No Redis or queue service.** The climate preparation queue lives in memory and the nightly fill runs from cron, which fits one process on shared hosting.
 - **Sessions that can be ended.** Better Auth behind our own routes: the session is a row in the database, the browser has only its random key in a `__Host-` cookie that scripts cannot read, and we keep no keys to anyone's Google or GitHub account.
 - **One schema per contract.** Zod schemas in `packages/shared` validate requests and responses, type the front end and build the OpenAPI document.
@@ -86,9 +88,9 @@ Checks: `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build`. Storybook: `p
 
 ## Quality
 
-Every pull request runs lint, type-check, over 2,200 Vitest tests with coverage (shared code, API and front end, axe included, API integration tests against MariaDB 10.6), the build, the Storybook build, a dependency audit, and Playwright end-to-end tests on the static build: search and save a place, signing in and what two devices share, a dashboard arranged with a mouse, a finger and the keyboard, My location, the climate page, the comparison of two cities, the warnings, air and rivers of a place, every layer of the map, the language switch, and axe on every page in both themes, on a desktop and a phone viewport. A separate workflow, started by hand for larger changes, adds an advisory AI review. A merge to `main` that changes the app deploys, runs a smoke test against the live site and rolls back if it fails.
+Every pull request runs lint, type-check, over 2,300 Vitest tests with coverage (shared code, API and front end, axe included, API integration tests against MariaDB 10.6), the build, the Storybook build, a dependency audit, and Playwright end-to-end tests on the static build: search and save a place, signing in and what two devices share, a dashboard arranged with a mouse, a finger and the keyboard, My location, the climate page, the comparison of two cities, the warnings, air and rivers of a place, every layer of the map, the site without a connection, the language switch, and axe on every page in both themes, on a desktop and a phone viewport. A separate workflow, started by hand for larger changes, adds an advisory AI review. A merge to `main` that changes the app deploys, runs a smoke test against the live site and rolls back if it fails.
 
-Lighthouse on the live site (the median of three runs each; the dashboard, start, place and map pages on 2026-12-28, the climate and sign-in pages on 2026-12-25, the comparison and every map layer on 2026-12-24): accessibility and best practices 100 everywhere, SEO 100 on every page meant for search engines; performance 91–100 on a phone and 99–100 on a desktop. The pre-release audit (keyboard, reflow at 320 px, text at 200%, the accessibility tree) is in [docs/accessibility.md](docs/accessibility.md).
+Lighthouse on the live site (the median of three runs each, of ten for a place; the dashboard, start, place and map pages on 2026-12-28, the climate and sign-in pages on 2026-12-25, the comparison and every map layer on 2026-12-24): accessibility and best practices 100 everywhere, SEO 100 on every page meant for search engines; performance 89–100 on a phone and 99–100 on a desktop. The pre-release audit (keyboard, reflow at 320 px, text at 200%, the accessibility tree) is in [docs/accessibility.md](docs/accessibility.md).
 
 ## Documentation
 
