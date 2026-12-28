@@ -5,6 +5,7 @@ import App from '~/app.vue'
 import { SETTINGS_KEY } from '~/stores/settings'
 import { LAST_PLACE_KEY, PLACES_KEY } from '~/stores/places'
 import { ACCOUNT_KEY } from '~/stores/account'
+import { DASHBOARD_KEY } from '~/stores/dashboard'
 import { expectNoAxeViolations } from '../axe'
 
 afterEach(async () => {
@@ -49,12 +50,13 @@ describe('privacy page', () => {
   )
 
   it('names only the keys the app really stores', () => {
-    // The page speaks of settings, "My places", the place viewed last and the account:
+    // The page speaks of settings, "My places", the place viewed last, the dashboard and the account:
     // a new key in localStorage means a new sentence there.
-    expect([SETTINGS_KEY, PLACES_KEY, LAST_PLACE_KEY, ACCOUNT_KEY]).toEqual([
+    expect([SETTINGS_KEY, PLACES_KEY, LAST_PLACE_KEY, DASHBOARD_KEY, ACCOUNT_KEY]).toEqual([
       'weatherhub:settings:v1',
       'weatherhub:places:v1',
       'weatherhub:last-place:v2',
+      'weatherhub:dashboard:v1',
       'weatherhub:account:v1'
     ])
   })
