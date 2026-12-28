@@ -31,12 +31,15 @@ const showing = (notice: Notice): Story => ({
 })
 
 /** After the first sign-in in a browser with a list of its own. */
-export const Joined = showing({ kind: 'joined', added: 3, dropped: [] })
+export const Joined = showing({ kind: 'joined', added: 3, dropped: [], replaced: false })
 /** The two lists together are longer than a list may be. */
 export const NotAllFit = showing({
   kind: 'joined',
   added: 2,
-  dropped: [place(1, 'Kraków', 'Krakow'), place(2, 'Gdańsk', 'Gdansk')]
+  dropped: [place(1, 'Kraków', 'Krakow'), place(2, 'Gdańsk', 'Gdansk')],
+  replaced: false
 })
+/** The account has a dashboard, and so had the browser. */
+export const Replaced = showing({ kind: 'joined', added: 1, dropped: [], replaced: true })
 /** The session ended by itself, with changes that were not saved yet. */
 export const Lost = showing({ kind: 'lost' })

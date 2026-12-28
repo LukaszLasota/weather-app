@@ -1,5 +1,6 @@
 import type { Place } from '@weatherhub/shared'
 import { computed, onMounted, watch } from 'vue'
+import { useDashboardStore } from '~/stores/dashboard'
 import { usePlacesStore, type LastPlace, type PlaceLanguage } from '~/stores/places'
 import { ApiFailure, apiGet } from '~/utils/api'
 import { formatCoordinates } from '~/utils/units'
@@ -42,6 +43,7 @@ export function usePlaceName(
   const { t, locale } = useI18n()
   const { tag } = useFormat()
   const places = usePlacesStore()
+  const dashboard = useDashboardStore()
   const lang = computed<PlaceLanguage>(() => (locale.value === 'pl' ? 'pl' : 'en'))
 
   const name = computed(() => {
@@ -54,19 +56,20 @@ export function usePlaceName(
     return p.names[lang.value] ?? p.names.pl ?? p.names.en ?? ''
   })
 
-  /** The place is still saved or viewed last, so its name is still wanted. */
-  const wanted = (id: number) => places.has(id) || places.lastPlace?.id === id
-  /** The name learnt meanwhile (from another card or tab). */
-  const known = (id: number, want: PlaceLanguage) =>
-    (places.places.find((p) => p.id === id)?.names ??
-      (places.lastPlace?.id === id ? places.lastPlace.names : {}))[want]
+  /** The place wherever it is kept: saved, viewed last, on the dashboard. */
+  const copies = (id: number) =>
+    [
+      places.places.find((saved) => saved.id === id),
+      places.lastPlace?.id === id ? places.lastPlace : null,
+      dashboard.placeOf(id)
+    ].filter((copy) => !!copy)
 
   async function ask(id: number, want: PlaceLanguage, mine: number) {
     const wait = pausedUntil - Date.now()
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
     if (mine !== generation) return
-    // Removed while waiting, or learnt meanwhile: no request.
-    if (!wanted(id) || known(id, want)) return
+    // Removed while waiting, or learnt meanwhile (from another card or tab): no request.
+    if (copies(id).every(({ names }) => names[want])) return
     try {
       const body = await apiGet<Place>(`/api/places/${id}`, { lang: want })
       if (mine !== generation) return

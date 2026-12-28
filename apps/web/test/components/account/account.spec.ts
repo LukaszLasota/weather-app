@@ -563,12 +563,14 @@ describe('the note about the list', () => {
     useAccountStore().notice = {
       kind: 'joined',
       added: 3,
-      dropped: [place(1, { pl: 'Kraków', en: 'Krakow' }), place(2, { en: 'London' })]
+      dropped: [place(1, { pl: 'Kraków', en: 'Krakow' }), place(2, { en: 'London' })],
+      replaced: true
     }
     await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
     const note = wrapper.get('[role="alert"]')
     expect(note.text()).toContain('Miejsca dodane do konta z tej przeglądarki: 3.')
     expect(note.text()).toContain('Nie zmieściły się: Kraków, London.')
+    expect(note.text()).toContain('Na Twoim koncie jest już pulpit')
     await expectNoAxeViolations(document.body)
     await note.get('button').trigger('click')
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)

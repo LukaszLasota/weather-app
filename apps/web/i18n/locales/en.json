@@ -801,7 +801,7 @@
       "everywhere": "Sign out everywhere",
       "busy": "Signing out…",
       "failed": "You could not be signed out",
-      "unsaved": "The latest changes to your list or settings are not saved in the account. If you sign out now, they are lost.",
+      "unsaved": "Your latest changes are not saved in the account. If you sign out now, they are lost.",
       "anyway": "Sign out anyway"
     },
     "data": {
@@ -831,7 +831,8 @@
     "notice": {
       "joined": "Places added to the account from this browser: {count}.",
       "dropped": "The list holds {max} places. These did not fit: {places}.",
-      "lost": "The session ended before the latest changes to your list or settings were saved in the account. Sign in and make them again.",
+      "replaced": "Your account already has a dashboard, so we show that one instead of the layout from this browser.",
+      "lost": "The session ended before your latest changes were saved in the account. Sign in and make them again.",
       "close": "Close"
     },
     "field": {

@@ -3,7 +3,7 @@ import { MAX_SAVED_PLACES } from '@weatherhub/shared'
 import { useAccountStore } from '~/stores/account'
 import { focusPage } from '~/utils/focus'
 
-// What happened to the list of places when someone signed in, or when their
+// What happened to the places and the dashboard when someone signed in, or when their
 // session ended by itself. On any page, until it is closed.
 const { t, locale } = useI18n()
 const store = useAccountStore()
@@ -35,6 +35,7 @@ function close() {
             <p v-if="dropped">
               {{ t('account.notice.dropped', { max: MAX_SAVED_PLACES, places: dropped }) }}
             </p>
+            <p v-if="store.notice.replaced">{{ t('account.notice.replaced') }}</p>
           </template>
         </div>
         <UiButton @click="close">{{ t('account.notice.close') }}</UiButton>

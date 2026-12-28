@@ -2,9 +2,19 @@ import { MAX_SAVED_PLACES, type PlaceNames, type SavedPlace } from '@weatherhub/
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { usePersisted, usePersistedRef } from '~/composables/usePersistedRef'
+import { useDashboardStore } from '~/stores/dashboard'
 import { parsePlaceSlug } from '~/utils/place-slug'
+import {
+  type PlaceLanguage,
+  inRange,
+  isId,
+  isObject,
+  isText,
+  readNames,
+  readPlace
+} from '~/utils/stored-place'
 
-export type PlaceLanguage = 'pl' | 'en'
+export type { PlaceLanguage }
 
 /**
  * The place viewed last: the "Forecast" link and the start page's "Now" card
@@ -24,56 +34,13 @@ export const PLACES_KEY = 'weatherhub:places:v1'
 // v1 kept one name in the language of the visit and no coordinates.
 export const LAST_PLACE_KEY = 'weatherhub:last-place:v2'
 
-const LANGUAGES: readonly PlaceLanguage[] = ['pl', 'en']
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-const isText = (value: unknown): value is string => typeof value === 'string' && value !== ''
-const textOrNull = (value: unknown) => value === null || typeof value === 'string'
-const isId = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value > 0
-const inRange = (value: unknown, limit: number): value is number =>
-  typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= limit
-
-/** Only the known languages, and only real names, are kept. */
-function names(value: unknown): PlaceNames | null {
-  if (!isObject(value)) return null
-  const kept: PlaceNames = {}
-  for (const lang of LANGUAGES) if (isText(value[lang])) kept[lang] = value[lang]
-  return kept
-}
-
-function savedPlace(value: unknown): SavedPlace | null {
-  if (!isObject(value)) return null
-  const kept = names(value.names)
-  if (
-    !isId(value.id) ||
-    !kept ||
-    Object.keys(kept).length === 0 ||
-    !textOrNull(value.admin1) ||
-    !textOrNull(value.country) ||
-    !inRange(value.latitude, 90) ||
-    !inRange(value.longitude, 180)
-  ) {
-    return null
-  }
-  return {
-    id: value.id,
-    names: kept,
-    admin1: value.admin1 as string | null,
-    country: value.country as string | null,
-    latitude: value.latitude,
-    longitude: value.longitude
-  }
-}
-
 /** What is usable of a stored list: valid entries, each id once, at most 20. */
 export function readPlaces(value: unknown): SavedPlace[] {
   if (!Array.isArray(value)) return []
   const seen = new Set<number>()
   const places: SavedPlace[] = []
   for (const entry of value) {
-    const place = savedPlace(entry)
+    const place = readPlace(entry)
     if (!place || seen.has(place.id)) continue
     seen.add(place.id)
     places.push(place)
@@ -84,7 +51,7 @@ export function readPlaces(value: unknown): SavedPlace[] {
 
 export function readLastPlace(value: unknown): LastPlace | null {
   if (!isObject(value)) return null
-  const kept = names(value.names)
+  const kept = readNames(value.names)
   // The address must lead back to the same place: its id, or a position.
   const address = isText(value.slug) ? parsePlaceSlug(value.slug) : null
   const fits =
@@ -118,6 +85,7 @@ const anything = (value: unknown): value is unknown => (void value, true)
 
 /** "My places" and the place viewed last, kept in localStorage and synced across tabs. */
 export const usePlacesStore = defineStore('places', () => {
+  const dashboard = useDashboardStore()
   // Stored as found and read leniently: one bad entry must not cost the rest.
   // Read again before each change: a tab that missed another's must not write
   // back a place removed there, which would then count as added to an account.
@@ -151,9 +119,10 @@ export const usePlacesStore = defineStore('places', () => {
     storedPlaces.value = places.value.filter((place) => place.id !== id)
   }
 
-  /** A name learnt in another language, for the saved place and the last one. */
+  /** A name learnt in another language, for every copy of the place kept here. */
   function setName(id: number, lang: PlaceLanguage, name: string) {
     if (!isText(name)) return
+    dashboard.learn(id, { names: { [lang]: name } })
     reread()
     if (has(id)) {
       storedPlaces.value = places.value.map((place) =>
@@ -180,7 +149,7 @@ export const usePlacesStore = defineStore('places', () => {
 
   /**
    * Called when a place page has loaded; keeps names learnt in the other
-   * language, and moves a saved place to where it is now.
+   * language, and moves a kept place to where it is now.
    */
   function remember(place: {
     slug: string
@@ -203,6 +172,7 @@ export const usePlacesStore = defineStore('places', () => {
     if (place.id === null) return
     setName(place.id, place.lang, place.name)
     const { latitude, longitude } = place
+    dashboard.learn(place.id, { latitude, longitude })
     const kept = places.value.find((saved) => saved.id === place.id)
     if (!kept || (kept.latitude === latitude && kept.longitude === longitude)) return
     storedPlaces.value = places.value.map((saved) =>

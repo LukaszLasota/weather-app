@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useAccountStore } from '~/stores/account'
+import { readDashboard, useDashboardStore } from '~/stores/dashboard'
 import { readPlaces, usePlacesStore } from '~/stores/places'
 import { isSettings, useSettingsStore } from '~/stores/settings'
 import { isRefused } from '~/utils/account'
@@ -25,6 +26,7 @@ function readData(value: unknown): Remote | null {
     version: v.version,
     places: readPlaces(v.places),
     settings: isSettings(v.settings) ? v.settings : null,
+    ...(v.dashboard === undefined ? {} : { dashboard: readDashboard(v.dashboard) }),
     saves: v.saves.filter((save) => typeof save === 'string')
   }
 }
@@ -33,7 +35,7 @@ function readData(value: unknown): Remote | null {
 export type AccountEnd = 'signedOut' | 'everywhere' | 'deleted' | 'unknown'
 
 /**
- * Keeps the places and settings of this browser the same as the account's:
+ * Keeps the places, settings and dashboard of this browser the same as the account's:
  * reads at the start and on coming back to the tab, saves after each change.
  * Without a network the changes wait in the browser. The rules are in
  * utils/account-sync.ts.
@@ -42,6 +44,7 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
   const account = useAccountStore()
   const places = usePlacesStore()
   const settings = useSettingsStore()
+  const dashboard = useDashboardStore()
 
   const syncing = ref(false)
   /** Why the last try did not work; the changes are still in the browser. */
@@ -52,6 +55,8 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
   /** The note about the first join is for once, also when the save after it has to wait. */
   let told = false
   let readAt = 0
+  /** The API was rolled back to one that keeps no dashboard. */
+  let noDashboard = false
   /** Until when the API asked to be left alone (Retry-After). */
   let waitUntil = 0
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -69,11 +74,20 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
     // The list first: cut short, the join is simply done again.
     places.replace(joined.local.places)
     settings.current = joined.local.settings
+    dashboard.replace(joined.local.dashboard, joined.copy.shared.dashboard)
     account.setCopy(joined.copy)
-    const { added, dropped } = joined
-    if ((first && added > 0) || dropped.length > 0) {
+    noDashboard = remote.dashboard === undefined
+    const { added, dropped, replaced } = joined
+    if ((first && added > 0) || dropped.length > 0 || replaced) {
       told = true
-      account.notice = { kind: 'joined', added: first ? added : 0, dropped }
+      // Another round may have news before the first has been read.
+      const before = account.notice?.kind === 'joined' ? account.notice : null
+      account.notice = {
+        kind: 'joined',
+        added: first ? added : (before?.added ?? 0),
+        dropped: dropped.length > 0 ? dropped : (before?.dropped ?? []),
+        replaced: replaced || (before?.replaced ?? false)
+      }
     }
     return true
   }
@@ -107,7 +121,8 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
       const { copy: before } = account.reread()
       const accountId = account.id
       if (accountId === null) return true
-      if (!before) read = true
+      // Also before the first save of a visit: only an answer tells what the API keeps.
+      if (!before || readAt === 0) read = true
       try {
         if (read) {
           const remote = readData(await apiGet<unknown>('/api/account/data', {}))
@@ -120,7 +135,7 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
         }
         const { copy, local } = account.reread()
         if (account.id !== accountId) return true
-        const save = copy && nextSave(copy, local, () => crypto.randomUUID())
+        const save = copy && nextSave(copy, local, () => crypto.randomUUID(), noDashboard)
         if (!save) return true
         // Remembered before it is sent: its answer may never come.
         account.setCopy({ ...copy, sent: save })
@@ -231,7 +246,17 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
       },
       { immediate: true }
     )
-    watch([() => places.places, () => settings.current], () => {
+    // Someone else's layout, left by a tab from before release 2.5.0, goes away.
+    watch(
+      () => account.id,
+      () =>
+        void locked(() => {
+          account.reread()
+          dashboard.claim()
+        }),
+      { immediate: true }
+    )
+    watch([() => places.places, () => settings.current, () => dashboard.tiles], () => {
       if (!account.account) return
       const { copy, local } = account.reread()
       if (copy && isUnsaved(copy, local))
