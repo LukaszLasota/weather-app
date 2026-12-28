@@ -3,7 +3,7 @@ import { computed, onMounted, watch } from 'vue'
 import { useDashboardStore } from '~/stores/dashboard'
 import { usePlacesStore, type LastPlace } from '~/stores/places'
 import { ApiFailure, apiGet } from '~/utils/api'
-import type { PlaceLanguage } from '~/utils/stored-place'
+import { type PlaceLanguage, nameIn } from '~/utils/stored-place'
 import { formatCoordinates } from '~/utils/units'
 
 // Names come from the same per-address quota of new places as forecasts, so
@@ -54,7 +54,7 @@ export function usePlaceName(
       return p.own === false
         ? formatCoordinates(p.latitude, p.longitude, tag.value)
         : t('place.myLocation')
-    return p.names[lang.value] ?? p.names.pl ?? p.names.en ?? ''
+    return nameIn(p.names, lang.value)
   })
 
   /** The place wherever it is kept: saved, viewed last, on the dashboard. */

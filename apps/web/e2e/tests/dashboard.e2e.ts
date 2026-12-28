@@ -1,57 +1,7 @@
 import { type Page, expect, test } from './test'
 import { expectNoAxeViolations } from './axe'
+import { ALL, KRAKOW, keepTiles, settled, sideways, tile, tiles } from './dashboard-page'
 import { expectSaved, signIn, somebody } from './sign-in'
-
-const place = (
-  id: number,
-  name: string,
-  latitude: number,
-  longitude: number,
-  country = 'Polska'
-) => ({
-  id,
-  names: { pl: name, en: name },
-  admin1: null,
-  country,
-  latitude,
-  longitude
-})
-const KRAKOW = place(3094802, 'Kraków', 50.06143, 19.93658)
-const MIELEC = place(3091300, 'Mielec', 50.28708, 21.42414)
-
-type Tile = [kind: string, size: 'small' | 'wide', place: typeof KRAKOW]
-/** All eight kinds, in both sizes. */
-const ALL: Tile[] = [
-  ['now', 'small', KRAKOW],
-  ['normal', 'small', KRAKOW],
-  ['hours', 'wide', KRAKOW],
-  ['days', 'wide', KRAKOW],
-  ['air', 'small', MIELEC],
-  ['warnings', 'small', KRAKOW],
-  ['river', 'wide', KRAKOW],
-  ['climate', 'wide', KRAKOW]
-]
-
-/** This browser with something kept from before, unless the page has changed it since. */
-const keep = (page: Page, key: string, value: unknown) =>
-  page.addInitScript(
-    ([name, text]) => localStorage.getItem(name!) ?? localStorage.setItem(name!, text!),
-    [key, JSON.stringify(value)]
-  )
-const keepTiles = (page: Page, tiles: Tile[]) =>
-  keep(page, 'weatherhub:dashboard:v1', {
-    owner: null,
-    tiles: tiles.map(([kind, size, of]) => ({ kind, size, place: of })),
-    shared: null
-  })
-
-const board = (page: Page) => page.getByRole('list', { name: 'Kafelki' })
-const tile = (page: Page, name: string | RegExp) =>
-  board(page)
-    .locator('> li')
-    .filter({ has: page.getByRole('heading', { name }) })
-const settled = (page: Page) =>
-  expect(page.locator('main [aria-busy="true"]:visible')).toHaveCount(0)
 
 test('both languages are built, with the heading in the page itself', async ({ request }) => {
   for (const [path, title] of [
@@ -77,12 +27,12 @@ test('a ready layout for the place seen last fills in and stays', async ({ page 
   await page.goto('/pl/dashboard/')
   await page.getByRole('button', { name: 'Zacznij od gotowego układu: Kraków' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
-  await expect(board(page).locator('> li')).toHaveCount(6)
+  await expect(tiles(page)).toHaveCount(6)
   await settled(page)
   await expect(page.getByText('6 z 12 kafelków · układ zapisany w tej przeglądarce')).toBeVisible()
 
   await page.reload()
-  await expect(board(page).locator('> li')).toHaveCount(6)
+  await expect(tiles(page)).toHaveCount(6)
   await settled(page)
   await expect(page.getByRole('heading', { name: 'Ułóż własny pulpit' })).toHaveCount(0)
   await tile(page, /^Teraz/)
@@ -127,9 +77,10 @@ test('an open page moves on after midnight, asking for the new day', async ({ pa
   await expect(days.first()).toContainText(range[1]!)
 })
 
-test('nothing moves while the tiles fill in', async ({ page }) => {
-  await keepTiles(page, ALL)
-  await page.addInitScript(() => {
+/** How much of the page has moved by itself since it was opened. */
+const moved = (page: Page) => page.evaluate(() => (window as unknown as { cls: number }).cls)
+const watchMoves = (page: Page) =>
+  page.addInitScript(() => {
     const shifts = window as unknown as { cls: number }
     shifts.cls = 0
     new PerformanceObserver((list) => {
@@ -140,25 +91,24 @@ test('nothing moves while the tiles fill in', async ({ page }) => {
         if (!entry.hadRecentInput) shifts.cls += entry.value
     }).observe({ type: 'layout-shift', buffered: true })
   })
+
+test('nothing moves while the tiles fill in', async ({ page }) => {
+  await keepTiles(page, ALL)
+  await watchMoves(page)
   await page.goto('/pl/dashboard/')
   await settled(page)
-  expect(await page.evaluate(() => (window as unknown as { cls: number }).cls)).toBeLessThan(0.05)
+  expect(await moved(page)).toBeLessThan(0.05)
 })
 
 test('fits in 320 px, and on a phone with text at 200%', async ({ page }) => {
-  const sideways = () =>
-    page.evaluate(() => {
-      const { scrollWidth, clientWidth } = document.documentElement
-      return scrollWidth - clientWidth
-    })
   await keepTiles(page, ALL)
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/pl/dashboard/')
   await settled(page)
-  await expect.poll(sideways).toBeLessThanOrEqual(0)
+  await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
-  await expect.poll(sideways).toBeLessThanOrEqual(0)
+  await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0)
 })
 
 for (const scheme of ['light', 'dark'] as const)
@@ -180,7 +130,7 @@ test('a layout made by a guest goes to the account and to another device', async
   const person = somebody('Jan Kowalski')
   await keepTiles(page, ALL.slice(0, 2))
   await page.goto('/pl/dashboard/')
-  await expect(board(page).locator('> li')).toHaveCount(2)
+  await expect(tiles(page)).toHaveCount(2)
   await signIn(page, person)
   await page.goto('/pl/dashboard/')
   await expect(page.getByText('2 z 12 kafelków · układ zapisany na Twoim koncie')).toBeVisible()
@@ -189,7 +139,21 @@ test('a layout made by a guest goes to the account and to another device', async
   const other = await context.newPage()
   await signIn(other, person)
   await other.goto('/pl/dashboard/')
-  await expect(board(other).locator('> li')).toHaveCount(2)
+  await expect(tiles(other)).toHaveCount(2)
   await expectSaved(other)
+
+  // Nothing here, and an account that takes its time: the tiles come where their places are.
+  await other.goto('/pl/privacy/')
+  await other.evaluate(() => localStorage.removeItem('weatherhub:dashboard:v1'))
+  await other.route('**/api/account/data', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    await route.continue()
+  })
+  await watchMoves(other)
+  await other.goto('/pl/dashboard/')
+  await expect(other.getByText('Sprawdzamy, czy na Twoim koncie jest już pulpit')).toBeVisible()
+  await expect(tiles(other)).toHaveCount(2)
+  await settled(other)
+  expect(await moved(other)).toBeLessThan(0.05)
   await context.close()
 })

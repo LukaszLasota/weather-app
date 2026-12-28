@@ -14,15 +14,16 @@ const known = computed(() => warnings.status === 'ready' || warnings.status === 
 const first = computed(() => warnings.warnings[0] ?? null)
 const more = computed(() => warnings.warnings.length - 1)
 const notes = computed(() => warningsNotes(warnings))
+const time = computed(() => warnings.staleSince && moment(warnings.staleSince))
 const note = computed(() => {
-  const { doubt, old, none } = notes.value
-  const time = warnings.staleSince && moment(warnings.staleSince)
+  const { doubt, none } = notes.value
   if (doubt) return t(`river.warnings.${doubt}`)
-  if (old) return t('dashboard.old', { time })
   if (!none) return null
   const area = warnings.voivodeship && VOIVODESHIPS[warnings.voivodeship]
   const name = area ? area[locale.value === 'pl' ? 'pl' : 'en'] : ''
-  return time ? t('river.warnings.noneAsOf', { name, time }) : t('river.warnings.none', { name })
+  return time.value
+    ? t('river.warnings.noneAsOf', { name, time: time.value })
+    : t('river.warnings.none', { name })
 })
 </script>
 
@@ -38,5 +39,6 @@ const note = computed(() => {
     </div>
     <p v-if="more > 0">{{ t('dashboard.warnings.more', { count: more }) }}</p>
     <p v-if="note" class="text-muted">{{ note }}</p>
+    <p v-if="notes.old" class="text-muted">{{ t('dashboard.old', { time }) }}</p>
   </div>
 </template>
