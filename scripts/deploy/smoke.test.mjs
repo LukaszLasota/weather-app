@@ -31,6 +31,9 @@ const polish = 'Accept-Language: pl-PL,pl;q=0.9'
 const rootTo = (lang) =>
   `HTTP/2 302\r\n${secure}location: https://x.test/${lang}/\r\nvary: Accept-Language, Cookie\r\n\r\n`
 
+const manifest = (lang, { type = 'application/manifest+json', cache = 'no-cache' } = {}) =>
+  `HTTP/2 200\r\ncontent-type: ${type}\r\ncache-control: ${cache}\r\n\r\n{ "start_url": "/${lang}/" }`
+
 /** Responses of a healthy site, by path; `changes` replaces some of them. */
 function site(changes = {}) {
   return {
@@ -38,6 +41,9 @@ function site(changes = {}) {
     [`/#${polish}`]: rootTo('pl'),
     [`/#${polish}#Cookie: i18n_redirected=en`]: rootTo('en'),
     '/pl/': `HTTP/2 200\r\n${secure}${deny}cache-control: no-cache\r\n\r\n${page}`,
+    '/manifest.pl.webmanifest': manifest('pl'),
+    '/manifest.en.webmanifest': manifest('en'),
+    '/sw.js': `HTTP/2 200\r\ncontent-type: application/javascript\r\ncache-control: no-cache\r\n\r\nself`,
     '/storybook/': `HTTP/2 200\r\n${secure}${sameOrigin}cache-control: no-cache\r\n\r\n${storybook}`,
     '/storybook/iframe.html': `HTTP/2 200\r\n${secure}${sameOrigin}\r\n<div id="storybook-root">`,
     '/storybook/index.json': `HTTP/2 200\r\n${secure}${sameOrigin}cache-control: no-cache\r\n\r\n{"v":5}`,
@@ -128,6 +134,36 @@ test('passes a site with passwords only: Google and GitHub can be switched off',
   const result = smoke(site(changes))
   assert.equal(result.code, 0, result.err)
 })
+
+for (const [name, changes, reason] of [
+  [
+    'a manifest of an unknown type',
+    { '/manifest.en.webmanifest': manifest('en', { type: 'text/plain' }) },
+    /application\/manifest\+json/
+  ],
+  [
+    'a manifest that may be cached',
+    { '/manifest.pl.webmanifest': manifest('pl', { cache: 'max-age=600' }) },
+    /no-cache/
+  ],
+  [
+    'the app shell instead of the service worker',
+    { '/sw.js': `HTTP/2 200\r\ncontent-type: text/html\r\ncache-control: no-cache\r\n\r\n${page}` },
+    /javascript/
+  ],
+  [
+    'a service worker that may be cached',
+    { '/sw.js': 'HTTP/2 200\r\ncontent-type: text/javascript\r\n\r\nself' },
+    /no-cache/
+  ]
+]) {
+  test(`fails on ${name}`, () => {
+    const result = smoke(site(changes))
+    assert.notEqual(result.code, 0)
+    assert.match(result.err, /check_app failed/)
+    assert.match(result.err, reason)
+  })
+}
 
 for (const [name, changes, reason] of [
   ...['misconfigured', 'off'].map((state) => [

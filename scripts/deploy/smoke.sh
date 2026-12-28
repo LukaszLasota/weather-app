@@ -117,6 +117,20 @@ check_deep_link() {
   status_is "$r" 200 && has "$r" 'WeatherHub' && has "$r" '^cache-control: no-cache'
 }
 
+# The files of the installed app, never from a cache: an old service worker
+# would stay in browsers after a deploy.
+check_app() {
+  local r lang
+  for lang in pl en; do
+    r=$(fetch "$base/manifest.$lang.webmanifest") || { reason="request failed"; return 1; }
+    status_is "$r" 200 && has "$r" '^content-type: application/manifest+json' &&
+      has "$r" '^cache-control: no-cache' && has "$r" "\"start_url\": \"/$lang/\"" || return 1
+  done
+  r=$(fetch "$base/sw.js") || { reason="request failed"; return 1; }
+  status_is "$r" 200 && has "$r" '^content-type: [a-z]*/\(x-\)\{0,1\}javascript' &&
+    has "$r" '^cache-control: no-cache'
+}
+
 # The public Storybook: its own page, not the app shell, and its stories in a
 # frame of the same site, which the rest of the site does not allow. DENY
 # next to SAMEORIGIN would win in browsers and leave the frames empty. Its
@@ -247,8 +261,8 @@ check_https_redirect() {
   done
 }
 
-for check in check_root check_home check_assets check_deep_link check_storybook check_health \
-  check_bare_api check_api_body check_api_docs check_accounts check_validation check_https_redirect; do
+for check in check_root check_home check_assets check_deep_link check_app check_storybook \
+  check_health check_bare_api check_api_body check_api_docs check_accounts check_validation check_https_redirect; do
   for ((attempt = 1; ; attempt++)); do
     reason=''
     if "$check"; then

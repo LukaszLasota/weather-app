@@ -23,6 +23,7 @@ const AREAS = [
   'air',
   'sources',
   'footer',
+  'install',
   'climate',
   'map',
   'privacy',

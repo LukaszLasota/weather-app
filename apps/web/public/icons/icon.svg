@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke-width="2.5">
+  <style>
+    .sun { stroke: #c2410c }
+    .cloud { stroke: #1d4ed8 }
+    @media (prefers-color-scheme: dark) {
+      .sun { stroke: #fda766 }
+      .cloud { stroke: #8ab4ff }
+    }
+  </style>
+  <circle class="sun" cx="12" cy="12" r="5" />
+  <path class="sun" d="M12 3v2M3 12h2M5.6 5.6 7 7M18.4 5.6 17 7" stroke-linecap="round" />
+  <path class="cloud" d="M11 27h12a5 5 0 0 0 0-10 7 7 0 0 0-13 2.5A4 4 0 0 0 11 27Z" stroke-linejoin="round" />
+</svg>

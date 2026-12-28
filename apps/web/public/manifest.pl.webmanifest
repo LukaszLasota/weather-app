@@ -1,0 +1,44 @@
+{
+  "id": "/",
+  "name": "WeatherHub",
+  "short_name": "WeatherHub",
+  "description": "Prognoza pogody na 16 dni dla każdego miejsca na świecie i ostatnie dni na tle normy klimatycznej z lat 1991–2020. Otwarte dane, bez reklam i śledzenia.",
+  "lang": "pl",
+  "dir": "ltr",
+  "start_url": "/pl/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#111a2e",
+  "theme_color": "#111a2e",
+  "categories": ["weather"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Pulpit",
+      "url": "/pl/dashboard/"
+    },
+    {
+      "name": "Mapa",
+      "url": "/pl/map/"
+    }
+  ]
+}

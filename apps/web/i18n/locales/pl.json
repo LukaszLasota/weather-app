@@ -316,6 +316,15 @@
     "attribution": "Dane pogodowe: Open-Meteo (CC BY 4.0). Ostrzeżenia i rzeki: IMGW-PIB. Powietrze: CAMS, GIOŚ. Nazwy miejsc: GeoNames (CC BY 4.0).",
     "privacy": "Prywatność"
   },
+  "install": {
+    "button": "Zainstaluj aplikację",
+    "title": "Dodaj WeatherHub do ekranu",
+    "close": "Zamknij",
+    "share": "Otwórz menu „Udostępnij” (kwadrat ze strzałką w górę). W nowszych systemach jest pod przyciskiem „…”.",
+    "add": "Wybierz „Do ekranu początkowego”.",
+    "confirm": "Potwierdź przyciskiem „Dodaj”.",
+    "note": "Aplikacja ma własną pamięć, osobną od przeglądarki. Miejsca i pulpit pojawią się w niej, gdy zalogujesz się na konto."
+  },
   "sources": {
     "title": "Źródła danych",
     "intro": "WeatherHub pokazuje otwarte dane publiczne. Tu piszemy, skąd pochodzą, na jakiej licencji są udostępniane i jak są świeże.",
