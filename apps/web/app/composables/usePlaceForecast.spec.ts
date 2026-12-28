@@ -178,7 +178,9 @@ describe('usePlaceForecast', () => {
       admin1: 'Małopolskie',
       country: 'Polska',
       latitude: 50.06,
-      longitude: 19.94
+      longitude: 19.94,
+      // What "my places" would keep: the place itself.
+      nearest: { id: 3094802, latitude: 50.06143, longitude: 19.93658 }
     })
     // Both requests go out at once; the forecast is for the position itself.
     expect(vi.mocked(apiGet).mock.calls.map(([path, query]) => [path, query])).toEqual([
