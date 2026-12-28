@@ -4,6 +4,7 @@ import { effectScope, nextTick, ref, watch } from 'vue'
 import { forecastFixture, krakow, zakopane } from '../../test/forecast-fixture'
 import { ApiFailure, apiGet } from '../utils/api'
 import { LAST_PLACE_KEY, usePlacesStore } from '../stores/places'
+import { AFTER_COPY_MS } from './useOnline'
 import { NAME_WAIT_MS, usePlaceForecast } from './usePlaceForecast'
 
 vi.mock('../utils/api', async (original) => ({
@@ -435,6 +436,35 @@ describe('usePlaceForecast', () => {
       // The old one stayed there meanwhile.
       expect(seen).toEqual([['ready', true]])
       stop()
+    })
+
+    it('asks again by itself when the server was only slow, and keeps the name', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      answers.set('/api/places/nearest', () => krakow)
+      answers.set('/api/forecast', () => offline(fetched(1)))
+      const { place, forecast, status, stop } = start('@50.06,19.94', 'pl')
+      const names: unknown[] = []
+      watch(place, (now) => names.push(now?.name), { flush: 'sync' })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(status.value).toBe('ready')
+      expect(names).toEqual(['Kraków'])
+      const asked = () => vi.mocked(apiGet).mock.calls.filter(([p]) => p === '/api/forecast').length
+      const before = asked()
+
+      // The name is slower now than the page waits for one.
+      answers.set('/api/places/nearest', () => new Promise(() => {}))
+      let come!: (value: unknown) => void
+      answers.set('/api/forecast', () => new Promise((resolve) => (come = resolve)))
+      await vi.advanceTimersByTimeAsync(AFTER_COPY_MS[1]!)
+      expect(asked()).toBe(before + 1)
+      come(fetched(0))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(forecast.value?.meta.stale).toBe(false)
+      expect(new Set(names)).toEqual(new Set(['Kraków']))
+      await vi.advanceTimersByTimeAsync(AFTER_COPY_MS[2]!)
+      expect(asked()).toBe(before + 1)
+      stop()
+      vi.useRealTimers()
     })
 
     it('shows no forecast older than two days, and asks again with the network', async () => {

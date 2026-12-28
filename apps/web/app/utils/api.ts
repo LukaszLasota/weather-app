@@ -128,21 +128,19 @@ async function call<T>(
       })
     )
     if (controller.signal.aborted) throw controller.signal.reason
-    const answer = await Promise.race([
-      $fetch.raw<T>(path, { method, query, body, keepalive, signal: controller.signal, retry: 0 }),
+    return await Promise.race([
+      $fetch<T>(path, { method, query, body, keepalive, signal: controller.signal, retry: 0 }),
       stopped
     ])
-    // The service worker had no connection and gave what it kept. That is a
-    // failure all the same, so nobody takes it for news by mistake.
-    if (answer.headers.has(KEPT_AT)) throw new ApiFailure('network', null, { kept: answer._data })
-    return answer._data as T
   } catch (error) {
-    if (signal?.aborted || error instanceof ApiFailure) throw error
+    if (signal?.aborted) throw error
     // $fetch's FetchError carries the response; read it by shape, as `ofetch`
     // is Nuxt's dependency, not ours.
     const { response, data } = (error ?? {}) as { response?: Response; data?: unknown }
     const status = response?.status
-    if (status === undefined) throw new ApiFailure('network', null, { cause: error })
+    // Without an answer of the API the service worker gives what it kept.
+    const kept = response?.headers.has(KEPT_AT) ? data : null
+    if (status === undefined || kept) throw new ApiFailure('network', null, { cause: error, kept })
     const seconds = retryAfter(response?.headers.get('retry-after'))
     const code = codeOf(data)
     throw new ApiFailure(kindOf(status, code), seconds, { cause: error, code })

@@ -8,7 +8,7 @@ const { description } = defineProps<{
 }>()
 const box = useTemplateRef('box')
 const near = useNear(box)
-const missing = useMissingPart(box)
+const missing = useMissingPart()
 const { t } = useI18n()
 </script>
 

@@ -1,15 +1,17 @@
-import { type ShallowRef, onErrorCaptured, ref } from 'vue'
+import { onErrorCaptured, ref } from 'vue'
+
+/** What Vue says about an error of a component whose code comes later: in development, and in a build. */
+const NO_CODE = /^async component loader$|#runtime-13$/
 
 /**
- * For a part of the page whose code comes later (a chart, the map), in `box`:
+ * For the parts of this component whose code comes later (a chart, the map):
  * whether it could not be had, as without a connection. The page goes on
  * without it, where the error would otherwise take the whole page down.
  */
-export function useMissingPart(box: Readonly<ShallowRef<HTMLElement | null>>) {
+export function useMissingPart() {
   const missing = ref(false)
-  onErrorCaptured((error) => {
-    // Until the code comes the box has no element in it; later errors are others.
-    if (box.value?.firstElementChild) return
+  onErrorCaptured((error, _, info) => {
+    if (!NO_CODE.test(info)) return
     console.error(error)
     missing.value = true
     return false

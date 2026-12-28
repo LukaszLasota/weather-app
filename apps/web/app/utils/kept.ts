@@ -11,8 +11,15 @@ const ANSWERS =
 
 export const isKeptAnswer = (path: string) => ANSWERS.test(path)
 
+/** Not a refusal, nor a page of something on the way. */
+export const isWorthKeeping = ({ status, headers }: Response) =>
+  status === 200 && /^application\/json\b/.test(headers.get('content-type') ?? '')
+
 /** The code of a page; `.json` there says which build is the newest. */
 export const isKeptFile = (path: string) => path.startsWith('/_nuxt/') && !path.endsWith('.json')
+
+/** Where the answers are. Another number when one of them changes its shape: pages must not read the old. */
+export const ANSWERS_CACHE = 'answers-1'
 
 /** On an answer from what was kept: when that was (ms). Never on one from the API. */
 export const KEPT_AT = 'x-kept-at'

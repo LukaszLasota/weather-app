@@ -7,9 +7,10 @@ import {
   DATA_RETRIES,
   DATA_RETRY_MS,
   DATA_TICK_MS,
+  type DataSource,
   useApiData
 } from './useApiData'
-import { BACK_ONLINE_MS } from './useOnline'
+import { AFTER_COPY_MS, BACK_ONLINE_MS } from './useOnline'
 
 vi.mock('../utils/api', async (original) => ({
   ...(await original<typeof import('../utils/api')>()),
@@ -38,7 +39,7 @@ const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms + DATA_TICK_MS)
 
 function page(
   start: Record<string, number> | null = MIELEC,
-  prune?: (answer: Answer, now: number) => Answer
+  { prune, every }: Partial<Pick<DataSource<Answer>, 'prune' | 'every'>> = {}
 ) {
   const query = shallowRef(start)
   let state!: ReturnType<typeof useApiData<Answer>>
@@ -51,6 +52,7 @@ function page(
           holdsUntil: ({ until }) => until,
           isStale: ({ stale }) => stale === true,
           prune,
+          every,
           shown: () => shown.value
         })
         return () => h('div')
@@ -111,7 +113,9 @@ describe('useApiData', () => {
   it('drops from a kept answer what no longer holds', async () => {
     vi.mocked(apiGet).mockImplementationOnce(async () => answer(1))
     vi.mocked(apiGet).mockImplementation(fails)
-    const { says, wrapper } = page(MIELEC, (kept, now) => ({ ...kept, value: now - NOW }))
+    const { says, wrapper } = page(MIELEC, {
+      prune: (kept, now) => ({ ...kept, value: now - NOW })
+    })
     await flush()
     expect(says()).toEqual(['ready', 1])
     await pass(DATA_REFRESH_MS)
@@ -222,6 +226,39 @@ describe('useApiData', () => {
       wrapper.unmount()
     })
 
+    it('lets a slow answer come after the network is back', async () => {
+      vi.mocked(apiGet).mockImplementation(offline(answer(1)))
+      const { says, wrapper } = page()
+      await flush()
+      let come!: (value: Answer) => void
+      vi.mocked(apiGet).mockImplementation(() => new Promise((resolve) => (come = resolve)))
+      window.dispatchEvent(new Event('online'))
+      await vi.advanceTimersByTimeAsync(BACK_ONLINE_MS[1]! + 1_000)
+      expect(apiGet).toHaveBeenCalledTimes(2)
+      come(answer(2))
+      await flush()
+      expect(says()).toEqual(['ready', 2])
+      wrapper.unmount()
+    })
+
+    it('asks again also for what is asked for once, when there is a network', async () => {
+      vi.mocked(apiGet).mockImplementation(offline(answer(1)))
+      const { query, says, wrapper } = page(MIELEC, { every: Infinity })
+      await flush()
+      expect(says()).toEqual(['ready', 1])
+      await vi.advanceTimersByTimeAsync(AFTER_COPY_MS.at(-1)! * 3)
+      expect(apiGet).toHaveBeenCalledTimes(1 + AFTER_COPY_MS.length)
+      // Another place has its own tries.
+      vi.mocked(apiGet).mockClear()
+      query.value = KRAKOW
+      await flush()
+      vi.mocked(apiGet).mockImplementation(async () => answer(2))
+      await vi.advanceTimersByTimeAsync(AFTER_COPY_MS.at(-1)!)
+      expect(says()).toEqual(['ready', 2])
+      expect(apiGet).toHaveBeenCalledTimes(2)
+      wrapper.unmount()
+    })
+
     it('shows nothing kept that stopped holding', async () => {
       vi.mocked(apiGet).mockImplementation(offline(answer(1, NOW - 1)))
       const { says, failure, wrapper } = page()
@@ -233,7 +270,7 @@ describe('useApiData', () => {
 
     it('drops from what was kept the parts that do not hold', async () => {
       vi.mocked(apiGet).mockImplementation(offline(answer(1)))
-      const { says, wrapper } = page(MIELEC, (kept) => ({ ...kept, value: 7 }))
+      const { says, wrapper } = page(MIELEC, { prune: (kept) => ({ ...kept, value: 7 }) })
       await flush()
       expect(says()).toEqual(['ready', 7])
       wrapper.unmount()

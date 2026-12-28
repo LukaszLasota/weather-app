@@ -1,6 +1,6 @@
 import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { ApiFailure, apiGet, asFailure } from '~/utils/api'
-import { useBackOnline } from './useOnline'
+import { useAskAgain } from './useOnline'
 import { TICK_MS, useTicks } from './useTicks'
 
 /** `off`: nothing to ask for. */
@@ -28,7 +28,7 @@ export interface DataSource<T> {
   prune?: (answer: T, now: number) => T
   /** Whether anything shows the data now; by default always. Without it nothing is asked for. */
   shown?: () => boolean
-  /** How often to ask again (ms); `Infinity`: never by itself, not even after a failure. */
+  /** How often to ask again (ms); `Infinity`: never by itself, but for what was only a copy. */
   every?: number
   /** How to ask; by default each asks for itself. */
   get?: (path: string, query: Record<string, number>, signal: AbortSignal) => Promise<unknown>
@@ -61,6 +61,7 @@ export function useApiData<T>(
   /** Why the last look failed: what is shown is from one before. */
   const missed = shallowRef<ApiFailure | null>(null)
   let controller: AbortController | undefined
+  let asking = false
   /** When to ask again; null while asking or with nothing to ask for. */
   let askAt: number | null = null
   /** How long to wait for that. */
@@ -97,6 +98,7 @@ export function useApiData<T>(
     if (!params) return
     const current = new AbortController()
     controller = current
+    asking = true
     try {
       const body = await get(address(), params, current.signal)
       if (current.signal.aborted) return
@@ -105,6 +107,7 @@ export function useApiData<T>(
       status.value = 'ready'
       failure.value = null
       missed.value = null
+      again.reset()
       // By a clock ahead of the server's, an answer can be past its time already.
       misses = isStale(body) || !holds() ? misses + 1 : 0
     } catch (error) {
@@ -118,7 +121,10 @@ export function useApiData<T>(
       else {
         data.value = prune(data.value, Date.now())
         status.value = 'ready'
+        if (every === Infinity && why.kept !== null) again.soon()
       }
+    } finally {
+      if (controller === current) asking = false
     }
     if (every === Infinity) return
     const soon = misses > 0 && misses <= DATA_RETRIES
@@ -143,14 +149,20 @@ export function useApiData<T>(
   }
 
   useTicks(look)
-  useBackOnline(() => {
-    if (missed.value?.kind !== 'network') return
+  const again = useAskAgain(() => {
+    if (asking || missed.value?.kind !== 'network') return
     askAt = 0
     look()
   })
   onMounted(() => {
     void startOver()
-    watch(() => JSON.stringify([address(), query()]), startOver)
+    watch(
+      () => JSON.stringify([address(), query()]),
+      () => {
+        again.reset()
+        void startOver()
+      }
+    )
     watch(shown, look)
   })
   onScopeDispose(() => controller?.abort())

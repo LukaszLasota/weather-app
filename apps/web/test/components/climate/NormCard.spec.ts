@@ -43,6 +43,13 @@ describe('NormCard', () => {
     await expectNoAxeViolations(wrapper.element, { isolated: true })
   })
 
+  it('says from when the days are, when newer ones could not be had', async () => {
+    const fresh = await mountSuspended(NormCard, { props: props() })
+    expect(text(fresh)).not.toContain('Newer')
+    const wrapper = await mountSuspended(NormCard, { props: props({ stale: true }) })
+    expect(text(wrapper)).toMatch(/Data from [^.]*15:00/)
+  })
+
   it('marks a NASA POWER stand-in', async () => {
     const climate: ClimateResponse = {
       ...climateFixture(),

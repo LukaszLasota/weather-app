@@ -12,7 +12,14 @@ import {
 } from '@vite-pwa/workbox-swkit/precaching'
 import { NavigationRoute, registerRoute } from '@vite-pwa/workbox-swkit/routing'
 import { CacheFirst, NetworkFirst } from '@vite-pwa/workbox-swkit/strategies'
-import { FORGET_ANSWERS, KEPT_AT, isKeptAnswer, isKeptFile } from '../app/utils/kept'
+import {
+  ANSWERS_CACHE,
+  FORGET_ANSWERS,
+  KEPT_AT,
+  isKeptAnswer,
+  isKeptFile,
+  isWorthKeeping
+} from '../app/utils/kept'
 
 declare const self: ServiceWorkerGlobalScope
 
@@ -24,7 +31,6 @@ const ANSWER_WAIT_S = 8
 const ANSWER_HOLDS_MS = 48 * 3_600_000
 /** About 2 MB: seven answers for each of twenty places. */
 const MAX_ANSWERS = 140
-const ANSWERS = 'answers'
 
 const later = (ms: number) => new Promise<undefined>((resolve) => setTimeout(resolve, ms))
 
@@ -38,14 +44,14 @@ async function serverFirst(request: Request, file: string): Promise<Response> {
 /** Grows with each sign-out: an answer asked for before it is not kept after it. */
 let turn = 0
 
-function holds(answer: Response | undefined): boolean {
+function holds(answer: Response | undefined): answer is Response {
   const age = Date.now() - Number(answer?.headers.get(KEPT_AT) ?? NaN)
   return age >= 0 && age < ANSWER_HOLDS_MS
 }
 
 /** Lets go of the oldest answers: those over the limit and those of no use. */
 async function tidy(): Promise<void> {
-  const cache = await caches.open(ANSWERS)
+  const cache = await caches.open(ANSWERS_CACHE)
   // The oldest first: an answer kept again goes to the end.
   const requests = await cache.keys()
   for (const [i, request] of requests.entries()) {
@@ -54,35 +60,44 @@ async function tidy(): Promise<void> {
   }
 }
 
+/** The answers of a release that had them in another shape. */
+async function dropOldAnswers(): Promise<void> {
+  for (const name of await caches.keys())
+    if (name.startsWith('answers') && name !== ANSWERS_CACHE) await caches.delete(name)
+}
+
 const answers: WorkboxPlugin = {
   handlerWillStart: async ({ state }) => {
     state!.turn = turn
   },
   // With the time on it, which also tells the page that it is not from the API.
   cacheWillUpdate: async ({ response, state }) => {
-    if (response.status !== 200 || state!.turn !== turn) return null
+    if (state!.turn !== turn || !isWorthKeeping(response)) return null
     const headers = new Headers(response.headers)
     headers.set(KEPT_AT, String(Date.now()))
     return new Response(response.body, { headers })
   },
   cacheDidUpdate: async ({ state }) => {
     if (state!.turn === turn) await tidy()
-    else await caches.delete(ANSWERS)
+    else await caches.delete(ANSWERS_CACHE)
   },
+  // As a failure, so a page that knows nothing of copies, of an older release
+  // say, does not take it for news.
   cachedResponseWillBeUsed: async ({ cachedResponse }) =>
-    holds(cachedResponse) ? cachedResponse : null
+    holds(cachedResponse)
+      ? new Response(cachedResponse.body, { status: 504, headers: cachedResponse.headers })
+      : null
 }
 
 void self.skipWaiting()
 clientsClaim()
 cleanupOutdatedCaches()
-// Another release may read the answers differently: it starts with none.
-self.addEventListener('activate', (event) => event.waitUntil(caches.delete(ANSWERS)))
+self.addEventListener('activate', (event) => event.waitUntil(dropOldAnswers()))
 // Someone has signed out: the answers tell which places were theirs.
 self.addEventListener('message', (event) => {
   if (event.data !== FORGET_ANSWERS) return
   turn++
-  event.waitUntil(caches.delete(ANSWERS))
+  event.waitUntil(caches.delete(ANSWERS_CACHE))
 })
 
 // Any address opens in the app shell. The API answers for itself (signing in
@@ -102,7 +117,7 @@ registerRoute(
 registerRoute(
   ({ sameOrigin, url }) => sameOrigin && isKeptAnswer(url.pathname),
   new NetworkFirst({
-    cacheName: ANSWERS,
+    cacheName: ANSWERS_CACHE,
     matchOptions: { ignoreVary: true },
     networkTimeoutSeconds: ANSWER_WAIT_S,
     plugins: [answers]

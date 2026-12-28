@@ -156,8 +156,6 @@ export const useAccountStore = defineStore('account', () => {
     if (marker.value) write({ id: marker.value.id, copy: null })
     places.clear()
     dashboard.clear()
-    // The forecasts kept for offline tell which places were on the list.
-    void forgetAnswers()
     begin(next)
   }
 
@@ -233,7 +231,9 @@ export const useAccountStore = defineStore('account', () => {
   // The marker is read once the page has hydrated, and follows other tabs.
   watch(
     id,
-    (now) => {
+    (now, before) => {
+      // The forecasts kept for offline tell which places were on the list.
+      if (before) void forgetAnswers()
       failure.value = null
       if (now === (account.value?.id ?? null)) return
       account.value = null

@@ -7,7 +7,7 @@ import { nameIn } from '~/utils/stored-place'
 import { formatCoordinates } from '~/utils/units'
 import type { Coordinates } from './useForecast'
 import { useKnownPlace } from './useKnownPlace'
-import { useBackOnline } from './useOnline'
+import { useAskAgain } from './useOnline'
 
 /**
  * What the page shows of a place. A position ("my location", a point on the
@@ -103,6 +103,9 @@ export function usePlaceForecast(
 
   let controller: AbortController | undefined
   let disposed = false
+  let loading = false
+  /** The forecast on the page is what the browser kept. */
+  let copied = false
   /** The address of the last load: a retry keeps its name on screen, a new address does not. */
   let loadedSlug: string | null = null
 
@@ -126,6 +129,7 @@ export function usePlaceForecast(
       return
     }
     if (!quietly) status.value = 'loading'
+    loading = true
     // The forecast does not wait for the name either, when it can. A failure
     // waits until the forecast is awaited below.
     const there = known.point(slug.value)
@@ -146,7 +150,8 @@ export function usePlaceForecast(
         const position = positionView(target.lat, target.lon)
         const naming = nearestView(position, current.signal)
         const named = await firstOf(naming, NAME_WAIT_MS)
-        view = named ?? position
+        // Asked again quietly, the page keeps the name it has.
+        view = named ?? (quietly ? place.value : null) ?? position
         if (named === undefined) {
           const shown = view
           void naming.then((late) => {
@@ -159,12 +164,19 @@ export function usePlaceForecast(
       place.value = view
       // A place kept in this browser may have moved in GeoNames since.
       const same = there?.latitude === view.latitude && there.longitude === view.longitude
+      let copy = false
       const body = await (
         early && same ? early : getForecast(view.latitude, view.longitude, current.signal)
-      ).catch(keptForecast)
+      ).catch((error: unknown) => {
+        copy = true
+        return keptForecast(error)
+      })
       if (current.signal.aborted) return
       if (!isForecast(body)) throw new ApiFailure('unknown')
       forecast.value = body
+      copied = copy
+      if (copy) again.soon()
+      else again.reset()
       failure.value = null
       status.value = 'ready'
       if (remember && !guessed)
@@ -187,6 +199,8 @@ export function usePlaceForecast(
       if (quietly && forecast.value) return
       failure.value = why
       status.value = 'error'
+    } finally {
+      if (controller === current) loading = false
     }
   }
 
@@ -239,6 +253,11 @@ export function usePlaceForecast(
     }
   }
 
+  const again = useAskAgain(() => {
+    if (loading) return
+    if (failure.value?.kind === 'network') void load()
+    else if (forecast.value && copied) void load({ quietly: true })
+  })
   if (import.meta.client) {
     // A prerendered page shows the loading state: load once hydration ends,
     // so the first client render matches it. The address gets its query back
@@ -246,6 +265,7 @@ export function usePlaceForecast(
     const nuxtApp = tryUseNuxtApp()
     let hydrating = nuxtApp?.isHydrating === true
     watch([slug, locale], () => {
+      again.reset()
       if (!hydrating) void load()
     })
     if (hydrating)
@@ -255,10 +275,6 @@ export function usePlaceForecast(
       })
     else void load()
   }
-  useBackOnline(() => {
-    if (failure.value?.kind === 'network') void load()
-    else if (forecast.value?.meta.stale) void load({ quietly: true })
-  })
 
   onScopeDispose(() => {
     disposed = true

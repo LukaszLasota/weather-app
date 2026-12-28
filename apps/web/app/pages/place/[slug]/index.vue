@@ -175,6 +175,7 @@ useHead({
             :status="climateState.status.value"
             :failure="climateState.failure.value"
             :stalled="climateState.stalled.value"
+            :stale="climateState.stale.value"
             :climate-link="climateLink"
             @retry="climateState.retry"
           />

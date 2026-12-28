@@ -22,24 +22,44 @@ export function useOnline() {
 
 /** A browser says that there is a network a moment before anything can be reached through it. */
 export const BACK_ONLINE_MS = [0, 3_000, 15_000]
+/** With a network: our server was slow, or out of reach for a moment. */
+export const AFTER_COPY_MS = [3_000, 15_000, 61_000]
 
 /**
  * Calls `again` when the network comes back, and twice more soon after: it
- * should ask for what is still missing, if anything is.
+ * should ask for what is still missing, if anything is. `soon` has it called
+ * after a copy came although there is a network, once until `reset`, which
+ * is for a new answer and for a new thing to ask about.
  */
-export function useBackOnline(again: () => void) {
-  if (!import.meta.client) return
+export function useAskAgain(again: () => void) {
   let timers: ReturnType<typeof setTimeout>[] = []
+  let spent = false
   const stop = () => timers.forEach(clearTimeout)
-  const start = () => {
+  const start = (waits: number[]) => {
     stop()
-    timers = BACK_ONLINE_MS.map((ms) => setTimeout(again, ms))
+    timers = waits.map((ms) => setTimeout(again, ms))
   }
-  window.addEventListener('online', start)
-  window.addEventListener('offline', stop)
-  onScopeDispose(() => {
+  function reset() {
     stop()
-    window.removeEventListener('online', start)
-    window.removeEventListener('offline', stop)
-  })
+    spent = false
+  }
+  function soon() {
+    if (spent || !navigator.onLine) return
+    spent = true
+    start(AFTER_COPY_MS)
+  }
+  function back() {
+    spent = false
+    start(BACK_ONLINE_MS)
+  }
+  if (import.meta.client) {
+    window.addEventListener('online', back)
+    window.addEventListener('offline', stop)
+    onScopeDispose(() => {
+      stop()
+      window.removeEventListener('online', back)
+      window.removeEventListener('offline', stop)
+    })
+  }
+  return { soon, reset }
 }

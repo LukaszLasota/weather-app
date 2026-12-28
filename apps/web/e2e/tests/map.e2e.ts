@@ -32,6 +32,22 @@ for (const { path, title, city, fifth, last } of LANGUAGES)
     await expect(page).toHaveURL(/\?h=4[67]$/)
   })
 
+test('without its code the page goes on, and says so', async ({ page }) => {
+  let refused = 0
+  await page.route('**/_nuxt/*.js', async (route) => {
+    const response = await route.fetch()
+    if (!(await response.text()).includes('maplibregl-canvas')) return route.fulfill({ response })
+    refused++
+    return route.abort()
+  })
+  await page.goto('/pl/map')
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Nie udało się wczytać mapy' })
+  ).toBeVisible()
+  await expect(page.getByRole('table').getByRole('row')).toHaveCount(22)
+  expect(refused).toBeGreaterThan(0)
+})
+
 test('Tab goes from the map to its markers, the biggest city first', async ({ page }) => {
   await page.goto('/pl/map')
   const warsaw = page.getByRole('button', { name: /Warszawa/ })

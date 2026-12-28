@@ -1,4 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test'
+import { ANSWERS_CACHE, FORGET_ANSWERS, KEPT_AT } from '../../app/utils/kept'
 import { expectNoAxeViolations } from './axe'
 import { noBackground } from './no-background'
 import { clearHttpCache, kept, visit } from './service-worker'
@@ -7,6 +8,18 @@ import { expect, test } from './test'
 
 test.use({ serviceWorkers: 'allow' })
 test.beforeEach(({ page }) => noBackground(page))
+// The normals take a moment at first, and are of no use before that.
+test.beforeAll(({ request }) =>
+  expect
+    .poll(
+      async () => {
+        const answer = await request.get('/api/climate?lat=50.06143&lon=19.93658')
+        return (await answer.json()).normals.status
+      },
+      { timeout: 25_000 }
+    )
+    .toBe('ready')
+)
 
 const KRAKOW = '/pl/place/3094802-krakow'
 const HOUR = 3_600_000
@@ -41,16 +54,16 @@ async function cutOff(page: Page, context: BrowserContext) {
 /** Changes when the kept answers were kept. */
 const age = (page: Page, hours: number) =>
   page.evaluate(
-    async (at) => {
-      const cache = await caches.open('answers')
+    async ({ at, name, header }) => {
+      const cache = await caches.open(name)
       for (const request of await cache.keys()) {
         const answer = (await cache.match(request))!
         const headers = new Headers(answer.headers)
-        headers.set('x-kept-at', String(at))
+        headers.set(header, String(at))
         await cache.put(request, new Response(await answer.text(), { headers }))
       }
     },
-    Date.now() - hours * HOUR
+    { at: Date.now() - hours * HOUR, name: ANSWERS_CACHE, header: KEPT_AT }
   )
 
 test('a place seen once opens without a connection, with the time of its data', async ({
@@ -75,10 +88,32 @@ test('a place seen once opens without a connection, with the time of its data', 
   await expect(page.getByText('Nie udało się sprawdzić ostrzeżeń meteorologicznych.')).toBeVisible()
   await expect(page.getByText(/Brak ostrzeżeń/)).toHaveCount(0)
   await expectNoAxeViolations(page)
+  // A page of a release that knows nothing of copies must not take one for news.
+  const status = () =>
+    page.evaluate(async () => (await fetch('/api/places/3094802?lang=pl')).status)
+  expect(await status()).toBe(504)
 
   await context.setOffline(false)
   await expect(note(page)).toHaveCount(0)
   await expect(old(page)).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 1, name: /Kraków/ })).toBeVisible()
+})
+
+test('a server that says nothing: what was kept, and the new by itself', async ({
+  page,
+  context,
+  baseURL
+}) => {
+  await visit(page, KRAKOW)
+  await allKept(page)
+  await clearHttpCache(page)
+  await context.addCookies([{ name: 'e2e_silent', value: '/api/forecast', url: baseURL! }])
+  await page.reload()
+  await expect(old(page)).toBeVisible({ timeout: 12_000 })
+  // There is a network, as far as the browser knows.
+  await expect(note(page)).toHaveCount(0)
+  await context.clearCookies({ name: 'e2e_silent' })
+  await expect(old(page)).toHaveCount(0, { timeout: 10_000 })
   await expect(page.getByRole('heading', { level: 1, name: /Kraków/ })).toBeVisible()
 })
 
@@ -121,15 +156,21 @@ test('answers older than two days are of no use', async ({ page, context }) => {
 })
 
 test('the browser keeps only so many answers, the newest ones', async ({ page }) => {
+  // Another release kept them in another shape.
+  await page.addInitScript(() => void caches.open('answers-0'))
   await visit(page)
-  await page.evaluate(async () => {
-    const cache = await caches.open('answers')
-    for (let i = 1; i <= 150; i++)
-      await cache.put(
-        `/api/places/${i}?lang=pl`,
-        new Response('{}', { headers: { 'x-kept-at': String(Date.now()) } })
-      )
-  })
+  await page.evaluate(
+    async ({ name, header }) => {
+      const cache = await caches.open(name)
+      for (let i = 1; i <= 150; i++)
+        await cache.put(
+          `/api/places/${i}?lang=pl`,
+          new Response('{}', { headers: { [header]: String(Date.now()) } })
+        )
+    },
+    { name: ANSWERS_CACHE, header: KEPT_AT }
+  )
+  expect(await page.evaluate(() => caches.has('answers-0'))).toBe(false)
   await page.goto(KRAKOW)
   await expect.poll(async () => (await answers(page)).length).toBeLessThanOrEqual(140)
   await expect.poll(() => answers(page)).toContain('/api/forecast')
@@ -154,6 +195,25 @@ test('the map says that it needs a connection', async ({ page, context }) => {
     .getByRole('button')
     .click()
   await expect(page.locator('.maplibregl-canvas')).toBeVisible()
+})
+
+test('an answer on its way at a sign-out is not kept', async ({ page, context, baseURL }) => {
+  await visit(page)
+  const [slow, next] = ['/api/places/3094802?lang=pl', '/api/places/3094802?lang=en']
+  await context.addCookies([{ name: 'e2e_slow', value: '/api/places/3094802', url: baseURL! }])
+  await page.evaluate(
+    async ({ slow, next, forget }) => {
+      const asking = fetch(slow)
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      ;(await navigator.serviceWorker.ready).active!.postMessage(forget)
+      await (await asking).text()
+      await (await fetch(next)).text()
+    },
+    { slow, next, forget: FORGET_ANSWERS }
+  )
+  const urls = async () => (await kept(page)).map((url) => url.slice(baseURL!.length))
+  await expect.poll(urls).toContain(next)
+  expect(await urls()).not.toContain(slow)
 })
 
 test('nothing of an account is kept, and signing out clears the places', async ({ page }) => {

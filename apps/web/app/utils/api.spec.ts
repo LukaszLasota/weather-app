@@ -42,7 +42,7 @@ describe('apiGet', () => {
 
   it('gives what the browser kept only along with a failure', async () => {
     const headers = { 'content-type': 'application/json', 'x-kept-at': '1' }
-    registerEndpoint('/api/test/kept', () => new Response('{"value":1}', { headers }))
+    registerEndpoint('/api/test/kept', () => new Response('{"value":1}', { status: 504, headers }))
     const failure = await failureOf(apiGet('/api/test/kept', {}))
     expect(failure.kind).toBe('network')
     expect(failure.kept).toEqual({ value: 1 })

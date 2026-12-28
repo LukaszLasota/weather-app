@@ -12,6 +12,7 @@ const {
   status,
   failure = null,
   stalled = false,
+  stale = false,
   climateLink
 } = defineProps<{
   climate: ClimateResponse | null
@@ -19,6 +20,8 @@ const {
   failure?: ApiFailure | null
   /** The normals were still pending when the page stopped asking again. */
   stalled?: boolean
+  /** Newer days could not be had. */
+  stale?: boolean
   climateLink: string
 }>()
 const emit = defineEmits<{ retry: [] }>()
@@ -42,6 +45,12 @@ const today = computed(() => {
   const r = day && reading(day, 'max')
   return r && { ...r, tone: TONE[verdictTone(r.verdict)] }
 })
+/** The time of the days, when they are old. */
+const old = computed(() =>
+  climate && ready.value && stale
+    ? f.placeMoment(climate.meta.recentFetchedAt, climate.location.utcOffsetSeconds)
+    : null
+)
 const days = computed(() => (climate ? weekOf(climate) : []))
 /** Waiting for the first answer, or for normals the page still asks about. */
 const waiting = computed(
@@ -116,6 +125,7 @@ const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase() + text.
       </div>
     </template>
 
+    <p v-if="old" class="text-sm text-muted">{{ t('climate.state.old', { time: old }) }}</p>
     <ClimateNotice
       :climate="climate"
       :failure="status === 'error' ? failure : null"
