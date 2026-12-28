@@ -55,6 +55,14 @@ test.describe('my location', () => {
 
     await expect(page).toHaveURL(/\/pl\/place\/(@|%40)50\.06(,|%2C)19\.94\/?$/)
     await expect(page.getByRole('heading', { level: 1, name: /Kraków/ })).toBeVisible()
+
+    // My places get the town, not the position.
+    await page.getByRole('button', { name: 'Dodaj do moich miejsc' }).click()
+    await expect(page.getByRole('button', { name: 'W moich miejscach' })).toBeVisible()
+    await page.getByRole('link', { name: 'WeatherHub, strona startowa' }).click()
+    const places = page.getByRole('region', { name: 'Twoje miejsca' })
+    await places.getByRole('link', { name: /Kraków/ }).click()
+    await expect(page).toHaveURL(KRAKOW)
   })
 })
 

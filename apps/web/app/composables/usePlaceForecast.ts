@@ -3,7 +3,7 @@ import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { usePlacesStore } from '~/stores/places'
 import { ApiFailure, apiGet, asFailure, orKept } from '~/utils/api'
 import { parsePlaceSlug } from '~/utils/place-slug'
-import { nameIn } from '~/utils/stored-place'
+import { isId, nameIn } from '~/utils/stored-place'
 import { formatCoordinates } from '~/utils/units'
 import type { Coordinates } from './useForecast'
 import { useKnownPlace } from './useKnownPlace'
@@ -22,6 +22,8 @@ export interface PlaceView {
   country: string | null
   latitude: number
   longitude: number
+  /** The place a position is named after, where that place is: "my places" can keep it. */
+  nearest?: { id: number } & Coordinates
 }
 
 export type PlaceForecastStatus = 'loading' | 'ready' | 'not_found' | 'error'
@@ -44,6 +46,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 // reach the components as data.
 const isPlace = (body: unknown): body is Place =>
   isObject(body) &&
+  isId(body.id) &&
   typeof body.name === 'string' &&
   Number.isFinite(body.latitude) &&
   Number.isFinite(body.longitude)
@@ -90,6 +93,8 @@ export function usePlaceForecast(
   const forecast = shallowRef<ForecastResponse | null>(null)
   const status = ref<PlaceForecastStatus>('loading')
   const failure = shallowRef<ApiFailure | null>(null)
+  /** The name of a position is on its way, also after the page stopped waiting for it. */
+  const naming = ref(false)
   // Taken now: load() also runs from a click, outside the setup context.
   const { t, localeProperties } = useNuxtApp().$i18n
   const places = usePlacesStore()
@@ -123,6 +128,7 @@ export function usePlaceForecast(
     if (!quietly) {
       failure.value = null
       forecast.value = null
+      naming.value = target?.kind === 'coords'
     }
     if (!target) {
       place.value = null
@@ -149,13 +155,16 @@ export function usePlaceForecast(
         // The name gets a moment (a cached place answers at once); after that
         // the page goes on without it and takes the name when it comes.
         const position = positionView(target.lat, target.lon)
-        const naming = nearestView(position, current.signal)
-        const named = await firstOf(naming, NAME_WAIT_MS)
+        const asked = nearestView(position, current.signal)
+        void asked.then(() => {
+          if (!current.signal.aborted) naming.value = false
+        })
+        const named = await firstOf(asked, NAME_WAIT_MS)
         // Asked again quietly, the page keeps the name it has.
         view = named ?? (quietly ? place.value : null) ?? position
         if (named === undefined) {
           const shown = view
-          void naming.then((late) => {
+          void asked.then((late) => {
             if (late && !current.signal.aborted && place.value === shown) place.value = late
           })
         }
@@ -248,7 +257,8 @@ export function usePlaceForecast(
         apiGet<Place>('/api/places/nearest', { lat, lon, lang: locale.value }, signal)
       )
       if (!isPlace(body)) return null
-      return { ...position, name: body.name, admin1: body.admin1, country: body.country }
+      const { id, name, admin1, country, latitude, longitude } = body
+      return { ...position, name, admin1, country, nearest: { id, latitude, longitude } }
     } catch {
       return null
     }
@@ -289,5 +299,5 @@ export function usePlaceForecast(
     controller?.abort()
   })
 
-  return { place, point, forecast, status, failure, retry: () => void load() }
+  return { place, point, forecast, status, failure, naming, retry: () => void load() }
 }

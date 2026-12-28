@@ -25,7 +25,7 @@ const f = useFormat()
 
 const slug = computed(() => String(route.params.slug ?? ''))
 const language = computed(() => (locale.value === 'pl' ? 'pl' : 'en'))
-const { place, point, forecast, status, failure, retry } = usePlaceForecast(slug, language)
+const { place, point, forecast, status, failure, naming, retry } = usePlaceForecast(slug, language)
 
 // "Against the normal".
 const climateState = useClimate(() => point.value)
@@ -59,12 +59,23 @@ const riverStatus = computed(() => {
   return riverWarnings.value.status === 'off' ? 'off' : river.status.value
 })
 
-// "Add to my places": only a place with an id (not "my location") can be kept.
-const savable = computed(() => (place.value?.id ?? null) !== null)
-const saved = computed(() => savable.value && places.has(place.value!.id!))
-/** A place address (not "my location") will get the button: hold its room while loading. */
+/**
+ * What "Add to my places" keeps: the place, or for a position ("my location",
+ * a point on the map) the one it is named after, where that place is.
+ */
+const savable = computed(() => {
+  const view = place.value
+  if (!view) return null
+  if (view.nearest) return { ...view, ...view.nearest }
+  return view.id === null ? null : { ...view, id: view.id }
+})
+const saved = computed(() => savable.value !== null && places.has(savable.value.id))
+/** Whether there will be a button is not known yet: hold its room. */
 const savePending = computed(
-  () => status.value === 'loading' && !place.value && parsePlaceSlug(slug.value)?.kind === 'id'
+  () =>
+    !savable.value &&
+    (naming.value ||
+      (status.value === 'loading' && !place.value && parsePlaceSlug(slug.value) !== null))
 )
 /** What the last click did; a full list is shown, the rest only announced. */
 const saveMessage = ref<{ text: string; visible: boolean } | null>(null)
@@ -77,8 +88,8 @@ function say(text: string, visible: boolean) {
 }
 
 function toggleSave() {
-  const view = place.value
-  if (!view || view.id === null) return
+  const view = savable.value
+  if (!view) return
   if (places.has(view.id)) {
     places.remove(view.id)
     say(t('place.saveRemoved', { place: view.name }), false)
@@ -143,7 +154,7 @@ useHead({
     <div v-else class="flex flex-col gap-6">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <PlaceHeader :place="place" :loading="status === 'loading'" />
-        <UiSkeleton v-if="savePending" class="h-11 w-52" />
+        <UiSkeleton v-if="savePending" class="h-11 w-52" data-save-room />
         <div v-else-if="savable" class="flex flex-col items-start sm:items-end">
           <SavePlaceButton :saved="saved" @toggle="toggleSave" />
           <p

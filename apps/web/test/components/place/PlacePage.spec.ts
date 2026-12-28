@@ -423,10 +423,57 @@ describe('place page', () => {
     wrapper.unmount()
   })
 
-  it('offers no saving for my location', async () => {
+  it('offers no saving for a position with no place near', async () => {
     const wrapper = await open('/en/place/@50.06,19.94')
     await vi.waitFor(() => expect(wrapper.findAll('[data-bar]')).toHaveLength(16))
     expect(wrapper.findAll('button').some((b) => /my places/i.test(b.text()))).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('saves the place a position is named after, where that place is', async () => {
+    nearest = () => json(krakow)
+    const wrapper = await open('/en/place/@50.07,19.95')
+    await vi.waitFor(() => expect(wrapper.findAll('[data-bar]')).toHaveLength(16))
+    const button = () => wrapper.findAll('button').find((b) => /my places/i.test(b.text()))
+    expect(button()?.text()).toBe('Add to my places')
+    await button()!.trigger('click')
+    expect(usePlacesStore().places).toEqual([
+      {
+        id: 3094802,
+        names: { en: 'Kraków' },
+        admin1: 'Małopolskie',
+        country: 'Polska',
+        latitude: 50.06143,
+        longitude: 19.93658
+      }
+    ])
+    expect(button()!.text()).toBe('In my places')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Added Kraków to my places.'))
+    await expectNoAxeViolations(document.body)
+    await button()!.trigger('click')
+    expect(usePlacesStore().places).toEqual([])
+    wrapper.unmount()
+  })
+
+  it('holds the room of the button until it is known whether a place is near', async () => {
+    let answer!: (response: Response) => void
+    const later = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)))
+    registerEndpoint('/api/places/nearest', () => later())
+    const wrapper = await open('/en/place/@50.07,19.95')
+    const room = () => wrapper.find('[data-save-room]').exists()
+    const offered = () => wrapper.findAll('button').some((b) => /my places/i.test(b.text()))
+    // Also when the page has stopped waiting for the name.
+    await vi.waitFor(() => expect(wrapper.findAll('[data-bar]')).toHaveLength(16), 5_000)
+    expect([room(), offered()]).toEqual([true, false])
+    answer(json(krakow))
+    await vi.waitFor(() => expect([room(), offered()]).toEqual([false, true]))
+
+    await useNuxtApp().$router.push('/en/place/@54.9,18.9')
+    await vi.waitFor(() => expect(later).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect([room(), offered()]).toEqual([true, false]))
+    answer(json({ error: 'place_not_found' }, 404))
+    await vi.waitFor(() => expect(room()).toBe(false))
+    expect(offered()).toBe(false)
     wrapper.unmount()
   })
 
@@ -450,8 +497,6 @@ describe('place page', () => {
       'Małopolskie, Polska · 50,07° N, 19,95° E'
     )
     await vi.waitFor(() => expect(document.title).toBe('Kraków · WeatherHub'))
-    // Still a position: nothing to save.
-    expect(wrapper.findAll('button').some((b) => /moich miejsc/i.test(b.text()))).toBe(false)
     wrapper.unmount()
   })
 })
