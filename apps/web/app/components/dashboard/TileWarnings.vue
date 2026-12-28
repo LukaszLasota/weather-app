@@ -21,6 +21,12 @@ const area = computed(() => {
   if (!county) return ''
   return t(isCityCounty(county) ? 'warnings.city' : 'warnings.county', { name: county.name })
 })
+/** There are none, by an old list: that sentence names the time and the area itself. */
+const noneAsOf = computed(() =>
+  notes.value.none && state.staleSince
+    ? t('warnings.noneAsOf', { area: area.value, time: moment(state.staleSince) })
+    : null
+)
 /** One in force is shown even when newer ones could not be had. */
 const status = computed(() =>
   state.status === 'error' && state.warnings.length > 0 ? 'ready' : state.status
@@ -66,12 +72,12 @@ const status = computed(() =>
           stroke-linejoin="round"
         />
       </svg>
-      {{ t('dashboard.warnings.none') }}
+      {{ noneAsOf ?? t('dashboard.warnings.none') }}
     </p>
-    <p v-if="area" class="text-sm text-muted">{{ area }}</p>
+    <p v-if="area && !noneAsOf" class="text-sm text-muted">{{ area }}</p>
     <p v-if="notes.doubt" class="text-sm">{{ t(`warnings.${notes.doubt}`) }}</p>
-    <p v-if="state.staleSince && notes.doubt !== 'failed'" class="mt-auto text-caption text-muted">
-      {{ t('dashboard.old', { time: moment(state.staleSince) }) }}
+    <p v-if="notes.old" class="mt-auto text-caption text-muted">
+      {{ t('dashboard.old', { time: moment(state.staleSince!) }) }}
     </p>
   </TileState>
 </template>

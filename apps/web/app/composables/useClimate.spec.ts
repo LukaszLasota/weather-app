@@ -283,6 +283,23 @@ describe('useClimate', () => {
       state.wrapper.unmount()
     })
 
+    it('drops the days once they are too old, also while a refusal holds', async () => {
+      const state = open()
+      await flush()
+      vi.mocked(apiGet).mockRejectedValue(new ApiFailure('unavailable'))
+      await pass(47 * HOUR)
+      vi.mocked(apiGet).mockRejectedValue(new ApiFailure('rate_limited', 7200))
+      await pass(DATA_REFRESH_MS)
+      expect(state.status.value).toBe('ready')
+      const calls = vi.mocked(apiGet).mock.calls.length
+      await pass(HOUR)
+      expect(state.status.value).toBe('error')
+      expect(state.climate.value).toBeNull()
+      expect(state.failure.value?.kind).toBe('rate_limited')
+      expect(apiGet).toHaveBeenCalledTimes(calls)
+      state.wrapper.unmount()
+    })
+
     it('keeps saying so while more tries fail, ever less often', async () => {
       vi.mocked(apiGet).mockRejectedValue(new ApiFailure('unavailable'))
       const state = open()

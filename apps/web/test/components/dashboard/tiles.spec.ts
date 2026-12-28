@@ -93,7 +93,7 @@ beforeEach(() => {
 afterEach(async () => {
   vi.useRealTimers()
   document.body.innerHTML = ''
-  useSettingsStore().temperatureUnit = 'C'
+  useSettingsStore().temperatureUnit = 'c'
   await useNuxtApp().$i18n.setLocale('en')
 })
 
@@ -200,7 +200,7 @@ describe('now', () => {
 
   it('has its details in the wide one, in Polish and in the chosen units', async () => {
     await useNuxtApp().$i18n.setLocale('pl')
-    useSettingsStore().temperatureUnit = 'F'
+    useSettingsStore().temperatureUnit = 'f'
     const tile = await show('now', 'wide')
     await tile.ready()
     expect(tile.wrapper.findAll('dt').map((dt) => dt.text())).toEqual([
@@ -209,7 +209,7 @@ describe('now', () => {
       'Opad',
       'Wilgotność'
     ])
-    expect(tile.text()).toContain('3,9 °F')
+    expect(tile.text()).toContain('39 °F')
     expect(tile.text()).toContain('Dane z: 15:05')
     tile.wrapper.unmount()
   })
@@ -382,6 +382,12 @@ describe('warnings', () => {
     expect(none.text()).toContain('No weather warnings from IMGW.')
     none.wrapper.unmount()
 
+    const staleSince = new Date(FORECAST_NOW - 3 * HOUR).toISOString()
+    const old = await show('warnings', 'small', KRAKOW, { warnings: { ...known, staleSince } })
+    expect(old.text()).toContain('No weather warnings from IMGW (city of Kraków), data from 12:06.')
+    expect(old.text().match(/city of Kraków/g)).toHaveLength(1)
+    old.wrapper.unmount()
+
     const partial = { ...known, complete: false }
     const doubt = await show('warnings', 'small', KRAKOW, { warnings: partial })
     expect(doubt.text()).not.toContain('No weather warnings')
@@ -430,6 +436,43 @@ describe('river', () => {
     expect(wide.text()).toMatch(/No river warnings from IMGW \(.+\)\./)
     expect(wide.text()).toContain('Measured:')
     wide.wrapper.unmount()
+  })
+
+  it('says as of when there are no warnings about rivers', async () => {
+    const staleSince = new Date(FORECAST_NOW - 3 * HOUR).toISOString()
+    const rivers = { status: 'ready', voivodeship: '12', now: FORECAST_NOW, staleSince } as const
+    const tile = await show('river', 'wide', KRAKOW, { rivers })
+    await tile.ready()
+    expect(tile.text()).toMatch(/No river warnings from IMGW \(.+\), data from 12:06\./)
+    tile.wrapper.unmount()
+  })
+
+  it.each([
+    ['fails', () => apiError(503, 'source_unavailable'), 'is not responding'],
+    ['has none nearby', () => nearestGaugeFixture(null, { now: Date.now() }), 'Within 20 km']
+  ])('still has the warnings in the wide one when the gauge %s', async (_, answer, said) => {
+    answers['rivers/nearest'] = answer
+    const rise = riseFixture({}, FORECAST_NOW)
+    const known = { status: 'ready', voivodeship: '12', now: FORECAST_NOW } as const
+    const tile = await show('river', 'wide', KRAKOW, { rivers: { ...known, warnings: [rise] } })
+    await vi.waitFor(() => expect(tile.text()).toContain(said))
+    expect(tile.text()).toContain('Level 1 warning')
+    tile.wrapper.unmount()
+  })
+
+  it('does not say at first that a place in Poland is not there', async () => {
+    let answer = (_: unknown) => {}
+    answers['rivers/nearest'] = () => new Promise((resolve) => (answer = resolve))
+    const nameless = { ...KRAKOW, names: { pl: 'Kraków' } }
+    useDashboardStore().add({ kind: 'river', size: 'small', place: nameless })
+    const tile = await show('river', 'small', nameless)
+    expect(tile.wrapper.find('[aria-busy="true"]').exists()).toBe(true)
+    await vi.waitFor(() => expect(asked).toEqual(['rivers/nearest']))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(asked).not.toContain('name')
+    answer(nearestGaugeFixture(gaugeFixture({}, Date.now()), { now: Date.now() }))
+    await vi.waitFor(() => expect(asked).toContain('name'))
+    tile.wrapper.unmount()
   })
 
   it('says a high water also in the small one', async () => {

@@ -64,6 +64,12 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
     next = null
   }
 
+  function giveUp() {
+    climate.value = null
+    failure.value = missed.value
+    status.value = 'error'
+  }
+
   function plan(wait: number) {
     if (refresh) next = { at: Date.now() + wait, wait }
   }
@@ -125,11 +131,7 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
       missed.value = why
       // A failed second look leaves the first answer on screen and tries again.
       if (look === 'poll' && climate.value) return later()
-      if (!holds()) {
-        climate.value = null
-        failure.value = why
-        status.value = 'error'
-      }
+      if (!holds()) giveUp()
       misses++
       const wait = misses <= DATA_RETRIES ? DATA_RETRY_MS : DATA_REFRESH_MS
       plan(Math.max(wait, (why.retryAfterSeconds ?? 0) * 1000))
@@ -141,9 +143,14 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
       if (document.hidden || !next) return
       const wait = next.at - Date.now()
       // Longer than planned: the clock was set back meanwhile.
-      if (wait > 0 && wait <= next.wait) return
+      const expired = climate.value !== null && !holds()
+      if (wait > 0 && wait <= next.wait) {
+        // They stopped holding before the API lets anyone ask again.
+        if (expired && missed.value) giveUp()
+        return
+      }
       // Days past their time make room for new ones; a failure stays until there is an answer.
-      void ask(climate.value !== null && !holds() ? 'new' : 'refresh')
+      void ask(expired ? 'new' : 'refresh')
     })
   }
   onMounted(() => {

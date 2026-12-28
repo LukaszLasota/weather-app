@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import { type SavedPlace, VOIVODESHIPS } from '@weatherhub/shared'
+import { type SavedPlace, canShow } from '@weatherhub/shared'
 import { useNearestGauge } from '~/composables/useNearestGauge'
 import type { RiverWarnings } from '~/composables/usePlaceWarnings'
 import { useTimed } from '~/composables/useTicks'
-import { useWarningTimes } from '~/composables/useWarningTimes'
-import { LEVEL_CLASS, warningsNotes } from '~/utils/warnings'
 
 // The river gauge nearest to the place; in the wide tile its levels and
 // IMGW's warnings about rivers too, which the board asks for.
@@ -13,30 +11,20 @@ const { place, wide, warnings } = defineProps<{
   wide: boolean
   warnings: RiverWarnings
 }>()
-const { t, locale } = useI18n()
+/** Handed on by name: with two parts there is no single root to inherit it. */
+const emit = defineEmits<{ settled: [] }>()
+const { t } = useI18n()
 const f = useFormat()
-const { hours } = useWarningTimes()
 const { gauge, status, stale, failure, retry } = useNearestGauge(() => place)
 
 const reading = computed(() => gauge.value?.reading ?? null)
 const measured = useTimed(() => (reading.value ? f.polishMoment(reading.value.measuredAt) : null))
 const none = computed(() => {
-  if (status.value === 'off') return t('dashboard.none.river')
+  if (!canShow('river', place)) return t('dashboard.none.river')
   return status.value === 'ready' && !gauge.value ? t('river.none') : null
 })
-/** The most serious warning, or what is known of there being none. */
-const warned = computed(() => {
-  if (!wide || warnings.status === 'off' || warnings.status === 'loading') return null
-  const first = warnings.warnings[0] ?? null
-  const { doubt } = warningsNotes(warnings)
-  const area = warnings.voivodeship && VOIVODESHIPS[warnings.voivodeship]
-  const name = area ? area[locale.value === 'pl' ? 'pl' : 'en'] : ''
-  return {
-    first,
-    more: Math.max(0, warnings.warnings.length - 1),
-    note: doubt ? t(`river.warnings.${doubt}`) : first ? null : t('river.warnings.none', { name })
-  }
-})
+/** The gauge says nothing: the warnings do not depend on it. */
+const alone = computed(() => status.value === 'error' || (status.value === 'ready' && !gauge.value))
 </script>
 
 <template>
@@ -46,6 +34,7 @@ const warned = computed(() => {
     :none="none"
     :old="stale ? measured : null"
     @retry="retry()"
+    @settled="emit('settled')"
   >
     <template #loading>
       <UiSkeleton class="h-lh w-40" />
@@ -75,26 +64,12 @@ const warned = computed(() => {
       </div>
       <div v-if="wide" class="flex grow basis-52 flex-col gap-2.5 text-sm">
         <GaugeLevels :gauge="gauge" class="text-body" />
-        <template v-if="warned">
-          <div
-            v-if="warned.first"
-            class="flex flex-col gap-1 rounded-lg border px-3 py-2"
-            :class="warned.first.level ? LEVEL_CLASS[warned.first.level] : 'border-border'"
-          >
-            <WarningName
-              :level="warned.first.level"
-              :event="warned.first.event"
-              class="font-semibold"
-            />
-            <span>{{ hours(warned.first, warnings.now) }}</span>
-          </div>
-          <p v-if="warned.more > 0">{{ t('dashboard.warnings.more', { count: warned.more }) }}</p>
-          <p v-if="warned.note" class="text-muted">{{ warned.note }}</p>
-        </template>
+        <TileRiverWarnings :warnings="warnings" />
         <p v-if="measured && !stale" class="text-muted">
           {{ t('river.measured', { time: measured }) }}
         </p>
       </div>
     </div>
   </TileState>
+  <TileRiverWarnings v-if="wide && alone" :warnings="warnings" />
 </template>
