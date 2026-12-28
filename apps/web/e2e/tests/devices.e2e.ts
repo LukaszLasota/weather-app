@@ -35,7 +35,7 @@ test('one device signs out another, by keyboard', async ({ page, browser }) => {
   await page.keyboard.press('Enter')
   await expect(card.getByRole('status')).toContainText('Wylogowano: Edge, Windows.')
   await expect(rows).toHaveCount(1)
-  await expect(card.getByRole('list')).toBeFocused()
+  await expect(card.getByRole('list', { name: 'Zalogowane urządzenia' })).toBeFocused()
 
   // The other browser finds out by itself, and keeps nothing of the account.
   await other.reload()
