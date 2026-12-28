@@ -5,7 +5,15 @@ import { readDashboard, useDashboardStore } from '~/stores/dashboard'
 import { readPlaces, usePlacesStore } from '~/stores/places'
 import { isSettings, useSettingsStore } from '~/stores/settings'
 import { isRefused } from '~/utils/account'
-import { type Remote, type Save, confirm, isUnsaved, nextSave, receive } from '~/utils/account-sync'
+import {
+  type Remote,
+  type Save,
+  confirm,
+  isUnsaved,
+  mustReadFirst,
+  nextSave,
+  receive
+} from '~/utils/account-sync'
 import { ApiFailure, apiGet, apiSend, asFailure } from '~/utils/api'
 import { locked } from '~/utils/locked'
 
@@ -120,12 +128,12 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
   async function round(read: boolean): Promise<boolean> {
     let lost = 0
     while (lost < MAX_LOST) {
-      const { copy: before } = account.reread()
+      const { copy: before, local: here } = account.reread()
       const accountId = account.id
       if (accountId === null) return true
       // Also before the first save for each account in this tab: only an answer
       // tells what the API keeps, and what is in the account by now.
-      if (!before || readFor !== accountId) read = true
+      if (!before || readFor !== accountId || mustReadFirst(before, here)) read = true
       try {
         if (read) {
           const remote = readData(await apiGet<unknown>('/api/account/data', {}))

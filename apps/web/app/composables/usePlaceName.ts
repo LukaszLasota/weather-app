@@ -70,7 +70,11 @@ export function usePlaceName(
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
     if (mine !== generation) return
     // Removed while waiting, or learnt meanwhile (from another card or tab): no request.
-    if (copies(id).every(({ names }) => names[want])) return
+    const kept = copies(id)
+    if (kept.every(({ names }) => names[want])) return
+    // Known where the place was kept in the other language: no request either.
+    const known = kept.find(({ names }) => names[want])?.names[want]
+    if (known) return places.setName(id, want, known)
     try {
       const body = await apiGet<Place>(`/api/places/${id}`, { lang: want })
       if (mine !== generation) return

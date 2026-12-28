@@ -51,6 +51,18 @@ describe('the tiles', () => {
     expect(keys(dashboard.tiles)).toEqual(['now:1', 'river:2', 'days:1'])
   })
 
+  it('of a place all know what one of them does', () => {
+    const dashboard = withTiles(tile('now', 1, 'small', { pl: 'Miejsce 1', en: 'Place 1' }))
+    dashboard.add(tile('air', 1, 'small', { en: 'Place One' }))
+    dashboard.add(tile('days', 2, 'small', { pl: 'Miejsce 2' }))
+    dashboard.change('now:1', tile('now', 2, 'small', { en: 'Place 2' }))
+    expect(dashboard.tiles?.map(({ place }) => place.names)).toEqual([
+      { pl: 'Miejsce 2', en: 'Place 2' },
+      { pl: 'Miejsce 1', en: 'Place 1' },
+      { pl: 'Miejsce 2', en: 'Place 2' }
+    ])
+  })
+
   it.each([
     ['later', 0, 1, ['air:1', 'now:1', 'days:1']],
     ['earlier', 2, 0, ['days:1', 'now:1', 'air:1']],

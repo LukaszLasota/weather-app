@@ -1,4 +1,4 @@
-import type { SavedPlace } from '@weatherhub/shared'
+import { type SavedPlace, tileKey } from '@weatherhub/shared'
 import { registerEndpoint } from '@nuxt/test-utils/runtime'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -912,12 +912,58 @@ describe('the dashboard', () => {
       expect(page.dashboard.tiles).toEqual(mine)
     })
 
+    /** What such a tab does when it reads the account: the version without the layout. */
+    function oldTabReads(version: number) {
+      const marker = stored(ACCOUNT_KEY) as { copy: { shared: object } }
+      marker.copy.shared = { ...marker.copy.shared, version }
+      localStorage.setItem(ACCOUNT_KEY, JSON.stringify(marker))
+    }
+
+    it('that signs the same person in after a guest: the account keeps its own', async () => {
+      await signedInWith()
+      await page.sync.signOut('account-1')
+      for (const one of theirs) page.dashboard.add(one)
+      const down = () => apiError(503, 'accounts_unavailable')
+      server.fail['GET /api/account/data'] = [down, down]
+      oldTabSignsIn('account-1', 3)
+      await vi.waitFor(() => expect(page.sync.failure).not.toBeNull())
+      page.places.add(place(1))
+      await page.sync.sync()
+      expect(has('account-1').dashboard).toEqual(mine)
+      expect(page.dashboard.tiles).toEqual(mine)
+    })
+
+    it('that reads the first dashboard, made elsewhere: it stays, and is shown here', async () => {
+      server.data['account-1'] = { ...empty('account-1'), version: 3 }
+      await page.account.load()
+      await idle()
+      const { version } = has('account-1')
+      server.data['account-1'] = { ...has('account-1'), version: version + 1, dashboard: theirs }
+      oldTabReads(version + 1)
+      page.dashboard.add(mine[0]!)
+      await page.sync.sync()
+      expect(has('account-1').dashboard).toEqual(theirs)
+      expect(page.dashboard.tiles).toEqual(theirs)
+      expect(page.account.notice).toMatchObject({ kind: 'joined', replaced: true })
+    })
+
+    it('that reads a newer one: a name learnt here does not bring the older back', async () => {
+      await signedInWith()
+      const fewer = [mine[1]!]
+      server.data['account-1'] = { ...has('account-1'), version: 4, dashboard: fewer }
+      oldTabReads(4)
+      const { id } = mine[1]!.place
+      page.places.setName(id, 'en', 'Learnt')
+      await page.sync.sync()
+      expect(has('account-1').dashboard?.map(tileKey)).toEqual(fewer.map(tileKey))
+      expect(has('account-1').dashboard?.[0]?.place.names.en).toBe('Learnt')
+      expect(page.dashboard.tiles?.map(tileKey)).toEqual(fewer.map(tileKey))
+    })
+
     it('that takes in a newer version without it: the next save leaves the newer one', async () => {
       await signedInWith()
       server.data['account-1'] = { ...has('account-1'), version: 9, dashboard: theirs }
-      const marker = stored(ACCOUNT_KEY) as { copy: { shared: object } }
-      marker.copy.shared = { ...marker.copy.shared, version: 9 }
-      localStorage.setItem(ACCOUNT_KEY, JSON.stringify(marker))
+      oldTabReads(9)
       page.places.add(place(1))
       await page.sync.sync()
       expect(listOf('account-1')).toEqual([1])

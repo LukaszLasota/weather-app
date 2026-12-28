@@ -39,11 +39,13 @@ describe('the name of a place on the dashboard', () => {
     wrapper.unmount()
   })
 
-  it('is asked for also when only another copy of the place has it', async () => {
+  it('is taken from another copy of the place that has it', async () => {
     useDashboardStore().add(tileFixture('now'))
-    usePlacesStore().add(placeFixture(1, { pl: 'Miejsce 1', en: 'Place 1' }))
+    usePlacesStore().add(placeFixture(1, { pl: 'Miejsce 1', en: 'Saved 1' }))
     const wrapper = await mountSuspended(Names, { route: '/en/privacy' })
-    await vi.waitFor(() => expect(wrapper.text()).toBe('Place 1'))
+    await vi.waitFor(() => expect(wrapper.text()).toBe('Saved 1'))
+    await settled()
+    expect(asked).toEqual([])
     wrapper.unmount()
   })
 

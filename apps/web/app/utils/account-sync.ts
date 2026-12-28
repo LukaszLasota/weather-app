@@ -89,6 +89,16 @@ const sameTiles = (a: Layout, b: Layout) => {
 }
 
 /**
+ * Whether the account has to be read before the layout goes to it: with no
+ * common one, the account's would count, if it has any, and what has only been
+ * learnt of a place must not bring back an older layout. The version does not
+ * tell: a tab from before release 2.5.0 takes in a new one without the layout.
+ */
+export const mustReadFirst = ({ shared }: Copy, { dashboard }: Content) =>
+  isNewLayout(dashboard, shared.dashboard) &&
+  (shared.dashboard === null || sameTiles(dashboard, shared.dashboard))
+
+/**
  * One of the two layouts, whole: joined tile by tile they would make one that
  * nobody has set. A layout changed here since `base` counts, and without a
  * common one the account's does, if it has any tiles. In a `restored` account,

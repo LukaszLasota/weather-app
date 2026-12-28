@@ -60,6 +60,17 @@ function readStored(value: unknown): Stored {
   return { owner, tiles: readDashboard(value.tiles), shared: readDashboard(value.shared) }
 }
 
+/** Every tile of a place has all that any of them knows of it. */
+function onePlaceEach(tiles: DashboardTile[]): DashboardTile[] {
+  const places = new Map<number, SavedPlace>()
+  for (const { place } of tiles) {
+    const known = places.get(place.id)
+    const names = { ...place.names, ...known?.names }
+    places.set(place.id, { ...(known ?? place), names })
+  }
+  return tiles.map((tile) => ({ ...tile, place: places.get(tile.place.id)! }))
+}
+
 const anything = (value: unknown): value is unknown => (void value, true)
 
 /** The dashboard, kept in localStorage and synced across tabs. */
@@ -86,7 +97,7 @@ export const useDashboardStore = defineStore('dashboard', () => {
     if (!next && !common) clear()
     else if (JSON.stringify(value) !== JSON.stringify(stored.value)) state.value = value
   }
-  const put = (next: DashboardTile[]) => replace(next, shared.value)
+  const put = (next: DashboardTile[]) => replace(onePlaceEach(next), shared.value)
   const setShared = (common: Layout) => replace(tiles.value, common)
 
   /** Nothing of the person stays: for signing out. */
@@ -164,7 +175,7 @@ export const useDashboardStore = defineStore('dashboard', () => {
     return true
   }
 
-  /** The place as the first of its tiles has it. */
+  /** The place as its tiles have it. */
   const placeOf = (id: number): SavedPlace | null =>
     tiles.value?.find(({ place }) => place.id === id)?.place ?? null
 
