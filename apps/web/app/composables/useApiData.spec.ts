@@ -268,6 +268,18 @@ describe('useApiData', () => {
       wrapper.unmount()
     })
 
+    it.each([Infinity, undefined])('shows no copy past its time (every %s)', async (every) => {
+      vi.mocked(apiGet).mockImplementation(offline(answer(1, NOW + HOUR)))
+      const { says, failure, wrapper } = page(MIELEC, { every })
+      await flush()
+      await vi.advanceTimersByTimeAsync(HOUR - DATA_TICK_MS)
+      expect(says()).toEqual(['ready', 1])
+      await vi.advanceTimersByTimeAsync(2 * DATA_TICK_MS)
+      expect(says()).toEqual(['error', null])
+      expect(failure.value?.kind).toBe('network')
+      wrapper.unmount()
+    })
+
     it('drops from what was kept the parts that do not hold', async () => {
       vi.mocked(apiGet).mockImplementation(offline(answer(1)))
       const { says, wrapper } = page(MIELEC, { prune: (kept) => ({ ...kept, value: 7 }) })

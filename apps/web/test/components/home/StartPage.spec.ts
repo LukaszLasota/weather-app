@@ -227,6 +227,15 @@ describe('start page', () => {
     wrapper.unmount()
   })
 
+  it('says that newer data than those of now could not be had', async () => {
+    registerEndpoint('/api/forecast', () => json(forecastFixture((f) => (f.meta.stale = true))))
+    store(PLACES_KEY, [KRAKOW])
+    const wrapper = await open()
+    const now = wrapper.get('main section')
+    await vi.waitFor(() => expect(now.text()).toMatch(/· Data from: .*\d{1,2}:\d{2}.*newer/i))
+    wrapper.unmount()
+  })
+
   it('asks once for a name missing in this language and keeps it', async () => {
     placeName = (lang) => (lang === 'en' ? 'Cracow' : 'Kraków')
     store(PLACES_KEY, [KRAKOW])

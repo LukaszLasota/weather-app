@@ -178,6 +178,21 @@ describe('useClimate', () => {
     later.wrapper.unmount()
   })
 
+  it('shows no copy past its two days on a page left open', async () => {
+    const kept = climateFixture()
+    vi.setSystemTime(Date.parse(kept.meta.recentFetchedAt) + 47 * 3_600_000)
+    vi.mocked(apiGet).mockRejectedValue(new ApiFailure('network', null, { kept }))
+    const { climate, status, failure, wrapper } = page(ref(KRAKOW))
+    await flush()
+    await vi.advanceTimersByTimeAsync(3_600_000 - TICK_MS)
+    expect(status.value).toBe('ready')
+    await vi.advanceTimersByTimeAsync(2 * TICK_MS)
+    expect(status.value).toBe('error')
+    expect(failure.value?.kind).toBe('network')
+    expect(climate.value).toBeNull()
+    wrapper.unmount()
+  })
+
   it('takes no kept answer from before the normals were there', async () => {
     const kept = preparing()
     vi.setSystemTime(Date.parse(kept.meta.recentFetchedAt) + 3_600_000)

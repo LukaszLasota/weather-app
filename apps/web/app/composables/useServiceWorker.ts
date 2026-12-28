@@ -67,6 +67,9 @@ export function useServiceWorker(): void {
 export async function forgetAnswers(): Promise<void> {
   forgottenAt = performance.now()
   if (!('serviceWorker' in navigator)) return
-  const registration = await navigator.serviceWorker.getRegistration().catch(() => undefined)
+  const { serviceWorker } = navigator
+  // At once where that can be: the tab may be closed next.
+  if (serviceWorker.controller) return serviceWorker.controller.postMessage(FORGET_ANSWERS)
+  const registration = await serviceWorker.getRegistration().catch(() => undefined)
   registration?.active?.postMessage(FORGET_ANSWERS)
 }

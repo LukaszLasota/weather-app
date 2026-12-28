@@ -8,6 +8,7 @@ import { formatCoordinates } from '~/utils/units'
 import type { Coordinates } from './useForecast'
 import { useKnownPlace } from './useKnownPlace'
 import { useAskAgain } from './useOnline'
+import { useTicks } from './useTicks'
 
 /**
  * What the page shows of a place. A position ("my location", a point on the
@@ -257,6 +258,13 @@ export function usePlaceForecast(
     if (loading) return
     if (failure.value?.kind === 'network') void load()
     else if (forecast.value && copied) void load({ quietly: true })
+  })
+  // A copy goes when its time is over, also from a page left open.
+  useTicks(() => {
+    if (loading || !copied || !forecast.value || forecastHolds(forecast.value) > Date.now()) return
+    forecast.value = null
+    failure.value = new ApiFailure('network')
+    status.value = 'error'
   })
   if (import.meta.client) {
     // A prerendered page shows the loading state: load once hydration ends,

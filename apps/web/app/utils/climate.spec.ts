@@ -81,8 +81,12 @@ describe('an answer kept since an earlier day', () => {
     expect(isClimate(climate)).toBe(true)
   })
 
-  it('is of no use when it has no today', () => {
-    vi.useFakeTimers({ now: Date.parse('2026-12-30T12:00:00Z') })
+  it.each([
+    ['has no today', '2026-12-30T12:00:00Z'],
+    // By a clock behind the server's: the 30 days before today are not all there.
+    ['is from tomorrow', '2026-12-19T22:00:00Z']
+  ])('is of no use when it %s', (_, now) => {
+    vi.useFakeTimers({ now: Date.parse(now) })
     expect(fromToday(climateFixture())).toBeNull()
   })
 })

@@ -85,13 +85,14 @@ export const pastOf = (climate: ClimateResponse) => climate.days.slice(0, CLIMAT
 
 /**
  * An answer kept since an earlier day, with its first days let go, so that
- * today is where the API puts it; fewer days follow. Null without today.
+ * today is where the API puts it; fewer days follow. Null without today, or
+ * without the 30 days before it (by a clock behind the server's).
  */
 export function fromToday(climate: ClimateResponse): ClimateResponse | null {
   const today = placeNow(climate.location.utcOffsetSeconds).slice(0, 10)
   const at = climate.days.findIndex(({ date }) => date === today)
-  if (at < 0) return null
-  return { ...climate, days: climate.days.slice(Math.max(0, at - CLIMATE_PAST_DAYS)) }
+  if (at < CLIMATE_PAST_DAYS) return null
+  return { ...climate, days: climate.days.slice(at - CLIMATE_PAST_DAYS) }
 }
 
 /**

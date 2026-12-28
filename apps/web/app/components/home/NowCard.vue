@@ -21,7 +21,7 @@ const source = computed(() => {
   return last ? { place: last, saved: false, slug: last.slug } : null
 })
 
-const { forecast, status, failure, retry } = useForecast(() => source.value?.place ?? null)
+const { forecast, status, stale, failure, retry } = useForecast(() => source.value?.place ?? null)
 // The forecast goes first: a missing name waits for it (none after a failure).
 const name = usePlaceName(
   () => source.value?.place ?? null,
@@ -95,7 +95,9 @@ const details = computed(() => {
     <div class="flex grow basis-full flex-wrap items-baseline justify-between gap-2">
       <p class="text-sm text-muted">
         {{ source.saved ? t('home.now.fromSaved') : t('home.now.fromLast') }}
-        <template v-if="dataTime"> · {{ t('home.now.dataFrom', { time: dataTime }) }}</template>
+        <template v-if="dataTime">
+          · {{ t(stale ? 'dashboard.old' : 'home.now.dataFrom', { time: dataTime }) }}
+        </template>
       </p>
       <NuxtLink
         :to="to"

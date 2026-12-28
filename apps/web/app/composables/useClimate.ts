@@ -154,21 +154,17 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
   const again = useAskAgain(() => {
     if (!asking && missed.value?.kind === 'network') void ask(climate.value ? 'refresh' : 'new')
   })
-  if (refresh) {
-    useTicks(() => {
-      if (document.hidden || !next) return
-      const wait = next.at - Date.now()
-      // Longer than planned: the clock was set back meanwhile.
-      const expired = climate.value !== null && !holds()
-      if (wait > 0 && wait <= next.wait) {
-        // They stopped holding before the API lets anyone ask again.
-        if (expired && missed.value) giveUp()
-        return
-      }
+  useTicks(() => {
+    if (document.hidden || asking) return
+    const expired = climate.value !== null && !holds()
+    const wait = next ? next.at - Date.now() : Infinity
+    // Longer than planned: the clock was set back meanwhile.
+    if (next && (wait <= 0 || wait > next.wait)) {
       // Days past their time make room for new ones; a failure stays until there is an answer.
       void ask(expired ? 'new' : 'refresh')
-    })
-  }
+      // They stopped holding, and nothing newer comes before the next look, if there is one.
+    } else if (expired && missed.value) giveUp()
+  })
   onMounted(() => {
     void ask('new')
     watch(

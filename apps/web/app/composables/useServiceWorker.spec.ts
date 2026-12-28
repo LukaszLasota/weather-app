@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import { FORGET_ANSWERS } from '../utils/kept'
 import { LATE_MS, forgetAnswers, handOver, loadedToKeep } from './useServiceWorker'
 
 const loaded = (...entries: [path: string, startTime: number][]) =>
@@ -78,4 +79,11 @@ it('hands over nothing late that is from before a sign-out', async () => {
   loaded(['/api/climate?lat=3&lon=4', 900])
   await vi.advanceTimersByTimeAsync(LATE_MS)
   expect(ask).not.toHaveBeenCalled()
+})
+
+it('tells the service worker of a sign-out at once: the tab may be closed next', () => {
+  const postMessage = vi.fn()
+  vi.stubGlobal('navigator', { serviceWorker: { controller: { postMessage } } })
+  void forgetAnswers()
+  expect(postMessage).toHaveBeenCalledWith(FORGET_ANSWERS)
 })

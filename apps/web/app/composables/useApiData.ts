@@ -138,14 +138,21 @@ export function useApiData<T>(
 
   /** Asks when it is time and someone sees the data. */
   function look() {
-    if (document.hidden || askAt === null || !shown()) return
+    if (document.hidden || !shown()) return
+    /** What is shown is from a look before the last, and stopped holding. */
+    const expired = missed.value !== null && data.value !== null && !holds()
+    if (askAt === null) {
+      // Asked for once: nothing newer is on its way.
+      if (expired && !asking) giveUp()
+      return
+    }
     const wait = askAt - Date.now()
     // Long overdue, as after a sleep or a while not shown, and too old by now.
     if (wait < -DATA_REFRESH_MS && !holds()) void startOver()
     // Longer than planned: the clock was set back meanwhile.
     else if (wait <= 0 || wait > planned) void ask()
     // It stopped holding before the API lets anyone ask again.
-    else if (missed.value && data.value !== null && !holds()) giveUp()
+    else if (expired) giveUp()
   }
 
   useTicks(look)

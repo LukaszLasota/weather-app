@@ -1,11 +1,13 @@
+import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, nextTick, ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { forecastFixture, krakow, zakopane } from '../../test/forecast-fixture'
 import { ApiFailure, apiGet } from '../utils/api'
 import { LAST_PLACE_KEY, usePlacesStore } from '../stores/places'
 import { AFTER_COPY_MS, BACK_ONLINE_MS } from './useOnline'
 import { NAME_WAIT_MS, usePlaceForecast } from './usePlaceForecast'
+import { TICK_MS } from './useTicks'
 
 vi.mock('../utils/api', async (original) => ({
   ...(await original<typeof import('../utils/api')>()),
@@ -31,10 +33,15 @@ beforeEach(() => {
 afterEach(() => vi.mocked(apiGet).mockReset())
 
 function start(slug: string, locale: 'pl' | 'en' = 'en') {
-  const scope = effectScope()
   const address = ref(slug)
-  const state = scope.run(() => usePlaceForecast(address, ref(locale)))!
-  return { ...state, address, stop: () => scope.stop() }
+  let state!: ReturnType<typeof usePlaceForecast>
+  const wrapper = mount({
+    setup() {
+      state = usePlaceForecast(address, ref(locale))
+      return () => null
+    }
+  })
+  return { ...state, address, stop: () => wrapper.unmount() }
 }
 
 const settled = async (status: { value: string }) =>
@@ -494,6 +501,22 @@ describe('usePlaceForecast', () => {
       window.dispatchEvent(new Event('online'))
       await vi.waitFor(() => expect(status.value).toBe('ready'))
       stop()
+    })
+
+    it('shows no copy past its two days on a page left open', async () => {
+      vi.useFakeTimers()
+      answers.set('/api/forecast', () => offline(old))
+      const old = fetched(47)
+      const { place, forecast, status, failure, stop } = start('3094802-krakow')
+      await vi.advanceTimersByTimeAsync(3_600_000 - TICK_MS)
+      expect(status.value).toBe('ready')
+      await vi.advanceTimersByTimeAsync(2 * TICK_MS)
+      expect(status.value).toBe('error')
+      expect(failure.value?.kind).toBe('network')
+      expect(forecast.value).toBeNull()
+      expect(place.value?.name).toBe('Kraków')
+      stop()
+      vi.useRealTimers()
     })
 
     it('knows a place of this browser whose name was never asked for here', async () => {
