@@ -3,13 +3,15 @@ import { expectNoAxeViolations } from './axe'
 import { ALL, KRAKOW, keepTiles, settled, sideways, tile, tiles } from './dashboard-page'
 import { expectSaved, signIn, somebody } from './sign-in'
 
-test('both languages are built, with the heading in the page itself', async ({ request }) => {
-  for (const [path, title] of [
-    ['/pl/dashboard/', 'Pulpit'],
-    ['/en/dashboard/', 'Dashboard']
+test('both languages are built, for search engines too', async ({ request }) => {
+  for (const [path, title, description] of [
+    ['/pl/dashboard/', 'Pulpit', 'Własny pulpit pogodowy'],
+    ['/en/dashboard/', 'Dashboard', 'A weather dashboard of your own']
   ] as const) {
     const html = await (await request.get(path)).text()
     expect(html).toMatch(new RegExp(`<h1[^>]*>\\s*${title}\\s*</h1>`))
+    expect(html).toMatch(new RegExp(`<meta name="description" content="${description}`))
+    expect(html).not.toContain('noindex')
   }
 })
 

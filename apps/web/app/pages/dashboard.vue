@@ -14,6 +14,7 @@ import { usePlacesStore } from '~/stores/places'
 // screen, so the footer does not jump when the tiles come.
 const { t } = useI18n()
 useHead({ title: () => `${t('dashboard.title')} · WeatherHub` })
+useSeoMeta({ description: () => t('dashboard.description') })
 
 // Created first, so what they keep is read before `hydrated` turns true.
 const dashboard = useDashboardStore()

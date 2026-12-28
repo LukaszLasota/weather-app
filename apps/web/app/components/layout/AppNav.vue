@@ -2,9 +2,10 @@
 import { usePlacesStore } from '~/stores/places'
 import { climatePath, placePath } from '~/utils/place-path'
 
-// Start, "Forecast" for the place viewed last once there is one, "Climate"
-// (of that place, or a page to pick one), the map, and Data sources, which
-// below desktop width is only in the footer.
+// Start, the dashboard, "Forecast" for the place viewed last once there is
+// one, "Climate" (of that place, or a page to pick one), the map, and Data
+// sources. Below desktop width there is no room for all: the logo leads to the
+// start page, and Data sources is only in the footer.
 const { t, locale } = useI18n()
 const places = usePlacesStore()
 const forecast = computed(() =>
@@ -18,15 +19,19 @@ const onClimate = computed(() =>
 )
 
 const LINK =
-  'inline-flex min-h-11 items-center rounded-lg px-3 md:max-lg:px-2 font-medium text-muted no-underline aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent'
+  'inline-flex min-h-11 items-center rounded-lg px-2 md:max-lg:px-1.5 xl:px-3 font-medium text-muted no-underline aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent'
 </script>
 
 <template>
   <!-- "Forecast" appears once a place has been viewed, and must not push the
        header onto another line when it does. So on phones the menu has a row
-       of its own, and Data sources waits until there is room for all. -->
-  <nav :aria-label="t('nav.label')" class="flex flex-auto flex-wrap gap-1 max-md:basis-full">
-    <NuxtLinkLocale to="/" :class="LINK">{{ t('nav.start') }}</NuxtLinkLocale>
+       of its own, and on tablets the links stand closer together. -->
+  <nav
+    :aria-label="t('nav.label')"
+    class="flex flex-auto flex-wrap gap-1 max-md:basis-full md:max-lg:gap-0"
+  >
+    <NuxtLinkLocale to="/" :class="LINK" class="max-lg:hidden">{{ t('nav.start') }}</NuxtLinkLocale>
+    <NuxtLinkLocale to="/dashboard" :class="LINK">{{ t('nav.dashboard') }}</NuxtLinkLocale>
     <!-- Every place page counts as "Forecast", not only the one linked. -->
     <NuxtLink
       v-if="forecast"
