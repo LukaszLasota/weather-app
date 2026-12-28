@@ -12,7 +12,8 @@ import {
   isUnsaved,
   mustReadFirst,
   nextSave,
-  receive
+  receive,
+  sameContent
 } from '~/utils/account-sync'
 import { ApiFailure, apiGet, apiSend, asFailure } from '~/utils/api'
 import { locked } from '~/utils/locked'
@@ -81,9 +82,12 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
     if (!copy) return false
     const first = copy.shared.version === 0 && !told
     const joined = receive(copy, local, remote)
-    // The list first: cut short, the join is simply done again.
-    places.replace(joined.local.places)
-    settings.current = joined.local.settings
+    // The list first: cut short, the join is simply done again. The same as
+    // before is left alone: it would look like a change, to be saved again.
+    if (!sameContent(joined.local, local)) {
+      places.replace(joined.local.places)
+      settings.current = joined.local.settings
+    }
     dashboard.replace(joined.local.dashboard, joined.copy.shared.dashboard)
     account.setCopy(joined.copy)
     noDashboard = remote.dashboard === undefined
@@ -133,7 +137,9 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
       if (accountId === null) return true
       // Also before the first save for each account in this tab: only an answer
       // tells what the API keeps, and what is in the account by now.
-      if (!before || readFor !== accountId || mustReadFirst(before, here)) read = true
+      if (!before || readFor !== accountId) read = true
+      // An API that keeps no dashboard gets none, so there is nothing to ask about.
+      if (before && !noDashboard && mustReadFirst(before, here)) read = true
       try {
         if (read) {
           const remote = readData(await apiGet<unknown>('/api/account/data', {}))

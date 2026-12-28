@@ -850,6 +850,24 @@ describe('the dashboard', () => {
       expect(page.dashboard.tiles).toEqual([mine[1]])
     })
 
+    it.each([
+      ['the first one is made here', null, () => page.dashboard.add(mine[0]!)],
+      ['a name is learnt for one', mine, () => page.places.setName(1, 'en', 'Learnt')]
+    ])('does not keep the tab asking after %s', async (_, dashboard, change) => {
+      server.data['account-1'] = { ...empty('account-1'), version: 3, dashboard }
+      await page.account.load()
+      await idle()
+      forgetful()
+      await page.sync.sync(true)
+      const asked = () => server.log.filter((name) => name.endsWith('/api/account/data')).length
+      const before = asked()
+      change()
+      expect(page.dashboard.tiles).toHaveLength(dashboard?.length ?? 1)
+      await longEnough()
+      await longEnough()
+      expect(asked()).toBe(before)
+    })
+
     it('is not taken for saved when the first read of a visit has failed', async () => {
       await signedInWith()
       close()
@@ -958,6 +976,22 @@ describe('the dashboard', () => {
       expect(has('account-1').dashboard?.map(tileKey)).toEqual(fewer.map(tileKey))
       expect(has('account-1').dashboard?.[0]?.place.names.en).toBe('Learnt')
       expect(page.dashboard.tiles?.map(tileKey)).toEqual(fewer.map(tileKey))
+    })
+
+    it('and a layout the account refuses: it is not sent in circles', async () => {
+      server.data['account-1'] = { ...empty('account-1'), version: 3 }
+      await page.account.load()
+      await idle()
+      server.fail['PUT /api/account/data'] = Array.from(
+        { length: 9 },
+        () => () => apiError(400, 'invalid')
+      )
+      page.dashboard.add(mine[0]!)
+      await longEnough()
+      await longEnough()
+      await longEnough()
+      expect(server.fail['PUT /api/account/data']).toHaveLength(8)
+      server.fail = {}
     })
 
     it('that takes in a newer version without it: the next save leaves the newer one', async () => {
