@@ -191,6 +191,28 @@ describe('someone signed in, with no layout in this browser', () => {
     page.wrapper.unmount()
   })
 
+  it('has the focus on the heading after "Done", while the account is still being asked', async () => {
+    signIn('slow', null)
+    const shared = { version: 2, places: [], settings: null }
+    store(ACCOUNT_KEY, { id: 'slow', copy: { shared, sent: null } })
+    data = () => new Promise(() => {})
+    store(DASHBOARD_KEY, { owner: 'slow', tiles: [tileFixture('now', 1)], shared: null })
+    const page = await open()
+    const press = async (name: RegExp) => {
+      const find = () => page.main.findAll('button').find((one) => name.test(label(one)))
+      const label = (one: { attributes: (name: string) => string | undefined; text(): string }) =>
+        one.attributes('aria-label') ?? one.text()
+      await vi.waitFor(() => expect(find()).toBeDefined())
+      await find()!.trigger('click')
+    }
+    await press(/^Change the layout/)
+    await press(/^Remove/)
+    await press(/^Done/)
+    await vi.waitFor(() => expect(page.text()).toContain('Checking whether your account'))
+    await vi.waitFor(() => expect(document.activeElement).toBe(page.main.get('h1').element))
+    page.wrapper.unmount()
+  })
+
   it('says it is in this browser until the account has it', async () => {
     signIn('saving', null)
     const page = await open()

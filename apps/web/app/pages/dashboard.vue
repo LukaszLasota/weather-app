@@ -48,7 +48,8 @@ const undoButton = useTemplateRef<Button>('undoButton')
 async function focusAfter(target: () => Button | null) {
   await nextTick()
   const next = target()?.$el as HTMLElement | undefined
-  ;(next ?? title.value)?.focus()
+  // The account may be asked now, with the buttons there but not working yet.
+  ;(next && !next.hasAttribute('disabled') ? next : title.value)?.focus()
 }
 
 /** For screen readers. */
