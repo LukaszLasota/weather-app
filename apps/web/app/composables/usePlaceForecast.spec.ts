@@ -193,7 +193,8 @@ describe('usePlaceForecast', () => {
   it.each([
     ['no place nearby (404)', () => Promise.reject(new ApiFailure('not_found'))],
     ['the API failing', () => Promise.reject(new ApiFailure('unavailable'))],
-    ['an answer that is no place', () => '<html>']
+    ['an answer that is no place', () => '<html>'],
+    ['a place without an id', () => ({ ...krakow, id: undefined })]
   ])(
     'shows a position without a name with %s, and still shows its forecast',
     async (_n, answer) => {
@@ -269,6 +270,35 @@ describe('usePlaceForecast', () => {
     answerName({ ...krakow, name: 'Elsewhere' })
     await vi.advanceTimersByTimeAsync(10)
     expect(place.value?.name).toBe('Kraków')
+    stop()
+    vi.useRealTimers()
+  })
+
+  it('knows that the name is on its way until the last one asked for has come', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    // As the network does it: a request that is given up fails at once.
+    const asked: ((place: unknown) => void)[] = []
+    const answer = vi.mocked(apiGet).getMockImplementation()!
+    vi.mocked(apiGet).mockImplementation((path, query, signal) =>
+      path === '/api/places/nearest'
+        ? new Promise((resolve, reject) => {
+            asked.push(resolve)
+            signal?.addEventListener('abort', () => reject(signal.reason as Error))
+          })
+        : answer(path, query, signal)
+    )
+    const { naming, place, status, retry, stop } = start('@50.06,19.94')
+    await vi.waitFor(() => expect(asked).toHaveLength(1))
+    await vi.advanceTimersByTimeAsync(NAME_WAIT_MS)
+    await settled(status)
+    expect(naming.value).toBe(true)
+    retry()
+    await vi.waitFor(() => expect(asked).toHaveLength(2))
+    await vi.advanceTimersByTimeAsync(10)
+    expect(naming.value).toBe(true)
+    asked[1]!(krakow)
+    await vi.waitFor(() => expect(naming.value).toBe(false))
+    await vi.waitFor(() => expect(place.value?.nearest?.id).toBe(3094802))
     stop()
     vi.useRealTimers()
   })
@@ -451,10 +481,13 @@ describe('usePlaceForecast', () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
       answers.set('/api/places/nearest', () => krakow)
       answers.set('/api/forecast', () => offline(fetched(1)))
-      const { place, forecast, status, stop } = start('@50.06,19.94', 'pl')
+      const { place, forecast, status, naming, stop } = start('@50.06,19.94', 'pl')
       const names: unknown[] = []
       watch(place, (now) => names.push(now?.name), { flush: 'sync' })
       await vi.advanceTimersByTimeAsync(0)
+      expect(naming.value).toBe(false)
+      const waited = vi.fn()
+      watch(naming, waited, { flush: 'sync' })
       expect(status.value).toBe('ready')
       expect(names).toEqual(['Kraków'])
       const asked = () => vi.mocked(apiGet).mock.calls.filter(([p]) => p === '/api/forecast').length
@@ -470,6 +503,8 @@ describe('usePlaceForecast', () => {
       await vi.advanceTimersByTimeAsync(0)
       expect(forecast.value?.meta.stale).toBe(false)
       expect(new Set(names)).toEqual(new Set(['Kraków']))
+      // The page holds no room for a name asked for quietly.
+      expect(waited).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(AFTER_COPY_MS[1]!)
       expect(asked()).toBe(before + 1)
       stop()

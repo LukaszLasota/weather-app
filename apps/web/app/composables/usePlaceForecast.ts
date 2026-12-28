@@ -3,7 +3,7 @@ import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { usePlacesStore } from '~/stores/places'
 import { ApiFailure, apiGet, asFailure, orKept } from '~/utils/api'
 import { parsePlaceSlug } from '~/utils/place-slug'
-import { nameIn } from '~/utils/stored-place'
+import { isId, nameIn } from '~/utils/stored-place'
 import { formatCoordinates } from '~/utils/units'
 import type { Coordinates } from './useForecast'
 import { useKnownPlace } from './useKnownPlace'
@@ -46,6 +46,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 // reach the components as data.
 const isPlace = (body: unknown): body is Place =>
   isObject(body) &&
+  isId(body.id) &&
   typeof body.name === 'string' &&
   Number.isFinite(body.latitude) &&
   Number.isFinite(body.longitude)

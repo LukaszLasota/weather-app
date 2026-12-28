@@ -457,8 +457,8 @@ describe('place page', () => {
 
   it('holds the room of the button until it is known whether a place is near', async () => {
     let answer!: (response: Response) => void
-    const later = () => new Promise<Response>((resolve) => (answer = resolve))
-    registerEndpoint('/api/places/nearest', later)
+    const later = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)))
+    registerEndpoint('/api/places/nearest', () => later())
     const wrapper = await open('/en/place/@50.07,19.95')
     const room = () => wrapper.find('[data-save-room]').exists()
     const offered = () => wrapper.findAll('button').some((b) => /my places/i.test(b.text()))
@@ -469,6 +469,7 @@ describe('place page', () => {
     await vi.waitFor(() => expect([room(), offered()]).toEqual([false, true]))
 
     await useNuxtApp().$router.push('/en/place/@54.9,18.9')
+    await vi.waitFor(() => expect(later).toHaveBeenCalledTimes(2))
     await vi.waitFor(() => expect([room(), offered()]).toEqual([true, false]))
     answer(json({ error: 'place_not_found' }, 404))
     await vi.waitFor(() => expect(room()).toBe(false))
