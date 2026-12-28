@@ -44,6 +44,7 @@ Chosen for a site that keeps a name, an address and a list of places, and nothin
 
 - No second factor and no passkeys. Whoever wants one signs in with Google or GitHub, which have them.
 - No longest time a session in use can last, and no mail about a sign-in on a new device. The list of devices is there to check.
+- Ending a session on another device needs no new sign-in, though ASVS asks for one (7.5.2): whoever sees a stranger's device should be able to act at once, and the most a thief of a session gains by it is signing the owner out.
 - The minimum is 10 characters; ASVS strongly recommends 15.
 - `Strict-Transport-Security` has no `includeSubDomains` or preload: the parent domain is not ours.
 - Violations of the policy are not reported anywhere.

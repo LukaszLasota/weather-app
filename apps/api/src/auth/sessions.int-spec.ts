@@ -154,7 +154,10 @@ describe('signing one device out', () => {
     const phone = await addDevice('Safari, iPhone', 2)
     const cookies = setCookies(await end(phone.id, { cookie: phone.cookie }).expect(204))
     // A browser keeps the last one of a name.
-    expect(cookies.filter((cookie) => /session_token=/.test(cookie)).at(-1)).toMatch(CLEARED)
+    expect(cookies.filter((cookie) => /session_token=/.test(cookie))).toEqual([
+      expect.not.stringMatching(CLEARED),
+      expect.stringMatching(CLEARED)
+    ])
     expect(await stored(phone.id)).toBeUndefined()
   })
 

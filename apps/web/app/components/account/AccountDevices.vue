@@ -111,7 +111,13 @@ const status = computed(() => {
         <p class="sr-only">{{ t('account.loading') }}</p>
         <UiSkeleton class="h-11 w-full" />
       </div>
-      <ul v-else ref="list" tabindex="-1" class="flex flex-col divide-y divide-border">
+      <ul
+        v-else
+        ref="list"
+        tabindex="-1"
+        :aria-label="t('account.devices.title')"
+        class="flex flex-col divide-y divide-border"
+      >
         <li
           v-for="{ session, device, since, used, label } in rows"
           :key="session.id"

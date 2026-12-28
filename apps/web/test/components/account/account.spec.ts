@@ -44,7 +44,7 @@ registerEndpoint('/api/account/sessions', () => ({
     {
       id: 'session-1',
       device: DEVICE,
-      signedInAt: '2026-12-24T12:00:00.000Z',
+      signedInAt: `2026-12-${(account() as { id?: string }).id === 'account-2' ? 11 : 24}T12:00:00.000Z`,
       lastUsedAt: '2026-12-24T12:00:00.000Z',
       current: true
     }
@@ -315,6 +315,8 @@ describe('the account page', () => {
     await vi.waitFor(() => expect(main.get('h2').text()).toBe('Ada'))
     await vi.waitFor(() => expect(ways(main).length).toBeGreaterThan(0))
     expect(methods).toEqual(['google', 'github'])
+    // The devices are Ada's too, not those of the page from before.
+    await vi.waitFor(() => expect(main.text()).toContain('Zalogowano 11 gru 2026'))
     wrapper.unmount()
   })
 

@@ -8,7 +8,7 @@ Zgoda: 2026-12-28, bez pytania o każdy PR, scalenie i wdrożenie z migracją ba
 - Zapisujemy tylko ogólną nazwę, np. „Chrome, Windows”: bez wersji, modelu, pełnego opisu przeglądarki i adresu IP. Nazwa pochodzi ze stałej listy w `apps/api/src/http/device.ts`.
 - Sesje sprzed wydania mają „Nieznane urządzenie” do pierwszego przedłużenia (najwyżej doba od następnej wizyty).
 - API oddaje identyfikator sesji, nigdy jej klucz. Identyfikator idzie w treści zapytania, a nie w adresie, więc nie trafia do logu serwera WWW.
-- Bez świeżego logowania, tak jak „Wyloguj wszędzie”: wylogowanie obcego urządzenia ma być szybkie.
+- Bez świeżego logowania, tak jak „Wyloguj wszędzie”: wylogowanie obcego urządzenia ma być szybkie. To świadome odstępstwo od ASVS 7.5.2, zapisane w `docs/security.md`.
 
 ## Zadania
 
