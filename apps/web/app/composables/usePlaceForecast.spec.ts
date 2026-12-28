@@ -4,7 +4,7 @@ import { effectScope, nextTick, ref, watch } from 'vue'
 import { forecastFixture, krakow, zakopane } from '../../test/forecast-fixture'
 import { ApiFailure, apiGet } from '../utils/api'
 import { LAST_PLACE_KEY, usePlacesStore } from '../stores/places'
-import { AFTER_COPY_MS } from './useOnline'
+import { AFTER_COPY_MS, BACK_ONLINE_MS } from './useOnline'
 import { NAME_WAIT_MS, usePlaceForecast } from './usePlaceForecast'
 
 vi.mock('../utils/api', async (original) => ({
@@ -455,14 +455,30 @@ describe('usePlaceForecast', () => {
       answers.set('/api/places/nearest', () => new Promise(() => {}))
       let come!: (value: unknown) => void
       answers.set('/api/forecast', () => new Promise((resolve) => (come = resolve)))
-      await vi.advanceTimersByTimeAsync(AFTER_COPY_MS[1]!)
+      await vi.advanceTimersByTimeAsync(AFTER_COPY_MS[0]! + NAME_WAIT_MS)
       expect(asked()).toBe(before + 1)
       come(fetched(0))
       await vi.advanceTimersByTimeAsync(0)
       expect(forecast.value?.meta.stale).toBe(false)
       expect(new Set(names)).toEqual(new Set(['Kraków']))
-      await vi.advanceTimersByTimeAsync(AFTER_COPY_MS[2]!)
+      await vi.advanceTimersByTimeAsync(AFTER_COPY_MS[1]!)
       expect(asked()).toBe(before + 1)
+      stop()
+      vi.useRealTimers()
+    })
+
+    it('lets a slow answer come after the network is back', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      answers.set('/api/forecast', () => offline(fetched(1)))
+      const { status, stop } = start('3094802-krakow')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(status.value).toBe('ready')
+      vi.mocked(apiGet).mockClear()
+      answers.set('/api/forecast', () => new Promise(() => {}))
+      window.dispatchEvent(new Event('online'))
+      await vi.advanceTimersByTimeAsync(BACK_ONLINE_MS[1]!)
+      const paths = vi.mocked(apiGet).mock.calls.map(([path]) => path)
+      expect(paths.filter((path) => path === '/api/forecast')).toHaveLength(1)
       stop()
       vi.useRealTimers()
     })

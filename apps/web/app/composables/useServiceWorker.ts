@@ -38,7 +38,7 @@ export function useServiceWorker(): void {
   onNuxtReady(() => {
     if (import.meta.dev || !('serviceWorker' in navigator)) return
     const { serviceWorker } = navigator
-    // Not when a new one takes over from an old: that one kept what was here.
+    // Not when a new one takes over from an old, which has kept what it saw.
     if (!serviceWorker.controller)
       serviceWorker.addEventListener('controllerchange', keepWhatIsHere, { once: true })
     serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {})

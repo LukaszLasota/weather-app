@@ -22,8 +22,12 @@ export function useOnline() {
 
 /** A browser says that there is a network a moment before anything can be reached through it. */
 export const BACK_ONLINE_MS = [0, 3_000, 15_000]
-/** With a network: our server was slow, or out of reach for a moment. */
-export const AFTER_COPY_MS = [3_000, 15_000, 61_000]
+/**
+ * With a network: our server was slow, or out of reach for a moment. Only
+ * twice, as a list of twenty places asks for all of them at once, and the API
+ * answers 60 requests a minute.
+ */
+export const AFTER_COPY_MS = [5_000, 61_000]
 
 /**
  * Calls `again` when the network comes back, and twice more soon after: it
