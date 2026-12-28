@@ -15,9 +15,48 @@ function geolocation(answer: (ok: PositionCallback, fail: PositionErrorCallback)
 }
 
 beforeEach(() => navigate.mockReset())
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  delete window.earlyTap
+})
 
 describe('MyLocationButton', () => {
+  it('asks for no position before it is tapped', async () => {
+    const ask = vi.fn()
+    geolocation(ask)
+    const wrapper = await mountSuspended(MyLocationButton)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(ask).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('leaves alone a tap on a button that is gone', async () => {
+    const ask = vi.fn()
+    geolocation(ask)
+    window.earlyTap = document.createElement('button')
+    const wrapper = await mountSuspended(MyLocationButton)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(ask).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('answers a tap from before the page came alive, once', async () => {
+    const ask = vi.fn()
+    geolocation(ask)
+    const host = document.body.appendChild(document.createElement('div'))
+    // As if EARLY_TAP_SCRIPT had kept a tap on the button about to come alive.
+    Object.defineProperty(window, 'earlyTap', {
+      configurable: true,
+      get: () => host.querySelector('[data-early-tap]')
+    })
+    const wrapper = await mountSuspended(MyLocationButton, { attachTo: host })
+    expect(ask).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(wrapper.get('button').text()).toBe('Finding your location…'))
+    await wrapper.get('button').trigger('click')
+    expect(ask).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
   it('opens the forecast for the rounded position, as the visitor’s own', async () => {
     geolocation((ok) =>
       ok({ coords: { latitude: 50.06143, longitude: 19.93658 } } as GeolocationPosition)

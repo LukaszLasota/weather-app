@@ -1,4 +1,5 @@
 import tailwindcss from '@tailwindcss/vite'
+import { EARLY_TAP_SCRIPT } from './app/utils/early-tap'
 import { INSTALL_SCRIPT } from './app/utils/install'
 import { DASHBOARD_HINT_SCRIPT, NOW_HINT_SCRIPT, THEME_SCRIPT } from './app/utils/theme-script'
 
@@ -27,7 +28,8 @@ export default defineNuxtConfig({
         { innerHTML: THEME_SCRIPT, tagPosition: 'head' },
         { innerHTML: NOW_HINT_SCRIPT, tagPosition: 'head' },
         { innerHTML: DASHBOARD_HINT_SCRIPT, tagPosition: 'head' },
-        { innerHTML: INSTALL_SCRIPT, tagPosition: 'head' }
+        { innerHTML: INSTALL_SCRIPT, tagPosition: 'head' },
+        { innerHTML: EARLY_TAP_SCRIPT, tagPosition: 'head' }
       ],
       // Drawn by scripts/make-icons.mjs. iOS takes no icon from a manifest.
       link: [

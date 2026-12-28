@@ -32,6 +32,12 @@ async function onClick() {
     // The message comes from `error`.
   }
 }
+
+// A tap from before the page came alive, kept by EARLY_TAP_SCRIPT.
+const button = useTemplateRef('button')
+onMounted(() => {
+  if (button.value && window.earlyTap === button.value) void onClick()
+})
 </script>
 
 <template>
@@ -39,7 +45,9 @@ async function onClick() {
        sm:mt lines the button up with the box (the label's line and gap). -->
   <div class="contents">
     <button
+      ref="button"
       type="button"
+      data-early-tap
       :aria-disabled="busy || undefined"
       class="inline-flex min-h-12 items-center gap-2 self-start sm:mt-label-row rounded-control border border-input-border bg-surface px-4 font-semibold text-text hover:bg-accent-soft aria-disabled:cursor-progress"
       @click="onClick"
