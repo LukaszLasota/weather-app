@@ -24,7 +24,9 @@ const shared = new Map<string, { until: number; answer: Promise<unknown> }>()
 function request(path: string, query: Record<string, number>): Promise<unknown> {
   const key = `${query.lat},${query.lon}`
   const hit = shared.get(key)
-  if (hit && hit.until > Date.now()) return hit.answer
+  const left = hit ? hit.until - Date.now() : 0
+  // More than it can be: the clock was set back meanwhile.
+  if (hit && left > 0 && left <= REUSE_MS) return hit.answer
   const answer = apiGet<unknown>(path, query).then((body) => {
     if (!isForecast(body)) throw new ApiFailure('unknown')
     const mine = shared.get(key)

@@ -11,10 +11,19 @@ const { t } = useI18n()
 const f = useFormat()
 const { air, status, stale, failure, retry } = useAir(() => place)
 
+const HOUR = 3_600_000
 const model = computed(() => air.value?.model ?? null)
 const band = computed(() => {
   const index = model.value?.europeanAqi
   return typeof index === 'number' ? airBand(index) : null
+})
+/** How old they are when there are no newer ones: the answer does not say what time it is there. */
+const old = useTimed((now) => {
+  if (!stale.value) return null
+  const hours = model.value ? Math.floor((now.getTime() - Date.parse(model.value.time)) / HOUR) : 0
+  if (hours < 1) return t('air.stale')
+  const age = new Intl.RelativeTimeFormat(f.tag.value).format(-hours, 'hour')
+  return t('dashboard.oldAge', { age })
 })
 const pollutants = computed(() => (wide ? POLLUTANTS : POLLUTANTS.slice(0, 2)))
 const station = useTimed(() => {
@@ -64,6 +73,6 @@ const station = useTimed(() => {
         <p class="text-sm text-muted">{{ t('air.station.measured', { time: station.time }) }}</p>
       </div>
     </div>
-    <p v-if="stale" class="mt-auto text-caption text-muted">{{ t('air.stale') }}</p>
+    <p v-if="old" class="mt-auto text-caption text-muted">{{ old }}</p>
   </TileState>
 </template>

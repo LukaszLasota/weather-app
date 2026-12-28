@@ -40,11 +40,16 @@ watch(
   { immediate: true }
 )
 
-function onRetry() {
+function onRetry(event: MouseEvent) {
+  // Not every browser gives the focus to a button that is clicked.
+  ;(event.currentTarget as HTMLElement).focus({ preventScroll: true })
   emit('retry')
-  // The button goes away with the message: focus stays in the tile.
-  box.value?.focus({ preventScroll: true })
 }
+// A button goes away with its message, also when the data come by themselves:
+// focus stays in the tile. Before the change, while it is still on the button.
+watch([state, () => again], () => {
+  if (box.value?.contains(document.activeElement)) box.value.focus({ preventScroll: true })
+})
 </script>
 
 <template>

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useAccountStore } from '~/stores/account'
 import { readDashboard, useDashboardStore } from '~/stores/dashboard'
 import { readPlaces, usePlacesStore } from '~/stores/places'
@@ -269,11 +269,14 @@ export const useAccountSyncStore = defineStore('account-sync', () => {
     // Someone else's layout, left by a tab from before release 2.5.0, goes away.
     watch(
       () => account.id,
-      () =>
+      () => {
+        // Also when the same person comes back: the browser was cleared meanwhile.
+        readFor.value = null
         void locked(() => {
           account.reread()
           dashboard.claim()
-        }),
+        })
+      },
       { immediate: true }
     )
     watch([() => places.places, () => settings.current, () => dashboard.tiles], () => {

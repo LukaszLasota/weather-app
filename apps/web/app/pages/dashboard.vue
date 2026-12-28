@@ -20,8 +20,11 @@ const sync = useAccountSyncStore()
 const hydrated = useHydrated()
 
 /** Signed in, with nothing here: the account may have a layout from another device. */
-const asking = computed(() => account.signedIn && dashboard.tiles === null && !sync.hasRead)
-const failed = computed(() => asking.value && (account.failure ?? sync.failure) !== null)
+const asking = computed(() => account.signedIn && !dashboard.tiles?.length && !sync.hasRead)
+const retrying = ref(false)
+const failed = computed(
+  () => asking.value && !retrying.value && (account.failure ?? sync.failure) !== null
+)
 const view = computed(() => {
   if (!hydrated.value) return 'unknown'
   if (dashboard.tiles?.length) return 'board'
@@ -36,9 +39,14 @@ function onStart(count: number) {
   // The button went away with the card.
   title.value?.focus()
 }
-function onRetry() {
+async function onRetry() {
   title.value?.focus()
-  void (account.account ? sync.sync(true) : account.load())
+  retrying.value = true
+  try {
+    await (account.account ? sync.sync(true) : account.load())
+  } finally {
+    retrying.value = false
+  }
 }
 </script>
 

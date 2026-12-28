@@ -676,6 +676,7 @@
     "tiles": "Kafelki",
     "loading": "Wczytujemy dane…",
     "old": "Dane z: {time}. Nowszych nie udało się teraz pobrać.",
+    "oldAge": "Stan: {age}. Nowszych danych nie udało się teraz pobrać.",
     "asOf": "Dane z: {time}",
     "kind": {
       "now": "Teraz",

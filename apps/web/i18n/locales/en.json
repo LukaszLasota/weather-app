@@ -676,6 +676,7 @@
     "tiles": "Tiles",
     "loading": "Loading…",
     "old": "Data from: {time}. Newer data could not be fetched now.",
+    "oldAge": "As of {age}. Newer data could not be fetched now.",
     "asOf": "Data from: {time}",
     "kind": {
       "now": "Now",

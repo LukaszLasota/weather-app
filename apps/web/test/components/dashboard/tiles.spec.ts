@@ -35,7 +35,7 @@ const KRAKOW: SavedPlace = {
 }
 const OSLO: SavedPlace = {
   ...placeFixture(3143244, { pl: 'Oslo', en: 'Oslo' }),
-  country: 'NO',
+  country: 'Norway',
   latitude: 59.91273,
   longitude: 10.74609
 }
@@ -72,6 +72,7 @@ async function show(kind: TileKind, size: TileSize = 'small', place = KRAKOW, im
 }
 
 const at = (now: number) => vi.setSystemTime(now)
+const HOUR = 3_600_000
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: FORECAST_NOW })
@@ -148,6 +149,28 @@ describe('every tile', () => {
     tile.wrapper.unmount()
   })
 
+  it('keeps the focus on a button that stays, and in the tile when it goes by itself', async () => {
+    answers.air = () => apiError(503, 'upstream_unavailable')
+    const tile = await show('air')
+    await vi.waitFor(() => expect(tile.wrapper.find('button').exists()).toBe(true))
+    const button = tile.wrapper.get('button').element
+    button.focus()
+    answers.air = () => airFixture({}, Date.now())
+    at(FORECAST_NOW + 2 * 60_000)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.waitFor(() => expect(tile.text()).toContain('European index: 35'))
+    expect(document.activeElement).not.toBe(document.body)
+    expect(tile.wrapper.element.contains(document.activeElement)).toBe(true)
+    tile.wrapper.unmount()
+
+    const failed = await show('warnings', 'small', KRAKOW, { warnings: { status: 'error' } })
+    const again = failed.wrapper.get('button')
+    again.element.focus()
+    await again.trigger('click')
+    expect(document.activeElement).toBe(again.element)
+    failed.wrapper.unmount()
+  })
+
   it('asks for a missing name only after its data, and not at all without them', async () => {
     const nameless = { ...KRAKOW, names: { pl: 'Kraków' } }
     useDashboardStore().add({ kind: 'now', size: 'small', place: nameless })
@@ -210,6 +233,17 @@ describe('48 hours', () => {
     const cells = tile.wrapper.findAll('li li .sr-only').map((cell) => cell.text())
     expect(cells.map((cell) => cell.slice(0, 5))).toEqual(['17:00', '20:00', '23:00', '02:00'])
     expect(tile.text()).toMatch(/Over 48 hours from 5 °C to 9 °C, precipitation 0 mm/)
+    tile.wrapper.unmount()
+  })
+
+  it('moves on with the hour on a page left open', async () => {
+    const tile = await show('hours')
+    await tile.ready()
+    const first = () => tile.wrapper.get('li li .sr-only').text().slice(0, 5)
+    expect(first()).toBe('16:00')
+    at(FORECAST_NOW + HOUR)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.waitFor(() => expect(first()).toBe('17:00'))
     tile.wrapper.unmount()
   })
 
@@ -297,6 +331,23 @@ describe('air', () => {
     expect(wide.wrapper.findAll('dt')).toHaveLength(4)
     expect(wide.text()).toContain('Mielec, ul. Biernackiego, 1.8 km away')
     wide.wrapper.unmount()
+  })
+
+  it('says how old the data are when there are no newer ones, wherever the place is', async () => {
+    answers.air = () => airFixture({ station: null }, Date.now())
+    const tile = await show('air', 'small', OSLO)
+    await tile.ready()
+    expect(tile.text()).not.toContain('newer')
+    answers.air = () => apiError(503, 'upstream_unavailable')
+    at(FORECAST_NOW + HOUR / 2)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.waitFor(() => expect(tile.text()).toContain('for newer data just now.'))
+    at(FORECAST_NOW + 2 * HOUR)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.waitFor(() =>
+      expect(tile.text()).toContain('As of 2 hours ago. Newer data could not be fetched now.')
+    )
+    tile.wrapper.unmount()
   })
 
   it('keeps the station when the model has nothing', async () => {

@@ -2,7 +2,13 @@ import { type Page, expect, test } from './test'
 import { expectNoAxeViolations } from './axe'
 import { expectSaved, signIn, somebody } from './sign-in'
 
-const place = (id: number, name: string, latitude: number, longitude: number, country = 'PL') => ({
+const place = (
+  id: number,
+  name: string,
+  latitude: number,
+  longitude: number,
+  country = 'Polska'
+) => ({
   id,
   names: { pl: name, en: name },
   admin1: null,

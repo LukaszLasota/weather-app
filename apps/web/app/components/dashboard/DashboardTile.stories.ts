@@ -21,7 +21,7 @@ const KRAKOW: SavedPlace = {
 }
 const OSLO: SavedPlace = {
   ...placeFixture(3143244, { pl: 'Oslo', en: 'Oslo' }),
-  country: 'NO',
+  country: 'Norway',
   latitude: 59.91273,
   longitude: 10.74609
 }

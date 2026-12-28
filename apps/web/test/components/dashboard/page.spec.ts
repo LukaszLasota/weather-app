@@ -23,7 +23,7 @@ mockComponent('TileState', { template: '<div><slot /></div>' })
 const KRAKOW = placeFixture(3094802, { pl: 'Kraków', en: 'Kraków' })
 const OSLO: SavedPlace = {
   ...placeFixture(3143244, { pl: 'Oslo', en: 'Oslo' }),
-  country: 'NO',
+  country: 'Norway',
   latitude: 59.91,
   longitude: 10.75
 }
@@ -33,7 +33,7 @@ let data: () => unknown
 let calls: { warnings: number; counties: string[] }
 registerEndpoint('/api/account', () => account())
 registerEndpoint('/api/account/data', () => data())
-registerEndpoint('/api/account/data', { method: 'PUT', handler: () => ({ version: 2 }) })
+registerEndpoint('/api/account/data', { method: 'PUT', handler: () => ({ version: 4 }) })
 registerEndpoint('/api/forecast', () => forecastFixture())
 registerEndpoint('/api/climate', () => climateFixture())
 registerEndpoint('/api/air', () => airFixture({}, Date.now()))
@@ -205,6 +205,36 @@ describe('someone signed in, with no layout in this browser', () => {
     page.wrapper.unmount()
   })
 
+  it('waits also with an empty one here: another device may have filled it', async () => {
+    let answer = (_: unknown) => {}
+    signIn('empty', tiles)
+    // What this browser and the account had in common: without it all is cleared first.
+    const shared = { version: 2, places: [], settings: null }
+    store(ACCOUNT_KEY, { id: 'empty', copy: { shared, sent: null } })
+    data = () => new Promise((resolve) => (answer = resolve))
+    store(DASHBOARD_KEY, { owner: 'empty', tiles: [], shared: [] })
+    const page = await open()
+    await vi.waitFor(() => expect(page.text()).toContain('Checking whether your account'))
+    expect(page.text()).not.toContain('Make a dashboard of your own')
+    await vi.waitFor(() => {
+      answer(content('empty', tiles))
+      expect(page.tiles()).toHaveLength(2)
+    })
+    page.wrapper.unmount()
+  })
+
+  it('says it is in this browser until the account has it', async () => {
+    signIn('saving', null)
+    const page = await open()
+    await vi.waitFor(() => expect(page.text()).toContain('The ready layout needs a place.'))
+    store(PLACES_KEY, [KRAKOW])
+    await vi.waitFor(() => expect(page.main.find('section button').exists()).toBe(true))
+    await page.main.get('section button').trigger('click')
+    expect(page.text()).toContain('6 of 12 tiles · layout saved in this browser')
+    await vi.waitFor(() => expect(page.text()).toContain('layout saved in your account'), 3000)
+    page.wrapper.unmount()
+  })
+
   it('offers the start once the account is known to have none', async () => {
     signIn('none', null)
     const page = await open()
@@ -227,6 +257,7 @@ describe('someone signed in, with no layout in this browser', () => {
       data = () => content(id, tiles)
       await page.main.get('[role="alert"] button').trigger('click')
       expect(document.activeElement).toBe(page.main.get('h1').element)
+      expect(page.text()).toContain('Checking whether your account')
       await vi.waitFor(() => expect(page.tiles()).toHaveLength(2))
       page.wrapper.unmount()
     }

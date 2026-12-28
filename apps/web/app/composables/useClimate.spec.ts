@@ -1,7 +1,7 @@
 import type { ClimateResponse } from '@weatherhub/shared'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, nextTick, ref, type Ref } from 'vue'
+import { defineComponent, h, nextTick, ref, type Ref, watch } from 'vue'
 import { climateFixture } from '../../test/climate-fixture'
 import { ApiFailure, apiGet } from '../utils/api'
 import { DATA_REFRESH_MS, DATA_RETRIES, DATA_RETRY_MS } from './useApiData'
@@ -280,6 +280,23 @@ describe('useClimate', () => {
       expect(apiGet).toHaveBeenCalledTimes(1)
       await pass(0)
       expect(state.status.value).toBe('ready')
+      state.wrapper.unmount()
+    })
+
+    it('keeps saying so while more tries fail, ever less often', async () => {
+      vi.mocked(apiGet).mockRejectedValue(new ApiFailure('unavailable'))
+      const state = open()
+      await flush()
+      const seen = new Set<string>()
+      watch(state.status, (now) => seen.add(now), { flush: 'sync' })
+      for (let i = 1; i <= DATA_RETRIES; i++) await pass(DATA_RETRY_MS)
+      expect(apiGet).toHaveBeenCalledTimes(1 + DATA_RETRIES)
+      await pass(DATA_RETRY_MS)
+      expect(apiGet).toHaveBeenCalledTimes(1 + DATA_RETRIES)
+      await pass(DATA_REFRESH_MS)
+      expect(apiGet).toHaveBeenCalledTimes(2 + DATA_RETRIES)
+      expect(state.status.value).toBe('error')
+      expect(seen.size).toBe(0)
       state.wrapper.unmount()
     })
 

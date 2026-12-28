@@ -141,7 +141,9 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
       if (document.hidden || !next) return
       const wait = next.at - Date.now()
       // Longer than planned: the clock was set back meanwhile.
-      if (wait <= 0 || wait > next.wait) void ask(holds() ? 'refresh' : 'new')
+      if (wait > 0 && wait <= next.wait) return
+      // Days past their time make room for new ones; a failure stays until there is an answer.
+      void ask(climate.value !== null && !holds() ? 'new' : 'refresh')
     })
   }
   onMounted(() => {
