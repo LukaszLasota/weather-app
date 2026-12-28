@@ -76,7 +76,23 @@ test.describe('my location', () => {
 test.describe('my location, before the page came alive', () => {
   test.use({ geolocation: { latitude: 50.0614, longitude: 19.9366 }, permissions: ['geolocation'] })
 
+  /** Counts how often the page asks where the visitor is. */
+  async function countAsked(page: Page) {
+    let asked = 0
+    await page.exposeFunction('countAsked', () => void asked++)
+    await page.addInitScript(() => {
+      const { geolocation } = navigator
+      const ask = geolocation.getCurrentPosition.bind(geolocation)
+      geolocation.getCurrentPosition = (...args) => {
+        void (window as unknown as { countAsked: () => void }).countAsked()
+        ask(...args)
+      }
+    })
+    return () => asked
+  }
+
   test('a tap is answered once the page is alive, and none is made up', async ({ page }) => {
+    const asked = await countAsked(page)
     const wake = await openAsleep(page)
     const button = page.getByRole('button', { name: 'Moja lokalizacja' })
     await button.click()
@@ -89,6 +105,18 @@ test.describe('my location, before the page came alive', () => {
     await expect(button).toBeVisible()
     await expect(page.getByText('Pełna prognoza na 16 dni')).toBeVisible()
     await expect(page).toHaveURL(/\/pl\/?$/)
+    expect(asked()).toBe(1)
+  })
+
+  test('a search typed after the tap goes before it', async ({ page }) => {
+    const asked = await countAsked(page)
+    const wake = await openAsleep(page)
+    await page.getByRole('button', { name: 'Moja lokalizacja' }).click()
+    await page.getByLabel('Szukaj miejsca').fill('Krak')
+    wake()
+    await expect(page.getByRole('option', { name: /Kraków/ }).first()).toBeVisible()
+    await expect(page).toHaveURL(/\/pl\/?$/)
+    expect(asked()).toBe(0)
   })
 })
 

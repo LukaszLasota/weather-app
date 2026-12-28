@@ -33,11 +33,10 @@ async function onClick() {
   }
 }
 
-// A tap from before the page came alive, marked by EARLY_TAP_SCRIPT. One that
-// came between the two is being answered already.
+// A tap from before the page came alive, kept by EARLY_TAP_SCRIPT.
 const button = useTemplateRef('button')
 onMounted(() => {
-  if (button.value?.dataset.earlyTap === 'tapped' && status.value === 'idle') void onClick()
+  if (button.value && window.earlyTap === button.value) void onClick()
 })
 </script>
 
