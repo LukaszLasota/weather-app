@@ -1,6 +1,8 @@
 import { MAX_SAVED_PLACES, type SavedPlace } from '@weatherhub/shared'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { tileFixture } from '../../test/dashboard-fixture'
+import { useDashboardStore } from './dashboard'
 import { LAST_PLACE_KEY, PLACES_KEY, readLastPlace, readPlaces, usePlacesStore } from './places'
 
 const place = (id: number, name = `Place ${id}`): SavedPlace => ({
@@ -76,6 +78,18 @@ describe('usePlacesStore', () => {
     places.remember({ slug: '1-a', id: 1, lang: 'pl', name: 'A', ...now })
     expect(places.places[0]).toMatchObject(now)
     expect(places.places[1]).toEqual(other)
+  })
+
+  it('tells the tiles of a place its name and where it is now', () => {
+    const [places, dashboard] = [usePlacesStore(), useDashboardStore()]
+    dashboard.add(tileFixture('now', 1))
+    dashboard.add(tileFixture('air', 2))
+    const now = { latitude: 49.3, longitude: 19.95 }
+    places.remember({ slug: '1-a', id: 1, lang: 'en', name: 'A', ...now })
+    const names = { pl: 'Miejsce 1', en: 'A' }
+    expect(dashboard.tiles?.[0]?.place).toMatchObject({ names, ...now })
+    expect(dashboard.tiles?.[1]).toEqual(tileFixture('air', 2))
+    expect(places.places).toEqual([])
   })
 
   it('writes no list for a visit to a place that is not saved', () => {

@@ -1,13 +1,15 @@
-import type { SavedPlace } from '@weatherhub/shared'
+import { type SavedPlace, tileKey } from '@weatherhub/shared'
 import { registerEndpoint } from '@nuxt/test-utils/runtime'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accountFixture, apiError, askedFor, sentTo } from '../../test/account-fixture'
+import { tileFixture as tile } from '../../test/dashboard-fixture'
 import { withLocks } from '../../test/fake-locks'
 import { ACCOUNT_KEY, useAccountStore } from './account'
 import { useAccountSyncStore } from './account-sync'
 import type { Remote } from '../utils/account-sync'
 import { locked } from '../utils/locked'
+import { DASHBOARD_KEY, useDashboardStore } from './dashboard'
 import { LAST_PLACE_KEY, PLACES_KEY, usePlacesStore } from './places'
 import { SETTINGS_KEY, useSettingsStore } from './settings'
 
@@ -33,6 +35,7 @@ const empty = (accountId: string): Remote => ({
   version: 0,
   places: [],
   settings: null,
+  dashboard: null,
   saves: []
 })
 const has = (id: string) => (server.data[id] ??= empty(id))
@@ -53,7 +56,7 @@ function route(method: 'GET' | 'PUT' | 'POST' | 'DELETE', path: string, answer: 
 }
 type Answer = (who: string, body: string, asked: string | null) => unknown
 function put(who: string, body: string) {
-  const { accountId, saveId, version, places, settings } = JSON.parse(body) as Remote & {
+  const { accountId, saveId, version, places, settings, dashboard } = JSON.parse(body) as Remote & {
     saveId: string
   }
   const data = has(who)
@@ -61,6 +64,9 @@ function put(who: string, body: string) {
   if (version !== data.version) return apiError(409, 'version_conflict')
   const saves = [saveId, ...data.saves]
   server.data[who] = { ...data, version: version + 1, places, settings, saves }
+  // Without one in the save, the account keeps what it has.
+  if (dashboard !== undefined && data.dashboard !== undefined)
+    server.data[who].dashboard = dashboard
   return { version: version + 1 }
 }
 const ended = () => {
@@ -97,7 +103,8 @@ function open() {
     sync,
     account: useAccountStore(),
     places: usePlacesStore(),
-    settings: useSettingsStore()
+    settings: useSettingsStore(),
+    dashboard: useDashboardStore()
   }
 }
 let page: ReturnType<typeof open>
@@ -161,7 +168,7 @@ describe('a first sign-in', () => {
     await vi.waitFor(() => expect(listOf('account-1')).toEqual([2, 3, 1]))
     expect(storedPlaces()).toEqual([2, 3, 1])
     expect(stored(SETTINGS_KEY)).toMatchObject({ temperatureUnit: 'f', theme: 'dark' })
-    expect(page.account.notice).toEqual({ kind: 'joined', added: 1, dropped: [] })
+    expect(page.account.notice).toEqual({ kind: 'joined', added: 1, dropped: [], replaced: false })
     await vi.waitFor(() => expect(page.sync.syncing).toBe(false))
     expect(server.log).toEqual([
       'GET /api/account',
@@ -177,7 +184,7 @@ describe('the note about the first join', () => {
     server.fail['PUT /api/account/data'] = [() => apiError(503, 'accounts_unavailable')]
     await page.account.load()
     await vi.waitFor(() => expect(page.sync.failure).not.toBeNull())
-    expect(page.account.notice).toEqual({ kind: 'joined', added: 1, dropped: [] })
+    expect(page.account.notice).toEqual({ kind: 'joined', added: 1, dropped: [], replaced: false })
     page.account.notice = null
     await page.sync.sync(true)
     expect(listOf('account-1')).toEqual([1])
@@ -681,5 +688,339 @@ describe('someone else signs in', () => {
     page = open()
     await vi.waitFor(() => expect(storedPlaces()).toEqual([1]))
     expect(listOf('account-1')).toEqual([1])
+  })
+})
+
+describe('the dashboard', () => {
+  const [mine, theirs] = [[tile('now'), tile('air', 2, 'wide')], [tile('river', 7)]]
+  const kept = () => stored(DASHBOARD_KEY) as { owner: string; tiles: unknown } | null
+  const idle = () => vi.waitFor(() => expect(page.sync.syncing).toBe(false))
+  /** Signed in, with this dashboard here and in the account. */
+  async function signedInWith(dashboard = mine) {
+    // With settings, or the browser's would be on their way to it, and the change along.
+    const settings = { ...page.settings.current }
+    server.data['account-1'] = { ...empty('account-1'), version: 3, settings, dashboard }
+    await page.account.load()
+    await vi.waitFor(() => expect(page.dashboard.tiles).toEqual(dashboard))
+    await idle()
+    server.log = []
+  }
+  /** What a tab from before release 2.5.0 does to sign one person out, and another in. */
+  function oldTabSignsIn(id: string | null, version = 0) {
+    const shared = { version, places: [], settings: null }
+    localStorage.setItem(PLACES_KEY, '[]')
+    localStorage.setItem(ACCOUNT_KEY, JSON.stringify(id && { id, copy: { shared, sent: null } }))
+    server.who = id
+    window.dispatchEvent(new StorageEvent('storage', { key: ACCOUNT_KEY }))
+  }
+
+  it('of a guest goes to an account without one', async () => {
+    for (const one of mine) page.dashboard.add(one)
+    await page.account.load()
+    await vi.waitFor(() => expect(has('account-1').dashboard).toEqual(mine))
+    await idle()
+    expect(kept()).toEqual({ owner: 'account-1', tiles: mine, shared: mine })
+    expect(page.account.notice).toBeNull()
+  })
+
+  it('of a guest gives way to the one in the account, and it is said with the rest', async () => {
+    page.places.add(place(1))
+    page.dashboard.add(tile('now'))
+    server.data['account-1'] = { ...empty('account-1'), version: 2, dashboard: theirs }
+    await page.account.load()
+    await vi.waitFor(() => expect(page.dashboard.tiles).toEqual(theirs))
+    await vi.waitFor(() => expect(listOf('account-1')).toEqual([1]))
+    await idle()
+    expect(has('account-1').dashboard).toEqual(theirs)
+    const joined = { kind: 'joined', added: 1, dropped: [], replaced: true }
+    expect(page.account.notice).toEqual(joined)
+  })
+
+  it('made on two devices at once: the first stays, and the news of the join too', async () => {
+    page.places.add(place(1))
+    page.dashboard.add(tile('now'))
+    server.fail['PUT /api/account/data'] = [
+      () => {
+        server.data['account-1'] = { ...has('account-1'), version: 1, dashboard: theirs }
+        return apiError(409, 'version_conflict')
+      }
+    ]
+    await page.account.load()
+    await vi.waitFor(() => expect(page.dashboard.tiles).toEqual(theirs))
+    await idle()
+    const joined = { kind: 'joined', added: 1, dropped: [], replaced: true }
+    expect(page.account.notice).toEqual(joined)
+  })
+
+  it('on a new device comes from the account, and is not cleared by the first save', async () => {
+    server.data['account-1'] = { ...empty('account-1'), version: 2, dashboard: theirs }
+    page.places.add(place(1))
+    await page.account.load()
+    await vi.waitFor(() => expect(listOf('account-1')).toEqual([1]))
+    expect(page.dashboard.tiles).toEqual(theirs)
+    expect(has('account-1').dashboard).toEqual(theirs)
+    expect(page.account.notice).toMatchObject({ added: 1, replaced: false })
+  })
+
+  it('goes to the account a moment after a change, once', async () => {
+    await signedInWith()
+    page.dashboard.move('air:2', 0)
+    page.dashboard.remove('now:1')
+    await vi.waitFor(() => expect(has('account-1').dashboard).toEqual([mine[1]]), 3000)
+    await idle()
+    expect(saves()).toBe(1)
+    await longEnough()
+    expect(server.log).toEqual(['PUT /api/account/data'])
+  })
+
+  it('changed on another device comes with the return to the tab', async () => {
+    await signedInWith()
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000)
+    server.data['account-1'] = { ...has('account-1'), version: 9, dashboard: theirs }
+    show('visible')
+    await vi.waitFor(() => expect(page.dashboard.tiles).toEqual(theirs))
+    await idle()
+    expect(saves()).toBe(0)
+    expect(page.account.notice).toBeNull()
+  })
+
+  it('is not written over by a name learnt here', async () => {
+    await signedInWith()
+    server.data['account-1'] = { ...has('account-1'), version: 9, dashboard: [mine[1]!] }
+    page.places.setName(2, 'en', 'Place 2')
+    await page.sync.sync()
+    const names = { pl: 'Miejsce 2', en: 'Place 2' }
+    expect(has('account-1').dashboard).toMatchObject([{ kind: 'air', place: { names } }])
+    expect(page.dashboard.tiles).toHaveLength(1)
+  })
+
+  it('goes from the browser with the person', async () => {
+    await signedInWith()
+    page.dashboard.remove('now:1')
+    expect(await signOut()).toBeNull()
+    expect(has('account-1').dashboard).toEqual([mine[1]])
+    expect(kept()).toBeNull()
+    expect(page.dashboard.tiles).toBeNull()
+  })
+
+  it('left by a sign-out cut short changes no account', async () => {
+    await signedInWith()
+    close()
+    localStorage.setItem(ACCOUNT_KEY, '{"id":"account-1","copy":null}')
+    const { owner } = kept()!
+    localStorage.setItem(DASHBOARD_KEY, JSON.stringify({ owner, tiles: theirs, shared: mine }))
+    page = open()
+    await vi.waitFor(() => expect(page.dashboard.tiles).toEqual(mine))
+    await idle()
+    expect(has('account-1').dashboard).toEqual(mine)
+    expect(saves()).toBe(0)
+  })
+
+  it('is not lost without a question', async () => {
+    await signedInWith()
+    server.fail['PUT /api/account/data'] = [() => hostPage(403)]
+    page.dashboard.remove('now:1')
+    expect(await signOut()).toMatchObject({ code: 'unsaved_changes' })
+    expect(page.dashboard.tiles).toEqual([mine[1]])
+  })
+
+  describe('with an API that keeps none (rolled back)', () => {
+    const forgetful = () => {
+      const { dashboard: _, ...rest } = has('account-1')
+      server.data['account-1'] = rest
+    }
+
+    it('stays in the browser, and is not sent in circles', async () => {
+      await signedInWith()
+      const { dashboard } = has('account-1')
+      forgetful()
+      await page.sync.sync(true)
+      page.dashboard.remove('now:1')
+      page.places.add(place(1))
+      await page.sync.sync()
+      expect(page.sync.failure).toBeNull()
+      expect(saves()).toBe(1)
+      await longEnough()
+      expect(saves()).toBe(1)
+      expect(page.dashboard.tiles).toEqual([mine[1]])
+      // Back again, it still has the old one: what changed meanwhile counts.
+      server.data['account-1'] = { ...has('account-1'), dashboard: dashboard! }
+      await page.sync.sync(true)
+      expect(has('account-1').dashboard).toEqual([mine[1]])
+      expect(page.dashboard.tiles).toEqual([mine[1]])
+    })
+
+    it.each([
+      ['the first one is made here', null, () => page.dashboard.add(mine[0]!)],
+      ['a name is learnt for one', mine, () => page.places.setName(1, 'en', 'Learnt')]
+    ])('does not keep the tab asking after %s', async (_, dashboard, change) => {
+      server.data['account-1'] = { ...empty('account-1'), version: 3, dashboard }
+      await page.account.load()
+      await idle()
+      forgetful()
+      await page.sync.sync(true)
+      const asked = () => server.log.filter((name) => name.endsWith('/api/account/data')).length
+      const before = asked()
+      change()
+      expect(page.dashboard.tiles).toHaveLength(dashboard?.length ?? 1)
+      await longEnough()
+      await longEnough()
+      expect(asked()).toBe(before)
+    })
+
+    it('is not taken for saved when the first read of a visit has failed', async () => {
+      await signedInWith()
+      close()
+      const { dashboard } = has('account-1')
+      forgetful()
+      server.fail['GET /api/account/data'] = [() => apiError(503, 'accounts_unavailable')]
+      page = open()
+      await vi.waitFor(() => expect(page.sync.failure).not.toBeNull())
+      page.dashboard.remove('now:1')
+      await page.sync.sync()
+      server.data['account-1'] = { ...has('account-1'), dashboard: dashboard! }
+      await page.sync.sync(true)
+      expect(has('account-1').dashboard).toEqual([mine[1]])
+    })
+  })
+
+  describe('and a tab from before it', () => {
+    beforeEach(() => {
+      server.data['account-2'] = { ...empty('account-2'), version: 2 }
+    })
+
+    it('that signs someone else in: they never get it', async () => {
+      await signedInWith()
+      oldTabSignsIn('account-2')
+      await vi.waitFor(() => expect(page.account.account?.id).toBe('account-2'))
+      await idle()
+      expect(page.dashboard.tiles).toBeNull()
+      expect(kept()).toBeNull()
+      expect(has('account-2').dashboard).toBeNull()
+      expect(has('account-1').dashboard).toEqual(mine)
+    })
+
+    it('that signs the person out while no newer tab is open: it goes with the next', async () => {
+      await signedInWith()
+      close()
+      oldTabSignsIn(null)
+      page = open()
+      await vi.waitFor(() => expect(kept()).toBeNull())
+      expect(page.dashboard.tiles).toBeNull()
+      server.who = 'account-2'
+      await page.account.load()
+      await idle()
+      expect(has('account-2').dashboard).toBeNull()
+    })
+
+    it('that signs someone else in after a guest: the read comes before any save', async () => {
+      await signedInWith()
+      await page.sync.signOut('account-1')
+      for (const one of theirs) page.dashboard.add(one)
+      server.data['account-2'] = { ...has('account-2'), dashboard: mine }
+      const down = () => apiError(503, 'accounts_unavailable')
+      // A read that fails is repeated once by itself.
+      server.fail['GET /api/account/data'] = [down, down]
+      oldTabSignsIn('account-2', 2)
+      await vi.waitFor(() => expect(page.sync.failure).not.toBeNull())
+      page.places.add(place(1))
+      await page.sync.sync()
+      expect(has('account-2').dashboard).toEqual(mine)
+      expect(listOf('account-2')).toEqual([1])
+      expect(page.dashboard.tiles).toEqual(mine)
+    })
+
+    /** What such a tab does when it reads the account: the version without the layout. */
+    function oldTabReads(version: number) {
+      const marker = stored(ACCOUNT_KEY) as { copy: { shared: object } }
+      marker.copy.shared = { ...marker.copy.shared, version }
+      localStorage.setItem(ACCOUNT_KEY, JSON.stringify(marker))
+    }
+
+    it('that signs the same person in after a guest: the account keeps its own', async () => {
+      await signedInWith()
+      await page.sync.signOut('account-1')
+      for (const one of theirs) page.dashboard.add(one)
+      const down = () => apiError(503, 'accounts_unavailable')
+      server.fail['GET /api/account/data'] = [down, down]
+      oldTabSignsIn('account-1', 3)
+      await vi.waitFor(() => expect(page.sync.failure).not.toBeNull())
+      page.places.add(place(1))
+      await page.sync.sync()
+      expect(has('account-1').dashboard).toEqual(mine)
+      expect(page.dashboard.tiles).toEqual(mine)
+    })
+
+    it('that reads the first dashboard, made elsewhere: it stays, and is shown here', async () => {
+      server.data['account-1'] = { ...empty('account-1'), version: 3 }
+      await page.account.load()
+      await idle()
+      const { version } = has('account-1')
+      server.data['account-1'] = { ...has('account-1'), version: version + 1, dashboard: theirs }
+      oldTabReads(version + 1)
+      page.dashboard.add(mine[0]!)
+      await page.sync.sync()
+      expect(has('account-1').dashboard).toEqual(theirs)
+      expect(page.dashboard.tiles).toEqual(theirs)
+      expect(page.account.notice).toMatchObject({ kind: 'joined', replaced: true })
+    })
+
+    it('that reads a newer one: a name learnt here does not bring the older back', async () => {
+      await signedInWith()
+      const fewer = [mine[1]!]
+      server.data['account-1'] = { ...has('account-1'), version: 4, dashboard: fewer }
+      oldTabReads(4)
+      const { id } = mine[1]!.place
+      page.places.setName(id, 'en', 'Learnt')
+      await page.sync.sync()
+      expect(has('account-1').dashboard?.map(tileKey)).toEqual(fewer.map(tileKey))
+      expect(has('account-1').dashboard?.[0]?.place.names.en).toBe('Learnt')
+      expect(page.dashboard.tiles?.map(tileKey)).toEqual(fewer.map(tileKey))
+    })
+
+    it('and a layout the account refuses: it is not sent in circles', async () => {
+      server.data['account-1'] = { ...empty('account-1'), version: 3 }
+      await page.account.load()
+      await idle()
+      server.fail['PUT /api/account/data'] = Array.from(
+        { length: 9 },
+        () => () => apiError(400, 'invalid')
+      )
+      page.dashboard.add(mine[0]!)
+      await longEnough()
+      await longEnough()
+      await longEnough()
+      expect(server.fail['PUT /api/account/data']).toHaveLength(8)
+      server.fail = {}
+    })
+
+    it('that takes in a newer version without it: the next save leaves the newer one', async () => {
+      await signedInWith()
+      server.data['account-1'] = { ...has('account-1'), version: 9, dashboard: theirs }
+      oldTabReads(9)
+      page.places.add(place(1))
+      await page.sync.sync()
+      expect(listOf('account-1')).toEqual([1])
+      expect(has('account-1').dashboard).toEqual(theirs)
+      await page.sync.sync(true)
+      expect(page.dashboard.tiles).toEqual(theirs)
+    })
+
+    it('that repeats a save without it: the change still gets there', async () => {
+      await signedInWith()
+      server.fail['PUT /api/account/data'] = [() => apiError(503, 'accounts_unavailable')]
+      page.dashboard.remove('now:1')
+      await page.sync.sync()
+      const marker = stored(ACCOUNT_KEY) as { copy: { sent: { dashboard?: unknown } | null } }
+      expect(marker.copy.sent?.dashboard).toEqual([mine[1]])
+      const { dashboard: _, ...old } = marker.copy.sent!
+      put('account-1', JSON.stringify({ accountId: 'account-1', ...old }))
+      marker.copy.sent = old
+      localStorage.setItem(ACCOUNT_KEY, JSON.stringify(marker))
+      expect(has('account-1').dashboard).toEqual(mine)
+      await page.sync.sync(true)
+      expect(has('account-1').dashboard).toEqual([mine[1]])
+      expect(page.dashboard.tiles).toEqual([mine[1]])
+    })
   })
 })

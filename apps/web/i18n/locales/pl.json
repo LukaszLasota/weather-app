@@ -801,7 +801,7 @@
       "everywhere": "Wyloguj wszędzie",
       "busy": "Wylogowuję…",
       "failed": "Nie udało się wylogować",
-      "unsaved": "Ostatnie zmiany na liście lub w ustawieniach nie zapisały się na koncie. Jeśli się teraz wylogujesz, przepadną.",
+      "unsaved": "Ostatnie zmiany nie zapisały się na koncie. Jeśli się teraz wylogujesz, przepadną.",
       "anyway": "Wyloguj mimo to"
     },
     "data": {
@@ -831,7 +831,8 @@
     "notice": {
       "joined": "Miejsca dodane do konta z tej przeglądarki: {count}.",
       "dropped": "Na liście mieści się {max} miejsc. Nie zmieściły się: {places}.",
-      "lost": "Sesja skończyła się, zanim ostatnie zmiany na liście lub w ustawieniach zapisały się na koncie. Zaloguj się i zrób je jeszcze raz.",
+      "replaced": "Na Twoim koncie jest już pulpit, więc pokazujemy ten z konta zamiast układu z tej przeglądarki.",
+      "lost": "Sesja skończyła się, zanim ostatnie zmiany zapisały się na koncie. Zaloguj się i zrób je jeszcze raz.",
       "close": "Zamknij"
     },
     "field": {

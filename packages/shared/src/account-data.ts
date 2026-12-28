@@ -26,7 +26,8 @@ function pick<T>(base: T | undefined, local: T, remote: T): T {
   return base !== undefined && local !== base ? local : remote
 }
 
-function mergePlace(
+/** Joins what two copies know of one place; `base` as in `mergePlaces`. */
+export function mergePlace(
   base: SavedPlace | undefined,
   local: SavedPlace,
   remote: SavedPlace

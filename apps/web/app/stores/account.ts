@@ -2,12 +2,14 @@ import type { Account, SavedPlace } from '@weatherhub/shared'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { usePersisted } from '~/composables/usePersistedRef'
+import { readDashboard, useDashboardStore } from '~/stores/dashboard'
 import { readPlaces, usePlacesStore } from '~/stores/places'
 import { isSettings, useSettingsStore } from '~/stores/settings'
 import {
   type Content,
   type Copy,
   NOTHING_SHARED,
+  type Shared,
   isUnsaved,
   samePlaces
 } from '~/utils/account-sync'
@@ -24,13 +26,18 @@ interface Marker {
    * browser is being cleared of an account: if that was cut short, the list
    * here is nobody's change and must not reach any account.
    */
-  copy: Copy | null
+  copy: StoredCopy | null
 }
+/** The common layout is kept with the layout itself: see stores/dashboard.ts. */
+type StoredCopy = { shared: Omit<Shared, 'dashboard'>; sent: Copy['sent'] }
 
 /** What to tell the person about their list, until they close it. */
 export type AccountNotice =
-  /** A first sign-in here joined the two lists; `dropped` did not fit. */
-  | { kind: 'joined'; added: number; dropped: SavedPlace[] }
+  /**
+   * A first sign-in here joined the two lists; `dropped` did not fit, and the
+   * dashboard made here was `replaced` by the account's.
+   */
+  | { kind: 'joined'; added: number; dropped: SavedPlace[]; replaced: boolean }
   /** The session had ended before the last changes could be saved. */
   | { kind: 'lost' }
 
@@ -39,7 +46,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const isVersion = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 
-function readCopy(value: unknown): Copy | null {
+function readCopy(value: unknown): StoredCopy | null {
   if (!isObject(value) || !isObject(value.shared) || !isVersion(value.shared.version)) return null
   const { version, places, settings } = value.shared
   const { sent } = value
@@ -58,7 +65,8 @@ function readCopy(value: unknown): Copy | null {
             saveId: sent.saveId,
             version: sent.version,
             places: readPlaces(sent.places),
-            settings: sent.settings
+            settings: sent.settings,
+            ...(Array.isArray(sent.dashboard) ? { dashboard: readDashboard(sent.dashboard) } : {})
           }
         : null
   }
@@ -90,6 +98,7 @@ const anything = (value: unknown): value is unknown => (void value, true)
 export const useAccountStore = defineStore('account', () => {
   const places = usePlacesStore()
   const settings = useSettingsStore()
+  const dashboard = useDashboardStore()
   const stored = usePersisted<unknown>(ACCOUNT_KEY, null, anything)
   const marker = computed(() => readMarker(stored.state.value))
   const account = shallowRef<Account | null>(null)
@@ -101,6 +110,7 @@ export const useAccountStore = defineStore('account', () => {
   let photo = ''
   /** Whose places and settings these are, as far as this browser knows. */
   const id = computed(() => marker.value?.id ?? null)
+  watch(id, (now) => (dashboard.user = now), { immediate: true, flush: 'sync' })
   /** Someone signed in here and has not signed out since. */
   const signedIn = computed(() => id.value !== null)
   /** The account is known to have the list as it is here: not while a change waits to be saved. */
@@ -114,14 +124,20 @@ export const useAccountStore = defineStore('account', () => {
     stored.reread()
     places.reread()
     settings.reread()
+    dashboard.reread()
+    const copy = marker.value?.copy
     return {
-      copy: marker.value?.copy ?? null,
-      local: { places: places.places, settings: settings.current }
+      copy: copy ? { ...copy, shared: { ...copy.shared, dashboard: dashboard.shared } } : null,
+      local: { places: places.places, settings: settings.current, dashboard: dashboard.tiles }
     }
   }
 
-  function setCopy(copy: Copy) {
-    if (marker.value) stored.state.value = { id: marker.value.id, copy }
+  const write = (next: Marker | null) => (stored.state.value = next)
+
+  function setCopy({ shared: { dashboard: layout, ...shared }, sent }: Copy) {
+    if (!marker.value) return
+    dashboard.setShared(layout)
+    write({ id: marker.value.id, copy: { shared, sent } })
   }
 
   /**
@@ -131,15 +147,17 @@ export const useAccountStore = defineStore('account', () => {
   function forget(next: string | null, { tellOfLost = false } = {}) {
     const { copy, local } = reread()
     if (copy) notice.value = tellOfLost && isUnsaved(copy, local) ? { kind: 'lost' } : null
-    if (marker.value) stored.state.value = { id: marker.value.id, copy: null }
+    if (marker.value) write({ id: marker.value.id, copy: null })
     places.clear()
+    dashboard.clear()
     begin(next)
   }
 
-  /** From here on the list belongs to `next`; what is on it is new to the account. */
+  /** From here on the list and the dashboard belong to `next`; what is on them is new to the account. */
   function begin(next: string | null) {
-    stored.state.value =
-      next === null ? null : { id: next, copy: { shared: NOTHING_SHARED, sent: null } }
+    const { dashboard: _, ...shared } = NOTHING_SHARED
+    write(next === null ? null : { id: next, copy: { shared, sent: null } })
+    dashboard.claim()
   }
 
   let asking: Promise<void> | null = null

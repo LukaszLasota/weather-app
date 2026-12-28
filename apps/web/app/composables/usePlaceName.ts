@@ -1,7 +1,9 @@
 import type { Place } from '@weatherhub/shared'
 import { computed, onMounted, watch } from 'vue'
-import { usePlacesStore, type LastPlace, type PlaceLanguage } from '~/stores/places'
+import { useDashboardStore } from '~/stores/dashboard'
+import { usePlacesStore, type LastPlace } from '~/stores/places'
 import { ApiFailure, apiGet } from '~/utils/api'
+import type { PlaceLanguage } from '~/utils/stored-place'
 import { formatCoordinates } from '~/utils/units'
 
 // Names come from the same per-address quota of new places as forecasts, so
@@ -42,6 +44,7 @@ export function usePlaceName(
   const { t, locale } = useI18n()
   const { tag } = useFormat()
   const places = usePlacesStore()
+  const dashboard = useDashboardStore()
   const lang = computed<PlaceLanguage>(() => (locale.value === 'pl' ? 'pl' : 'en'))
 
   const name = computed(() => {
@@ -54,19 +57,24 @@ export function usePlaceName(
     return p.names[lang.value] ?? p.names.pl ?? p.names.en ?? ''
   })
 
-  /** The place is still saved or viewed last, so its name is still wanted. */
-  const wanted = (id: number) => places.has(id) || places.lastPlace?.id === id
-  /** The name learnt meanwhile (from another card or tab). */
-  const known = (id: number, want: PlaceLanguage) =>
-    (places.places.find((p) => p.id === id)?.names ??
-      (places.lastPlace?.id === id ? places.lastPlace.names : {}))[want]
+  /** The place wherever it is kept: saved, viewed last, on the dashboard. */
+  const copies = (id: number) =>
+    [
+      places.places.find((saved) => saved.id === id),
+      places.lastPlace?.id === id ? places.lastPlace : null,
+      dashboard.placeOf(id)
+    ].filter((copy) => !!copy)
 
   async function ask(id: number, want: PlaceLanguage, mine: number) {
     const wait = pausedUntil - Date.now()
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
     if (mine !== generation) return
-    // Removed while waiting, or learnt meanwhile: no request.
-    if (!wanted(id) || known(id, want)) return
+    // Removed while waiting, or learnt meanwhile (from another card or tab): no request.
+    const kept = copies(id)
+    if (kept.every(({ names }) => names[want])) return
+    // Known where the place was kept in the other language: no request either.
+    const known = kept.find(({ names }) => names[want])?.names[want]
+    if (known) return places.setName(id, want, known)
     try {
       const body = await apiGet<Place>(`/api/places/${id}`, { lang: want })
       if (mine !== generation) return
