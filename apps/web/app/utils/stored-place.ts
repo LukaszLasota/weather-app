@@ -23,6 +23,10 @@ export function readNames(value: unknown): PlaceNames | null {
   return kept
 }
 
+/** A name in one language, or in the other while this one is not known. */
+export const nameIn = (names: PlaceNames, language: PlaceLanguage): string =>
+  names[language] ?? names.pl ?? names.en ?? ''
+
 /** A place as it was stored, or null when it cannot be used. */
 export function readPlace(value: unknown): SavedPlace | null {
   if (!isObject(value)) return null

@@ -1,18 +1,34 @@
 <script setup lang="ts">
 import { citiesByName } from '~/utils/climate-compare'
 
-// One of the two cities to compare. The other one cannot be picked again.
-const city = defineModel<number>({ required: true })
-const { label, other, waiting } = defineProps<{
+// One of the cities with an archive since 1940.
+const {
+  modelValue,
+  label,
+  other = null,
+  waiting = new Set<number>(),
+  placeholder = ''
+} = defineProps<{
+  /** Null: none yet. */
+  modelValue: number | null
   label: string
-  /** The city picked in the other list. */
-  other: number
+  /** The city picked in another list, which cannot be picked again. */
+  other?: number | null
   /** Cities whose archive is still being downloaded. */
-  waiting: ReadonlySet<number>
+  waiting?: ReadonlySet<number>
+  /** Said while no city is picked. */
+  placeholder?: string
 }>()
+const emit = defineEmits<{ 'update:modelValue': [city: number] }>()
 const { t, locale } = useI18n()
 const f = useFormat()
 const selectId = useId()
+const city = computed({
+  get: () => modelValue,
+  set: (id) => {
+    if (id !== null) emit('update:modelValue', id)
+  }
+})
 const language = computed(() => (locale.value === 'pl' ? 'pl' : 'en'))
 const options = computed(() =>
   citiesByName(language.value, f.tag.value).map(({ id, name }) => ({
@@ -32,6 +48,7 @@ const options = computed(() =>
       v-model="city"
       class="min-h-12 w-full rounded-control border border-input-border bg-surface px-3.5 text-text"
     >
+      <option v-if="placeholder" :value="null" disabled>{{ placeholder }}</option>
       <option
         v-for="option in options"
         :key="option.id"

@@ -19,11 +19,15 @@ import { retryWaitText } from '~/utils/retry-wait'
 // found, or why it failed. It stays in the page even when empty (no
 // display: none), so screen readers hear its first message too. Escape only
 // closes the list: the browser's own "clear a search field on Escape" is
-// prevented, so the text stays.
-const { target = 'forecast' } = defineProps<{
-  /** The page a picked place opens: its forecast, or its climate. */
-  target?: 'forecast' | 'climate'
+// prevented, so the text stays. In a window (`pick`) the next Escape is the
+// window's.
+const { target = 'forecast', label = '' } = defineProps<{
+  /** The page a picked place opens: its forecast, or its climate. `pick`: none, it is only told. */
+  target?: 'forecast' | 'climate' | 'pick'
+  /** What the box is called, unless "Search for a place". */
+  label?: string
 }>()
+const emit = defineEmits<{ pick: [place: Place] }>()
 const { t, locale, locales } = useI18n()
 
 const query = ref('')
@@ -97,6 +101,7 @@ const where = (place: Place) => [place.admin1, place.country].filter(Boolean).jo
  * search field from clearing itself, and Reka then leaves the list to us.
  */
 function onEscape(event: KeyboardEvent) {
+  if (target === 'pick' && !open.value) return
   event.preventDefault()
   wantOpen.value = false
 }
@@ -104,6 +109,11 @@ function onEscape(event: KeyboardEvent) {
 async function go(place: Place | undefined) {
   if (!place) return
   wantOpen.value = false
+  if (target === 'pick') {
+    query.value = ''
+    emit('pick', place)
+    return
+  }
   const path = placePath(locale.value, placeSlug(place))
   await navigateTo(target === 'climate' ? climatePath(path) : path)
 }
@@ -112,7 +122,7 @@ async function go(place: Place | undefined) {
 <template>
   <!-- Escape from the box bubbles here (ComboboxInput keeps its own keydown). -->
   <div class="flex min-w-0 flex-col gap-1.5 sm:flex-1" @keydown.esc="onEscape">
-    <label :for="inputId" class="font-semibold">{{ t('search.label') }}</label>
+    <label :for="inputId" class="font-semibold">{{ label || t('search.label') }}</label>
     <ComboboxRoot
       v-model:open="open"
       ignore-filter
@@ -137,7 +147,7 @@ async function go(place: Place | undefined) {
           :aria-label="t('search.listLabel')"
           position="popper"
           :side-offset="4"
-          class="z-20 max-h-popover w-(--reka-combobox-trigger-width) rounded-xl border border-border bg-surface p-1.5 shadow-popover"
+          class="z-50 max-h-popover w-(--reka-combobox-trigger-width) rounded-xl border border-border bg-surface p-1.5 shadow-popover"
         >
           <!-- Not ComboboxViewport: it writes a <style> into the page, which our policy refuses. -->
           <div role="presentation" class="relative flex-1 overflow-auto">

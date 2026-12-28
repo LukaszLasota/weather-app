@@ -62,10 +62,11 @@
   --radius-control: 10px;
   --radius-tile: 14px;
   /* max-w-page: the page column; max-w-reading: text pages and the footer;
-     max-w-form: a form of one column. */
+     max-w-form: a form of one column; max-w-dialog: a window over the page. */
   --container-page: 75rem;
   --container-reading: 48.75rem;
   --container-form: 26rem;
+  --container-dialog: 38.75rem;
   /* @daily-wide: the 16-day forecast's wide columns (grid-daily-wide) need
      35rem of list: 30.5rem of columns and six 0.75rem gaps. In rem, so
      enlarged text falls back to the narrow columns. */
@@ -169,7 +170,8 @@ html:not([data-dashboard]) .if-dashboard {
 @utility grid-place-tiles {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.75rem), 1fr));
 }
-/* The dashboard: 1, 2 or 4 columns, a wide tile taking two. */
+/* The dashboard: 1, 2 or 4 columns, a wide tile taking two. Four once a small
+   one has room for its six tools of 44 px side by side. */
 @utility grid-dashboard {
   grid-template-columns: minmax(0, 1fr);
 
@@ -178,8 +180,16 @@ html:not([data-dashboard]) .if-dashboard {
     grid-auto-rows: minmax(14.75rem, auto);
   }
 
-  @media (width >= 69rem) {
+  @media (width >= 74rem) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+/* What a tile can show: two columns, one with enlarged text. */
+@utility grid-kinds {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+
+  @media (width >= 40rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @utility tile-wide {
@@ -216,6 +226,17 @@ html:not([data-dashboard]) .if-dashboard {
 @utility max-popover {
   max-width: var(--reka-popover-content-available-width);
   max-height: var(--reka-popover-content-available-height);
+}
+
+/* A window over the page: never higher than the screen. */
+@utility max-h-dialog {
+  max-height: calc(100dvh - 3rem);
+}
+
+/* While a tile is dragged the page must not scroll by itself to keep some
+   other tile in its place. */
+@utility no-scroll-anchor {
+  overflow-anchor: none;
 }
 
 /* The search suggestions: at most 24rem, less when the screen has less room. */
