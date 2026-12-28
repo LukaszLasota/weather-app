@@ -68,7 +68,10 @@ async function learnCounties(points: Coordinates[], signal: AbortSignal): Promis
  * and one for the places' counties; none when no place is near Poland.
  */
 export function usePlaceWarnings(points: () => Coordinates[]) {
-  const near = () => points().filter(isNear)
+  /** Each place once: it may have more than one tile. */
+  const near = () => [
+    ...new Map(points().flatMap((point) => (isNear(point) ? [[keyOf(point), point]] : []))).values()
+  ]
   const { meteo, hydro, status, missed, now, known, restart } = useWarnings(
     () => near().length > 0,
     (signal) => learnCounties(near(), signal)
@@ -103,7 +106,8 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
     return { ...known('hydro', warnings), voivodeship }
   }
 
-  const key = computed(() => near().map(keyOf).join(';'))
+  // Whatever their order, which a person may change.
+  const key = computed(() => near().map(keyOf).sort().join(';'))
   onMounted(() => watch(key, restart))
 
   return { at, riversAt, retry: restart }
