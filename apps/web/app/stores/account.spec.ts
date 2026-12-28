@@ -3,8 +3,14 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accountFixture, apiError } from '../../test/account-fixture'
 import { useNuxtApp } from '#imports'
+import { forgetAnswers } from '../composables/useServiceWorker'
 import { ACCOUNT_KEY, useAccountStore } from './account'
 import { useAccountSyncStore } from './account-sync'
+
+vi.mock('../composables/useServiceWorker', async (original) => ({
+  ...(await original<typeof import('../composables/useServiceWorker')>()),
+  forgetAnswers: vi.fn()
+}))
 
 let answer: () => unknown
 let asked = 0
@@ -32,6 +38,7 @@ beforeEach(() => {
   localStorage.clear()
   setActivePinia(createPinia())
   asked = 0
+  vi.mocked(forgetAnswers).mockClear()
   answer = () => accountFixture()
 })
 
@@ -62,6 +69,16 @@ describe('account store', () => {
     await store.load()
     expect(store.account?.name).toBe('Jan Kowalski')
     expect(asked).toBe(1)
+  })
+
+  it('forgets the answers kept for offline in every tab once someone has signed out', async () => {
+    fromAnotherTab({ id: 'account-1' })
+    const store = useAccountStore()
+    await store.load()
+    expect(forgetAnswers).not.toHaveBeenCalled()
+    fromAnotherTab(null)
+    await vi.waitFor(() => expect(store.signedIn).toBe(false))
+    await vi.waitFor(() => expect(forgetAnswers).toHaveBeenCalledOnce())
   })
 
   it.each(['{"id":7}', '7', '{', '[]'])('takes a broken marker for none: %s', (value) => {

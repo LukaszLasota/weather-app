@@ -212,13 +212,19 @@ const retryLayer = () =>
   layer.value === 'warnings' ? warnings.retry() : (stations.value?.retry ?? retry)()
 
 const unsupported = ref(false)
+/** The map's code could not be had: most likely there is no connection. */
+const missing = ref(false)
+const reload = () => location.reload()
 const hasMap = computed(
   () =>
     !unsupported.value &&
+    !missing.value &&
     (layer.value !== 'weather' || current.value !== undefined || status.value === 'loading')
 )
 /** What went wrong with the layer shown. */
 const layerFailure = computed(() => {
+  // Said once, by the map: its button loads the whole page again.
+  if (missing.value) return null
   if (layer.value === 'warnings')
     return warnings.failed.value ? { title: t('warnings.failed'), reason: null } : null
   const { status: state, failure: reason } = stations.value ?? { status, failure }
@@ -279,6 +285,10 @@ useSeoMeta({ description: () => t('map.description') })
         <UiAlert v-if="unsupported" tone="warning" urgent>{{
           t(layer === 'weather' ? 'map.unsupported' : 'map.stations.unsupported')
         }}</UiAlert>
+        <UiAlert v-else-if="missing" tone="warning" urgent>
+          <p>{{ t('map.missing') }}</p>
+          <UiButton class="mt-3" @click="reload">{{ t('place.error.retry') }}</UiButton>
+        </UiAlert>
         <!-- A fixed height, so nothing moves when the map's code arrives. -->
         <div
           v-else-if="hasMap"
@@ -286,17 +296,19 @@ useSeoMeta({ description: () => t('map.description') })
           class="h-105 overflow-hidden rounded-2xl border border-border bg-skeleton sm:h-160"
           @keydown.esc="closePoint"
         >
-          <LazyWeatherMap
-            :cities="layer === 'weather' && current ? cities : []"
-            :time="current?.local ?? ''"
-            :overlay="overlay"
-            :waiting="layer === 'weather' && !current"
-            :chosen="chosen"
-            @select="choose(String($event))"
-            @pick="(lat, lon) => layer === 'weather' && choose(coordsSlug(lat, lon))"
-            @item="chooseItem"
-            @unsupported="unsupported = true"
-          />
+          <MapBox @missing="missing = true">
+            <LazyWeatherMap
+              :cities="layer === 'weather' && current ? cities : []"
+              :time="current?.local ?? ''"
+              :overlay="overlay"
+              :waiting="layer === 'weather' && !current"
+              :chosen="chosen"
+              @select="choose(String($event))"
+              @pick="(lat, lon) => layer === 'weather' && choose(coordsSlug(lat, lon))"
+              @item="chooseItem"
+              @unsupported="unsupported = true"
+            />
+          </MapBox>
         </div>
         <template v-if="layer === 'weather'">
           <MapTimeSlider

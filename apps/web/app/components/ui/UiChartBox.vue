@@ -8,12 +8,17 @@ const { description } = defineProps<{
 }>()
 const box = useTemplateRef('box')
 const near = useNear(box)
+const missing = useMissingPart()
+const { t } = useI18n()
 </script>
 
 <template>
+  <!-- The numbers are in the table by the chart. -->
+  <p v-if="missing" class="rounded-md bg-track px-3 py-2.5 text-sm">{{ t('offline.noChart') }}</p>
   <!-- Empty, it looks like a placeholder (and is not printed): Vue leaves only
        a comment in it while the chart's code is on its way. -->
   <div
+    v-else
     ref="box"
     :role="description === null ? undefined : 'img'"
     :aria-label="description ?? undefined"

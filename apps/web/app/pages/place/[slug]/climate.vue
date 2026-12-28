@@ -20,7 +20,7 @@ const slug = computed(() => String(route.params.slug ?? ''))
 const language = computed(() => (locale.value === 'pl' ? 'pl' : 'en'))
 const placeState = usePlaceForecast(slug, language)
 const { place, point, status: placeStatus } = placeState
-const { climate, status, failure, stalled, retry } = useClimate(() => point.value)
+const { climate, status, stale, failure, stalled, retry } = useClimate(() => point.value)
 
 /** A city with an archive since 1940; from the address, so nothing waits for the place. */
 const city = computed(() => {
@@ -37,6 +37,13 @@ const today = computed(() => (climate.value ? todayOf(climate.value) : null))
 const totals = computed(() => (climate.value ? pastTotals(pastOf(climate.value)) : null))
 /** Nobody knows where the place is: nothing to ask the climate for. */
 const placeFailed = computed(() => placeStatus.value === 'error' && !point.value)
+
+/** The time of the days, when newer ones could not be had. */
+const old = computed(() => {
+  if (!stale.value || !climate.value) return null
+  const { meta, location } = climate.value
+  return f.placeMoment(meta.recentFetchedAt, location.utcOffsetSeconds)
+})
 
 const subtitle = computed(() => {
   if (!ready.value) return null
@@ -108,6 +115,7 @@ useHead({
           :stalled="stalled"
           @retry="onRetry(retry)"
         />
+        <p v-if="old" class="text-sm">{{ t('climate.state.old', { time: old }) }}</p>
         <div v-if="climate && ready" class="rounded-2xl bg-accent-soft px-4 py-4 sm:px-6 sm:py-5">
           <ClimateSummary :climate="climate" />
         </div>

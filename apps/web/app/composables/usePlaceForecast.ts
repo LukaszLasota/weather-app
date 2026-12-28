@@ -1,11 +1,14 @@
 import type { ForecastResponse, Place } from '@weatherhub/shared'
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { usePlacesStore } from '~/stores/places'
-import { ApiFailure, apiGet } from '~/utils/api'
+import { ApiFailure, apiGet, asFailure, orKept } from '~/utils/api'
 import { parsePlaceSlug } from '~/utils/place-slug'
+import { nameIn } from '~/utils/stored-place'
 import { formatCoordinates } from '~/utils/units'
 import type { Coordinates } from './useForecast'
-import { useKnownPoint } from './useKnownPoint'
+import { useKnownPlace } from './useKnownPlace'
+import { useAskAgain } from './useOnline'
+import { useTicks } from './useTicks'
 
 /**
  * What the page shows of a place. A position ("my location", a point on the
@@ -58,6 +61,19 @@ export const isForecast = (body: unknown): body is ForecastResponse =>
   Array.isArray(body.hourly) &&
   Array.isArray(body.daily)
 
+/** A forecast is shown no longer than the API itself would give it (docs/api.md). */
+const HOLDS_MS = 48 * 3_600_000
+/** Until when (ms) a forecast may be shown while a newer one cannot be had. */
+export const forecastHolds = ({ meta }: ForecastResponse) =>
+  Date.parse(meta.forecastFetchedAt) + HOLDS_MS
+
+/** The forecast the browser kept, marked as old: for a time without a connection. */
+function keptForecast(error: unknown): ForecastResponse {
+  const { kept } = asFailure(error)
+  if (!isForecast(kept) || !(forecastHolds(kept) > Date.now())) throw error
+  return { ...kept, meta: { ...kept.meta, stale: true } }
+}
+
 /**
  * The place and its forecast for a page address (`3094802-krakow` or
  * `@50.06,19.94`). A bad address is `not_found` without a request, and so
@@ -77,21 +93,25 @@ export function usePlaceForecast(
   // Taken now: load() also runs from a click, outside the setup context.
   const { t, localeProperties } = useNuxtApp().$i18n
   const places = usePlacesStore()
-  const knownPoint = useKnownPoint()
+  const known = useKnownPlace()
   /**
    * Where the place is, often known before the API says so: then what goes by
    * the position waits for no name, and stays when the place cannot be loaded.
    */
   const point = computed<Coordinates | null>(() =>
-    status.value === 'not_found' ? null : (place.value ?? knownPoint(slug.value))
+    status.value === 'not_found' ? null : (place.value ?? known.point(slug.value))
   )
 
   let controller: AbortController | undefined
   let disposed = false
+  let loading = false
+  /** The forecast on the page is what the browser kept. */
+  let copied = false
   /** The address of the last load: a retry keeps its name on screen, a new address does not. */
   let loadedSlug: string | null = null
 
-  async function load() {
+  /** `quietly`: with what is on the page staying there until there is something newer. */
+  async function load({ quietly = false } = {}) {
     // The hydration hook can fire after the page is gone.
     if (disposed) return
     controller?.abort()
@@ -100,43 +120,39 @@ export function usePlaceForecast(
     const target = parsePlaceSlug(slug.value)
     if (slug.value !== loadedSlug) place.value = null
     loadedSlug = slug.value
-    failure.value = null
-    forecast.value = null
+    if (!quietly) {
+      failure.value = null
+      forecast.value = null
+    }
     if (!target) {
       place.value = null
       status.value = 'not_found'
       return
     }
-    status.value = 'loading'
+    if (!quietly) status.value = 'loading'
+    loading = true
     // The forecast does not wait for the name either, when it can. A failure
     // waits until the forecast is awaited below.
-    const known = knownPoint(slug.value)
-    const early = known && getForecast(known.latitude, known.longitude, current.signal)
+    const there = known.point(slug.value)
+    const early = there && getForecast(there.latitude, there.longitude, current.signal)
     early?.catch(() => {})
     try {
       let view: PlaceView
+      /** The name may be in the other language: not one to remember in this one. */
+      let guessed = false
       if (target.kind === 'id') {
-        const body = await apiGet<Place>(
-          `/api/places/${target.id}`,
-          { lang: locale.value },
-          current.signal
-        )
-        if (!isPlace(body)) throw new ApiFailure('unknown')
-        view = {
-          id: body.id,
-          name: body.name,
-          admin1: body.admin1,
-          country: body.country,
-          latitude: body.latitude,
-          longitude: body.longitude
-        }
+        view = await placeView(target.id, current.signal).catch((error: unknown) => {
+          guessed = true
+          return viewHere(target.id, error)
+        })
       } else {
         // The name gets a moment (a cached place answers at once); after that
         // the page goes on without it and takes the name when it comes.
         const position = positionView(target.lat, target.lon)
         const naming = nearestView(position, current.signal)
         const named = await firstOf(naming, NAME_WAIT_MS)
-        view = named ?? position
+        // Asked again quietly, the page keeps the name it has.
+        view = named ?? (quietly ? place.value : null) ?? position
         if (named === undefined) {
           const shown = view
           void naming.then((late) => {
@@ -148,15 +164,23 @@ export function usePlaceForecast(
       // The header can show the name while the forecast is on its way.
       place.value = view
       // A place kept in this browser may have moved in GeoNames since.
-      const same = known?.latitude === view.latitude && known.longitude === view.longitude
-      const body = await (early && same
-        ? early
-        : getForecast(view.latitude, view.longitude, current.signal))
+      const same = there?.latitude === view.latitude && there.longitude === view.longitude
+      let copy = false
+      const body = await (
+        early && same ? early : getForecast(view.latitude, view.longitude, current.signal)
+      ).catch((error: unknown) => {
+        copy = true
+        return keptForecast(error)
+      })
       if (current.signal.aborted) return
       if (!isForecast(body)) throw new ApiFailure('unknown')
       forecast.value = body
+      copied = copy
+      if (copy) again.soon()
+      else again.reset()
+      failure.value = null
       status.value = 'ready'
-      if (remember)
+      if (remember && !guessed)
         places.remember({
           slug: slug.value,
           id: view.id,
@@ -167,20 +191,38 @@ export function usePlaceForecast(
         })
     } catch (error) {
       if (current.signal.aborted) return
-      const known =
-        error instanceof ApiFailure ? error : new ApiFailure('unknown', null, { cause: error })
-      if (known.kind === 'not_found') {
+      const why = asFailure(error)
+      if (why.kind === 'not_found') {
         place.value = null
         status.value = 'not_found'
         return
       }
-      failure.value = known
+      if (quietly && forecast.value) return
+      failure.value = why
       status.value = 'error'
+    } finally {
+      if (controller === current) loading = false
     }
   }
 
   const getForecast = (lat: number, lon: number, signal: AbortSignal) =>
     apiGet<ForecastResponse>('/api/forecast', { lat, lon }, signal)
+
+  async function placeView(id: number, signal: AbortSignal): Promise<PlaceView> {
+    const query = { lang: locale.value }
+    const body = await orKept(apiGet<Place>(`/api/places/${id}`, query, signal))
+    if (!isPlace(body)) throw new ApiFailure('unknown')
+    const { name, admin1, country, latitude, longitude } = body
+    return { id: body.id, name, admin1, country, latitude, longitude }
+  }
+
+  /** The place as this browser knows it, when `error` says that there is no connection. */
+  function viewHere(id: number, error: unknown): PlaceView {
+    const mine = asFailure(error).kind === 'network' ? known.byId(id) : null
+    if (!mine) throw error
+    const { names, admin1, country, latitude, longitude } = mine
+    return { id, name: nameIn(names, locale.value), admin1, country, latitude, longitude }
+  }
 
   /** A position without a name: "My location" when it is the visitor's own, else its coordinates. */
   const positionView = (lat: number, lon: number): PlaceView => ({
@@ -202,10 +244,8 @@ export function usePlaceForecast(
   async function nearestView(position: PlaceView, signal: AbortSignal): Promise<PlaceView | null> {
     const { latitude: lat, longitude: lon } = position
     try {
-      const body = await apiGet<Place>(
-        '/api/places/nearest',
-        { lat, lon, lang: locale.value },
-        signal
+      const body = await orKept(
+        apiGet<Place>('/api/places/nearest', { lat, lon, lang: locale.value }, signal)
       )
       if (!isPlace(body)) return null
       return { ...position, name: body.name, admin1: body.admin1, country: body.country }
@@ -214,6 +254,18 @@ export function usePlaceForecast(
     }
   }
 
+  const again = useAskAgain(() => {
+    if (loading) return
+    if (failure.value?.kind === 'network') void load()
+    else if (forecast.value && copied) void load({ quietly: true })
+  })
+  // A copy goes when its time is over, also from a page left open.
+  useTicks(() => {
+    if (loading || !copied || !forecast.value || forecastHolds(forecast.value) > Date.now()) return
+    forecast.value = null
+    failure.value = new ApiFailure('network')
+    status.value = 'error'
+  })
   if (import.meta.client) {
     // A prerendered page shows the loading state: load once hydration ends,
     // so the first client render matches it. The address gets its query back
@@ -221,6 +273,7 @@ export function usePlaceForecast(
     const nuxtApp = tryUseNuxtApp()
     let hydrating = nuxtApp?.isHydrating === true
     watch([slug, locale], () => {
+      again.reset()
       if (!hydrating) void load()
     })
     if (hydrating)

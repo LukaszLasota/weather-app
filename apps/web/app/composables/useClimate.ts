@@ -1,9 +1,10 @@
 import type { ClimateResponse } from '@weatherhub/shared'
 import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { ApiFailure, apiGet, asFailure } from '~/utils/api'
-import { isClimate } from '~/utils/climate'
+import { fromToday, isClimate } from '~/utils/climate'
 import { DATA_REFRESH_MS, DATA_RETRIES, DATA_RETRY_MS } from './useApiData'
 import type { Coordinates } from './useForecast'
+import { useAskAgain } from './useOnline'
 import { useTicks } from './useTicks'
 
 export type ClimateStatus = 'loading' | 'ready' | 'error'
@@ -48,6 +49,7 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
   /** The normals were still pending when asking again stopped. */
   const stalled = ref(false)
   let controller: AbortController | undefined
+  let asking = false
   let timer: ReturnType<typeof setTimeout> | undefined
   let startedAt = 0
   let active = true
@@ -109,6 +111,7 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
     // Normals that took too long already get one look at a time.
     if (look !== 'poll' && !stalled.value) startedAt = Date.now()
     if (!target) return
+    asking = true
     try {
       const body = await apiGet<unknown>(
         '/api/climate',
@@ -122,6 +125,7 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
       failure.value = null
       missed.value = null
       misses = 0
+      again.reset()
       if (isPending(body)) return later()
       stalled.value = false
       planNewer(body)
@@ -131,28 +135,36 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
       missed.value = why
       // A failed second look leaves the first answer on screen and tries again.
       if (look === 'poll' && climate.value) return later()
-      if (!holds()) giveUp()
+      // Without a connection what the browser kept is better than nothing, but
+      // not a word that the normals are on their way.
+      if (climate.value === null && isClimate(why.kept) && why.kept.normals.status === 'ready')
+        climate.value = fromToday(why.kept)
+      if (holds()) {
+        status.value = 'ready'
+        if (!refresh && why.kept !== null) again.soon()
+      } else giveUp()
       misses++
       const wait = misses <= DATA_RETRIES ? DATA_RETRY_MS : DATA_REFRESH_MS
       plan(Math.max(wait, (why.retryAfterSeconds ?? 0) * 1000))
+    } finally {
+      if (controller === current) asking = false
     }
   }
 
-  if (refresh) {
-    useTicks(() => {
-      if (document.hidden || !next) return
-      const wait = next.at - Date.now()
-      // Longer than planned: the clock was set back meanwhile.
-      const expired = climate.value !== null && !holds()
-      if (wait > 0 && wait <= next.wait) {
-        // They stopped holding before the API lets anyone ask again.
-        if (expired && missed.value) giveUp()
-        return
-      }
+  const again = useAskAgain(() => {
+    if (!asking && missed.value?.kind === 'network') void ask(climate.value ? 'refresh' : 'new')
+  })
+  useTicks(() => {
+    if (document.hidden || asking) return
+    const expired = climate.value !== null && !holds()
+    const wait = next ? next.at - Date.now() : Infinity
+    // Longer than planned: the clock was set back meanwhile.
+    if (next && (wait <= 0 || wait > next.wait)) {
       // Days past their time make room for new ones; a failure stays until there is an answer.
       void ask(expired ? 'new' : 'refresh')
-    })
-  }
+      // They stopped holding, and nothing newer comes before the next look, if there is one.
+    } else if (expired && missed.value) giveUp()
+  })
   onMounted(() => {
     void ask('new')
     watch(
@@ -160,7 +172,10 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
         const target = point()
         return target ? `${target.latitude},${target.longitude}` : ''
       },
-      () => void ask('new')
+      () => {
+        again.reset()
+        void ask('new')
+      }
     )
   })
   onScopeDispose(() => {

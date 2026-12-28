@@ -37,6 +37,7 @@ useHead({ title: () => `${t('privacy.title')} · WeatherHub` })
       <template #title>{{ t('privacy.device.title') }}</template>
       <div class="flex flex-col gap-3">
         <p>{{ t('privacy.device.storage') }}</p>
+        <p>{{ t('privacy.device.offline') }}</p>
         <i18n-t keypath="privacy.device.cookie" tag="p" scope="global">
           <template #cookie><code>i18n_redirected</code></template>
         </i18n-t>

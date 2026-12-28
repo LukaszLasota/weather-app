@@ -98,7 +98,13 @@ function rootLanguage(req) {
 
 createServer((req, res) => {
   const { pathname } = new URL(req.url ?? '/', 'http://localhost')
-  if (pathname === '/api' || pathname.startsWith('/api/')) return proxy(req, res)
+  // Tests ask for trouble with a cookie.
+  const asked = (cookie) => (req.headers.cookie ?? '').split('; ').includes(cookie)
+  if (pathname === '/api' || pathname.startsWith('/api/')) {
+    if (asked(`e2e_silent=${pathname}`)) return
+    if (asked(`e2e_slow=${pathname}`)) return setTimeout(() => proxy(req, res), 2_000)
+    return proxy(req, res)
+  }
   if (pathname === '/') {
     res.writeHead(302, { location: `/${rootLanguage(req)}/`, vary: 'Accept-Language, Cookie' })
     return res.end()
@@ -113,7 +119,6 @@ createServer((req, res) => {
     res.writeHead(400)
     return res.end()
   }
-  const asked = (cookie) => (req.headers.cookie ?? '').split('; ').includes(cookie)
   if (pathname === '/sw.js' && asked('e2e_sw=off')) return send(res, join(ROOT, SW_OFF))
   // A page that never comes, as on a train.
   if (req.headers['sec-fetch-mode'] === 'navigate' && asked('e2e_page=silent')) return

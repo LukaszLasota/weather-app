@@ -1,5 +1,6 @@
 import type { ClimateDay, ClimateNormal, ClimateResponse } from '@weatherhub/shared'
 import { CLIMATE_PAST_DAYS } from '@weatherhub/shared'
+import { placeNow } from './local-time'
 
 /**
  * How a day compares with the 1991–2020 normal for its date: past the 10th or
@@ -81,6 +82,18 @@ export function reading(day: ClimateDay, variable: ClimateVariable) {
 export const todayOf = (climate: ClimateResponse) => climate.days[CLIMATE_PAST_DAYS] ?? null
 export const weekOf = (climate: ClimateResponse) => climate.days.slice(CLIMATE_PAST_DAYS)
 export const pastOf = (climate: ClimateResponse) => climate.days.slice(0, CLIMATE_PAST_DAYS)
+
+/**
+ * An answer kept since an earlier day, with its first days let go, so that
+ * today is where the API puts it; fewer days follow. Null without today, or
+ * without the 30 days before it (by a clock behind the server's).
+ */
+export function fromToday(climate: ClimateResponse): ClimateResponse | null {
+  const today = placeNow(climate.location.utcOffsetSeconds).slice(0, 10)
+  const at = climate.days.findIndex(({ date }) => date === today)
+  if (at < CLIMATE_PAST_DAYS) return null
+  return { ...climate, days: climate.days.slice(at - CLIMATE_PAST_DAYS) }
+}
 
 /**
  * A scale for drawing values in °C: whole multiples of 5 around them, with a

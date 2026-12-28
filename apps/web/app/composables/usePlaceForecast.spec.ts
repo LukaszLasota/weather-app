@@ -1,10 +1,13 @@
+import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, nextTick, ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { forecastFixture, krakow, zakopane } from '../../test/forecast-fixture'
 import { ApiFailure, apiGet } from '../utils/api'
 import { LAST_PLACE_KEY, usePlacesStore } from '../stores/places'
+import { AFTER_COPY_MS, BACK_ONLINE_MS } from './useOnline'
 import { NAME_WAIT_MS, usePlaceForecast } from './usePlaceForecast'
+import { TICK_MS } from './useTicks'
 
 vi.mock('../utils/api', async (original) => ({
   ...(await original<typeof import('../utils/api')>()),
@@ -30,10 +33,15 @@ beforeEach(() => {
 afterEach(() => vi.mocked(apiGet).mockReset())
 
 function start(slug: string, locale: 'pl' | 'en' = 'en') {
-  const scope = effectScope()
   const address = ref(slug)
-  const state = scope.run(() => usePlaceForecast(address, ref(locale)))!
-  return { ...state, address, stop: () => scope.stop() }
+  let state!: ReturnType<typeof usePlaceForecast>
+  const wrapper = mount({
+    setup() {
+      state = usePlaceForecast(address, ref(locale))
+      return () => null
+    }
+  })
+  return { ...state, address, stop: () => wrapper.unmount() }
 }
 
 const settled = async (status: { value: string }) =>
@@ -403,6 +411,127 @@ describe('usePlaceForecast', () => {
     expect(status.value).toBe('error')
     expect(failure.value?.kind).toBe('unknown')
     stop()
+  })
+
+  describe('without a connection', () => {
+    const offline = (kept: unknown = null) => {
+      throw new ApiFailure('network', null, { kept })
+    }
+    /** A forecast fetched so many hours ago. */
+    const fetched = (hours: number) =>
+      forecastFixture((f) => {
+        f.meta.forecastFetchedAt = new Date(Date.now() - hours * 3_600_000).toISOString()
+      })
+
+    it('shows what the browser kept, as old, until the network is back', async () => {
+      answers.set('/api/places/3094802', () => offline(krakow))
+      answers.set('/api/forecast', () => offline(fetched(47)))
+      const { place, forecast, status, stop } = start('3094802-krakow', 'pl')
+      await settled(status)
+      expect(status.value).toBe('ready')
+      expect(place.value?.name).toBe('Kraków')
+      expect(forecast.value?.meta.stale).toBe(true)
+
+      answers.set('/api/places/3094802', () => krakow)
+      answers.set('/api/forecast', () => fetched(0))
+      const seen: unknown[] = []
+      watch([status, forecast], ([now, shown]) => seen.push([now, shown !== null]), {
+        flush: 'sync'
+      })
+      window.dispatchEvent(new Event('online'))
+      await vi.waitFor(() => expect(forecast.value?.meta.stale).toBe(false))
+      // The old one stayed there meanwhile.
+      expect(seen).toEqual([['ready', true]])
+      stop()
+    })
+
+    it('asks again by itself when the server was only slow, and keeps the name', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      answers.set('/api/places/nearest', () => krakow)
+      answers.set('/api/forecast', () => offline(fetched(1)))
+      const { place, forecast, status, stop } = start('@50.06,19.94', 'pl')
+      const names: unknown[] = []
+      watch(place, (now) => names.push(now?.name), { flush: 'sync' })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(status.value).toBe('ready')
+      expect(names).toEqual(['Kraków'])
+      const asked = () => vi.mocked(apiGet).mock.calls.filter(([p]) => p === '/api/forecast').length
+      const before = asked()
+
+      // The name is slower now than the page waits for one.
+      answers.set('/api/places/nearest', () => new Promise(() => {}))
+      let come!: (value: unknown) => void
+      answers.set('/api/forecast', () => new Promise((resolve) => (come = resolve)))
+      await vi.advanceTimersByTimeAsync(AFTER_COPY_MS[0]! + NAME_WAIT_MS)
+      expect(asked()).toBe(before + 1)
+      come(fetched(0))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(forecast.value?.meta.stale).toBe(false)
+      expect(new Set(names)).toEqual(new Set(['Kraków']))
+      await vi.advanceTimersByTimeAsync(AFTER_COPY_MS[1]!)
+      expect(asked()).toBe(before + 1)
+      stop()
+      vi.useRealTimers()
+    })
+
+    it('lets a slow answer come after the network is back', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      answers.set('/api/forecast', () => offline(fetched(1)))
+      const { status, stop } = start('3094802-krakow')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(status.value).toBe('ready')
+      vi.mocked(apiGet).mockClear()
+      answers.set('/api/forecast', () => new Promise(() => {}))
+      window.dispatchEvent(new Event('online'))
+      await vi.advanceTimersByTimeAsync(BACK_ONLINE_MS[1]!)
+      const paths = vi.mocked(apiGet).mock.calls.map(([path]) => path)
+      expect(paths.filter((path) => path === '/api/forecast')).toHaveLength(1)
+      stop()
+      vi.useRealTimers()
+    })
+
+    it('shows no forecast older than two days, and asks again with the network', async () => {
+      answers.set('/api/forecast', () => offline(fetched(49)))
+      const { forecast, status, failure, stop } = start('3094802-krakow')
+      await settled(status)
+      expect(status.value).toBe('error')
+      expect(failure.value?.kind).toBe('network')
+      expect(forecast.value).toBeNull()
+      answers.set('/api/forecast', () => fetched(0))
+      window.dispatchEvent(new Event('online'))
+      await vi.waitFor(() => expect(status.value).toBe('ready'))
+      stop()
+    })
+
+    it('shows no copy past its two days on a page left open', async () => {
+      vi.useFakeTimers()
+      answers.set('/api/forecast', () => offline(old))
+      const old = fetched(47)
+      const { place, forecast, status, failure, stop } = start('3094802-krakow')
+      await vi.advanceTimersByTimeAsync(3_600_000 - TICK_MS)
+      expect(status.value).toBe('ready')
+      await vi.advanceTimersByTimeAsync(2 * TICK_MS)
+      expect(status.value).toBe('error')
+      expect(failure.value?.kind).toBe('network')
+      expect(forecast.value).toBeNull()
+      expect(place.value?.name).toBe('Kraków')
+      stop()
+      vi.useRealTimers()
+    })
+
+    it('knows a place of this browser whose name was never asked for here', async () => {
+      usePlacesStore().add({ ...zakopane, names: { pl: 'Zakopane PL' } })
+      answers.set('/api/places/3080866', () => offline())
+      answers.set('/api/forecast', () => offline(fetched(1)))
+      const { place, status, stop } = start('3080866-zakopane', 'en')
+      await settled(status)
+      expect(status.value).toBe('ready')
+      expect(place.value).toMatchObject({ id: 3080866, name: 'Zakopane PL' })
+      // Not a name in English to keep.
+      expect(usePlacesStore().places[0]?.names).toEqual({ pl: 'Zakopane PL' })
+      expect(usePlacesStore().lastPlace).toBeNull()
+      stop()
+    })
   })
 
   it('keeps going when storage is blocked', async () => {

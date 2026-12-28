@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref, type Ref, watch } from 'vue'
 import { climateFixture } from '../../test/climate-fixture'
 import { ApiFailure, apiGet } from '../utils/api'
+import { todayOf } from '../utils/climate'
 import { DATA_REFRESH_MS, DATA_RETRIES, DATA_RETRY_MS } from './useApiData'
 import {
   CLIMATE_POLL_LIMIT_MS,
@@ -12,6 +13,7 @@ import {
   useClimate
 } from './useClimate'
 import type { Coordinates } from './useForecast'
+import { AFTER_COPY_MS } from './useOnline'
 import { TICK_MS } from './useTicks'
 
 vi.mock('../utils/api', async (original) => ({
@@ -149,6 +151,69 @@ describe('useClimate', () => {
     await vi.advanceTimersByTimeAsync(CLIMATE_POLL_MS * 3)
     expect(apiGet).toHaveBeenCalledTimes(3)
     expect(kept.stalled.value).toBe(false)
+  })
+
+  it('without a connection shows what the browser kept, for two days, as old', async () => {
+    const kept = climateFixture()
+    vi.setSystemTime(Date.parse(kept.meta.recentFetchedAt) + 47 * 3_600_000)
+    vi.mocked(apiGet).mockRejectedValue(new ApiFailure('network', null, { kept }))
+    const state = page(ref<Coordinates | null>(KRAKOW))
+    await flush()
+    expect(state.status.value).toBe('ready')
+    expect(state.stale.value).toBe(true)
+    // Not the day it was kept on.
+    expect(todayOf(state.climate.value!)?.date).toBe('2026-12-22')
+    vi.mocked(apiGet).mockResolvedValue(climateFixture())
+    window.dispatchEvent(new Event('online'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(state.stale.value).toBe(false)
+    state.wrapper.unmount()
+
+    vi.setSystemTime(Date.parse(kept.meta.recentFetchedAt) + 49 * 3_600_000)
+    vi.mocked(apiGet).mockRejectedValue(new ApiFailure('network', null, { kept }))
+    const later = page(ref<Coordinates | null>(KRAKOW))
+    await flush()
+    expect(later.status.value).toBe('error')
+    expect(later.climate.value).toBeNull()
+    later.wrapper.unmount()
+  })
+
+  it('shows no copy past its two days on a page left open', async () => {
+    const kept = climateFixture()
+    vi.setSystemTime(Date.parse(kept.meta.recentFetchedAt) + 47 * 3_600_000)
+    vi.mocked(apiGet).mockRejectedValue(new ApiFailure('network', null, { kept }))
+    const { climate, status, failure, wrapper } = page(ref(KRAKOW))
+    await flush()
+    await vi.advanceTimersByTimeAsync(3_600_000 - TICK_MS)
+    expect(status.value).toBe('ready')
+    await vi.advanceTimersByTimeAsync(2 * TICK_MS)
+    expect(status.value).toBe('error')
+    expect(failure.value?.kind).toBe('network')
+    expect(climate.value).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('takes no kept answer from before the normals were there', async () => {
+    const kept = preparing()
+    vi.setSystemTime(Date.parse(kept.meta.recentFetchedAt) + 3_600_000)
+    vi.mocked(apiGet).mockRejectedValue(new ApiFailure('network', null, { kept }))
+    const { status, failure, wrapper } = page(ref(KRAKOW))
+    await flush()
+    expect(status.value).toBe('error')
+    expect(failure.value?.kind).toBe('network')
+    wrapper.unmount()
+  })
+
+  it('asks again by itself, a few times, after a copy that came with a network', async () => {
+    const kept = climateFixture()
+    vi.setSystemTime(Date.parse(kept.meta.recentFetchedAt) + 3_600_000)
+    vi.mocked(apiGet).mockRejectedValue(new ApiFailure('network', null, { kept }))
+    const { stale, wrapper } = page(ref(KRAKOW))
+    await flush()
+    await vi.advanceTimersByTimeAsync(AFTER_COPY_MS.at(-1)! * 3)
+    expect(apiGet).toHaveBeenCalledTimes(1 + AFTER_COPY_MS.length)
+    expect(stale.value).toBe(true)
+    wrapper.unmount()
   })
 
   it('refuses a body of another shape', async () => {

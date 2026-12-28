@@ -1,3 +1,5 @@
+import { KEPT_AT } from './kept'
+
 export type ApiFailureKind =
   | 'rate_limited'
   | 'unavailable'
@@ -12,22 +14,36 @@ export type ApiFailureKind =
 export class ApiFailure extends Error {
   /** What our API calls it (`not_signed_in`); null for an answer that is not from it. */
   readonly code: string | null
+  /** An earlier answer the browser kept, when there is no connection; else null. */
+  readonly kept: unknown
 
   constructor(
     readonly kind: ApiFailureKind,
     /** From Retry-After (429, and 503 budget_exhausted); null without one. */
     readonly retryAfterSeconds: number | null = null,
-    { code = null, ...options }: ErrorOptions & { code?: string | null } = {}
+    {
+      code = null,
+      kept = null,
+      ...options
+    }: ErrorOptions & { code?: string | null; kept?: unknown } = {}
   ) {
     super(kind, options)
     this.name = 'ApiFailure'
     this.code = code
+    this.kept = kept
   }
 }
 
 /** Anything thrown on the way, as a failure the page can explain. */
 export const asFailure = (error: unknown): ApiFailure =>
   error instanceof ApiFailure ? error : new ApiFailure('unknown', null, { cause: error })
+
+/** What `asking` gives; without a connection what the browser kept of it, for answers that do not age. */
+export const orKept = <T>(asking: Promise<T>): Promise<T> =>
+  asking.catch((error: unknown) => {
+    if (error instanceof ApiFailure && error.kept !== null) return error.kept as T
+    throw error
+  })
 
 const TIMEOUT_MS = 10_000
 
@@ -122,7 +138,9 @@ async function call<T>(
     // is Nuxt's dependency, not ours.
     const { response, data } = (error ?? {}) as { response?: Response; data?: unknown }
     const status = response?.status
-    if (status === undefined) throw new ApiFailure('network', null, { cause: error })
+    // Without an answer of the API the service worker gives what it kept.
+    const kept = response?.headers.has(KEPT_AT) ? data : null
+    if (status === undefined || kept) throw new ApiFailure('network', null, { cause: error, kept })
     const seconds = retryAfter(response?.headers.get('retry-after'))
     const code = codeOf(data)
     throw new ApiFailure(kindOf(status, code), seconds, { cause: error, code })

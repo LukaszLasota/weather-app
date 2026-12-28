@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { climateFixture } from '../../test/climate-fixture'
 import {
+  fromToday,
   anomaly,
   isClimate,
   pastOf,
@@ -60,6 +61,33 @@ describe('the days of an answer', () => {
     const found = standoutDay(weekOf(climateFixture()))
     expect(found).toMatchObject({ value: 9.4, verdict: 'muchWarmer' })
     expect(found?.day.date).toBe('2026-12-21')
+  })
+})
+
+describe('an answer kept since an earlier day', () => {
+  afterEach(() => void vi.useRealTimers())
+
+  it.each([
+    // Midnight in Kraków is an hour before midnight UTC.
+    ['2026-12-20T22:59:00Z', '2026-12-20', 8],
+    ['2026-12-20T23:01:00Z', '2026-12-21', 7],
+    ['2026-12-22T12:00:00Z', '2026-12-22', 6]
+  ])('has today at the place in its place at %s', (now, today, left) => {
+    vi.useFakeTimers({ now: Date.parse(now) })
+    const climate = fromToday(climateFixture())!
+    expect(todayOf(climate)?.date).toBe(today)
+    expect(weekOf(climate)).toHaveLength(left)
+    expect(pastOf(climate)).toHaveLength(30)
+    expect(isClimate(climate)).toBe(true)
+  })
+
+  it.each([
+    ['has no today', '2026-12-30T12:00:00Z'],
+    // By a clock behind the server's: the 30 days before today are not all there.
+    ['is from tomorrow', '2026-12-19T22:00:00Z']
+  ])('is of no use when it %s', (_, now) => {
+    vi.useFakeTimers({ now: Date.parse(now) })
+    expect(fromToday(climateFixture())).toBeNull()
   })
 })
 

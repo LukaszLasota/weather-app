@@ -9,7 +9,7 @@ import { createEmailVerificationToken } from 'better-auth/api'
 import { hashPassword } from 'better-auth/crypto'
 import { eq } from 'drizzle-orm'
 import request from 'supertest'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ORIGIN,
   addSignedIn,
@@ -66,7 +66,13 @@ beforeEach(async () => {
   await clearTables(testDb.db, 'users', 'auth_verifications', 'account_mails')
 })
 
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
 const limits = () => app.get(PasswordService)['limits']
+/** The limits count in minutes of the clock: a new one must not begin during a test. */
+const holdTheClock = () => vi.spyOn(Date, 'now').mockReturnValue(Date.now())
 const from = (path: string, cookie = '', forwarded = `203.0.113.${visitor}`) => {
   const headers = { 'X-Forwarded-For': forwarded, Origin: ORIGIN, Cookie: cookie }
   const agent = request(app.getHttpServer())
@@ -290,6 +296,7 @@ describe('a password that has leaked', () => {
   })
 
   it('is asked about ten times a minute for one client', async () => {
+    holdTheClock()
     for (let n = 0; n < 10; n++)
       expect(errorOf(await signUp(LEAKED).expect(400))).toBe('leaked_password')
     expect(errorOf(await signUp(LEAKED).expect(429))).toBe('too_many_attempts')
@@ -520,6 +527,7 @@ describe('signing in', () => {
   })
 
   it('takes five passwords a minute from one client, whatever address it claims', async () => {
+    holdTheClock()
     const tryFrom = (forwarded: string) =>
       from('/auth/password/sign-in', '', forwarded).post({
         email: 'nobody@example.com',

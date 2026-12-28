@@ -2,6 +2,7 @@ import type { Account, SavedPlace } from '@weatherhub/shared'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { usePersisted } from '~/composables/usePersistedRef'
+import { forgetAnswers } from '~/composables/useServiceWorker'
 import { readDashboard, useDashboardStore } from '~/stores/dashboard'
 import { readPlaces, usePlacesStore } from '~/stores/places'
 import { isSettings, useSettingsStore } from '~/stores/settings'
@@ -230,7 +231,9 @@ export const useAccountStore = defineStore('account', () => {
   // The marker is read once the page has hydrated, and follows other tabs.
   watch(
     id,
-    (now) => {
+    (now, before) => {
+      // The forecasts kept for offline tell which places were on the list.
+      if (before) void forgetAnswers()
       failure.value = null
       if (now === (account.value?.id ?? null)) return
       account.value = null

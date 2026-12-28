@@ -19,7 +19,7 @@ const emit = defineEmits<{ remove: [name: string] }>()
 const { t, locale } = useI18n()
 const f = useFormat()
 
-const { forecast, status, failure, retry } = useForecast(() => place)
+const { forecast, status, stale, failure, retry } = useForecast(() => place)
 // The forecast goes first: a missing name waits for it (none after a failure).
 const name = usePlaceName(
   () => place,
@@ -36,6 +36,12 @@ const summary = computed(() =>
       })
     : ''
 )
+/** The time of the data, when newer ones could not be had. */
+const old = computed(() => {
+  if (!stale.value || !forecast.value) return null
+  const { meta, location } = forecast.value
+  return f.placeMoment(meta.currentFetchedAt, location.utcOffsetSeconds)
+})
 const to = computed(() => placePath(locale.value, placeSlug({ id: place.id, name: name.value })))
 </script>
 
@@ -54,6 +60,9 @@ const to = computed(() => placePath(locale.value, placeSlug({ id: place.id, name
           </span>
         </span>
         <span class="text-sm text-muted">{{ summary }}</span>
+        <span v-if="old" class="text-caption text-muted">
+          {{ t('dashboard.asOf', { time: old }) }}
+        </span>
       </template>
       <template v-else-if="status === 'loading'">
         <span class="sr-only">{{ t('home.places.loading') }}</span>

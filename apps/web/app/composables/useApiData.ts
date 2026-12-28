@@ -1,5 +1,6 @@
 import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { ApiFailure, apiGet, asFailure } from '~/utils/api'
+import { useAskAgain } from './useOnline'
 import { TICK_MS, useTicks } from './useTicks'
 
 /** `off`: nothing to ask for. */
@@ -27,7 +28,7 @@ export interface DataSource<T> {
   prune?: (answer: T, now: number) => T
   /** Whether anything shows the data now; by default always. Without it nothing is asked for. */
   shown?: () => boolean
-  /** How often to ask again (ms); `Infinity`: never by itself, not even after a failure. */
+  /** How often to ask again (ms); `Infinity`: never by itself, but for what was only a copy. */
   every?: number
   /** How to ask; by default each asks for itself. */
   get?: (path: string, query: Record<string, number>, signal: AbortSignal) => Promise<unknown>
@@ -60,6 +61,7 @@ export function useApiData<T>(
   /** Why the last look failed: what is shown is from one before. */
   const missed = shallowRef<ApiFailure | null>(null)
   let controller: AbortController | undefined
+  let asking = false
   /** When to ask again; null while asking or with nothing to ask for. */
   let askAt: number | null = null
   /** How long to wait for that. */
@@ -96,6 +98,7 @@ export function useApiData<T>(
     if (!params) return
     const current = new AbortController()
     controller = current
+    asking = true
     try {
       const body = await get(address(), params, current.signal)
       if (current.signal.aborted) return
@@ -104,14 +107,24 @@ export function useApiData<T>(
       status.value = 'ready'
       failure.value = null
       missed.value = null
+      again.reset()
       // By a clock ahead of the server's, an answer can be past its time already.
       misses = isStale(body) || !holds() ? misses + 1 : 0
     } catch (error) {
       if (current.signal.aborted) return
-      missed.value = asFailure(error)
+      const why = asFailure(error)
+      missed.value = why
       misses++
-      if (!holds()) giveUp()
-      else if (data.value) data.value = prune(data.value, Date.now())
+      // Without a connection: what the browser kept is better than nothing.
+      if (data.value === null && why.kept !== null && isAnswer(why.kept)) data.value = why.kept
+      if (data.value === null || !holds()) giveUp()
+      else {
+        data.value = prune(data.value, Date.now())
+        status.value = 'ready'
+        if (every === Infinity && why.kept !== null) again.soon()
+      }
+    } finally {
+      if (controller === current) asking = false
     }
     if (every === Infinity) return
     const soon = misses > 0 && misses <= DATA_RETRIES
@@ -125,20 +138,38 @@ export function useApiData<T>(
 
   /** Asks when it is time and someone sees the data. */
   function look() {
-    if (document.hidden || askAt === null || !shown()) return
+    if (document.hidden || !shown()) return
+    /** What is shown is from a look before the last, and stopped holding. */
+    const expired = missed.value !== null && data.value !== null && !holds()
+    if (askAt === null) {
+      // Asked for once: nothing newer is on its way.
+      if (expired && !asking) giveUp()
+      return
+    }
     const wait = askAt - Date.now()
     // Long overdue, as after a sleep or a while not shown, and too old by now.
     if (wait < -DATA_REFRESH_MS && !holds()) void startOver()
     // Longer than planned: the clock was set back meanwhile.
     else if (wait <= 0 || wait > planned) void ask()
     // It stopped holding before the API lets anyone ask again.
-    else if (missed.value && data.value !== null && !holds()) giveUp()
+    else if (expired) giveUp()
   }
 
   useTicks(look)
+  const again = useAskAgain(() => {
+    if (asking || missed.value?.kind !== 'network') return
+    askAt = 0
+    look()
+  })
   onMounted(() => {
     void startOver()
-    watch(() => JSON.stringify([address(), query()]), startOver)
+    watch(
+      () => JSON.stringify([address(), query()]),
+      () => {
+        again.reset()
+        void startOver()
+      }
+    )
     watch(shown, look)
   })
   onScopeDispose(() => controller?.abort())
