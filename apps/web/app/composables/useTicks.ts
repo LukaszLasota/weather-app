@@ -1,4 +1,4 @@
-import { onMounted, onScopeDispose } from 'vue'
+import { type ComputedRef, computed, onMounted, onScopeDispose, ref } from 'vue'
 
 export const TICK_MS = 30_000
 
@@ -17,4 +17,11 @@ export function useTicks(look: () => void) {
     clearInterval(timer)
     if (import.meta.client) document.removeEventListener('visibilitychange', look)
   })
+}
+
+/** Something that also changes with the time, on a page left open: "today", the hours still to come. */
+export function useTimed<T>(get: (now: Date) => T): ComputedRef<T> {
+  const now = ref(new Date())
+  useTicks(() => (now.value = new Date()))
+  return computed(() => get(now.value))
 }

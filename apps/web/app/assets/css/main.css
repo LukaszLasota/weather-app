@@ -80,6 +80,8 @@
   /* @max-icon-beside: narrower than on a 360 px phone, so a long temperature
      ("-14.2 °C") does not fit beside the weather's icon. */
   --container-icon-beside: 16rem;
+  /* @day-cells: seven days side by side in a tile, 3.5rem each and their gaps. */
+  --container-day-cells: 27rem;
   /* @max-label-value: too narrow for a label and its value side by side. */
   --container-label-value: 12rem;
   /* @map-ticks: the room the map slider's four labels need side by side. */
@@ -144,6 +146,13 @@ html[data-now] .now-slot.reserve:empty {
   }
 }
 
+/* The prerendered dashboard has both the first visit's card and the places of
+   the tiles; the head script knows which to show (DASHBOARD_HINT_SCRIPT). */
+html[data-dashboard] .unless-dashboard,
+html:not([data-dashboard]) .if-dashboard {
+  display: none;
+}
+
 /* Grid templates, named after what they lay out. */
 @utility grid-daily {
   grid-template-columns: 3.75rem 1.5rem 2.25rem minmax(0, 1fr) 2.25rem 3.75rem;
@@ -159,6 +168,24 @@ html[data-now] .now-slot.reserve:empty {
 }
 @utility grid-place-tiles {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.75rem), 1fr));
+}
+/* The dashboard: 1, 2 or 4 columns, a wide tile taking two. */
+@utility grid-dashboard {
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (width >= 40rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(14.75rem, auto);
+  }
+
+  @media (width >= 69rem) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@utility tile-wide {
+  @media (width >= 40rem) {
+    grid-column: span 2;
+  }
 }
 @utility grid-cards {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
