@@ -138,8 +138,12 @@ watch(
 <template>
   <div class="flex min-h-svh flex-col gap-4">
     <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <div class="flex flex-col gap-1.5">
-        <h1 ref="title" tabindex="-1" class="font-display text-title font-bold focus:outline-none">
+      <div class="flex min-w-0 flex-col gap-1.5">
+        <h1
+          ref="title"
+          tabindex="-1"
+          class="font-display text-title font-bold break-words focus:outline-none"
+        >
           {{ t('dashboard.title') }}
         </h1>
         <p v-if="view === 'board'" class="text-sm text-muted">

@@ -108,9 +108,14 @@ test('fits in 320 px, and on a phone with text at 200%', async ({ page }) => {
   await page.goto('/pl/dashboard/')
   await settled(page)
   await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0)
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
-  await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0)
+  // 375 px: the English heading is one long word.
+  for (const lang of ['pl', 'en']) {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto(`/${lang}/dashboard/`)
+    await settled(page)
+    await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
+    await expect.poll(() => sideways(page), lang).toBeLessThanOrEqual(0)
+  }
 })
 
 for (const scheme of ['light', 'dark'] as const)
