@@ -1,21 +1,11 @@
 <script setup lang="ts">
-import { usePlaceName } from '~/composables/usePlaceName'
-import { usePlacesStore } from '~/stores/places'
-import { placePath, plannerPath } from '~/utils/place-path'
+import { useLastPlaceLink } from '~/composables/useLastPlaceLink'
+import { plannerPath } from '~/utils/place-path'
 
 // "Planner" before any place has been viewed (or to pick another): search,
 // and a link to the place viewed last when there is one.
-const { t, locale } = useI18n()
-const places = usePlacesStore()
-
-// By the name it has here: a link is not worth a request for another.
-const name = usePlaceName(
-  () => places.lastPlace,
-  () => false
-)
-const to = computed(() =>
-  places.lastPlace ? plannerPath(placePath(locale.value, places.lastPlace.slug)) : null
-)
+const { t } = useI18n()
+const last = useLastPlaceLink(plannerPath)
 
 useHead({ title: () => `${t('planner.title')} · WeatherHub` })
 </script>
@@ -28,11 +18,11 @@ useHead({ title: () => `${t('planner.title')} · WeatherHub` })
     <p>{{ t('planner.empty.text') }}</p>
     <PlaceSearch target="planner" />
     <NuxtLink
-      v-if="to"
-      :to="to"
+      v-if="last"
+      :to="last.to"
       class="inline-flex min-h-11 items-center self-start font-semibold text-accent no-underline"
     >
-      {{ t('planner.empty.last', { place: name }) }}
+      {{ t('planner.empty.last', { place: last.name }) }}
     </NuxtLink>
   </div>
 </template>
