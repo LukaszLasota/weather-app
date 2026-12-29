@@ -3,15 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pushConfig, subscribed } from '../../test/push.js'
 import { PushFailedError, PushGoneError } from './push-errors.js'
 import { testMessage } from './push-messages.js'
-import { SIGNATURE_USED_MS, createPushSender } from './push-sender.js'
+import { type PushSender, SIGNATURE_USED_MS, createPushSender } from './push-sender.js'
 
 const config = pushConfig()
-const send = createPushSender(config)
+/** New for each test: it keeps the signatures. */
+let send: PushSender
 const message = testMessage('pl', config.origin)
 const options = { ttlSeconds: 300, urgency: 'high' } as const
 
 const fetched = vi.fn<typeof fetch>()
 beforeEach(() => {
+  send = createPushSender(config)
   fetched.mockReset().mockResolvedValue(new Response(null, { status: 201 }))
   vi.stubGlobal('fetch', fetched)
 })
