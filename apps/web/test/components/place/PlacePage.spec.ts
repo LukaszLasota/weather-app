@@ -291,7 +291,8 @@ describe('place page', () => {
       // The menu has a link there too.
       const card = () => {
         const links = wrapper.findAll('main a[href="/pl/place/3094802-krakow/planner"]')
-        expect(links.map((link) => link.text())).toEqual(['Otwórz planer'])
+        expect(links).toHaveLength(1)
+        expect(links[0]!.text()).toContain('Otwórz planer')
         return wrapper
           .findAll('main section')
           .find((section) => section.element.contains(links[0]!.element))!

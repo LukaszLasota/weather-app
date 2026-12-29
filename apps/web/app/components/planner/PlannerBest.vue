@@ -24,11 +24,15 @@ const rows = computed(() =>
     <li
       v-for="row in rows"
       :key="row.activity"
-      class="flex min-h-9 flex-wrap items-center gap-x-2.5"
+      class="flex min-h-9 flex-wrap items-center gap-x-2.5 py-1"
     >
       <ActivityIcon :activity="row.activity" :size="20" />
       <span class="grow">{{ row.name }}</span>
-      <span class="font-semibold">{{ row.lead ? `${row.lead} ${row.hours}` : row.hours }}</span>
+      <span class="ml-auto font-semibold">
+        <span v-if="row.lead" class="text-caption font-normal text-muted">{{
+          `${row.lead} `
+        }}</span>{{ row.hours }}
+      </span>
     </li>
   </ul>
 </template>

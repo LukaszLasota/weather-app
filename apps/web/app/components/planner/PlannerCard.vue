@@ -36,9 +36,9 @@ const noSmog = computed(() => day.value !== null && smogKnown(day.value) === 'no
   <section
     :aria-labelledby="titleId"
     :aria-busy="!days"
-    class="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-4 sm:p-5"
+    class="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-4 sm:p-6"
   >
-    <h2 :id="titleId" class="font-display text-lg font-bold">{{ title }}</h2>
+    <h2 :id="titleId" class="font-display text-lg font-bold sm:text-xl">{{ title }}</h2>
     <PlannerBest v-if="day" :day="day" :activities="ACTIVITIES" />
     <p v-else-if="days" class="text-sm">{{ t('planner.over') }}</p>
     <div v-else class="grid grid-planner-best gap-x-8">
@@ -51,7 +51,7 @@ const noSmog = computed(() => day.value !== null && smogKnown(day.value) === 'no
       :to="to"
       class="inline-flex min-h-11 items-center self-start font-semibold text-accent"
     >
-      {{ t('planner.card.link') }}
+      {{ t('planner.card.link') }}<span aria-hidden="true">&nbsp;→</span>
     </NuxtLink>
   </section>
 </template>
