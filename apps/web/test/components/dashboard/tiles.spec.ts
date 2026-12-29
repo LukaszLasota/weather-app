@@ -350,6 +350,17 @@ describe('the planner', () => {
     tile.wrapper.unmount()
   })
 
+  it('says when some of its hours have no smog forecast', async () => {
+    answers.air = () => {
+      const air = plannerAir()
+      return { ...air, hours: air.hours.slice(0, 4) }
+    }
+    const tile = await show('planner')
+    await tile.ready()
+    expect(tile.text()).toContain('Dla części godzin nie mamy prognozy smogu.')
+    tile.wrapper.unmount()
+  })
+
   it('says so when the forecast failed, is old, or is over', async () => {
     answers.forecast = () => apiError(503, 'upstream_unavailable')
     const failed = await show('planner')
@@ -367,7 +378,6 @@ describe('the planner', () => {
     const over = await show('planner')
     await vi.waitFor(() => expect(over.text()).toContain('Ta prognoza już się skończyła.'))
     answers.forecast = () => plannerForecast()
-    clearSharedForecasts()
     expect(over.wrapper.get('button').text()).toBe('Pobierz nowszą')
     await over.wrapper.get('button').trigger('click')
     await vi.waitFor(() => expect(lines(over)).toHaveLength(3))

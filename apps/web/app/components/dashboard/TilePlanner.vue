@@ -25,7 +25,7 @@ const activities = computed(() => (wide ? ACTIVITIES : ACTIVITIES.slice(0, 3)))
 const date = computed(
   () => day.value && `${text.dayWithin(day.value)}, ${f.day(day.value.date, 'medium')}`
 )
-const noSmog = computed(() => day.value !== null && smogKnown(day.value) === 'none')
+const smog = computed(() => (day.value ? smogKnown(day.value) : 'all'))
 const time = useTimed(() =>
   forecast.value
     ? f.placeMoment(forecast.value.meta.forecastFetchedAt, forecast.value.location.utcOffsetSeconds)
@@ -53,7 +53,7 @@ const time = useTimed(() =>
     <template v-if="day">
       <p class="text-caption text-muted first-letter:uppercase">{{ date }}</p>
       <PlannerBest :day="day" :activities="activities" compact />
-      <p v-if="noSmog" class="text-caption text-muted">{{ t('planner.smog.none') }}</p>
+      <p v-if="smog !== 'all'" class="text-caption text-muted">{{ t(`planner.smog.${smog}`) }}</p>
     </template>
   </TileState>
 </template>

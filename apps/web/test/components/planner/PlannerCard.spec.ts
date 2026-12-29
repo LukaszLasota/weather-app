@@ -46,6 +46,13 @@ describe('the card of the best hours', () => {
     card.unmount()
   })
 
+  it('says when some of its hours have none', async () => {
+    const air = plannerAir()
+    const card = await show({ air: { ...air, hours: air.hours.slice(0, 4) } })
+    expect(card.text()).toContain('Dla części godzin nie mamy prognozy smogu.')
+    card.unmount()
+  })
+
   it('says when all hours of the forecast are over', async () => {
     vi.setSystemTime('2027-04-20T12:00:00Z')
     const card = await show()

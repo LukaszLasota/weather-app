@@ -29,7 +29,7 @@ const title = computed(() =>
     ? t('planner.card.titleOf', { day: text.dayWithin(day.value) })
     : t('planner.card.title')
 )
-const noSmog = computed(() => day.value !== null && smogKnown(day.value) === 'none')
+const smog = computed(() => (day.value ? smogKnown(day.value) : 'all'))
 </script>
 
 <template>
@@ -46,7 +46,7 @@ const noSmog = computed(() => day.value !== null && smogKnown(day.value) === 'no
         <UiSkeleton class="h-6 w-full" />
       </div>
     </div>
-    <p v-if="noSmog" class="text-caption text-muted">{{ t('planner.smog.none') }}</p>
+    <p v-if="smog !== 'all'" class="text-caption text-muted">{{ t(`planner.smog.${smog}`) }}</p>
     <NuxtLink
       :to="to"
       class="inline-flex min-h-11 items-center self-start font-semibold text-accent"

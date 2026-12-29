@@ -18,9 +18,10 @@ const REUSE_STALE_MS = 30_000
 // A page can show a place in a few cards: one request serves them all.
 // Failures are not kept, so a retry asks again.
 const shared = new Map<string, { until: number; answer: Promise<unknown> }>()
+const keyOf = (lat?: number, lon?: number) => `${lat},${lon}`
 
 function request(path: string, query: Record<string, number>): Promise<unknown> {
-  const key = `${query.lat},${query.lon}`
+  const key = keyOf(query.lat, query.lon)
   const hit = shared.get(key)
   const left = hit ? hit.until - Date.now() : 0
   // More than it can be: the clock was set back meanwhile.
@@ -64,6 +65,11 @@ export function useForecast(point: () => Coordinates | null, { refresh = false }
     /** There may be a newer one that could not be had. */
     stale,
     failure,
-    retry
+    retry: () => {
+      const at = point()
+      // Whoever has an answer and asks again wants a newer one, not the same.
+      if (at && data.value) shared.delete(keyOf(at.latitude, at.longitude))
+      return retry()
+    }
   }
 }
