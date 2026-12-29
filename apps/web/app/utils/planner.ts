@@ -189,7 +189,8 @@ export function plannerDays(
       day = { date, ahead: Math.round((Date.parse(date) - today) / (24 * HOUR_MS)), hours: [] }
       days.push(day)
     }
-    const utcHour = Math.floor((asUtc(time) - offsetMs) / HOUR_MS) * HOUR_MS
+    // Where the hours begin at half past in UTC: the one that begins within this one.
+    const utcHour = Math.ceil((asUtc(time) - offsetMs) / HOUR_MS) * HOUR_MS
     day.hours.push({
       time,
       hour,
@@ -240,6 +241,10 @@ function isSnowy({ weatherCode, temperature }: PlannerHour): boolean {
   return kind === 'snow' || (temperature !== null && temperature < 0 && !RAINY.includes(kind))
 }
 
+/** As the table shows it (in °C and km/h), so that a "40" is never over a limit of 40. */
+const asShown = (condition: Condition, value: number) =>
+  condition === 'precipitation' ? value : Math.sign(value) * Math.round(Math.abs(value))
+
 const isWithin = (value: number, [low, high]: Range) =>
   (low === null || value >= low) && (high === null || value <= high)
 
@@ -264,11 +269,12 @@ export function rateHour(activity: Activity, hour: PlannerHour): HourRating | nu
   if (hour.weatherCode !== null && FREEZING.includes(hour.weatherCode)) add('poor', 'freezingRain')
   for (const [name, { good, fair }] of Object.entries(limits)) {
     const condition = name as Condition
-    const value = hour[condition]
-    if (value === null || !Number.isFinite(value)) {
+    const exact = hour[condition]
+    if (exact === null || !Number.isFinite(exact)) {
       if (condition === 'smog') continue
       return null
     }
+    const value = asShown(condition, exact)
     if (isWithin(value, good)) continue
     const rating = isWithin(value, fair) ? 'fair' : 'poor'
     const tooLittle = good[0] !== null && value < good[0]

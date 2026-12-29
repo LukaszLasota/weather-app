@@ -106,9 +106,8 @@ test('the planner rates the hours of a forecast that was kept', async ({ page, c
   await page.goto(`${KRAKOW}/planner/`)
   await expect(page.getByText(/^Pokazujemy prognozę z .*\d{1,2}:\d{2}/)).toBeVisible()
   await page.getByRole('radio', { name: /^Jutro/ }).check()
-  await expect(page.getByRole('table', { name: 'Bieganie, jutro' }).getByRole('row')).toHaveCount(
-    18
-  )
+  const run = page.getByRole('table', { name: 'Bieganie, jutro' })
+  await expect(run.getByRole('rowheader').first()).toHaveText('6:00')
   await expectNoAxeViolations(page)
 })
 

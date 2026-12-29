@@ -86,10 +86,14 @@ const CELL = 'border-t border-border py-2.5 pr-3 align-top'
               </th>
               <td v-for="cell in row.cells" :key="cell.activity" :class="CELL">
                 <template v-if="cell.good">
-                  <span class="block font-semibold">{{ cell.good }}</span>
-                  <span v-if="cell.fair !== cell.good" class="block text-muted">{{
-                    cell.fair
-                  }}</span>
+                  <span class="block font-semibold"
+                    ><span class="sr-only">{{ `${t('planner.rating.good')}: ` }}</span
+                    >{{ cell.good }}</span
+                  >
+                  <span v-if="cell.fair !== cell.good" class="block text-muted"
+                    ><span class="sr-only">{{ `${t('planner.rating.fair')}: ` }}</span
+                    >{{ cell.fair }}</span
+                  >
                 </template>
                 <template v-else>
                   <span aria-hidden="true" class="text-muted">–</span>

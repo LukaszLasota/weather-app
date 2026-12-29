@@ -5,6 +5,7 @@ import { ApiFailure, apiGet, asFailure, orKept } from '~/utils/api'
 import { parsePlaceSlug } from '~/utils/place-slug'
 import { isId, nameIn } from '~/utils/stored-place'
 import { formatCoordinates } from '~/utils/units'
+import { DATA_REFRESH_MS } from './useApiData'
 import type { Coordinates } from './useForecast'
 import { useKnownPlace } from './useKnownPlace'
 import { useAskAgain } from './useOnline'
@@ -70,6 +71,9 @@ const HOLDS_MS = 48 * 3_600_000
 export const forecastHolds = ({ meta }: ForecastResponse) =>
   Date.parse(meta.forecastFetchedAt) + HOLDS_MS
 
+/** How long the API keeps a forecast: after that it has a newer one. */
+const FRESH_MS = 3_600_000
+
 /** The forecast the browser kept, marked as old: for a time without a connection. */
 function keptForecast(error: unknown): ForecastResponse {
   const { kept } = asFailure(error)
@@ -110,6 +114,8 @@ export function usePlaceForecast(
   let controller: AbortController | undefined
   let disposed = false
   let loading = false
+  /** When the last load began (ms). */
+  let askedAt = 0
   /** The forecast on the page is what the browser kept. */
   let copied = false
   /** The address of the last load: a retry keeps its name on screen, a new address does not. */
@@ -137,6 +143,7 @@ export function usePlaceForecast(
     }
     if (!quietly) status.value = 'loading'
     loading = true
+    askedAt = Date.now()
     // The forecast does not wait for the name either, when it can. A failure
     // waits until the forecast is awaited below.
     const there = known.point(slug.value)
@@ -269,9 +276,17 @@ export function usePlaceForecast(
     if (failure.value?.kind === 'network') void load()
     else if (forecast.value && copied) void load({ quietly: true })
   })
-  // A copy goes when its time is over, also from a page left open.
   useTicks(() => {
-    if (loading || !copied || !forecast.value || forecastHolds(forecast.value) > Date.now()) return
+    if (loading || !forecast.value) return
+    if (!copied) {
+      // A page left open asks for a newer one when there is one, and someone to see it.
+      const age = Date.now() - Date.parse(forecast.value.meta.forecastFetchedAt)
+      const isDue = age > FRESH_MS && Date.now() - askedAt > DATA_REFRESH_MS
+      if (isDue && !document.hidden) void load({ quietly: true })
+      return
+    }
+    // A copy goes when its time is over.
+    if (forecastHolds(forecast.value) > Date.now()) return
     forecast.value = null
     failure.value = new ApiFailure('network')
     status.value = 'error'

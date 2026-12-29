@@ -571,6 +571,59 @@ describe('usePlaceForecast', () => {
     })
   })
 
+  describe('on a page left open', () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => {
+      vi.restoreAllMocks()
+      vi.useRealTimers()
+    })
+    const asked = () =>
+      vi.mocked(apiGet).mock.calls.filter(([path]) => path === '/api/forecast').length
+    const HOUR = 3_600_000
+    const fetchedAt = (ms: number, stale = false) =>
+      forecastFixture(({ meta }) =>
+        Object.assign(meta, { forecastFetchedAt: new Date(ms).toISOString(), stale })
+      )
+
+    it('asks for a newer forecast once the API has one, with the old one staying till then', async () => {
+      const first = Date.now()
+      answers.set('/api/forecast', () => fetchedAt(Date.now()))
+      const { forecast, status, stop } = start('3094802-krakow')
+      const seen: string[] = []
+      watch(status, (now) => seen.push(now), { flush: 'sync' })
+      await vi.advanceTimersByTimeAsync(HOUR - TICK_MS)
+      expect(asked()).toBe(1)
+      await vi.advanceTimersByTimeAsync(3 * TICK_MS)
+      expect(asked()).toBe(2)
+      expect(Date.parse(forecast.value!.meta.forecastFetchedAt)).toBeGreaterThan(first + HOUR)
+      expect(seen).toEqual(['ready'])
+      stop()
+    })
+
+    it('waits while no one sees the page, and ten minutes after a try that gave nothing newer', async () => {
+      const old = fetchedAt(Date.now(), true)
+      answers.set('/api/forecast', () => old)
+      const { forecast, status, stop } = start('3094802-krakow')
+      const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+      await vi.advanceTimersByTimeAsync(3 * HOUR)
+      expect(asked()).toBe(1)
+      hidden.mockReturnValue(false)
+      document.dispatchEvent(new Event('visibilitychange'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(asked()).toBe(2)
+      answers.set('/api/forecast', () => {
+        throw new ApiFailure('unavailable')
+      })
+      await vi.advanceTimersByTimeAsync(9 * 60_000)
+      expect(asked()).toBe(2)
+      await vi.advanceTimersByTimeAsync(2 * 60_000)
+      expect(asked()).toBe(3)
+      expect(status.value).toBe('ready')
+      expect(forecast.value).toEqual(old)
+      stop()
+    })
+  })
+
   it('keeps going when storage is blocked', async () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('blocked', 'SecurityError')
