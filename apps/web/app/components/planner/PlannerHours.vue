@@ -12,6 +12,7 @@ const { day, plan, caption } = defineProps<{
 }>()
 const { t } = useI18n()
 const text = usePlannerText()
+const captionId = useId()
 
 const NUMBER = 'pl-1.5 text-right whitespace-nowrap tabular-nums sm:pl-6'
 
@@ -42,9 +43,15 @@ const rows = computed(() =>
 </script>
 
 <template>
-  <div class="@container">
+  <!-- With large text on a phone the table alone scrolls, from the keyboard too. -->
+  <div
+    role="region"
+    :aria-labelledby="captionId"
+    tabindex="0"
+    class="@container relative overflow-x-auto"
+  >
     <table class="w-full text-body">
-      <caption class="sr-only">
+      <caption :id="captionId" class="sr-only">
         {{
           caption
         }}
