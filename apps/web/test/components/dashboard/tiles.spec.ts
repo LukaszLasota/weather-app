@@ -313,7 +313,7 @@ describe('the planner', () => {
     await wide.ready()
     expect(lines(wide)).toEqual([
       ...three,
-      'Pranie na dworzemoże być 15:00–20:00',
+      'Praniemoże być 15:00–20:00',
       'Grillmoże być 17:00–22:00'
     ])
     expect(wide.text()).not.toContain('smogu')
@@ -337,11 +337,14 @@ describe('the planner', () => {
     answers.air = () => new Promise((resolve) => (answer = resolve))
     const tile = await show('planner')
     await vi.waitFor(() => expect(asked).toContain('air'))
-    await vi.waitFor(() => expect(asked).toContain('forecast'))
+    // Beside a tile that has the same forecast already.
+    const days = await show('days')
+    await days.ready()
     expect(lines(tile)).toEqual([])
     expect(tile.wrapper.find('[aria-busy="true"]').exists()).toBe(true)
     answer(apiError(503, 'upstream_unavailable'))
     await tile.ready()
+    days.wrapper.unmount()
     expect(tile.text()).toContain('Nie mamy teraz prognozy smogu.')
     expect(lines(tile)).toHaveLength(3)
     tile.wrapper.unmount()

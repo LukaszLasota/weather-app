@@ -27,6 +27,7 @@ export const ALL: Tile[] = [
   ['hours', 'wide', KRAKOW],
   ['days', 'wide', KRAKOW],
   ['planner', 'small', KRAKOW],
+  ['planner', 'wide', MIELEC],
   ['air', 'small', MIELEC],
   ['warnings', 'small', KRAKOW],
   ['river', 'wide', KRAKOW],

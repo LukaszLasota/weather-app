@@ -214,9 +214,9 @@ html:not([data-dashboard]) .if-dashboard {
 @utility grid-planner-row {
   grid-template-columns: minmax(0, 12.5rem) minmax(0, 1fr);
 }
-/* The best hours in short: two columns where a wide card or tile has the room. */
+/* The best hours in short: two columns in a wide card and in a wide tile. */
 @utility grid-planner-best {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
 }
 @utility grid-label-value {
   grid-template-columns: 1fr auto;

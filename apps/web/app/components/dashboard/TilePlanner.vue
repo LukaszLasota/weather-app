@@ -52,7 +52,7 @@ const time = useTimed(() =>
     </template>
     <template v-if="day">
       <p class="text-caption text-muted first-letter:uppercase">{{ date }}</p>
-      <PlannerBest :day="day" :activities="activities" />
+      <PlannerBest :day="day" :activities="activities" compact />
       <p v-if="noSmog" class="text-caption text-muted">{{ t('planner.smog.none') }}</p>
     </template>
   </TileState>
