@@ -637,6 +637,24 @@ describe('usePlaceForecast', () => {
       stop()
     })
 
+    it('asks no sooner than a refusal says', async () => {
+      answers.set('/api/forecast', () => fetchedAt(Date.now(), true))
+      const { forecast, stop } = start('3094802-krakow')
+      await vi.advanceTimersByTimeAsync(0)
+      answers.set('/api/forecast', () => {
+        throw new ApiFailure('rate_limited', 1_800)
+      })
+      await vi.advanceTimersByTimeAsync(2 * 60_000)
+      expect(asked()).toBe(2)
+      answers.set('/api/forecast', () => fetchedAt(Date.now()))
+      await vi.advanceTimersByTimeAsync(28 * 60_000)
+      expect(asked()).toBe(2)
+      await vi.advanceTimersByTimeAsync(3 * 60_000)
+      expect(asked()).toBe(3)
+      expect(forecast.value?.meta.stale).toBe(false)
+      stop()
+    })
+
     it('counts a try that failed after an old answer as well', async () => {
       answers.set('/api/forecast', () => fetchedAt(Date.now(), true))
       const { stop } = start('3094802-krakow')
