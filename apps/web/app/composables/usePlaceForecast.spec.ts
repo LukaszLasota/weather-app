@@ -655,6 +655,26 @@ describe('usePlaceForecast', () => {
       stop()
     })
 
+    it('waits as long with a copy on the page when the network is back', async () => {
+      const kept = fetchedAt(Date.now() - 2 * HOUR)
+      answers.set('/api/forecast', () => {
+        throw new ApiFailure('network', null, { kept })
+      })
+      const { forecast, stop } = start('3094802-krakow')
+      await vi.advanceTimersByTimeAsync(0)
+      answers.set('/api/forecast', () => {
+        throw new ApiFailure('rate_limited', 600)
+      })
+      window.dispatchEvent(new Event('online'))
+      await vi.advanceTimersByTimeAsync(9 * 60_000)
+      expect(asked()).toBe(2)
+      answers.set('/api/forecast', () => fetchedAt(Date.now()))
+      await vi.advanceTimersByTimeAsync(2 * 60_000)
+      expect(asked()).toBe(3)
+      expect(forecast.value?.meta.stale).toBe(false)
+      stop()
+    })
+
     it('counts a try that failed after an old answer as well', async () => {
       answers.set('/api/forecast', () => fetchedAt(Date.now(), true))
       const { stop } = start('3094802-krakow')

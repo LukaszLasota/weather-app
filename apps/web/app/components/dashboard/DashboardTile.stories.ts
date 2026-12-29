@@ -12,7 +12,7 @@ import { type StoryApi, asOfToday, withApi } from '../../../test/story-api'
 import { KRAKOW_COUNTY, warningFixture } from '../../../test/warnings-fixture'
 import DashboardTile from './DashboardTile.vue'
 
-// The eight kinds of tiles, small and wide, each asking for its own data.
+// The nine kinds of tiles, small and wide, each asking for its own data.
 const now = Date.now()
 const KRAKOW: SavedPlace = {
   ...placeFixture(3094802, { pl: 'Kraków', en: 'Kraków' }),

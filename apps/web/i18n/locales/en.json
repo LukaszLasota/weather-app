@@ -575,6 +575,11 @@
     "intro": "When to go out in the next 48 hours. We rate the hours from {from} to {to}.",
     "loading": "Rating the hours…",
     "loaded": "The hours are rated.",
+    "card": {
+      "title": "When is it best to go out?",
+      "titleOf": "When is it best {day}?",
+      "link": "Open the planner"
+    },
     "day": {
       "label": "Day",
       "today": "Today",
@@ -851,6 +856,7 @@
       "now": "Now",
       "hours": "48 hours",
       "days": "A few days",
+      "planner": "Planner",
       "normal": "Against the normal",
       "air": "Air",
       "warnings": "Warnings",
@@ -937,6 +943,7 @@
         "now": "Temperature, wind, precipitation",
         "hours": "Temperature and precipitation by the hour",
         "days": "Highs and lows",
+        "planner": "When it is best to go out",
         "normal": "Today against 1991–2020",
         "air": "The index and particles",
         "warnings": "IMGW, only in Poland",

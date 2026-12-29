@@ -575,6 +575,11 @@
     "intro": "Kiedy w ciągu najbliższych 48 godzin najlepiej wyjść z domu. Oceniamy godziny od {from} do {to}.",
     "loading": "Oceniamy godziny…",
     "loaded": "Oceny godzin gotowe.",
+    "card": {
+      "title": "Kiedy najlepiej wyjść?",
+      "titleOf": "Kiedy {day} najlepiej?",
+      "link": "Otwórz planer"
+    },
     "day": {
       "label": "Dzień",
       "today": "Dziś",
@@ -851,6 +856,7 @@
       "now": "Teraz",
       "hours": "48 godzin",
       "days": "Kilka dni",
+      "planner": "Planer",
       "normal": "Na tle normy",
       "air": "Powietrze",
       "warnings": "Ostrzeżenia",
@@ -937,6 +943,7 @@
         "now": "Temperatura, wiatr, opad",
         "hours": "Temperatura i opad co godzinę",
         "days": "Najwyższa i najniższa",
+        "planner": "Kiedy najlepiej wyjść z domu",
         "normal": "Dziś wobec lat 1991–2020",
         "air": "Indeks i pyły",
         "warnings": "IMGW, tylko w Polsce",

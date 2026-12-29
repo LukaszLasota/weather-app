@@ -13,7 +13,7 @@ import { usePlacesStore } from '~/stores/places'
 import { placeNow } from '~/utils/local-time'
 import { failureText } from '~/utils/failure-text'
 import { focusPage } from '~/utils/focus'
-import { climatePath, placePath } from '~/utils/place-path'
+import { climatePath, placePath, plannerPath } from '~/utils/place-path'
 import { parsePlaceSlug } from '~/utils/place-slug'
 
 // The forecast for one place: /<locale>/place/3094802-krakow, or
@@ -30,6 +30,7 @@ const { place, point, forecast, status, failure, naming, retry } = usePlaceForec
 // "Against the normal".
 const climateState = useClimate(() => point.value)
 const climateLink = computed(() => climatePath(placePath(locale.value, slug.value)))
+const plannerLink = computed(() => plannerPath(placePath(locale.value, slug.value)))
 
 const places = usePlacesStore()
 
@@ -195,6 +196,12 @@ useHead({
             :hours="forecast?.hourly ?? null"
             :utc-offset-seconds="forecast?.location.utcOffsetSeconds"
             :place-name="place?.name ?? null"
+          />
+          <PlannerCard
+            :forecast="forecast"
+            :air="airState.air.value"
+            :air-status="airStatus"
+            :to="plannerLink"
           />
           <DailyForecast :days="forecast?.daily ?? null" :today="today" />
         </div>

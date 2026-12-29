@@ -12,6 +12,7 @@ export const TILE_KINDS = [
   'now',
   'hours',
   'days',
+  'planner',
   'normal',
   'air',
   'warnings',

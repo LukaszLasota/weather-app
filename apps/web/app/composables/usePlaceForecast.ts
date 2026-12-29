@@ -200,6 +200,7 @@ export function usePlaceForecast(
       forecast.value = body
       copied = copy
       oldAnswers = !copy && body.meta.stale ? oldAnswers + 1 : 0
+      refusedUntil = 0
       if (copy) again.soon()
       else again.reset()
       failure.value = null
@@ -289,7 +290,7 @@ export function usePlaceForecast(
   const again = useAskAgain(() => {
     if (loading) return
     if (failure.value?.kind === 'network') void load()
-    else if (forecast.value && copied) void load({ quietly: true })
+    else if (forecast.value && copied && Date.now() >= refusedUntil) void load({ quietly: true })
   })
   useTicks(() => {
     if (loading || !forecast.value) return

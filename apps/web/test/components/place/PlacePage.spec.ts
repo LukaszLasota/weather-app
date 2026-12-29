@@ -8,6 +8,7 @@ import { LAST_PLACE_KEY, PLACES_KEY, usePlacesStore } from '~/stores/places'
 import { airFixture } from '../../air-fixture'
 import { climateFixture } from '../../climate-fixture'
 import { forecastFixture, krakow, zakopane } from '../../forecast-fixture'
+import { PLANNER_NOW, plannerAir, plannerForecast } from '../../planner-fixture'
 import { gaugeFixture, nearestGaugeFixture } from '../../rivers-fixture'
 import { KRAKOW_COUNTY, riseFixture, warningFixture, warningsFixture } from '../../warnings-fixture'
 import { expectNoAxeViolations } from '../../axe'
@@ -278,6 +279,45 @@ describe('place page', () => {
     expect(card()!.text()).toContain('Mielec, ul. Biernackiego')
     await expectNoAxeViolations(document.body)
     wrapper.unmount()
+  })
+
+  it('leads to the planner from the best hours of today, then of tomorrow', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: PLANNER_NOW })
+    try {
+      await useNuxtApp().$i18n.setLocale('pl')
+      forecast = () => json(plannerForecast())
+      air = () => json(plannerAir())
+      const wrapper = await open('/pl/place/3094802-krakow')
+      // The menu has a link there too.
+      const card = () => {
+        const links = wrapper.findAll('main a[href="/pl/place/3094802-krakow/planner"]')
+        expect(links).toHaveLength(1)
+        expect(links[0]!.text()).toContain('Otwórz planer')
+        return wrapper
+          .findAll('main section')
+          .find((section) => section.element.contains(links[0]!.element))!
+      }
+      await vi.waitFor(() => expect(card().get('h2').text()).toBe('Kiedy dziś najlepiej?'))
+      const lines = () =>
+        card()
+          .findAll('li')
+          .map((line) => line.text())
+      expect(lines()).toEqual([
+        'Bieganie17:00–20:00',
+        'Rowermoże być 15:00–23:00',
+        'Spacer17:00–19:00',
+        'Pranie na dworzemoże być 15:00–20:00',
+        'Grillmoże być 17:00–22:00'
+      ])
+      await expectNoAxeViolations(document.body)
+      vi.setSystemTime('2027-04-13T16:00:00Z')
+      document.dispatchEvent(new Event('visibilitychange'))
+      await vi.waitFor(() => expect(card().get('h2').text()).toBe('Kiedy jutro najlepiej?'))
+      expect(lines()[0]).toBe('Bieganie9:00–15:00')
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('keeps the rest of the page when the air quality fails', async () => {
