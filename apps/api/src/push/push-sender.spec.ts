@@ -3,15 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pushConfig, subscribed } from '../../test/push.js'
 import { PushFailedError, PushGoneError } from './push-errors.js'
 import { testMessage } from './push-messages.js'
-import { createPushSender } from './push-sender.js'
+import { type PushSender, SIGNATURE_USED_MS, createPushSender } from './push-sender.js'
 
 const config = pushConfig()
-const send = createPushSender(config)
+/** New for each test: it keeps the signatures. */
+let send: PushSender
 const message = testMessage('pl', config.origin)
 const options = { ttlSeconds: 300, urgency: 'high' } as const
 
 const fetched = vi.fn<typeof fetch>()
 beforeEach(() => {
+  send = createPushSender(config)
   fetched.mockReset().mockResolvedValue(new Response(null, { status: 201 }))
   vi.stubGlobal('fetch', fetched)
 })
@@ -62,6 +64,39 @@ describe('the push sender', () => {
         Buffer.from(signature, 'base64url')
       )
     ).toBe(true)
+  })
+
+  it('signs in with one signature for an hour, to each push service with its own', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const signedIn = async (address: string) => {
+        await send(subscribed(address).target, message, options)
+        return new Headers(fetched.mock.lastCall![1]!.headers).get('authorization')
+      }
+      const apple = await signedIn('https://web.push.apple.com/abc')
+      vi.advanceTimersByTime(SIGNATURE_USED_MS - 1000)
+      expect(await signedIn('https://web.push.apple.com/def')).toBe(apple)
+      expect(await signedIn('https://fcm.googleapis.com/fcm/send/abc')).not.toBe(apple)
+      vi.advanceTimersByTime(1000)
+      expect(await signedIn('https://web.push.apple.com/abc')).not.toBe(apple)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('forgets the signatures it can no longer use', async () => {
+    const made = vi.spyOn(Map.prototype, 'delete')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      await send(subscribed('https://a.push.apple.com/abc').target, message, options)
+      vi.advanceTimersByTime(SIGNATURE_USED_MS)
+      await send(subscribed('https://b.push.apple.com/abc').target, message, options)
+      expect(made.mock.calls.flat()).toContain('https://a.push.apple.com')
+      expect(made.mock.calls.flat()).not.toContain('https://b.push.apple.com')
+    } finally {
+      vi.useRealTimers()
+      made.mockRestore()
+    }
   })
 
   it.each([404, 410])('says that the address is gone after a %i', async (status) => {

@@ -1,3 +1,4 @@
+import { warningEvent } from '@weatherhub/shared'
 import { describe, expect, it } from 'vitest'
 import {
   WARNINGS_NOW,
@@ -14,7 +15,6 @@ import {
   isWarnings,
   polishOffsetSeconds,
   riverWarningsFor,
-  warningEvent,
   warningsFor,
   warningsNotes
 } from './warnings'

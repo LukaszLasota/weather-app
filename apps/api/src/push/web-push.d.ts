@@ -6,9 +6,17 @@ declare module 'web-push' {
     target: PushTarget,
     payload: string,
     options: {
-      vapidDetails: { subject: string; publicKey: string; privateKey: string }
+      headers: Record<string, string>
       TTL: number
       urgency: 'very-low' | 'low' | 'normal' | 'high'
     }
   ): { headers: Record<string, string | number>; body: Buffer }
+
+  export function getVapidHeaders(
+    audience: string,
+    subject: string,
+    publicKey: string,
+    privateKey: string,
+    contentEncoding: 'aes128gcm'
+  ): { Authorization: string }
 }

@@ -25,6 +25,7 @@ import {
   userAvatars,
   users
 } from '../db/schema.js'
+import { toldWarningsSchema } from '../push/warning-news.js'
 import { query } from './account-query.js'
 import {
   AccountsUnavailableError,
@@ -69,7 +70,8 @@ export class AccountStore {
    * told of the conflict and gets what the other saved.
    */
   async write(save: AccountSave): Promise<AccountSaved> {
-    const written = save.version === 0 ? await this.insert(save) : await this.update(save)
+    // Also version 0 may have a row: what notifications are about can come first.
+    const written = (save.version === 0 && (await this.insert(save))) || (await this.update(save))
     if (!written) throw new VersionConflictError(await this.read(save.accountId))
     return { version: save.version + 1 }
   }
@@ -213,9 +215,15 @@ export class AccountStore {
 
   /** Everything we keep about a person, for them to take away. */
   async exportOf(account: Account): Promise<AccountExport> {
-    const [{ places, settings, dashboard }, signInMethods, photo, signedIn, targets] =
+    const [{ places, settings, dashboard }, chosen, signInMethods, photo, signedIn, targets] =
       await Promise.all([
         this.read(account.id),
+        query(() =>
+          this.db
+            .select({ notifications: accountData.notifications })
+            .from(accountData)
+            .where(eq(accountData.userId, account.id))
+        ),
         this.methodRows(account.id),
         this.avatars.read(account.id),
         query(() =>
@@ -234,7 +242,8 @@ export class AccountStore {
               device: sessions.device,
               endpoint: pushTargets.endpoint,
               lang: pushTargets.lang,
-              turnedOnAt: pushTargets.createdAt
+              turnedOnAt: pushTargets.createdAt,
+              told: pushTargets.told
             })
             .from(pushTargets)
             .innerJoin(sessions, eq(sessions.id, pushTargets.sessionId))
@@ -251,12 +260,14 @@ export class AccountStore {
         signedInAt: signedInAt.toISOString(),
         expiresAt: expiresAt.toISOString()
       })),
-      notifications: targets.map(({ device, endpoint, lang, turnedOnAt }) => ({
+      notifications: targets.map(({ device, endpoint, lang, turnedOnAt, told }) => ({
         device,
         service: new URL(endpoint).hostname,
         lang,
-        turnedOnAt: turnedOnAt.toISOString()
+        turnedOnAt: turnedOnAt.toISOString(),
+        told: toldWarningsSchema.parse(told ?? [])
       })),
+      notificationSettings: chosen[0]?.notifications ?? null,
       places,
       settings,
       dashboard

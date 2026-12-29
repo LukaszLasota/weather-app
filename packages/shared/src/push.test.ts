@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { pushSettingsSchema } from './push-settings.js'
+import { firstPushSettings } from './push-start.js'
 import { pushOnSchema, pushTargetSchema } from './push.js'
 
 const target = {
@@ -29,5 +31,27 @@ describe('pushOnSchema', () => {
     expect(pushOnSchema.parse(on)).toEqual(on)
     expect(pushOnSchema.safeParse({ ...on, lang: 'de' }).success).toBe(false)
     expect(pushOnSchema.safeParse({ lang: 'pl', target }).success).toBe(false)
+  })
+})
+
+describe('pushSettingsSchema', () => {
+  it('takes what notifications start with, also without a place', () => {
+    const first = firstPushSettings([{ id: 3094802 }, { id: 768409 }])
+    expect(first).toEqual({ places: [3094802, 768409], warnings: 1 })
+    expect(pushSettingsSchema.parse(first)).toEqual(first)
+    expect(pushSettingsSchema.parse(firstPushSettings([]))).toEqual({ places: [], warnings: 1 })
+  })
+
+  it.each([
+    ['a place twice', { places: [1, 1], warnings: 1 }],
+    [
+      'more places than a list holds',
+      { places: Array.from({ length: 21 }, (_, i) => i + 1), warnings: 1 }
+    ],
+    ['a place that is none', { places: [0], warnings: 1 }],
+    ['a level that is none', { places: [1], warnings: 4 }],
+    ['no word on warnings', { places: [1] }]
+  ])('refuses %s', (_, value) => {
+    expect(pushSettingsSchema.safeParse(value).success).toBe(false)
   })
 })

@@ -4,6 +4,7 @@ import { pushConfig, subscribed } from '../../test/push.js'
 import { TooManyAttemptsError } from '../auth/attempt-limiter.js'
 import { PushOffError } from './push-errors.js'
 import type { PushSender } from './push-sender.js'
+import type { PushSettingsStore } from './push-settings-store.js'
 import type { PushStore } from './push-store.js'
 import { PushService } from './push.service.js'
 
@@ -13,6 +14,7 @@ const service = (stored: object | null, send: PushSender, delayMs: number) =>
   new PushService(
     setup,
     { of: () => Promise.resolve(stored) } as unknown as PushStore,
+    {} as PushSettingsStore,
     send,
     delayMs
   )

@@ -7,7 +7,7 @@ import {
   type MeteoWarning,
   type VoivodeshipCode
 } from '@weatherhub/shared'
-import { computed, onMounted, shallowReactive, watch } from 'vue'
+import { computed, onMounted, onScopeDispose, shallowReactive, watch } from 'vue'
 import { ApiFailure, apiGet } from '~/utils/api'
 import { riverWarningsFor, warningsFor } from '~/utils/warnings'
 import type { Coordinates } from './useForecast'
@@ -63,6 +63,26 @@ async function learnCounties(points: Coordinates[], signal: AbortSignal): Promis
   unknown.forEach((point, i) => counties.set(keyOf(point), body.counties[i]!))
 }
 
+/** The county of a place; null abroad, undefined while it is not known. */
+const countyOf = (point: Coordinates | null) =>
+  point && isNear(point) ? counties.get(keyOf(point)) : null
+
+/** Only which county each place is in: `undefined` also when the API could not say. */
+export function usePlaceCounties(points: () => Coordinates[]) {
+  const controller = new AbortController()
+  onScopeDispose(() => controller.abort())
+  onMounted(() =>
+    watch(
+      points,
+      (now) => {
+        learnCounties(now.filter(isNear), controller.signal).catch(() => {})
+      },
+      { immediate: true }
+    )
+  )
+  return countyOf
+}
+
 /**
  * IMGW's warnings for some places, with one request for the country's lists
  * and one for the places' counties; none when no place is near Poland.
@@ -77,9 +97,6 @@ export function usePlaceWarnings(points: () => Coordinates[]) {
     (signal) => learnCounties(near(), signal)
   )
 
-  /** The county of a place; null abroad, undefined while it is not known. */
-  const countyOf = (point: Coordinates | null) =>
-    point && isNear(point) ? counties.get(keyOf(point)) : null
   /** A list says nothing of a place before its county is known. */
   const waiting = (listed: WarningsStatus) => ({
     ...OFF,

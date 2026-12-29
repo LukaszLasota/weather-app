@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { accountRefSchema } from './account.js'
 import { languageSchema } from './places.js'
+import { pushSettingsSchema } from './push-settings.js'
 
 /** So many bytes as base64url, which is how browsers write the keys. */
 const base64url = (length: number) =>
@@ -29,7 +30,11 @@ export const pushStateSchema = z.object({
   /** What a browser needs to subscribe; null while the site sends no notifications. */
   publicKey: z.string().nullable(),
   /** Whether this device, that is this session, gets them. */
-  on: z.boolean()
+  on: z.boolean(),
+  /** Whether another device of the account does. */
+  elsewhere: z.boolean(),
+  /** Null until they are first turned on or chosen: then as `firstPushSettings` has it. */
+  settings: pushSettingsSchema.nullable()
 })
 export type PushState = z.infer<typeof pushStateSchema>
 
@@ -40,6 +45,10 @@ export const pushOnSchema = accountRefSchema.extend({
   target: pushTargetSchema
 })
 export type PushOn = z.infer<typeof pushOnSchema>
+
+/** The body of PUT /api/account/push/settings. */
+export const pushSettingsSaveSchema = accountRefSchema.extend({ settings: pushSettingsSchema })
+export type PushSettingsSave = z.infer<typeof pushSettingsSaveSchema>
 
 /**
  * What a push service delivers, in the format of Declarative Web Push: Safari

@@ -1,5 +1,5 @@
 import type { PushMessage, PushTarget } from '@weatherhub/shared'
-import { generateRequestDetails } from 'web-push'
+import { generateRequestDetails, getVapidHeaders } from 'web-push'
 import { errorCode } from '../db/error-code.js'
 import { readBody } from '../http/read-body.js'
 import type { PushConfig } from './push-config.js'
@@ -20,15 +20,29 @@ export type PushSender = (
 ) => Promise<void>
 
 const TIMEOUT_MS = 10_000
+/** Apple asks for one signature to be used for a while, not a new one for each message. */
+export const SIGNATURE_USED_MS = 60 * 60_000
 
 export function createPushSender({ subject, publicKey, privateKey }: PushConfig): PushSender {
-  const vapidDetails = { subject, publicKey, privateKey }
+  const signatures = new Map<string, { Authorization: string; until: number }>()
+  /** Says who sends, to one push service; good for 12 hours. */
+  function signature(audience: string): { Authorization: string } {
+    const known = signatures.get(audience)
+    if (known && known.until > Date.now()) return known
+    const made = getVapidHeaders(audience, subject, publicKey, privateKey, 'aes128gcm')
+    const kept = { ...made, until: Date.now() + SIGNATURE_USED_MS }
+    // Apple and Microsoft have many addresses, so they would pile up.
+    for (const [one, { until }] of signatures) if (until <= Date.now()) signatures.delete(one)
+    signatures.set(audience, kept)
+    return kept
+  }
   return async (target, message, { ttlSeconds, urgency }) => {
     const service = pushServiceOf(target.endpoint)
     if (!service) throw new PushFailedError('unknown service', 'not sent')
     let response: Response
     try {
-      const options = { vapidDetails, TTL: ttlSeconds, urgency }
+      const { Authorization } = signature(new URL(target.endpoint).origin)
+      const options = { headers: { Authorization }, TTL: ttlSeconds, urgency }
       const { headers, body } = generateRequestDetails(target, JSON.stringify(message), options)
       response = await fetch(target.endpoint, {
         method: 'POST',

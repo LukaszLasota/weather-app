@@ -840,7 +840,7 @@
       "title": "Account (optional)",
       "what": "An account gives you the same places, dashboard and settings on several devices. The database keeps: your name and e-mail address (from Google, GitHub or the sign-up form), your id from Google or GitHub, a small copy of your profile photo, a hash of your password from which it cannot be read, the \"My places\" list, the layout of your dashboard with the places of its tiles, your settings, with each session the general name of the browser and of the system or device (like \"Chrome, Windows\" or \"Safari, iPhone\"), so that you can tell where the account is signed in, and dates: when the account was opened, when each session began, was extended and ends, when each way to sign in was added and last used (for a password: last changed), and when these data and the photo were last saved. With an account we do not keep your IP address, the version of your browser, the model of your device, or keys to your Google or GitHub account.",
       "why": "We do this only to run the account you open (Article 6(1)(b) of the GDPR). The data are passed on to no one and not used for ads or statistics; they are on a server of cyber_Folks.",
-      "push": "You turn notifications on for each device on its own. With its session we then keep: the address at which the service of your browser (Google, Apple, Mozilla or Microsoft) takes them, the keys for encryption, the language and the date you turned them on. That service knows that WeatherHub sends something to this device, and when, but not what it says, because it is encrypted. These data are gone at once when you turn notifications off, sign the device out or delete the account.",
+      "push": "You turn notifications on for each device on its own. With its session we then keep: the address at which the service of your browser (Google, Apple, Mozilla or Microsoft) takes them, the keys for encryption, the language and the date you turned them on. That service knows that WeatherHub sends something to this device, and when, but not what it says, because it is encrypted. We also keep which warnings it has been sent (the event, level, county and time), so as not to repeat them; notes on those that have ended are deleted with the next notification. These data are gone at once when you turn notifications off, sign the device out or delete the account. Your choice of places and of the level of warnings is kept with the account, for all its devices, until you delete the account.",
       "providers": "Signing in with Google or GitHub happens on their page. That service learns that you are signing in to WeatherHub, and gives us your id, name, e-mail address and the address of your photo. We do not keep the rest of what it sends (such as the public profile and your other e-mail addresses from GitHub). Our server fetches the photo at each sign-in and the pages load it from us, so Google and GitHub do not see when you look at them.",
       "cookies": "The cookie {session} remembers that you are signed in: a random session key, valid for 30 days and extended while you use the site. During the sign-in itself, for 10 minutes at most, there is also {start}. Both are needed for signing in and used for nothing else; without signing in there are none.",
       "keep": "We keep the data for as long as the account exists. On the account page you can download them as a file and delete the account: the data leave the database at once, and the hosting company’s backups when it removes those (it keeps them for up to 28 days, by its documentation). The web server’s access log may hold the id of an account that is deleted or has a way to sign in removed, and a one-time sign-in code that is worthless once used.",
@@ -949,7 +949,7 @@
     },
     "push": {
       "title": "Notifications",
-      "text": "This is a trial for now: see whether notifications from WeatherHub reach this device. Later they will bring warnings of IMGW, the Polish weather service, and the weather ahead in your places.",
+      "text": "We will let you know of a warning from IMGW, the Polish weather service, for your places, also when WeatherHub is closed.",
       "support": {
         "install": "On an iPhone or iPad notifications work only in the installed app (iOS 16.4 or later). Choose \"Install the app\" at the bottom of the page, open WeatherHub from the Home Screen and sign in there.",
         "no": "This browser does not support notifications."
@@ -960,7 +960,6 @@
       "isOn": "On for this device",
       "ends": "Signing out on this device, or 30 days without a visit, turns notifications off.",
       "test": "Send a test notification",
-      "testHint": "A test goes out after 10 seconds, so there is time to close the app and lock the screen.",
       "busy": {
         "turnOn": "Turning on…",
         "turnOff": "Turning off…",
@@ -976,9 +975,37 @@
       "failed": {
         "turnOn": "Could not turn notifications on",
         "turnOff": "Could not turn notifications off",
-        "test": "Could not send the test notification"
+        "test": "Could not send the test notification",
+        "settings": "The change could not be saved"
       },
-      "loadFailed": "Could not check the notifications"
+      "loadFailed": "Could not check the notifications",
+      "elsewhere": "Notifications are off on this device. They come to another device of yours.",
+      "start": "To begin with: every IMGW warning for all your places. Once they are on, you choose what comes.",
+      "noPlaces": "First add a place to \"My places\". The notifications will be about it.",
+      "findPlace": "Find a place",
+      "shared": "These settings are the same for all your devices. Every change is saved at once.",
+      "places": "Places",
+      "placesNote": "These are your \"My places\". Tick a place you add later here.",
+      "abroadIn": "{country}: no IMGW warnings",
+      "abroad": "Abroad: no IMGW warnings",
+      "warnings": "IMGW warnings",
+      "level": {
+        "0": "Do not send",
+        "1": "All",
+        "2": "From level 2",
+        "3": "Level 3 only"
+      },
+      "levelAbout": {
+        "1": "levels 1, 2 and 3",
+        "2": "levels 2 and 3",
+        "3": "the most serious"
+      },
+      "warningsNote": "For the county the place is in. One warning is one notification. Another comes only when IMGW raises the level or extends the warning.",
+      "nothing": "Nothing will come: tick at least one place and one kind of notification.",
+      "quiet": "From 22:00 to 7:00 it is quiet.",
+      "quietNote": "At night, in Polish time, only a level 3 warning comes. The rest waits until morning, if it still holds.",
+      "noAlarm": "This is a help, not an alarm system: a notification may be late or not come at all. Source: IMGW-PIB (processed data).",
+      "lastSaved": "What you see is what was last saved."
     },
     "signOut": {
       "title": "Signing out",

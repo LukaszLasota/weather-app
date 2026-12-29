@@ -1,0 +1,16 @@
+import { z } from 'zod'
+import { MAX_SAVED_PLACES } from './limits.js'
+import { MAX_PLACE_ID } from './places.js'
+import { warningLevelSchema } from './warnings.js'
+
+/** What someone gets notifications about, the same on every device of theirs. */
+export const pushSettingsSchema = z.object({
+  /** The ids of places from "my places"; one that is no longer there counts for nothing. */
+  places: z
+    .array(z.number().int().min(1).max(MAX_PLACE_ID))
+    .max(MAX_SAVED_PLACES)
+    .refine((ids) => new Set(ids).size === ids.length, { message: 'Each place once' }),
+  /** The lowest level of IMGW's warnings to send; null for none at all. */
+  warnings: warningLevelSchema.nullable()
+})
+export type PushSettings = z.infer<typeof pushSettingsSchema>

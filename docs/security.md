@@ -31,6 +31,7 @@ What protects the site and its accounts, checked against [OWASP ASVS 5.0](https:
 - **Only to push services we know** (`push-services.ts`): the browser says where to send, so the address is checked against a list of hosts when it is saved and again before each message; redirects are not followed.
 - **Encrypted for one browser.** Google, Mozilla, Apple or Microsoft pass a message on and see when it was sent and to which device, but not what it says.
 - **They end with the session**, whichever way that ends, and are sent only to the device that turned them on.
+- **What they are about** is saved like everything else of an account: only for the signed-in person, checked against a schema, and refused when the page was opened for someone else.
 - The private key is only in `shared/.env`. With it alone nobody can send: it takes the address and keys of a browser too, and these are in the database.
 
 ## Programs and floods

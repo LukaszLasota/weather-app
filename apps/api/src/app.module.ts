@@ -41,7 +41,10 @@ import { OpenMeteoClient } from './open-meteo/open-meteo.client.js'
 import { OpenMeteoModule } from './open-meteo/open-meteo.module.js'
 import { PlacesController } from './places/places.controller.js'
 import { PlacesService } from './places/places.service.js'
-import { PushModule } from './push/push.module.js'
+import type { PushSender } from './push/push-sender.js'
+import { PushStore } from './push/push-store.js'
+import { PUSH_SENDER, PushModule } from './push/push.module.js'
+import { WarningNotifier } from './push/warning-notifier.js'
 import { GaugeReadingsStore } from './rivers/gauge-readings.store.js'
 import { RiversController } from './rivers/rivers.controller.js'
 import { RiversService } from './rivers/rivers.service.js'
@@ -133,16 +136,28 @@ export class AppModule {
         },
         {
           provide: HOURLY_TASKS,
-          inject: [RiversService, AirStationsService, AccountCleanup],
+          inject: [RiversService, AirStationsService, AccountCleanup, WarningNotifier],
           useFactory: (
             rivers: RiversService,
             air: AirStationsService,
-            accounts: AccountCleanup
+            accounts: AccountCleanup,
+            notifier: WarningNotifier
           ): HourlyTask[] => [
             { name: 'river levels', run: () => rivers.collect() },
             { name: 'air quality stations', run: () => air.collect() },
-            { name: 'ended sessions and sign-ups', run: () => accounts.run() }
+            { name: 'ended sessions and sign-ups', run: () => accounts.run() },
+            { name: 'warnings to send', run: () => notifier.run(), often: true }
           ]
+        },
+        {
+          provide: WarningNotifier,
+          inject: [PushStore, PUSH_SENDER, WarningsService, CountiesService],
+          useFactory: (
+            store: PushStore,
+            send: PushSender | null,
+            warnings: WarningsService,
+            counties: CountiesService
+          ) => new WarningNotifier(config.push, store, send, warnings, counties)
         },
         HourlyCollector,
         RiversService,

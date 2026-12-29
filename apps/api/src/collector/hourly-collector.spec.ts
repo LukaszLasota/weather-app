@@ -40,6 +40,14 @@ describe('HourlyCollector', () => {
     expect(rivers.run).toHaveBeenCalledTimes(26)
   })
 
+  it('runs a task that cannot wait at every look', async () => {
+    const warnings = { ...task('notifications to send'), often: true } as const
+    start(warnings)
+    await vi.advanceTimersByTimeAsync(FIRST_TICK_MS)
+    await vi.advanceTimersByTimeAsync(3 * TICK_MS)
+    expect(warnings.run).toHaveBeenCalledTimes(4)
+  })
+
   it('tries a failed task again at the next look, without holding up the others', async () => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {})
     const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {})

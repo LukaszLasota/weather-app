@@ -2,10 +2,22 @@ import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
 import AccountPush from '~/components/account/AccountPush.vue'
+import { usePlacesStore } from '~/stores/places'
 import { apiError, sentTo } from '../../account-fixture'
 import { expectNoAxeViolations } from '../../axe'
+import { placeFixture } from '../../dashboard-fixture'
+import { KRAKOW_COUNTY } from '../../warnings-fixture'
 
 const KEY = 'BAECAw'
+const SETTINGS = { places: [3094802], warnings: 1 }
+/** What the API says of this device and the account. */
+const api = (more: object = {}) => ({
+  publicKey: KEY,
+  on: false,
+  elsewhere: false,
+  settings: null,
+  ...more
+})
 const keyBytes = () => new Uint8Array([4, 1, 2, 3]).buffer
 const done = () => new Response(null, { status: 204 })
 
@@ -25,6 +37,7 @@ taking('/api/account/push', 'PUT', () => answer.on())
 taking('/api/account/push/off', 'POST', () => answer.off())
 taking('/api/account/push/test', 'POST', () => answer.test())
 registerEndpoint('/api/account', () => apiError(503, 'accounts_unavailable'))
+registerEndpoint('/api/counties', () => ({ counties: [KRAKOW_COUNTY] }))
 
 /** The browser's side: what it has subscribed to, and what it says when asked. */
 class Subscription {
@@ -70,12 +83,12 @@ function withPush() {
 function alreadyOn() {
   browser.permission = 'granted'
   browser.subscription = new Subscription('https://push.example/before')
-  state = () => ({ publicKey: KEY, on: true })
+  state = () => api({ on: true, settings: SETTINGS })
 }
 
 beforeEach(() => {
   sent = []
-  state = () => ({ publicKey: KEY, on: false })
+  state = () => api()
   answer = { on: done, off: done, test: done }
   Object.assign(browser, {
     subscription: null,
@@ -86,6 +99,7 @@ beforeEach(() => {
   })
   pushManager.subscribe.mockClear()
   requestPermission.mockClear()
+  usePlacesStore().replace([placeFixture(3094802, { pl: 'Kraków' })])
   withPush()
 })
 afterEach(async () => {
@@ -215,7 +229,7 @@ describe('notifications on this device', () => {
   it.each([
     ['the browser has none', () => (browser.subscription = null)],
     ['the permission is gone', () => (browser.permission = 'default')],
-    ['the site has other keys now', () => (state = () => ({ publicKey: 'BAAA', on: true }))]
+    ['the site has other keys now', () => (state = () => api({ publicKey: 'BAAA', on: true }))]
   ])('are off when %s, whatever the API remembers', async (_, change) => {
     alreadyOn()
     change()
@@ -227,6 +241,84 @@ describe('notifications on this device', () => {
     alreadyOn()
     const { wrapper } = await ready(['Send a test notification', 'Turn off'], 'en')
     await expectNoAxeViolations(document.body)
+    wrapper.unmount()
+  })
+})
+
+describe('what they are about', () => {
+  const settingsShown = (text: string) => text.includes('Każda zmiana zapisuje się od razu')
+
+  it('is said before they are turned on, and can be chosen after', async () => {
+    const { wrapper, button } = await ready(OFF)
+    expect(wrapper.text()).toContain('Na początek: wszystkie ostrzeżenia IMGW')
+    expect(settingsShown(wrapper.text())).toBe(false)
+    await button(OFF[0]!)!.trigger('click')
+    await vi.waitFor(() => expect(settingsShown(wrapper.text())).toBe(true))
+    const checked = wrapper.findAll<HTMLInputElement>('input').filter((one) => one.element.checked)
+    expect(checked.map((one) => one.element.closest('label')!.textContent)).toEqual([
+      expect.stringContaining('Kraków'),
+      expect.stringContaining('Wszystkie')
+    ])
+    wrapper.unmount()
+  })
+
+  it('can be chosen here for another device', async () => {
+    state = () => api({ elsewhere: true, settings: SETTINGS })
+    const { wrapper } = await ready(OFF)
+    expect(wrapper.text()).toContain('Przychodzą na inne twoje urządzenie')
+    expect(wrapper.text()).not.toContain('Na początek')
+    expect(settingsShown(wrapper.text())).toBe(true)
+    await expectNoAxeViolations(document.body)
+    wrapper.unmount()
+  })
+
+  it('are read again on coming back: another device may have changed them', async () => {
+    alreadyOn()
+    const { wrapper } = await ready(ON)
+    const level = (name: string) =>
+      wrapper
+        .findAll('label')
+        .find((one) => one.text().startsWith(name))!
+        .get<HTMLInputElement>('input').element.checked
+    expect(level('Wszystkie')).toBe(true)
+    state = () => api({ on: true, settings: { ...SETTINGS, warnings: 3 } })
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.waitFor(() => expect(level('Tylko 3. stopień')).toBe(true))
+    wrapper.unmount()
+  })
+
+  it('are read once more when they change while the answer is on its way', async () => {
+    alreadyOn()
+    const { wrapper, button, buttons } = await ready(ON)
+    const answers: ((body: unknown) => void)[] = []
+    state = () => new Promise((resolve) => answers.push(resolve))
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    await button('Wyłącz')!.trigger('click')
+    await vi.waitFor(() => expect(buttons()).toEqual(OFF))
+    answers[0]!(api({ on: true, settings: SETTINGS }))
+    await vi.waitFor(() => expect(answers).toHaveLength(2))
+    answers[1]!(api({ settings: SETTINGS }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(buttons()).toEqual(OFF)
+    wrapper.unmount()
+  })
+
+  it('says once that a place is needed when another device gets them', async () => {
+    usePlacesStore().replace([])
+    state = () => api({ elsewhere: true, settings: SETTINGS })
+    const { wrapper } = await open()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Przychodzą na inne twoje urządzenie'))
+    expect(wrapper.text().split('Najpierw dodaj miejsce')).toHaveLength(2)
+    wrapper.unmount()
+  })
+
+  it('needs a place first', async () => {
+    usePlacesStore().replace([])
+    const { wrapper, buttons } = await open()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Najpierw dodaj miejsce'))
+    expect(wrapper.get('a').attributes('href')).toMatch(/^\/pl\/?$/)
+    expect(buttons()).toEqual([])
     wrapper.unmount()
   })
 })
@@ -271,7 +363,7 @@ describe('the test notification', () => {
 
   it('offers to turn them on again when they have ended', async () => {
     answer.test = () => {
-      state = () => ({ publicKey: KEY, on: false })
+      state = () => api()
       return apiError(409, 'push_off')
     }
     const { wrapper, buttons } = await press()
@@ -295,7 +387,7 @@ describe('the test notification', () => {
 
 describe('where there are none', () => {
   it('is not on the page while the site sends none', async () => {
-    state = () => ({ publicKey: null, on: false })
+    state = () => api({ publicKey: null })
     const { wrapper } = await open()
     await vi.waitFor(() => expect(wrapper.find('section, article, h2').exists()).toBe(false))
     expect(wrapper.text()).toBe('')
@@ -322,7 +414,7 @@ describe('where there are none', () => {
     state = () => apiError(503, 'accounts_unavailable')
     const { wrapper, button, buttons } = await ready(['Spróbuj ponownie'])
     expect(wrapper.get('[role="alert"]').text()).toContain('Nie udało się sprawdzić powiadomień')
-    state = () => ({ publicKey: KEY, on: false })
+    state = () => api()
     await button('Spróbuj ponownie')!.trigger('click')
     await vi.waitFor(() => expect(buttons()).toEqual(OFF))
     wrapper.unmount()
