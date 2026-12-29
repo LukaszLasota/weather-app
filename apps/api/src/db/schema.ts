@@ -274,3 +274,30 @@ export const userAvatars = mysqlTable('user_avatars', {
   content: bytes('content').notNull(),
   updatedAt: time('updated_at')
 })
+
+/**
+ * The browsers that get notifications: where the push service of each takes
+ * them, and its keys. Signing out, in whatever way, takes the row along.
+ */
+export const pushTargets = mysqlTable(
+  'push_targets',
+  {
+    id: exactText('id', { length: ACCOUNT_ID_LENGTH }).primaryKey(),
+    userId: userId(),
+    sessionId: exactText('session_id', { length: ACCOUNT_ID_LENGTH })
+      .notNull()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
+    endpoint: exactText('endpoint', { length: 1024 }).notNull(),
+    /** sha256 of the endpoint, which is too long for an index. */
+    endpointHash: char('endpoint_hash', { length: 64 }).notNull(),
+    p256dh: exactText('p256dh', { length: 87 }).notNull(),
+    auth: exactText('auth', { length: 22 }).notNull(),
+    lang: mysqlEnum('lang', ['pl', 'en']).notNull(),
+    createdAt: time('created_at')
+  },
+  (table) => [
+    index('push_targets_user_id_idx').on(table.userId),
+    uniqueIndex('push_targets_session_id_idx').on(table.sessionId),
+    uniqueIndex('push_targets_endpoint_hash_idx').on(table.endpointHash)
+  ]
+)

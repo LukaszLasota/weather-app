@@ -27,6 +27,7 @@ import { BudgetExhaustedError } from '../budget/budget.service.js'
 import { LoadedValueInvalidError } from '../cache/cached-fetcher.js'
 import { StorageUnavailableError } from '../db/storage-error.js'
 import { PlaceNotFoundError } from '../open-meteo/open-meteo.client.js'
+import { PushFailedError, PushOffError, PushUnavailableError } from '../push/push-errors.js'
 import { NO_STORE } from './cache-headers.js'
 import { TooManyNewPlacesError } from './new-places-quota.js'
 import { SourceError } from './source-error.js'
@@ -117,6 +118,14 @@ export class ApiExceptionFilter implements ExceptionFilter {
     if (exception instanceof AccountsUnavailableError) {
       if (exception.code) this.logger.warn(`Accounts unavailable (${exception.code})`)
       return ours(503, 'accounts_unavailable', 'Accounts are not available now')
+    }
+    if (exception instanceof PushUnavailableError)
+      return ours(503, 'push_unavailable', 'The site sends no notifications now')
+    if (exception instanceof PushOffError)
+      return ours(409, 'push_off', 'This device gets no notifications')
+    if (exception instanceof PushFailedError) {
+      this.logger.warn(`Push service ${exception.service}: ${exception.why}`)
+      return ours(502, 'push_failed', 'The push service did not take the notification')
     }
     if (exception instanceof SourceError) {
       this.logger.warn(

@@ -37,6 +37,7 @@ export class StatusController {
     return {
       version: this.config.version,
       accounts: this.config.auth.state,
+      notifications: this.config.push.state,
       uptimeSeconds: Math.floor(process.uptime()),
       memoryRssMb: Math.round((process.memoryUsage.rss() / MB) * 10) / 10,
       cache,

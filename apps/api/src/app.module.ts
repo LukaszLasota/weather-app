@@ -41,6 +41,7 @@ import { OpenMeteoClient } from './open-meteo/open-meteo.client.js'
 import { OpenMeteoModule } from './open-meteo/open-meteo.module.js'
 import { PlacesController } from './places/places.controller.js'
 import { PlacesService } from './places/places.service.js'
+import { PushModule } from './push/push.module.js'
 import { GaugeReadingsStore } from './rivers/gauge-readings.store.js'
 import { RiversController } from './rivers/rivers.controller.js'
 import { RiversService } from './rivers/rivers.service.js'
@@ -53,12 +54,15 @@ export const REQUESTS_PER_MINUTE = 60
 @Module({})
 export class AppModule {
   static forRoot(config: AppConfig): DynamicModule {
+    // One module, imported twice: notifications need to know who is signed in.
+    const auth = AuthModule.forRoot(config.auth)
     return {
       module: AppModule,
       imports: [
         ObservabilityModule,
         DatabaseModule.forRoot(config.databaseUrl),
-        AuthModule.forRoot(config.auth),
+        auth,
+        PushModule.forRoot(config.push, auth),
         CacheModule,
         BudgetModule,
         OpenMeteoModule,

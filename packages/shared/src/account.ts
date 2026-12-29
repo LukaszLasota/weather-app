@@ -273,6 +273,16 @@ export const accountExportSchema = z.object({
     })
   ),
   sessions: z.array(z.object({ ...session, expiresAt: z.iso.datetime() })),
+  /** The devices that get notifications, without the address and the keys of the browser. */
+  notifications: z.array(
+    z.object({
+      device: session.device,
+      /** Whose service delivers them, like `fcm.googleapis.com`. */
+      service: z.string(),
+      lang: languageSchema,
+      turnedOnAt: z.iso.datetime()
+    })
+  ),
   places: savedPlacesSchema,
   settings: accountSettingsSchema.nullable(),
   dashboard: dashboardSchema

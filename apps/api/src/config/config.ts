@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module'
 import { type AuthSetup, loadAuthSetup } from '../auth/auth-config.js'
+import { type PushSetup, loadPushSetup } from '../push/push-config.js'
 
 export interface AppConfig {
   databaseUrl: string
@@ -11,6 +12,8 @@ export interface AppConfig {
   version: string
   /** Accounts are optional: their settings never stop the API (see AuthSetup). */
   auth: AuthSetup
+  /** Notifications are optional in the same way. */
+  push: PushSetup
 }
 
 /** Injection token for the AppConfig that main.ts builds at startup. */
@@ -28,12 +31,14 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
   const databaseUrl = env.DATABASE_URL
   if (!databaseUrl) throw new Error('DATABASE_URL is not set')
   assertMysqlUrl(databaseUrl)
+  const auth = loadAuthSetup(env)
   return {
     databaseUrl,
     port: parsePort(env.PORT),
     socket: parseSocket(env.API_SOCKET),
     version,
-    auth: loadAuthSetup(env)
+    auth,
+    push: loadPushSetup(env, auth)
   }
 }
 

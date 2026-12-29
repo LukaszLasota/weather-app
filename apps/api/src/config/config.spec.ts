@@ -27,6 +27,12 @@ describe('loadConfig', () => {
     expect(loadConfig({ DATABASE_URL }).auth).toEqual({ state: 'off' })
   })
 
+  it('starts with wrong settings for notifications: they stay off', () => {
+    const config = loadConfig({ DATABASE_URL, VAPID_PUBLIC_KEY: 'nonsense' })
+    expect(config.push.state).toBe('misconfigured')
+    expect(loadConfig({ DATABASE_URL }).push).toEqual({ state: 'off' })
+  })
+
   it('accepts a percent-encoded password', () => {
     const url = 'mysql://user:Zp4%23pw@db:3306/weather'
     expect(loadConfig({ DATABASE_URL: url }).databaseUrl).toBe(url)
