@@ -20,6 +20,7 @@ import {
   isKeptFile,
   isWorthKeeping
 } from '../app/utils/kept'
+import { ownPage, pushToShow } from '../app/utils/push'
 
 declare const self: ServiceWorkerGlobalScope
 
@@ -98,6 +99,24 @@ self.addEventListener('message', (event) => {
   if (event.data !== FORGET_ANSWERS) return
   turn++
   event.waitUntil(caches.delete(ANSWERS_CACHE))
+})
+
+/** The page a notification is about: the one that is open already, or a new one. */
+async function openPage(url: string): Promise<void> {
+  const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  const open = pages.find((page) => page.url === url)
+  if (open) await open.focus()
+  else await self.clients.openWindow(url)
+}
+
+self.addEventListener('push', (event) => {
+  const { title, options } = pushToShow(event.data, self.location.origin)
+  event.waitUntil(self.registration.showNotification(title, options))
+})
+self.addEventListener('notificationclick', (event) => {
+  const { data } = event.notification as Notification & { data: { url?: unknown } | null }
+  event.notification.close()
+  event.waitUntil(openPage(ownPage(data?.url, self.location.origin)))
 })
 
 // Any address opens in the app shell. The API answers for itself (signing in

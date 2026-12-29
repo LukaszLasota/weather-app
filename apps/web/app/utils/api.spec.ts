@@ -94,6 +94,18 @@ describe('apiGet', () => {
     expect((await result).kind).toBe('network')
   })
 
+  it('waits longer for an answer that is known to take its time', async () => {
+    vi.useFakeTimers()
+    registerEndpoint('/api/test/slow-send', { method: 'POST', handler: never })
+    const settled = vi.fn()
+    const result = failureOf(apiSend('POST', '/api/test/slow-send', { timeoutMs: 30_000 }))
+    void result.then(settled)
+    await vi.advanceTimersByTimeAsync(29_000)
+    expect(settled).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect((await result).kind).toBe('network')
+  })
+
   it("passes the caller's abort through unchanged", async () => {
     registerEndpoint('/api/test/abort', never)
     const controller = new AbortController()

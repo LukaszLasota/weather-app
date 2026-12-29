@@ -50,6 +50,8 @@ registerEndpoint('/api/account/sessions', () => ({
     }
   ]
 }))
+/** Notifications have tests of their own, in push.spec.ts. */
+registerEndpoint('/api/account/push', () => ({ publicKey: null, on: false }))
 registerEndpoint('/api/account/sign-in-methods/github', {
   method: 'DELETE',
   handler: (event) => {

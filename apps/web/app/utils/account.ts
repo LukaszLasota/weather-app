@@ -31,6 +31,10 @@ export function accountFailureText(failure: ApiFailure, t: Translate): string {
     const wait = retryWaitText(failure.retryAfterSeconds, t)
     return wait ? t('account.failure.attempts', { wait }) : t('account.failure.attemptsSoon')
   }
+  if (failure.code === 'push_off') return t('account.failure.pushOff')
+  if (failure.code === 'push_failed') return t('account.failure.pushFailed')
+  if (failure.code === 'push_unavailable') return t('account.failure.pushUnavailable')
+  if (failure.code === 'push_refused') return t('account.failure.pushRefused')
   if (failure.kind === 'unavailable') return t('account.failure.unavailable')
   if (failure.code === 'session_not_fresh') return t('account.failure.notFresh')
   if (failure.code === 'account_mismatch') return t('account.failure.otherAccount')

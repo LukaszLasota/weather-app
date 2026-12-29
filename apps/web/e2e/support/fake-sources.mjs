@@ -1,6 +1,6 @@
 // Loaded into the API with `node --import` for the end-to-end tests: the real
 // API, database and HTTP stack, with `fetch` answering for Open-Meteo, NASA
-// POWER, IMGW, GIOŚ, Have I Been Pwned and the sign-ins of Google and GitHub instead of the network. Forecasts are the recorded Kraków
+// POWER, IMGW, GIOŚ, Have I Been Pwned, the sign-ins of Google and GitHub and the push service of Chrome instead of the network. Forecasts are the recorded Kraków
 // responses moved to today; climate series are made up but plausible (a
 // seasonal curve, the recent days a little warmer than the normal).
 import { createHash } from 'node:crypto'
@@ -40,6 +40,8 @@ globalThis.fetch = async (input, init) => {
       return leakedPasswords(url)
     case 'lh3.googleusercontent.com':
       return new Response(PHOTO)
+    case 'fcm.googleapis.com':
+      return push(url, init)
     case '127.0.0.1':
     case 'localhost':
       return realFetch(input, init)
@@ -62,6 +64,18 @@ const leakedPasswords = ({ pathname }) =>
       .filter(Boolean)
       .join('\r\n')
   )
+
+// Takes only what the real one would; an address that ends with "gone" is none any more.
+function push({ pathname }, { method, headers: sent, body }) {
+  const headers = new Headers(sent)
+  const right =
+    method === 'POST' &&
+    /^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=[\w-]{87}$/.test(headers.get('authorization')) &&
+    headers.get('content-encoding') === 'aes128gcm' &&
+    Number(headers.get('ttl')) > 0 &&
+    body.length > 0
+  return new Response(null, { status: pathname.endsWith('gone') ? 410 : right ? 201 : 400 })
+}
 
 // Who signs in is written in the one-time code: { sub, name, email, picture? }
 // as base64url JSON (see personCode in e2e/tests/account.e2e.ts).

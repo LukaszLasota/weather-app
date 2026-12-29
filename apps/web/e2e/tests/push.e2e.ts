@@ -1,0 +1,124 @@
+import type { Page } from '@playwright/test'
+import { expectNoAxeViolations } from './axe'
+import { visit } from './service-worker'
+import { signIn, somebody } from './sign-in'
+import { expect, test } from './test'
+
+// The whole Chromium, still without a window: the headless shell the other tests
+// run in refuses notifications, whatever it is allowed.
+test.use({ channel: 'chromium', serviceWorkers: 'allow', permissions: ['notifications'] })
+
+/**
+ * The browser of the tests has no push service, so its part is played here:
+ * an address at Chrome's (e2e/support/fake-sources.mjs) and real keys.
+ */
+const subscribing = (page: Page, address: string) =>
+  page.addInitScript((endpoint) => {
+    let current: PushSubscription | null = null
+    const base64url = (bytes: ArrayBuffer | Uint8Array) =>
+      btoa(String.fromCharCode(...new Uint8Array(bytes as ArrayBuffer)))
+        .replaceAll('+', '-')
+        .replaceAll('/', '_')
+        .replace(/=+$/, '')
+    PushManager.prototype.getSubscription = () => Promise.resolve(current)
+    PushManager.prototype.subscribe = async (options) => {
+      const curve = { name: 'ECDH', namedCurve: 'P-256' }
+      const { publicKey } = await crypto.subtle.generateKey(curve, true, ['deriveBits'])
+      const p256dh = base64url(await crypto.subtle.exportKey('raw', publicKey))
+      const auth = base64url(crypto.getRandomValues(new Uint8Array(16)))
+      const text = String(options!.applicationServerKey).replaceAll('-', '+').replaceAll('_', '/')
+      const applicationServerKey = Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer
+      return (current = {
+        endpoint,
+        options: { applicationServerKey, userVisibleOnly: true },
+        toJSON: () => ({ endpoint, expirationTime: null, keys: { p256dh, auth } }),
+        unsubscribe: () => {
+          current = null
+          return Promise.resolve(true)
+        }
+      } as unknown as PushSubscription)
+    }
+  }, address)
+const address = (end = '') =>
+  `https://fcm.googleapis.com/fcm/send/${Math.random().toString(36).slice(2)}${end}`
+
+test('turns notifications on, sends a test after a while and turns them off', async ({ page }) => {
+  await subscribing(page, address())
+  await signIn(page, somebody('Nina Nowak'))
+  const card = page.getByRole('region', { name: 'Powiadomienia' })
+  await card.getByRole('button', { name: 'Włącz na tym urządzeniu' }).click()
+  await expect(card.getByText('Włączone na tym urządzeniu')).toBeVisible()
+  await expectNoAxeViolations(page)
+
+  await card.getByRole('button', { name: 'Wyślij próbne powiadomienie' }).click()
+  await expect(card.getByRole('status')).toContainText('wyjdzie za 10 sekund')
+  await expect(card.getByRole('status')).toContainText('Wysłane.', { timeout: 15_000 })
+
+  await card.getByRole('button', { name: 'Wyłącz' }).click()
+  await expect(card.getByRole('button', { name: 'Włącz na tym urządzeniu' })).toBeVisible()
+})
+
+test('says that they have ended when the push service knows the address no more', async ({
+  page
+}) => {
+  await subscribing(page, address('gone'))
+  await signIn(page, somebody('Olga Ptak'))
+  await page.getByRole('button', { name: 'Włącz na tym urządzeniu' }).click()
+  await page.getByRole('button', { name: 'Wyślij próbne powiadomienie' }).click()
+  await expect(page.getByRole('alert')).toContainText('przestały działać na tym urządzeniu', {
+    timeout: 15_000
+  })
+  await expect(page.getByRole('button', { name: 'Włącz na tym urządzeniu' })).toBeVisible()
+})
+
+test('the service worker shows what comes and opens its page', async ({ page, baseURL }) => {
+  await visit(page)
+  const session = await page.context().newCDPSession(page)
+  const registered = new Promise<string>((resolve) =>
+    session.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => {
+      if (registrations[0]) resolve(registrations[0].registrationId)
+    })
+  )
+  await session.send('ServiceWorker.enable')
+  const registrationId = await registered
+  const deliver = (data: string) =>
+    session.send('ServiceWorker.deliverPushMessage', {
+      origin: baseURL!,
+      registrationId,
+      data
+    })
+  const shown = () =>
+    page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.ready
+      return (await registration.getNotifications()).map(({ title, body, lang }) => ({
+        title,
+        body,
+        lang
+      }))
+    })
+  const navigate = `${baseURL}/pl/account/`
+  const notification = { title: 'Ostrzeżenie', body: 'Silny mróz', lang: 'pl', navigate }
+  await deliver(JSON.stringify({ web_push: 8030, notification }))
+  await expect.poll(shown).toEqual([{ title: 'Ostrzeżenie', body: 'Silny mróz', lang: 'pl' }])
+
+  // No test can tap a notification of the system: the service worker is told of a tap.
+  const worker = page.context().serviceWorkers()[0]!
+  const opened = await worker.evaluate(async () => {
+    const scope = self as unknown as ServiceWorkerGlobalScope
+    const urls: string[] = []
+    Object.defineProperty(scope.clients, 'openWindow', {
+      value: (url: string) => Promise.resolve(void urls.push(url))
+    })
+    const [notification] = await scope.registration.getNotifications()
+    scope.dispatchEvent(new NotificationEvent('notificationclick', { notification: notification! }))
+    for (let i = 0; i < 50 && urls.length === 0; i++) await new Promise((r) => setTimeout(r, 20))
+    return urls
+  })
+  expect(opened).toEqual([navigate])
+  expect(await shown()).toEqual([])
+
+  // Also for a message it cannot read: a browser punishes silence.
+  await deliver('nonsense')
+  await expect.poll(shown).toMatchObject([{ title: 'WeatherHub' }])
+  await session.detach()
+})

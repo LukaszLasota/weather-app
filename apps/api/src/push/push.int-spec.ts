@@ -50,10 +50,14 @@ const call = (
   path: string,
   { cookie } = jan,
   { server = app, origin = ORIGIN } = {}
-) =>
-  request(server.getHttpServer())
-    [method](`/api/account${path}`)
-    .set({ 'X-Forwarded-For': `198.51.100.${visitor}`, Origin: origin, Cookie: cookie })
+) => {
+  const agent = request(server.getHttpServer())
+  return agent[method](`/api/account${path}`).set({
+    'X-Forwarded-For': `198.51.100.${visitor}`,
+    Origin: origin,
+    Cookie: cookie
+  })
+}
 
 const state = async (who = jan): Promise<PushState> =>
   pushStateSchema.parse((await call('get', '/push', who).expect(200)).body)

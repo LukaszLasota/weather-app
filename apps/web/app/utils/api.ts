@@ -76,6 +76,8 @@ interface CallOptions {
   signal?: AbortSignal
   /** Goes on when the page is closed; for small bodies only (64 KB). */
   keepalive?: boolean
+  /** For an answer that is known to take longer than the usual 10 s. */
+  timeoutMs?: number
 }
 
 /** GET from our API (same address, `/api/...`). */
@@ -100,7 +102,7 @@ export function apiSend<T = void>(
 }
 
 /**
- * Gives up after 10 s, never retries (each retry may cost a call to the
+ * Gives up after 10 s unless told otherwise, never retries (each retry may cost a call to the
  * source, or save something twice), and throws ApiFailure. An abort by the
  * caller's `signal` is passed through as it is, so callers can tell
  * "cancelled" from "failed".
@@ -108,7 +110,7 @@ export function apiSend<T = void>(
 async function call<T>(
   method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
-  { query, body, signal, keepalive }: CallOptions
+  { query, body, signal, keepalive, timeoutMs = TIMEOUT_MS }: CallOptions
 ): Promise<T> {
   // One signal for both the caller and the time limit (AbortSignal.any is
   // too new for the browsers the build supports).
@@ -118,7 +120,7 @@ async function call<T>(
   signal?.addEventListener('abort', onAbort, { once: true })
   const timer = setTimeout(
     () => controller.abort(new DOMException('Timed out', 'TimeoutError')),
-    TIMEOUT_MS
+    timeoutMs
   )
   try {
     // The race settles on abort or time-out even if a fetch ignores its signal.

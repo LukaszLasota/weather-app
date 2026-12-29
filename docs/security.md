@@ -26,6 +26,13 @@ What protects the site and its accounts, checked against [OWASP ASVS 5.0](https:
 - Deleting the account and changing the ways to sign in need a sign-in from the last 10 minutes.
 - To end every session at once: `DELETE FROM sessions;`.
 
+## Notifications
+
+- **Only to push services we know** (`push-services.ts`): the browser says where to send, so the address is checked against a list of hosts when it is saved and again before each message; redirects are not followed.
+- **Encrypted for one browser.** Google, Mozilla, Apple or Microsoft pass a message on and see when it was sent and to which device, but not what it says.
+- **They end with the session**, whichever way that ends, and are sent only to the device that turned them on.
+- The private key is only in `shared/.env`. With it alone nobody can send: it takes the address and keys of a browser too, and these are in the database.
+
 ## Programs and floods
 
 - **No captcha.** Limits, a mail to confirm and a trap do the work; a captcha would keep people out as well ([OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Bot_Management_and_Anti-Automation_Cheat_Sheet.html) calls it a last resort).

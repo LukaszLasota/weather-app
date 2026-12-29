@@ -53,6 +53,7 @@ test('signs in with Google, and stays signed in', async ({ page }) => {
       [
         ...everywhere,
         'GET /api/account/options',
+        'GET /api/account/push',
         'GET /api/account/sessions',
         'GET /api/account/sign-in-methods'
       ]

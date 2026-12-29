@@ -20,12 +20,18 @@ Logs, live counters and how the setup would grow. Back to the [README](../README
 - **`X-Request-Id`.** Every response carries this header with that `requestId`.
 - **`GET /api/status`.** It shows counters kept in memory since the process started:
   - `version`, `uptimeSeconds` and `memoryRssMb`;
-  - `accounts`: `on`, `off` or `misconfigured` (the log says which variable);
+  - `accounts` and `notifications`: `on`, `off` or `misconfigured` (the log says which variable);
   - per kind of cache entry (`current`, `forecast`, `search`, `place`, `warnings`, `rivers`, `air`, `airStations`), how many requests were served `hit`, `stale` or `miss` (loaded from the source, an unknown place included), `refused` (by the budget, a 429, the new-places limit or the map's limit) or `error` (the source or the database failed); one request for the map cities counts as 21 of `forecast`, and one for the warnings as two;
   - `upstream`: calls to Open-Meteo, the ones that failed, and the ones the budget stopped before they went out;
   - the budget `used` and its `limit` in each window, and `blockedUntil` after a 429.
 
   `budget` and `blockedUntil` are `null` when the database does not answer.
+
+## Notifications
+
+They are on with a pair of keys in `shared/.env`, `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, and accounts switched on. To switch them off, remove both and restart the API; people can still turn them off for their device meanwhile. New keys end what was turned on with the old ones: the account page then offers to turn them on again, and a message to an old address is refused.
+
+When a push service does not take a message, the log names the service, the HTTP status and, from Apple, one word like `BadJwtToken`. It never holds the address of a browser.
 
 ## Restoring a backup of the database
 
@@ -35,7 +41,7 @@ Only `users`, `user_avatars`, `auth_accounts`, `sessions` and `account_data` hol
 DELETE FROM sessions;
 ```
 
-Otherwise sessions that people have ended since the backup would work again, and a browser would join its newer list with an older one as if the difference were deletions. With the sessions gone, everyone signs in again and starts from what the account holds. Accounts deleted since the backup come back, too, and so do removed ways to sign in. If the old database can still be read, compare the two first: rows of `users` and `auth_accounts` that only the backup has were removed by their owners, unless the damage took them, so delete them after the restore. If it cannot be read, ask people to check the ways to sign in on their account page.
+Otherwise sessions that people have ended since the backup would work again, and a browser would join its newer list with an older one as if the difference were deletions. The devices with notifications go with their sessions. With the sessions gone, everyone signs in again and starts from what the account holds. Accounts deleted since the backup come back, too, and so do removed ways to sign in. If the old database can still be read, compare the two first: rows of `users` and `auth_accounts` that only the backup has were removed by their owners, unless the damage took them, so delete them after the restore. If it cannot be read, ask people to check the ways to sign in on their account page.
 
 ## Scaling
 
