@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { voivodeshipCodeSchema } from './counties.js'
+import { FORECAST_HOURS } from './limits.js'
 import { latitudeParam, longitudeParam } from './query.js'
 
 /** GET /api/air query. */
@@ -47,6 +48,8 @@ export type AirStation = z.infer<typeof airStationSchema>
 export const airResponseSchema = z.object({
   /** The model for this hour, anywhere in the world; null when it could not be fetched. */
   model: airHourSchema.nullable(),
+  /** Its index hour by hour, from this one on: 48 of them, fewer from an old answer, none without the model. */
+  hours: z.array(airHourSchema.pick({ time: true, europeanAqi: true })).max(FORECAST_HOURS),
   /** The nearest station with an index within 10 km; null without one, or when GIOŚ gave us none. */
   station: airStationSchema.extend({ distanceKm: z.number().nonnegative() }).nullable()
 })

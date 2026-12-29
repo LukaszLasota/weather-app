@@ -69,7 +69,10 @@ export function forecastFixture(
       precipitationProbability: 10,
       precipitation: 0,
       weatherCode: 3,
-      windSpeed: 15
+      windSpeed: 15,
+      apparentTemperature: 2 + (i % 5),
+      humidity: 75,
+      windGusts: 30
     })),
     daily: Array.from({ length: FORECAST_DAYS }, (_, i): ForecastDay => ({
       date: date(i),

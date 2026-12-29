@@ -61,7 +61,10 @@ describe('forecastResponseSchema', () => {
       precipitationProbability: null,
       precipitation: 0,
       weatherCode: 3,
-      windSpeed: 9.7
+      windSpeed: 9.7,
+      apparentTemperature: -2.1,
+      humidity: 86,
+      windGusts: 18
     })),
     daily: Array.from({ length: FORECAST_DAYS }, () => ({
       date: '2026-12-17',
@@ -111,6 +114,23 @@ describe('forecastResponseSchema', () => {
     })
     const { daily } = forecastResponseSchema.parse({ ...response, daily: days })
     expect(daily[0]).toEqual({ ...response.daily[0], windGustsMax: null })
+  })
+
+  it('takes an hour without the values added for the planner for one that does not know them', () => {
+    const hours = response.hourly.map((hour) => {
+      const old: Record<string, unknown> = { ...hour }
+      delete old.apparentTemperature
+      delete old.humidity
+      delete old.windGusts
+      return old
+    })
+    const { hourly } = forecastResponseSchema.parse({ ...response, hourly: hours })
+    expect(hourly[0]).toEqual({
+      ...response.hourly[0],
+      apparentTemperature: null,
+      humidity: null,
+      windGusts: null
+    })
   })
 
   it('rejects a response without meta', () => {

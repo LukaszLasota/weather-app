@@ -300,10 +300,10 @@ function imgw(url) {
   ])
 }
 
-/** 48 hours of fair air, from this hour, in UTC as asked. */
+/** 72 hours of fair air, from this hour, in UTC as asked. */
 function airQuality() {
   const first = Math.floor(Date.now() / 3_600_000) * 3_600_000
-  const hours = Array.from({ length: 48 }, (_, i) => first + i * 3_600_000)
+  const hours = Array.from({ length: 72 }, (_, i) => first + i * 3_600_000)
   const all = (value) => hours.map(() => value)
   return {
     utc_offset_seconds: 0,

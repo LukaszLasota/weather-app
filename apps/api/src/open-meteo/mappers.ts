@@ -56,7 +56,10 @@ const rawForecastSchema = rawLocationSchema.extend({
       precipitation_probability: values,
       precipitation: values,
       weather_code: values,
-      wind_speed_10m: values
+      wind_speed_10m: values,
+      apparent_temperature: values,
+      relative_humidity_2m: values,
+      wind_gusts_10m: values
     },
     FORECAST_HOURS
   ),
@@ -195,7 +198,10 @@ export function mapForecast(
       precipitationProbability: h.precipitation_probability[i] ?? null,
       precipitation: h.precipitation[i] ?? null,
       weatherCode: code(h.weather_code[i] ?? null),
-      windSpeed: h.wind_speed_10m[i] ?? null
+      windSpeed: h.wind_speed_10m[i] ?? null,
+      apparentTemperature: h.apparent_temperature[i] ?? null,
+      humidity: h.relative_humidity_2m[i] ?? null,
+      windGusts: h.wind_gusts_10m[i] ?? null
     })),
     daily: d.time.map((date, i) => ({
       date,

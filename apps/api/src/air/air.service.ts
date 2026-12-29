@@ -4,6 +4,7 @@ import {
   type AirResponse,
   type AirStation,
   type AirStationsResponse,
+  FORECAST_HOURS,
   type NearestStation,
   airHourSchema,
   gridKey,
@@ -25,8 +26,8 @@ import { AirStationsService, INDEX_MAX_AGE_MS } from './air-stations.service.js'
 const HOUR_MS = 3_600_000
 /**
  * The model runs once a day over Europe and twice over the world, and an
- * entry holds 48 hours to pick the current one from, so an old one stays
- * right: until 6 hours before its last hour.
+ * entry holds 72 hours to pick from, so an old one stays right: the oldest
+ * still has the next 30.
  */
 export const AIR_POLICY: CachePolicy = { freshMs: 6 * HOUR_MS, staleMs: 36 * HOUR_MS }
 /** A station farther than this says little about the air at the place. */
@@ -57,7 +58,7 @@ export class AirService {
   ) {}
 
   /**
-   * The model at the point for this hour and the nearest GIOŚ station. A part
+   * The model at the point from this hour on and the nearest GIOŚ station. A part
    * that failed is null; when that leaves nothing, the model's error is thrown.
    */
   async air(lat: number, lon: number): Promise<AirResult<AirResponse>> {
@@ -75,7 +76,8 @@ export class AirService {
     const parts = [model, station].flatMap((part) => ('error' in part ? [] : [part]))
     return {
       body: {
-        model: 'error' in model ? null : model.value,
+        model: 'error' in model ? null : model.value.now,
+        hours: 'error' in model ? [] : model.value.hours,
         station: 'error' in station ? null : station.value
       },
       cacheControl: limited
@@ -96,11 +98,14 @@ export class AirService {
     }
   }
 
-  private async model(lat: number, lon: number): Promise<Freshness & { value: AirHour }> {
+  private async model(
+    lat: number,
+    lon: number
+  ): Promise<Freshness & { value: { now: AirHour; hours: AirResponse['hours'] } }> {
     const { value, freshUntil, stale } = await this.metrics.track(
       'air',
       this.fetcher.get(
-        `air:v1:${gridKey(lat, lon)}`,
+        `air:v2:${gridKey(lat, lon)}`,
         entrySchema,
         AIR_POLICY,
         () => this.client.airQuality(roundToGrid(lat), roundToGrid(lon)),
@@ -111,10 +116,15 @@ export class AirService {
       )
     )
     const hour = Math.floor(Date.now() / HOUR_MS) * HOUR_MS
-    const current = value.find(({ time }) => Date.parse(time) === hour)
-    if (!current) throw new UpstreamError('bad_response')
+    const [now, ...next] = value.filter(({ time }) => Date.parse(time) >= hour)
+    if (!now || Date.parse(now.time) !== hour) throw new UpstreamError('bad_response')
     return {
-      value: current,
+      value: {
+        now,
+        hours: [now, ...next]
+          .slice(0, FORECAST_HOURS)
+          .map(({ time, europeanAqi }) => ({ time, europeanAqi }))
+      },
       // The next hour has its own values.
       freshUntil: new Date(Math.min(freshUntil.getTime(), hour + HOUR_MS)),
       stale

@@ -19,6 +19,7 @@ export const Fair: Story = {}
 export const VeryPoor: Story = {
   args: {
     air: {
+      ...air,
       model: { ...air.model!, europeanAqi: 92, pm25: 61.2, pm10: 88 },
       station: { ...air.station!, reading: { ...air.station!.reading!, index: 4 } }
     }

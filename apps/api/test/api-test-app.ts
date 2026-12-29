@@ -27,7 +27,11 @@ import { GiosClient } from '../src/gios/gios.client.js'
 import { ImgwClient, type WarningList } from '../src/imgw/imgw.client.js'
 import { GaugeReadingsStore, type StoredReading } from '../src/rivers/gauge-readings.store.js'
 import { mapCurrent, mapForecast, mapPlace, mapPlaces } from '../src/open-meteo/mappers.js'
-import { OpenMeteoClient, PlaceNotFoundError } from '../src/open-meteo/open-meteo.client.js'
+import {
+  AIR_HOURS,
+  OpenMeteoClient,
+  PlaceNotFoundError
+} from '../src/open-meteo/open-meteo.client.js'
 import { fixture } from './open-meteo-fixtures.js'
 
 /** The HTTP server type supertest accepts. */
@@ -92,9 +96,9 @@ export function fakeClient() {
   }
 }
 
-/** 48 hours of the air model from `start` (ms) on: an index of 20, one more each hour. */
+/** The hours of the air model from `start` (ms) on: an index of 20, one more each hour. */
 export function airHours(start: number): AirHour[] {
-  return Array.from({ length: 48 }, (_, i) => ({
+  return Array.from({ length: AIR_HOURS }, (_, i) => ({
     time: new Date(start + i * 3_600_000).toISOString(),
     europeanAqi: 20 + i,
     pm25: 8.1,

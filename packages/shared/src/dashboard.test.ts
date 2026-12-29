@@ -81,6 +81,10 @@ describe('the dashboard in an account', () => {
         expect(accepts([{ kind, size, place: lisbon }]), `${kind} ${size}`).toBe(true)
   })
 
+  it('takes the planner before the pages offer it, so that a rollback can still read it', () => {
+    expect(accepts([{ ...tile('now'), kind: 'planner' }])).toBe(true)
+  })
+
   it('refuses too many tiles, the same one twice, and what is not a tile', () => {
     const many = Array.from({ length: MAX_TILES + 1 }, (_, i) => tile('now', place(i + 1, 50, 20)))
     expect(accepts(many)).toBe(false)

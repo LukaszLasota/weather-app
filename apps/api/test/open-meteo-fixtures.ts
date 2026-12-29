@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 /**
  * Open-Meteo responses recorded with curl (Kraków, grid 50.1, 19.9): on
  * 2026-12-17, and on 2026-12-18 for `current-krakow` (with wind gusts) and
- * `get-place-krakow-pl`.
+ * `get-place-krakow-pl`. On 2026-12-29 `forecast-krakow` got its three columns
+ * for the planner, for the same hours, and `air-krakow` was recorded with 72.
  */
 export type FixtureName =
   | 'air-krakow'

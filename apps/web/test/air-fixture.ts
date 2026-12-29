@@ -14,6 +14,10 @@ export function airFixture(change: Partial<AirResponse> = {}, now: number = AIR_
       no2: 7.8,
       o3: 33
     },
+    hours: Array.from({ length: 48 }, (_, i) => ({
+      time: new Date(hour + i * 3_600_000).toISOString(),
+      europeanAqi: 35
+    })),
     station: {
       id: 10438,
       name: 'Mielec, ul. Biernackiego',
