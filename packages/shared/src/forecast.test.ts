@@ -73,6 +73,7 @@ describe('forecastResponseSchema', () => {
       sunrise: '2026-12-17T07:34',
       sunset: '2026-12-17T15:40',
       windSpeedMax: 14.2,
+      windGustsMax: 38.5,
       uvIndexMax: null
     })),
     meta: {

@@ -44,6 +44,7 @@ import { PlacesService } from './places/places.service.js'
 import type { PushSender } from './push/push-sender.js'
 import { PushStore } from './push/push-store.js'
 import { PUSH_SENDER, PushModule } from './push/push.module.js'
+import { TomorrowNotifier, TomorrowQuota } from './push/tomorrow-notifier.js'
 import { WarningNotifier } from './push/warning-notifier.js'
 import { GaugeReadingsStore } from './rivers/gauge-readings.store.js'
 import { RiversController } from './rivers/rivers.controller.js'
@@ -136,18 +137,37 @@ export class AppModule {
         },
         {
           provide: HOURLY_TASKS,
-          inject: [RiversService, AirStationsService, AccountCleanup, WarningNotifier],
+          inject: [
+            RiversService,
+            AirStationsService,
+            AccountCleanup,
+            WarningNotifier,
+            TomorrowNotifier
+          ],
           useFactory: (
             rivers: RiversService,
             air: AirStationsService,
             accounts: AccountCleanup,
-            notifier: WarningNotifier
+            warnings: WarningNotifier,
+            tomorrow: TomorrowNotifier
           ): HourlyTask[] => [
             { name: 'river levels', run: () => rivers.collect() },
             { name: 'air quality stations', run: () => air.collect() },
             { name: 'ended sessions and sign-ups', run: () => accounts.run() },
-            { name: 'warnings to send', run: () => notifier.run(), often: true }
+            { name: 'warnings to send', run: () => warnings.run(), often: true },
+            { name: 'weather of tomorrow to send', run: () => tomorrow.run(), often: true }
           ]
+        },
+        { provide: TomorrowQuota, useFactory: () => new TomorrowQuota() },
+        {
+          provide: TomorrowNotifier,
+          inject: [PushStore, PUSH_SENDER, ForecastService, TomorrowQuota],
+          useFactory: (
+            store: PushStore,
+            send: PushSender | null,
+            forecasts: ForecastService,
+            quota: TomorrowQuota
+          ) => new TomorrowNotifier(config.push, store, send, forecasts, quota)
         },
         {
           provide: WarningNotifier,

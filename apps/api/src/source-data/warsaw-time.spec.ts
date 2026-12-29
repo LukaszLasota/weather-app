@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { warsawToUtc } from './warsaw-time.js'
+import { warsawToUtc, warsawTomorrow } from './warsaw-time.js'
 
 const utc = (text: string) => warsawToUtc(text)?.toISOString() ?? null
 
@@ -35,5 +35,21 @@ describe('warsawToUtc', () => {
     '-'
   ])('has no time for %j', (text) => {
     expect(warsawToUtc(text)).toBeNull()
+  })
+})
+
+describe('warsawTomorrow', () => {
+  it.each([
+    ['2026-12-29T17:00:00Z', '2026-12-30'],
+    ['2026-12-31T17:00:00Z', '2027-01-01'],
+    // Already the next day in Poland.
+    ['2026-12-29T23:30:00Z', '2026-12-31'],
+    // The evenings before and on the days of 23 and 25 hours.
+    ['2027-03-27T21:30:00Z', '2027-03-28'],
+    ['2027-03-28T20:30:00Z', '2027-03-29'],
+    ['2026-10-24T21:30:00Z', '2026-10-25'],
+    ['2026-10-25T21:30:00Z', '2026-10-26']
+  ])('at %s is %s', (now, date) => {
+    expect(warsawTomorrow(new Date(now))).toBe(date)
   })
 })

@@ -5,6 +5,7 @@ import { useNuxtApp } from '#imports'
 import AccountPushSettings from '~/components/account/AccountPushSettings.vue'
 import { clearKnownCounties } from '~/composables/usePlaceWarnings'
 import { usePlacesStore } from '~/stores/places'
+import { useSettingsStore } from '~/stores/settings'
 import { apiError, sentTo } from '../../account-fixture'
 import { expectNoAxeViolations } from '../../axe'
 import { placeFixture } from '../../dashboard-fixture'
@@ -76,24 +77,28 @@ const labelOf = (input: HTMLInputElement) =>
 const NOTHING = 'Nic nie przyjdzie'
 
 it('shows what was saved, each place with its county', async () => {
-  const { wrapper, checked } = await open({ places: [1, 3], warnings: 2 })
+  const { wrapper, checked } = await open({ places: [1, 3], warnings: 2, weather: [] })
   await vi.waitFor(() =>
     expect(
       wrapper.findAll('label').map((one) => labelOf(one.get('input').element as HTMLInputElement))
     ).toEqual([
       'Kraków: miasto Kraków',
       'Mielec: powiat mielecki',
-      'Praga: Czechy: bez ostrzeżeń IMGW',
-      'Rzym: Za granicą: bez ostrzeżeń IMGW',
+      'Praga: Czechy: bez ostrzeżeń IMGW, tylko pogoda',
+      'Rzym: Za granicą: bez ostrzeżeń IMGW, tylko pogoda',
       'Wszystkie: 1., 2. i 3. stopień',
       'Od 2. stopnia: 2. i 3. stopień',
       'Tylko 3. stopień: najpoważniejsze',
-      'Nie wysyłaj'
+      'Nie wysyłaj',
+      'Mróz: poniżej 0\u00a0°C, zimą bywa codziennie',
+      'Upał: od 30\u00a0°C',
+      'Silny wiatr: porywy od 70\u00a0km/h',
+      'Ulewa: od 20\u00a0mm w ciągu dnia'
     ])
   )
   expect(checked()).toEqual([
     'Kraków: miasto Kraków',
-    'Praga: Czechy: bez ostrzeżeń IMGW',
+    'Praga: Czechy: bez ostrzeżeń IMGW, tylko pogoda',
     'Od 2. stopnia: 2. i 3. stopień'
   ])
   expect(wrapper.text()).not.toContain(NOTHING)
@@ -109,34 +114,52 @@ it('starts with everything, and does without the counties', async () => {
     'Kraków',
     'Mielec',
     'Praga',
-    'Rzym: Za granicą: bez ostrzeżeń IMGW',
+    'Rzym: Za granicą: bez ostrzeżeń IMGW, tylko pogoda',
     'Wszystkie: 1., 2. i 3. stopień'
   ])
   wrapper.unmount()
 })
 
 it('saves each change at once', async () => {
-  const { wrapper, box } = await open({ places: [1, 2, 99], warnings: 1 })
+  const { wrapper, box } = await open({ places: [1, 2, 99], warnings: 1, weather: [] })
   await box('Mielec').setValue(false)
   // Without a place that is not on the list any more.
-  await vi.waitFor(() => expect(sent).toEqual([{ places: [1], warnings: 1 }]))
-  await vi.waitFor(() => expect(wrapper.props('saved')).toEqual({ places: [1], warnings: 1 }))
+  await vi.waitFor(() => expect(sent).toEqual([{ places: [1], warnings: 1, weather: [] }]))
+  await vi.waitFor(() =>
+    expect(wrapper.props('saved')).toEqual({ places: [1], warnings: 1, weather: [] })
+  )
   await box('Nie wysyłaj').setValue()
-  await vi.waitFor(() => expect(sent[1]).toEqual({ places: [1], warnings: null }))
+  await vi.waitFor(() => expect(sent[1]).toEqual({ places: [1], warnings: null, weather: [] }))
   expect(wrapper.text()).toContain(NOTHING)
   await box('Tylko 3.').setValue()
-  await vi.waitFor(() => expect(sent[2]).toEqual({ places: [1], warnings: 3 }))
+  await vi.waitFor(() => expect(sent[2]).toEqual({ places: [1], warnings: 3, weather: [] }))
   expect(wrapper.text()).not.toContain(NOTHING)
   await box('Kraków').setValue(false)
-  await vi.waitFor(() => expect(sent[3]).toEqual({ places: [], warnings: 3 }))
+  await vi.waitFor(() => expect(sent[3]).toEqual({ places: [], warnings: 3, weather: [] }))
   expect(wrapper.text()).toContain(NOTHING)
+  wrapper.unmount()
+})
+
+it('has something to send with the weather alone, in the units of the page', async () => {
+  useSettingsStore().temperatureUnit = 'f'
+  const { wrapper, box } = await open({ places: [1], warnings: null, weather: [] })
+  expect(wrapper.text()).toContain(NOTHING)
+  expect(labelOf(box('Mróz').element)).toContain('32\u00a0°F')
+  await box('Mróz').setValue(true)
+  await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ warnings: null, weather: ['frost'] }))
+  expect(wrapper.text()).not.toContain(NOTHING)
+  await box('Upał').setValue(true)
+  await vi.waitFor(() => expect(sent.at(-1)?.weather).toEqual(['frost', 'heat']))
+  await box('Mróz').setValue(false)
+  await vi.waitFor(() => expect(sent.at(-1)?.weather).toEqual(['heat']))
+  useSettingsStore().temperatureUnit = 'c'
   wrapper.unmount()
 })
 
 it('saves only the last of the changes made while one is being saved', async () => {
   const answers: (() => void)[] = []
   answer = () => new Promise((resolve) => answers.push(() => resolve(done())))
-  const { wrapper, box, checked } = await open({ places: [1], warnings: 1 })
+  const { wrapper, box, checked } = await open({ places: [1], warnings: 1, weather: [] })
   await box('Od 2.').setValue()
   await vi.waitFor(() => expect(answers).toHaveLength(1))
   await box('Tylko 3.').setValue()
@@ -150,14 +173,16 @@ it('saves only the last of the changes made while one is being saved', async () 
     'Tylko 3. stopień'
   ])
   answers[1]!()
-  await vi.waitFor(() => expect(wrapper.props('saved')).toEqual({ places: [1, 2], warnings: 3 }))
+  await vi.waitFor(() =>
+    expect(wrapper.props('saved')).toEqual({ places: [1, 2], warnings: 3, weather: [] })
+  )
   expect(sent).toHaveLength(2)
   wrapper.unmount()
 })
 
 it('takes back a change it could not save, and tries it again', async () => {
   answer = () => apiError(503, 'accounts_unavailable')
-  const { wrapper, box, checked } = await open({ places: [1], warnings: 1 })
+  const { wrapper, box, checked } = await open({ places: [1], warnings: 1, weather: [] })
   await box('Mielec').setValue(true)
   await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
   expect(wrapper.get('[role="alert"]').text()).toContain('Nie udało się zapisać zmiany')
@@ -168,7 +193,9 @@ it('takes back a change it could not save, and tries it again', async () => {
   const again = wrapper.findAll('button').find((one) => one.text() === 'Spróbuj ponownie')!
   again.element.focus()
   await again.trigger('click')
-  await vi.waitFor(() => expect(wrapper.props('saved')).toEqual({ places: [1, 2], warnings: 1 }))
+  await vi.waitFor(() =>
+    expect(wrapper.props('saved')).toEqual({ places: [1, 2], warnings: 1, weather: [] })
+  )
   expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   expect(checked().map((one) => one.split(':')[0])).toEqual(['Kraków', 'Mielec', 'Wszystkie'])
   await vi.waitFor(() => expect(wrapper.element.contains(document.activeElement)).toBe(true))
@@ -177,7 +204,7 @@ it('takes back a change it could not save, and tries it again', async () => {
 
 it('says what to do without a place', async () => {
   usePlacesStore().replace([])
-  const { wrapper } = await open({ places: [1], warnings: 1 }, 'en')
+  const { wrapper } = await open({ places: [1], warnings: 1, weather: [] }, 'en')
   expect(wrapper.text()).toContain('First add a place')
   expect(wrapper.text()).not.toContain('Nothing will come')
   await expectNoAxeViolations(wrapper.element, { isolated: true })

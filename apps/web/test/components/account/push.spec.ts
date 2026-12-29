@@ -9,7 +9,7 @@ import { placeFixture } from '../../dashboard-fixture'
 import { KRAKOW_COUNTY } from '../../warnings-fixture'
 
 const KEY = 'BAECAw'
-const SETTINGS = { places: [3094802], warnings: 1 }
+const SETTINGS = { places: [3094802], warnings: 1, weather: [] }
 /** What the API says of this device and the account. */
 const api = (more: object = {}) => ({
   publicKey: KEY,

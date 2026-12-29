@@ -210,7 +210,7 @@ describe('what notifications are about', () => {
     expect((await state()).settings).toBeNull()
     await turnOn().expect(204)
     await savePlaces([1, 2, 3], 1)
-    expect((await state()).settings).toEqual({ places: [1, 2], warnings: 1 })
+    expect((await state()).settings).toEqual({ places: [1, 2], warnings: 1, weather: [] })
   })
 
   it('is not decided by turning them on without a place', async () => {
@@ -223,13 +223,13 @@ describe('what notifications are about', () => {
     const phone = await addSession(testDb.db, jan.id)
     await choose({ places: [2], warnings: 3 }).expect(204)
     await turnOn(phone).expect(204)
-    const settings = { places: [2], warnings: 3 }
+    const settings = { places: [2], warnings: 3, weather: [] }
     expect(await state(phone)).toMatchObject({ on: true, elsewhere: false, settings })
     expect(await state()).toMatchObject({ on: false, elsewhere: true, settings })
     await choose({ places: [], warnings: null }, phone).expect(204)
-    expect((await state()).settings).toEqual({ places: [], warnings: null })
+    expect((await state()).settings).toEqual({ places: [], warnings: null, weather: [] })
     await turnOn(phone).expect(204)
-    expect((await state()).settings).toEqual({ places: [], warnings: null })
+    expect((await state()).settings).toEqual({ places: [], warnings: null, weather: [] })
   })
 
   it('and the places do not get in the way of each other', async () => {
@@ -241,7 +241,7 @@ describe('what notifications are about', () => {
     const body: unknown = (await call('get', '/data').expect(200)).body
     expect(body).toMatchObject({ version: 2, places: [{ id: 1 }, { id: 2 }] })
     expect(body).not.toHaveProperty('notifications')
-    expect((await state()).settings).toEqual({ places: [1, 2], warnings: 2 })
+    expect((await state()).settings).toEqual({ places: [1, 2], warnings: 2, weather: [] })
   })
 
   it('refuses what is no choice', async () => {
@@ -256,7 +256,7 @@ describe('what notifications are about', () => {
         .notificationSettings
     expect(await chosen()).toBeNull()
     await choose({ places: [1], warnings: 2 }).expect(204)
-    expect(await chosen()).toEqual({ places: [1], warnings: 2 })
+    expect(await chosen()).toEqual({ places: [1], warnings: 2, weather: [] })
   })
 })
 

@@ -1,0 +1,132 @@
+import {
+  type AccountSettings,
+  type ForecastDay,
+  type Language,
+  type PushMessage,
+  type SavedPlace,
+  WEATHER_KINDS,
+  WEATHER_LIMITS,
+  type WeatherKind
+} from '@weatherhub/shared'
+import { inOneList, message, placeName } from './push-messages.js'
+
+export interface PlaceTomorrow {
+  place: SavedPlace
+  day: ForecastDay
+}
+
+/** The units the person sees on the pages. */
+export type PushUnits = Pick<AccountSettings, 'temperatureUnit' | 'windUnit'>
+const METRIC: PushUnits = { temperatureUnit: 'c', windUnit: 'kmh' }
+
+/** The value a kind is about, in whole units as the message says it; null: not known. */
+const VALUE: Record<WeatherKind, (day: ForecastDay) => number | null> = {
+  frost: ({ temperatureMin }) => whole(temperatureMin),
+  heat: ({ temperatureMax }) => whole(temperatureMax),
+  wind: ({ windGustsMax }) => whole(windGustsMax),
+  rain: ({ precipitationSum }) => whole(precipitationSum)
+}
+const whole = (value: number | null) => (value === null ? null : Math.round(value))
+
+/** Whether tomorrow passes the limit of a kind. */
+function passes(kind: WeatherKind, day: ForecastDay): boolean {
+  const value = VALUE[kind](day)
+  if (value === null) return false
+  return kind === 'frost' ? value < WEATHER_LIMITS.frost : value >= WEATHER_LIMITS[kind]
+}
+
+const NAMES = {
+  pl: {
+    frost: 'mróz',
+    heat: 'upał',
+    wind: 'silny wiatr',
+    rain: 'ulewa',
+    snow: 'intensywny śnieg'
+  },
+  en: { frost: 'frost', heat: 'heat', wind: 'strong wind', rain: 'heavy rain', snow: 'heavy snow' }
+} as const satisfies Record<Language, Record<WeatherKind | 'snow', string>>
+
+const TEXTS = {
+  pl: {
+    title: (kinds: string) => `Jutro: ${kinds}`,
+    frost: (value: string) => `najniżej ${value}`,
+    heat: (value: string) => `do ${value}`,
+    wind: (value: string) => `porywy do ${value}`,
+    rain: (value: string) => `opad ${value}`,
+    // The same form for every number from 2 on.
+    more: (count: number) => `Także w ${count} innych miejscach.`
+  },
+  en: {
+    title: (kinds: string) => `Tomorrow: ${kinds}`,
+    frost: (value: string) => `down to ${value}`,
+    heat: (value: string) => `up to ${value}`,
+    wind: (value: string) => `gusts up to ${value}`,
+    rain: (value: string) => `${value} of precipitation`,
+    more: (count: number) => `Also in ${count} other places.`
+  }
+} as const
+
+/** The day's code of WMO is that of its worst weather. */
+const SNOW_CODES = [71, 73, 75, 77, 85, 86]
+const nameOf = (kind: WeatherKind, { weatherCode }: ForecastDay) =>
+  kind === 'rain' && SNOW_CODES.includes(weatherCode ?? -1) ? 'snow' : kind
+
+/** How many places are told of before the rest is only counted. */
+const MOST_PLACES = 4
+
+/**
+ * Tomorrow at someone's places, as far as it passes the limits of what they
+ * asked for; null when it does nowhere. A tap opens the page of the place, or
+ * the list of them.
+ */
+export function tomorrowMessage(
+  lang: Language,
+  origin: string,
+  kinds: readonly WeatherKind[],
+  places: readonly PlaceTomorrow[],
+  units: PushUnits = METRIC
+): PushMessage | null {
+  const hit = places.flatMap(({ place, day }) => {
+    const here = WEATHER_KINDS.filter((kind) => kinds.includes(kind) && passes(kind, day))
+    return here.length > 0 ? [{ place, day, here }] : []
+  })
+  const [first, ...others] = hit
+  if (!first) return null
+
+  const texts = TEXTS[lang]
+  const found = new Set(hit.flatMap(({ day, here }) => here.map((kind) => nameOf(kind, day))))
+  const names = ([...WEATHER_KINDS, 'snow'] as const).filter((name) => found.has(name))
+  const title = texts.title(
+    inOneList(
+      lang,
+      names.map((name) => NAMES[lang][name])
+    )
+  )
+  const told = hit.length > MOST_PLACES ? hit.slice(0, MOST_PLACES - 1) : hit
+  const lines = told.map(({ place, day, here }) => {
+    const facts = here.map((kind) => texts[kind](measured(kind, VALUE[kind](day)!, units)))
+    return `${placeName(lang, place)}: ${facts.join(', ')}.`
+  })
+  if (told.length < hit.length) lines.push(texts.more(hit.length - told.length))
+  const page = others.length === 0 ? `place/${first.place.id}` : ''
+  return message(lang, `${origin}/${lang}/${page}`, { title, body: lines.join(' ') })
+}
+
+const NBSP = '\u00a0'
+const WIND = {
+  kmh: { of: 1, name: 'km/h' },
+  ms: { of: 3.6, name: 'm/s' },
+  mph: { of: 1.609344, name: 'mph' }
+} as const
+
+function measured(
+  kind: WeatherKind,
+  value: number,
+  { temperatureUnit, windUnit }: PushUnits
+): string {
+  if (kind === 'rain') return `${value}${NBSP}mm`
+  if (kind === 'wind')
+    return `${Math.round(value / WIND[windUnit].of)}${NBSP}${WIND[windUnit].name}`
+  const degrees = temperatureUnit === 'f' ? Math.round((value * 9) / 5 + 32) : value
+  return `${degrees < 0 ? '−' : ''}${Math.abs(degrees)}${NBSP}°${temperatureUnit.toUpperCase()}`
+}

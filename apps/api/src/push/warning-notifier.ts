@@ -3,14 +3,12 @@ import { type MeteoWarning, firstPushSettings } from '@weatherhub/shared'
 import type { CountiesService } from '../counties/counties.service.js'
 import type { WarningsService } from '../warnings/warnings.service.js'
 import type { PushSetup } from './push-config.js'
-import { PushFailedError, PushGoneError } from './push-errors.js'
 import { warningMessage } from './push-messages.js'
+import { deliver, toEach } from './push-round.js'
 import type { PushSender } from './push-sender.js'
 import type { PushStore, Recipient } from './push-store.js'
 import { type PlaceInCounty, QUIET_LEVEL, isQuiet, warningNews } from './warning-news.js'
 
-/** Devices written to at the same time: each may take a push service 10 seconds. */
-const AT_ONCE = 4
 /** A phone that is off for longer hears of a warning from the page. */
 const MOST_TTL_SECONDS = 24 * 60 * 60
 
@@ -38,17 +36,9 @@ export class WarningNotifier {
     const warnings = isQuiet(now) ? all?.filter(({ level }) => level >= QUIET_LEVEL) : all
     if (!warnings?.length) return
 
-    const failures = new Map<string, number>()
-    // One list for all the workers: each takes the next device from it.
-    const waiting = recipients.values()
-    const work = async () => {
-      for (const recipient of waiting)
-        for (const why of await this.notify(recipient, warnings, send, setup.config.origin))
-          failures.set(why, (failures.get(why) ?? 0) + 1)
-    }
-    await Promise.all(Array.from({ length: AT_ONCE }, work))
-    for (const [why, count] of failures)
-      this.logger.warn(`Could not send ${count} notification(s), will try again: ${why}`)
+    const notify = (recipient: Recipient) =>
+      this.notify(recipient, warnings, send, setup.config.origin)
+    await toEach(recipients, notify, this.logger)
   }
 
   /** Gives why messages did not go out, in words for the log. */
@@ -58,7 +48,7 @@ export class WarningNotifier {
     send: PushSender,
     origin: string
   ): Promise<string[]> {
-    const { id, lang, target, told } = recipient
+    const { id, lang, told } = recipient
     const settings = recipient.settings ?? firstPushSettings(recipient.places)
     const lowest = settings.warnings
     if (lowest === null) return []
@@ -81,15 +71,11 @@ export class WarningNotifier {
       const message = warningMessage(lang, origin, warning, places, now)
       const left = Math.ceil((Date.parse(warning.to) - now.getTime()) / 1000)
       const ttlSeconds = Math.min(Math.max(left, 1), MOST_TTL_SECONDS)
-      try {
-        await send(target, message, { ttlSeconds, urgency: 'high' })
-      } catch (error) {
-        if (error instanceof PushGoneError) {
-          await this.store.drop(id)
-          return failures
-        }
-        if (!(error instanceof PushFailedError)) throw error
-        failures.push(`${error.service} ${error.why}`)
+      const options = { ttlSeconds, urgency: 'high' } as const
+      const outcome = await deliver(send, this.store, recipient, message, options)
+      if (outcome === 'gone') break
+      if (outcome !== 'sent') {
+        failures.push(outcome.failed)
         continue
       }
       await this.store.tell(id, (told) => ({

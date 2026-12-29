@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common'
 import {
   FORECAST_DAYS,
   FORECAST_HOURS,
+  type ForecastDay,
   type ForecastHour,
   type ForecastResponse,
   forecastCurrentSchema,
@@ -32,6 +33,8 @@ export const FORECAST_POLICY: CachePolicy = { freshMs: 3_600_000, staleMs: STALE
  * mostly answers within a second; when it is silent, the old one is served.
  */
 export const REFRESH_WAIT_MS = 2000
+/** Longer than any call to the source lasts. */
+const PATIENT_WAIT_MS = 10_000
 
 // The two cache entries a forecast is built from. A new shape needs a new
 // key version (v2): entries of the old shape then simply count as missing.
@@ -126,6 +129,23 @@ export class ForecastService {
       freshUntil,
       stale
     }
+  }
+
+  /**
+   * The next 16 days for the grid cell holding `lat`, `lon`, from the same
+   * entry, for someone who can wait: an old one is served only when the source
+   * has not given a newer one. `beforeLoad` as for `hourly`.
+   */
+  async daily(
+    lat: number,
+    lon: number,
+    beforeLoad: () => void
+  ): Promise<{ daily: ForecastDay[]; fetchedAt: Date }> {
+    const { value, fetchedAt } = await this.forecastEntry(lat, lon, {
+      beforeLoad,
+      waitMs: PATIENT_WAIT_MS
+    })
+    return { daily: value.daily, fetchedAt }
   }
 
   /** The 48-hour/16-day entry of a grid cell; `beforeLoad` in the options may refuse a load. */

@@ -27,9 +27,14 @@ Zgody z 2026-12-29: najpierw próba (PR 1), a gdy próbne powiadomienie doszło 
 - Zapis „już powiedziane” powstaje przed wysłaniem, pod blokadą wiersza, więc dwa procesy podczas wdrożenia nie wyślą tego samego.
 - Jeden podpis (JWT) na serwis powiadomień używany najwyżej przez godzinę, bo tak zaleca Apple.
 
+## PR 3: jutrzejsza pogoda (`feat/push-tomorrow`)
+
+- Rodzaje w ustawieniach (`weather`, domyślnie puste), kolumna `push_targets.weather_for` (dzień ostatniego sprawdzenia), migracja `0014`, porywy wiatru w prognozie dziennej.
+- `TomorrowNotifier` od 18:00: jedno sprawdzenie na miejsce, własny udział w limicie zapytań (500 prognoz dziennie), próg po zaokrągleniu, jednostki z konta, ważność do północy.
+- Do 19:00 czeka na prognozy wszystkich miejsc, potem wysyła bez brakujących; po 22:00 rezygnuje.
+
 ## Dalej
 
-- PR 3: jutrzejsza pogoda.
 - PR 4: wygasła sesja (30 dni bez wizyty) nie wyłącza powiadomień, obsługa `pushsubscriptionchange`, odnośnik pod ostrzeżeniami na stronie miejsca, wydanie 2.8.0.
 
 ## Ograniczenia

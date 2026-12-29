@@ -52,11 +52,12 @@ export const isPushState = (value: unknown): value is PushState => {
   )
 }
 const isPushSettings = (value: unknown): value is PushSettings => {
-  const { places, warnings } = (value ?? {}) as Partial<PushSettings>
+  const { places, warnings, weather } = (value ?? {}) as Partial<PushSettings>
   return (
     Array.isArray(places) &&
     places.every((id) => typeof id === 'number') &&
-    (warnings === null || typeof warnings === 'number')
+    (warnings === null || typeof warnings === 'number') &&
+    Array.isArray(weather)
   )
 }
 

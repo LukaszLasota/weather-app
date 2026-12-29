@@ -81,6 +81,7 @@ export function forecastFixture(
       sunrise: `${date(i)}T07:28`,
       sunset: `${date(i)}T15:41`,
       windSpeedMax: 24,
+      windGustsMax: 52,
       uvIndexMax: 1
     })),
     meta: {

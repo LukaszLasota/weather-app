@@ -7,7 +7,7 @@ import {
   warningEvent
 } from '@weatherhub/shared'
 
-const message = (
+export const message = (
   lang: Language,
   navigate: string,
   text: { title: string; body: string }
@@ -79,19 +79,24 @@ const inEnglish = (event: string) =>
 /** How many places are named before the rest is only counted. */
 const MOST_NAMES = 4
 
+export const placeName = (lang: Language, { names }: SavedPlace) =>
+  names[lang] ?? names.pl ?? names.en ?? ''
+
 /** "Kraków i Mielec", "Kraków, Mielec, Zakopane i 2 inne". */
-function placeNames(lang: Language, places: readonly SavedPlace[]): string {
-  const names = places.map(({ names }) => names[lang] ?? names.pl ?? names.en ?? '')
+export function placeNames(lang: Language, places: readonly SavedPlace[]): string {
+  const names = places.map((place) => placeName(lang, place))
   if (names.length > MOST_NAMES) {
     const rest = names.splice(MOST_NAMES - 1).length
     // Never one: a name takes no more room than its count.
     const few = new Intl.PluralRules('pl').select(rest) === 'few'
     names.push(lang === 'pl' ? `${rest} ${few ? 'inne' : 'innych'}` : `${rest} others`)
   }
-  return new Intl.ListFormat(tag(lang), { type: 'conjunction' }).format(names)
+  return inOneList(lang, names)
 }
 
 const tag = (lang: Language) => (lang === 'pl' ? 'pl-PL' : 'en-GB')
+export const inOneList = (lang: Language, items: readonly string[]) =>
+  new Intl.ListFormat(tag(lang), { type: 'conjunction' }).format(items)
 const POLAND = { timeZone: 'Europe/Warsaw' } as const
 
 /** The time on Polish clocks: "8:00", or "śr. 8:00" when that is not the day of `than`. */
