@@ -30,7 +30,6 @@ const { days, next } = usePlannerDays(
 
 /** The date on the page; it stays for as long as that day has hours to come. */
 const picked = ref<string | null>(null)
-watch(slug, () => (picked.value = null))
 const day = computed(() => days.value?.find(({ date }) => date === picked.value) ?? next.value)
 // Also the one it began with: at 18:00 the hours must not change under a reader.
 watch(day, (shown) => {
