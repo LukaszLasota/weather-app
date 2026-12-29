@@ -392,9 +392,14 @@ describe('someone who is back after a long absence', () => {
     expect(sent).toEqual([])
   })
 
-  it('is told once more after a while when the API could not take it', async () => {
+  it('is told once more after a while when the API could not take it, as things are then', async () => {
     stillSubscribed()
-    answer.resume = () => (sent.length === 1 ? apiError(503, 'accounts_unavailable') : done())
+    answer.resume = () => {
+      if (sent.length > 1) return done()
+      // They turn them on by hand meanwhile, which gives this browser another address.
+      browser.subscription = new Subscription('https://push.example/after')
+      return apiError(503, 'accounts_unavailable')
+    }
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {
       const told = resumePush('account-1')
@@ -406,6 +411,10 @@ describe('someone who is back after a long absence', () => {
     } finally {
       vi.useRealTimers()
     }
+    expect(sent[1]).toMatchObject([
+      '/resume',
+      { target: { endpoint: 'https://push.example/after' } }
+    ])
   })
 
   it('keeps quiet when that is refused: someone else has signed in meanwhile', async () => {
