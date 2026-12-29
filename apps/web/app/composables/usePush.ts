@@ -81,9 +81,15 @@ export function usePush(accountId: string) {
       permission.value = await Notification.requestPermission()
       if (permission.value !== 'granted') return 'dismissed'
       const made = await subscribe(publicKey)
-      await apiSend('PUT', '/api/account/push', {
-        body: { accountId, lang, target: made.toJSON() }
-      })
+      try {
+        const body = { accountId, lang, target: made.toJSON() }
+        await apiSend('PUT', '/api/account/push', { body })
+      } catch (error) {
+        // Left there, it would later pass for an address that the API knows.
+        subscription.value = null
+        await made.unsubscribe().catch(() => false)
+        throw error
+      }
       subscription.value = made
       data.value = { publicKey, on: true }
       return 'on'

@@ -185,11 +185,17 @@ describe('notifications on this device', () => {
     wrapper.unmount()
   })
 
-  it('stays off when the API did not take the address', async () => {
+  it('stays off when the API did not take the address, also after a look elsewhere', async () => {
+    // On with keys that the site has no more: the API still knows the old address.
+    alreadyOn()
+    browser.subscription!.options.applicationServerKey = new Uint8Array([4, 9, 9, 9]).buffer
     answer.on = () => apiError(503, 'accounts_unavailable')
     const { wrapper, button, buttons } = await ready(OFF)
     await button(OFF[0]!)!.trigger('click')
     await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
+    expect(browser.subscription).toBeNull()
+    document.dispatchEvent(new Event('visibilitychange'))
+    await new Promise((resolve) => setTimeout(resolve, 20))
     expect(buttons()).toEqual(OFF)
     wrapper.unmount()
   })
