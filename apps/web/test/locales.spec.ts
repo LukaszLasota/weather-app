@@ -30,6 +30,7 @@ const AREAS = [
   'privacy',
   'account',
   'dashboard',
+  'planner',
   'meta'
 ]
 

@@ -3,6 +3,7 @@ import {
   compassPoint,
   formatConcentration,
   formatCoordinates,
+  formatDecimal,
   formatDegrees,
   formatDistance,
   formatLevel,
@@ -14,7 +15,9 @@ import {
   formatTemperature,
   formatTemperatureDelta,
   formatWhole,
-  formatWind
+  formatWind,
+  temperatureNumber,
+  windNumber
 } from './units'
 
 // Values and units are joined with a no-break space, so they never wrap apart.
@@ -191,5 +194,23 @@ describe('formatSnow', () => {
   it('shows centimetres with one decimal place', () => {
     expect(formatSnow(12.54, 'pl')).toBe(nb('12,5 cm'))
     expect(formatSnow(null, 'en')).toBe('—')
+  })
+})
+
+describe('numbers without a unit', () => {
+  it('converts a temperature and a wind as the texts with a unit do', () => {
+    expect(temperatureNumber(-4.6, 'c', 'pl')).toBe('-5')
+    expect(temperatureNumber(8, 'f', 'pl')).toBe('46')
+    expect(temperatureNumber(null, 'c', 'pl')).toBe('—')
+    expect(windNumber(55, 'kmh', 'pl')).toBe('55')
+    expect(windNumber(55, 'ms', 'pl')).toBe('15,3')
+    expect(windNumber(55, 'mph', 'en')).toBe('34')
+    expect(windNumber(null, 'ms', 'en')).toBe('—')
+  })
+
+  it('keeps one decimal place, when there is one', () => {
+    expect(formatDecimal(0.1, 'pl')).toBe('0,1')
+    expect(formatDecimal(1, 'en')).toBe('1')
+    expect(formatDecimal(null, 'en')).toBe('—')
   })
 })

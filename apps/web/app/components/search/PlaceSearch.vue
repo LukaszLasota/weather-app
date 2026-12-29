@@ -9,7 +9,7 @@ import {
   ComboboxRoot
 } from 'reka-ui'
 import { MAX_QUERY_LENGTH, usePlaceSearch } from '~/composables/usePlaceSearch'
-import { climatePath, placePath } from '~/utils/place-path'
+import { climatePath, placePath, plannerPath } from '~/utils/place-path'
 import { placeSlug } from '~/utils/place-slug'
 import { retryWaitText } from '~/utils/retry-wait'
 
@@ -22,8 +22,8 @@ import { retryWaitText } from '~/utils/retry-wait'
 // prevented, so the text stays. In a window (`pick`) the next Escape is the
 // window's.
 const { target = 'forecast', label = '' } = defineProps<{
-  /** The page a picked place opens: its forecast, or its climate. `pick`: none, it is only told. */
-  target?: 'forecast' | 'climate' | 'pick'
+  /** The page of a picked place that opens. `pick`: none, it is only told. */
+  target?: 'forecast' | 'climate' | 'planner' | 'pick'
   /** What the box is called, unless "Search for a place". */
   label?: string
 }>()
@@ -120,7 +120,8 @@ async function go(place: Place | undefined) {
     return
   }
   const path = placePath(locale.value, placeSlug(place))
-  await navigateTo(target === 'climate' ? climatePath(path) : path)
+  const pages = { forecast: path, climate: climatePath(path), planner: plannerPath(path) }
+  await navigateTo(pages[target])
 }
 </script>
 

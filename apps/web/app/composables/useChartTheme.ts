@@ -1,5 +1,5 @@
-import { onBeforeUnmount, ref } from 'vue'
 import type { ChartColors } from '~/utils/hourly-chart'
+import { useMedia } from './useMedia'
 import { useThemeColors } from './useThemeColors'
 
 const TOKENS: Record<keyof ChartColors, string> = {
@@ -11,16 +11,6 @@ const TOKENS: Record<keyof ChartColors, string> = {
   accent: '--wh-accent'
 }
 
-/** Whether a media query matches, kept up to date while the component is shown. */
-function media(query: string) {
-  const list = window.matchMedia?.(query)
-  const matches = ref(list?.matches ?? false)
-  const onChange = (event: { matches: boolean }) => (matches.value = event.matches)
-  list?.addEventListener('change', onChange)
-  onBeforeUnmount(() => list?.removeEventListener('change', onChange))
-  return matches
-}
-
 /**
  * What an ECharts canvas needs from the page, for chart components (browser
  * only).
@@ -28,9 +18,9 @@ function media(query: string) {
 export function useChartTheme() {
   return {
     colors: useThemeColors(TOKENS),
-    reducedMotion: media('(prefers-reduced-motion: reduce)'),
+    reducedMotion: useMedia('(prefers-reduced-motion: reduce)'),
     // Tailwind's sm breakpoint: below it an axis has room for fewer labels.
-    narrow: media('(max-width: 39.999rem)'),
+    narrow: useMedia('(max-width: 39.999rem)'),
     fontFamily: getComputedStyle(document.body).fontFamily || undefined
   }
 }

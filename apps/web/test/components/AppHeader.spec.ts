@@ -2,6 +2,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
 import AppHeader from '~/components/layout/AppHeader.vue'
+import { LAST_PLACE_KEY } from '~/stores/places'
 import { useSettingsStore } from '~/stores/settings'
 import { expectNoAxeViolations } from '../axe'
 
@@ -71,6 +72,43 @@ describe('AppHeader', () => {
     const before = toggle.attributes('aria-pressed')
     await toggle.trigger('click')
     expect(toggle.attributes('aria-pressed')).not.toBe(before)
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['/pl/place/3094802-krakow', 'Prognoza'],
+    ['/pl/place/3094802-krakow/planner', 'Planer'],
+    ['/pl/planner', 'Planer'],
+    ['/pl/place/3094802-krakow/climate', 'Klimat'],
+    ['/pl/climate/compare', 'Klimat']
+  ])('marks one page of the menu as this one: %s', async (route, name) => {
+    const newValue = JSON.stringify({
+      slug: '3094802-krakow',
+      id: 3094802,
+      names: { pl: 'Kraków' },
+      latitude: 50.06,
+      longitude: 19.94
+    })
+    // For the store made now, and for the one another test made.
+    localStorage.setItem(LAST_PLACE_KEY, newValue)
+    window.dispatchEvent(new StorageEvent('storage', { key: LAST_PLACE_KEY, newValue }))
+    const wrapper = await mountSuspended(AppHeader, { route, attachTo: document.body })
+    const link = (text: string) => wrapper.findAll('nav a').find((one) => one.text() === text)!
+    await vi.waitFor(() => expect(link('Prognoza')).toBeDefined())
+    expect(wrapper.findAll('nav a[aria-current="page"]').map((one) => one.text())).toEqual([name])
+    expect(link('Planer').attributes('href')).toBe('/pl/place/3094802-krakow/planner')
+    // On a phone, which has no "Planner", the eye finds it under "Forecast".
+    expect(link('Prognoza').classes('max-lg:bg-accent-soft')).toBe(name === 'Planer')
+    wrapper.unmount()
+    localStorage.removeItem(LAST_PLACE_KEY)
+    window.dispatchEvent(new StorageEvent('storage', { key: LAST_PLACE_KEY, newValue: null }))
+  })
+
+  it('leads to a page to pick a place when none was viewed', async () => {
+    const wrapper = await mountSuspended(AppHeader, { route: '/pl', attachTo: document.body })
+    const links = wrapper.findAll('nav a').map((one) => [one.text(), one.attributes('href')])
+    expect(links).toContainEqual(['Planer', '/pl/planner'])
+    expect(links.map(([text]) => text)).not.toContain('Prognoza')
     wrapper.unmount()
   })
 

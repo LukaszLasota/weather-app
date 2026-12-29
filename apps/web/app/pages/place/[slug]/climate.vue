@@ -86,7 +86,7 @@ useHead({
       <p class="text-sm">
         <NuxtLink :to="forecastLink" class="font-semibold text-accent no-underline">
           <span aria-hidden="true">← </span
-          >{{ t('climate.back', { place: name ?? t('place.title') }) }}
+          >{{ name ? t('climate.back', { place: name }) : t('place.title') }}
         </NuxtLink>
       </p>
       <div class="flex min-w-0 flex-col gap-1.5">

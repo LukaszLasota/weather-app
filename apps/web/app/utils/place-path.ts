@@ -11,3 +11,8 @@ export function placePath(locale: string, slug: string): string {
 export function climatePath(placeAddress: string): string {
   return `${placeAddress}/climate`
 }
+
+/** The activity planner of a place, from its page's address. */
+export function plannerPath(placeAddress: string): string {
+  return `${placeAddress}/planner`
+}

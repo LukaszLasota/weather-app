@@ -12,7 +12,8 @@
     },
     "forecast": "Forecast",
     "climate": "Climate",
-    "map": "Map"
+    "map": "Map",
+    "planner": "Planner"
   },
   "home": {
     "title": "Weather and climate from open public data",
@@ -565,6 +566,149 @@
     "empty": {
       "text": "Pick a place to see how today's weather compares with the last 30 years.",
       "last": "Last viewed: {place}"
+    }
+  },
+  "planner": {
+    "title": "Planner",
+    "pageTitle": "Planner: {place}",
+    "back": "Forecast: {place}",
+    "intro": "When to go out in the next 48 hours. We rate the hours from {from} to {to}.",
+    "loading": "Rating the hours…",
+    "loaded": "The hours are rated.",
+    "day": {
+      "label": "Day",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "afterTomorrow": "Day after tomorrow",
+      "part": {
+        "whole": "{day}",
+        "from": "{day}, from {from}",
+        "to": "{day}, until {to}",
+        "fromTo": "{day}, {from} to {to}"
+      }
+    },
+    "dayWithin": {
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "afterTomorrow": "the day after tomorrow"
+    },
+    "best": "The best hours",
+    "rating": {
+      "good": "good",
+      "fair": "fair",
+      "poor": "better not"
+    },
+    "lead": {
+      "good": "best",
+      "fair": "fair"
+    },
+    "span": "{from}–{to}",
+    "noData": "no data",
+    "badDay": "Better not that day.",
+    "noRating": "The forecast has no data to rate this day by.",
+    "note": {
+      "poor": "Better not {span}: {reasons}.",
+      "fair": "Fair {span}: {reasons}.",
+      "always": "Good at any time.",
+      "short": "Too few good hours in a row for it to dry."
+    },
+    "activity": {
+      "run": "Running",
+      "bike": "Cycling",
+      "walk": "Walking",
+      "laundry": "Drying laundry outside",
+      "grill": "Barbecue"
+    },
+    "activityShort": {
+      "run": "Running",
+      "bike": "Cycling",
+      "walk": "Walking",
+      "laundry": "Laundry",
+      "grill": "Barbecue"
+    },
+    "reason": {
+      "cool": "chilly",
+      "cold": "cold",
+      "warm": "warm",
+      "hot": "hot",
+      "mayRain": "may rain",
+      "rain": "rain",
+      "snow": "snow",
+      "freezingRain": "freezing rain",
+      "storm": "thunderstorm",
+      "wind": "windy",
+      "strongWind": "strong wind",
+      "humid": "humid",
+      "tooHumid": "too humid",
+      "smog": "smog",
+      "heavySmog": "heavy smog",
+      "dark": "dark"
+    },
+    "condition": {
+      "apparentTemperature": "Feels-like temperature",
+      "temperature": "Temperature",
+      "precipitationProbability": "Chance of rain",
+      "precipitation": "Rain in an hour",
+      "windGusts": "Wind gusts",
+      "humidity": "Humidity",
+      "smog": "Smog (European index)"
+    },
+    "column": {
+      "apparentTemperature": "Feels",
+      "temperature": "Temp.",
+      "precipitationProbability": "Rain",
+      "precipitation": "Rain",
+      "windGusts": "Gusts",
+      "humidity": "Humid.",
+      "smog": "Smog"
+    },
+    "table": {
+      "title": "{activity}, {day}",
+      "caption": "{title}, hour by hour",
+      "hour": "Hour",
+      "rating": "Rating"
+    },
+    "badWeather": "The weather is not on your side that day: {reasons}. {better}",
+    "better": {
+      "today": "Today is better.",
+      "tomorrow": "Tomorrow will be better.",
+      "afterTomorrow": "The day after tomorrow will be better."
+    },
+    "stale": "This is the forecast from {time}. A newer one could not be fetched now, so the ratings may be out of date.",
+    "smog": {
+      "none": "There is no smog forecast now. We rate the weather alone.",
+      "some": "Some hours have no smog forecast. We rate them by the weather alone."
+    },
+    "over": "This forecast is over. Get a newer one.",
+    "retry": "Try again",
+    "rules": {
+      "title": "How we rate the hours",
+      "intro": "The value in bold is the limit of “good”, the other one of “fair”. Beyond that it is “better not”. The hour 9:00 is the time from 9:00 to 10:00.",
+      "caption": "The limits of the ratings for the five activities",
+      "condition": "Condition",
+      "range": "{from} to {to}",
+      "from": "from {from}",
+      "to": "up to {to}",
+      "dry": "no rain",
+      "any": "does not matter",
+      "point": {
+        "worst": "The worst condition decides: a warm, dry hour with gusts over the limit is “better not”.",
+        "storm": "Thunderstorms and freezing rain are always “better not”.",
+        "dark": "After dark, running, cycling and walking are “fair” at best.",
+        "laundry": "Laundry needs at least 3 hours in a row.",
+        "best": "The best hours are the longest run of “good” ones, or when there is none, the longest run of “fair”.",
+        "smog": "Without a smog forecast we rate the weather alone, and say so above the list."
+      },
+      "inUnit": "{name}, {unit}"
+    },
+    "sources": {
+      "text": "Forecast: Open-Meteo. Smog: the CAMS model through Open-Meteo. This is a hint, not a warning.",
+      "textPoland": "Forecast: Open-Meteo. Smog: the CAMS model through Open-Meteo. This is a hint, not a warning: before you go out, check {warnings}.",
+      "warnings": "IMGW’s warnings"
+    },
+    "empty": {
+      "text": "Pick a place, and we will show when it is best to run, cycle or walk, hang the laundry out or light the barbecue.",
+      "last": "Viewed last: {place}"
     }
   },
   "map": {

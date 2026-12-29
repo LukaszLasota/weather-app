@@ -12,7 +12,8 @@
     },
     "forecast": "Prognoza",
     "climate": "Klimat",
-    "map": "Mapa"
+    "map": "Mapa",
+    "planner": "Planer"
   },
   "home": {
     "title": "Pogoda i klimat z otwartych danych publicznych",
@@ -564,6 +565,149 @@
     },
     "empty": {
       "text": "Wybierz miejsce, żeby zobaczyć, jak dzisiejsza pogoda wypada na tle ostatnich 30 lat.",
+      "last": "Ostatnio oglądane: {place}"
+    }
+  },
+  "planner": {
+    "title": "Planer",
+    "pageTitle": "Planer: {place}",
+    "back": "Prognoza: {place}",
+    "intro": "Kiedy w ciągu najbliższych 48 godzin najlepiej wyjść z domu. Oceniamy godziny od {from} do {to}.",
+    "loading": "Oceniamy godziny…",
+    "loaded": "Oceny godzin gotowe.",
+    "day": {
+      "label": "Dzień",
+      "today": "Dziś",
+      "tomorrow": "Jutro",
+      "afterTomorrow": "Pojutrze",
+      "part": {
+        "whole": "{day}",
+        "from": "{day}, od {from}",
+        "to": "{day}, do {to}",
+        "fromTo": "{day}, od {from} do {to}"
+      }
+    },
+    "dayWithin": {
+      "today": "dziś",
+      "tomorrow": "jutro",
+      "afterTomorrow": "pojutrze"
+    },
+    "best": "Najlepsze godziny",
+    "rating": {
+      "good": "dobrze",
+      "fair": "może być",
+      "poor": "lepiej nie"
+    },
+    "lead": {
+      "good": "najlepiej",
+      "fair": "może być"
+    },
+    "span": "{from}–{to}",
+    "noData": "brak danych",
+    "badDay": "Tego dnia lepiej nie.",
+    "noRating": "Prognoza nie ma danych, z których moglibyśmy ocenić ten dzień.",
+    "note": {
+      "poor": "Lepiej nie {span}: {reasons}.",
+      "fair": "Może być {span}: {reasons}.",
+      "always": "Dobrze o każdej porze.",
+      "short": "Dobrych godzin z rzędu jest za mało, żeby zdążyło wyschnąć."
+    },
+    "activity": {
+      "run": "Bieganie",
+      "bike": "Rower",
+      "walk": "Spacer",
+      "laundry": "Pranie na dworze",
+      "grill": "Grill"
+    },
+    "activityShort": {
+      "run": "Bieganie",
+      "bike": "Rower",
+      "walk": "Spacer",
+      "laundry": "Pranie",
+      "grill": "Grill"
+    },
+    "reason": {
+      "cool": "chłodno",
+      "cold": "zimno",
+      "warm": "ciepło",
+      "hot": "gorąco",
+      "mayRain": "może padać",
+      "rain": "deszcz",
+      "snow": "śnieg",
+      "freezingRain": "marznący deszcz",
+      "storm": "burza",
+      "wind": "wiatr",
+      "strongWind": "silny wiatr",
+      "humid": "wilgotno",
+      "tooHumid": "za wilgotno",
+      "smog": "smog",
+      "heavySmog": "duży smog",
+      "dark": "ciemno"
+    },
+    "condition": {
+      "apparentTemperature": "Temperatura odczuwalna",
+      "temperature": "Temperatura",
+      "precipitationProbability": "Szansa opadu",
+      "precipitation": "Opad w godzinę",
+      "windGusts": "Porywy wiatru",
+      "humidity": "Wilgotność",
+      "smog": "Smog (indeks europejski)"
+    },
+    "column": {
+      "apparentTemperature": "Odczuw.",
+      "temperature": "Temp.",
+      "precipitationProbability": "Opad",
+      "precipitation": "Opad",
+      "windGusts": "Porywy",
+      "humidity": "Wilgotn.",
+      "smog": "Smog"
+    },
+    "table": {
+      "title": "{activity}, {day}",
+      "caption": "{title}, godzina po godzinie",
+      "hour": "Godz.",
+      "rating": "Ocena"
+    },
+    "badWeather": "Tego dnia pogoda nie sprzyja: {reasons}. {better}",
+    "better": {
+      "today": "Lepiej jest dziś.",
+      "tomorrow": "Lepiej będzie jutro.",
+      "afterTomorrow": "Lepiej będzie pojutrze."
+    },
+    "stale": "Pokazujemy prognozę z {time}. Nowszej nie udało się teraz pobrać, więc oceny mogą być nieaktualne.",
+    "smog": {
+      "none": "Nie mamy teraz prognozy smogu. Oceniamy samą pogodę.",
+      "some": "Dla części godzin nie mamy prognozy smogu. Oceniamy je po samej pogodzie."
+    },
+    "over": "Ta prognoza już się skończyła. Pobierz nowszą.",
+    "retry": "Spróbuj ponownie",
+    "rules": {
+      "title": "Jak oceniamy godziny",
+      "intro": "Pogrubiona wartość to granica oceny „dobrze”, druga: „może być”. Poza drugą jest „lepiej nie”. Godzina 9:00 to czas od 9:00 do 10:00.",
+      "caption": "Progi ocen dla pięciu aktywności",
+      "condition": "Warunek",
+      "range": "{from} do {to}",
+      "from": "od {from}",
+      "to": "do {to}",
+      "dry": "bez opadu",
+      "any": "bez znaczenia",
+      "point": {
+        "worst": "Decyduje najsłabszy warunek: ciepła i sucha godzina z porywami ponad granicą to „lepiej nie”.",
+        "storm": "Burza i marznący deszcz zawsze dają „lepiej nie”.",
+        "dark": "Po zmroku bieganie, rower i spacer mają najwyżej „może być”.",
+        "laundry": "Pranie potrzebuje co najmniej 3 godzin z rzędu.",
+        "best": "Najlepsze godziny to najdłuższy ciąg godzin „dobrze”, a gdy go nie ma, najdłuższy ciąg „może być”.",
+        "smog": "Bez prognozy smogu oceniamy samą pogodę i piszemy o tym nad listą."
+      },
+      "inUnit": "{name}, {unit}"
+    },
+    "sources": {
+      "text": "Prognoza: Open-Meteo. Smog: model CAMS przez Open-Meteo. To podpowiedź, a nie ostrzeżenie.",
+      "textPoland": "Prognoza: Open-Meteo. Smog: model CAMS przez Open-Meteo. To podpowiedź, a nie ostrzeżenie: przed wyjściem sprawdź {warnings}.",
+      "warnings": "ostrzeżenia IMGW"
+    },
+    "empty": {
+      "text": "Wybierz miejsce, a pokażemy, kiedy najlepiej pobiegać, wyjść na rower lub spacer, wywiesić pranie albo rozpalić grill.",
       "last": "Ostatnio oglądane: {place}"
     }
   },

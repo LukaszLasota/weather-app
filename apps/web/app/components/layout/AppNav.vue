@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { usePlacesStore } from '~/stores/places'
-import { climatePath, placePath } from '~/utils/place-path'
+import { climatePath, placePath, plannerPath } from '~/utils/place-path'
 
 // Start, the dashboard, "Forecast" for the place viewed last once there is
-// one, "Climate" (of that place, or a page to pick one), the map, and Data
-// sources. Below desktop width there is no room for all: the logo leads to the
-// start page, and Data sources is only in the footer.
+// one, "Planner" and "Climate" (of that place, or a page to pick one), the
+// map, and Data sources. There is not always room for all. Below desktop width
+// the logo leads to the start page and the forecast to the planner; Data
+// sources, on a narrower desktop too, is only in the footer.
 const { t, locale } = useI18n()
 const places = usePlacesStore()
 const forecast = computed(() =>
@@ -13,10 +14,12 @@ const forecast = computed(() =>
 )
 
 const climate = computed(() => (forecast.value ? climatePath(forecast.value) : null))
+const planner = computed(() => (forecast.value ? plannerPath(forecast.value) : null))
 const route = useRoute()
 const onClimate = computed(() =>
   /^\/\w+\/(climate(\/compare)?|place\/[^/]+\/climate)\/?$/.test(route.path)
 )
+const onPlanner = computed(() => /^\/\w+\/(place\/[^/]+\/)?planner\/?$/.test(route.path))
 
 const LINK =
   'inline-flex min-h-11 items-center rounded-lg px-2 md:max-lg:px-1.5 xl:px-3 font-medium text-muted no-underline aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent'
@@ -32,15 +35,36 @@ const LINK =
   >
     <NuxtLinkLocale to="/" :class="LINK" class="max-lg:hidden">{{ t('nav.start') }}</NuxtLinkLocale>
     <NuxtLinkLocale to="/dashboard" :class="LINK">{{ t('nav.dashboard') }}</NuxtLinkLocale>
-    <!-- Every place page counts as "Forecast", not only the one linked. -->
+    <!-- Every place page counts as "Forecast", not only the one linked; its
+         planner too where the menu has no planner, but only for the eye. -->
     <NuxtLink
       v-if="forecast"
       :to="forecast"
-      :class="LINK"
-      :aria-current="route.path.includes('/place/') && !onClimate ? 'page' : undefined"
+      :class="[LINK, onPlanner && 'max-lg:bg-accent-soft max-lg:font-semibold max-lg:text-accent']"
+      :aria-current="
+        route.path.includes('/place/') && !onClimate && !onPlanner ? 'page' : undefined
+      "
     >
       {{ t('nav.forecast') }}
     </NuxtLink>
+    <NuxtLink
+      v-if="planner"
+      :to="planner"
+      :class="LINK"
+      class="max-lg:hidden"
+      :aria-current="onPlanner ? 'page' : undefined"
+    >
+      {{ t('nav.planner') }}
+    </NuxtLink>
+    <NuxtLinkLocale
+      v-else
+      to="/planner"
+      :class="LINK"
+      class="max-lg:hidden"
+      :aria-current="onPlanner ? 'page' : undefined"
+    >
+      {{ t('nav.planner') }}
+    </NuxtLinkLocale>
     <NuxtLink
       v-if="climate"
       :to="climate"
@@ -58,7 +82,7 @@ const LINK =
       {{ t('nav.climate') }}
     </NuxtLinkLocale>
     <NuxtLinkLocale to="/map" :class="LINK">{{ t('nav.map') }}</NuxtLinkLocale>
-    <NuxtLinkLocale to="/sources" :class="LINK" class="max-lg:hidden">{{
+    <NuxtLinkLocale to="/sources" :class="LINK" class="max-xl:hidden">{{
       t('nav.sources')
     }}</NuxtLinkLocale>
   </nav>

@@ -85,6 +85,9 @@
   --container-day-cells: 27rem;
   /* @max-label-value: too narrow for a label and its value side by side. */
   --container-label-value: 12rem;
+  /* @max-planner-hours: the planner's table without the marks beside the words,
+     as on a 360 px phone, where "może być" would take two lines. */
+  --container-planner-hours: 18rem;
   /* @map-ticks: the room the map slider's four labels need side by side. */
   --container-map-ticks: 12rem;
   --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
@@ -202,6 +205,14 @@ html:not([data-dashboard]) .if-dashboard {
 }
 @utility grid-map {
   grid-template-columns: minmax(0, 1fr) 22rem;
+}
+/* The planner: the activities, and the hours of the one picked. */
+@utility grid-planner {
+  grid-template-columns: minmax(0, 13fr) minmax(0, 10fr);
+}
+/* One activity: its best hours, and the bars of the day. */
+@utility grid-planner-row {
+  grid-template-columns: minmax(0, 12.5rem) minmax(0, 1fr);
 }
 @utility grid-label-value {
   grid-template-columns: 1fr auto;
