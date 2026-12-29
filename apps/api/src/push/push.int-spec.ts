@@ -190,13 +190,25 @@ describe('turning notifications on and off', () => {
       .set({ device: 'Safari, iPhone' })
       .where(eq(sessions.id, jan.sessionId))
     await turnOn(jan, target).expect(204)
+    const [at, from, to] = [1, 2, 3].map((day) => `2027-01-0${day}T08:00:00.000Z`) as [
+      string,
+      string,
+      string
+    ]
+    const warning = { event: 'wind', level: 2, from, to, at } as const
+    await testDb.db.update(pushTargets).set({
+      told: [{ ...warning, id: 'x', counties: ['1261'], sent: true }],
+      weatherFor: '2027-01-02'
+    })
     const answer = await call('get', '/export').expect(200)
     expect(accountExportSchema.parse(answer.body).notifications).toEqual([
       {
         device: 'Safari, iPhone',
         service: 'web.push.apple.com',
         lang: 'pl',
-        turnedOnAt: expect.any(String) as string
+        turnedOnAt: expect.any(String) as string,
+        told: [warning],
+        weatherFor: '2027-01-02'
       }
     ])
     for (const secret of ['/secret', target.keys.auth, target.keys.p256dh])

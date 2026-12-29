@@ -81,7 +81,7 @@ export function warningNews(
     const event = warningEvent(warning.event) ?? warning.event
     const covered = new Set(
       told
-        .filter((one) => one.event === event && one.level >= level && overlap(one, warning))
+        .filter((one) => one.event === event && one.level >= level && meet(one, warning))
         .flatMap(({ counties }) => counties)
     )
     const due = places.filter(
@@ -97,5 +97,8 @@ export function warningNews(
   return { news: news.toReversed(), told }
 }
 
-const overlap = (a: { from: string; to: string }, b: { from: string; to: string }) =>
-  Date.parse(a.from) < Date.parse(b.to) && Date.parse(b.from) < Date.parse(a.to)
+type Span = Pick<MeteoWarning, 'from' | 'to'>
+/** The same one always does, also when by mistake it ends before it begins. */
+const meet = (a: Span, b: Span) =>
+  (a.from === b.from && a.to === b.to) ||
+  (Date.parse(a.from) < Date.parse(b.to) && Date.parse(b.from) < Date.parse(a.to))

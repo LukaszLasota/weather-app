@@ -25,6 +25,7 @@ import {
   userAvatars,
   users
 } from '../db/schema.js'
+import { toldWarningsSchema } from '../push/warning-news.js'
 import { query } from './account-query.js'
 import {
   AccountsUnavailableError,
@@ -241,7 +242,9 @@ export class AccountStore {
               device: sessions.device,
               endpoint: pushTargets.endpoint,
               lang: pushTargets.lang,
-              turnedOnAt: pushTargets.createdAt
+              turnedOnAt: pushTargets.createdAt,
+              told: pushTargets.told,
+              weatherFor: pushTargets.weatherFor
             })
             .from(pushTargets)
             .innerJoin(sessions, eq(sessions.id, pushTargets.sessionId))
@@ -258,11 +261,13 @@ export class AccountStore {
         signedInAt: signedInAt.toISOString(),
         expiresAt: expiresAt.toISOString()
       })),
-      notifications: targets.map(({ device, endpoint, lang, turnedOnAt }) => ({
+      notifications: targets.map(({ device, endpoint, lang, turnedOnAt, told, weatherFor }) => ({
         device,
         service: new URL(endpoint).hostname,
         lang,
-        turnedOnAt: turnedOnAt.toISOString()
+        turnedOnAt: turnedOnAt.toISOString(),
+        told: toldWarningsSchema.parse(told ?? []),
+        weatherFor
       })),
       notificationSettings: chosen[0]?.notifications ?? null,
       places,

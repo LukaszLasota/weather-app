@@ -1000,7 +1000,7 @@
         "2": "levels 2 and 3",
         "3": "the most serious"
       },
-      "warningsNote": "For the county the place is in. One warning is one notification. Another comes only when IMGW raises the level.",
+      "warningsNote": "For the county the place is in. One warning is one notification. Another comes only when IMGW raises the level or extends the warning.",
       "nothing": "Nothing will come: tick at least one place and one kind of notification.",
       "quiet": "From 22:00 to 7:00 it is quiet.",
       "quietNote": "At night, in Polish time, only a level 3 warning comes. The rest waits until morning, if it still holds.",

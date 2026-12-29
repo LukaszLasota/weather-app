@@ -1,9 +1,11 @@
 import type { PushSettings } from '@weatherhub/shared'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { ref, toRaw } from 'vue'
 import { useNuxtApp } from '#imports'
 import AccountPushSettings from '~/components/account/AccountPushSettings.vue'
 import { clearKnownCounties } from '~/composables/usePlaceWarnings'
+import { useAccountSyncStore } from '~/stores/account-sync'
 import { usePlacesStore } from '~/stores/places'
 import { useSettingsStore } from '~/stores/settings'
 import { apiError, sentTo } from '../../account-fixture'
@@ -39,12 +41,16 @@ registerEndpoint('/api/account/push/settings', {
 })
 registerEndpoint('/api/account', () => apiError(503, 'accounts_unavailable'))
 const done = () => new Response(null, { status: 204 })
+/** Whether this tab has read the places of the account. */
+const placesRead = (read: boolean) =>
+  Object.assign(toRaw(useAccountSyncStore()), { hasRead: ref(read) })
 
 beforeEach(() => {
   sent = []
   answer = done
   counties = () => ({ counties: [KRAKOW_COUNTY, MIELEC_COUNTY, null] })
   clearKnownCounties()
+  placesRead(true)
   usePlacesStore().replace([KRAKOW, MIELEC, PRAGUE, ROME])
 })
 afterEach(async () => {
@@ -156,6 +162,16 @@ it('has something to send with the weather alone, in the units of the page', asy
   wrapper.unmount()
 })
 
+it('leaves out no place before it knows which ones the account has', async () => {
+  placesRead(false)
+  const { wrapper, box } = await open({ places: [1, 99], warnings: 1, weather: ['wind'] })
+  await box('Od 2.').setValue()
+  await vi.waitFor(() =>
+    expect(sent).toEqual([{ places: [1, 99], warnings: 2, weather: ['wind'] }])
+  )
+  wrapper.unmount()
+})
+
 it('saves only the last of the changes made while one is being saved', async () => {
   const answers: (() => void)[] = []
   answer = () => new Promise((resolve) => answers.push(() => resolve(done())))
@@ -199,6 +215,21 @@ it('takes back a change it could not save, and tries it again', async () => {
   expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   expect(checked().map((one) => one.split(':')[0])).toEqual(['Kraków', 'Mielec', 'Wszystkie'])
   await vi.waitFor(() => expect(wrapper.element.contains(document.activeElement)).toBe(true))
+  wrapper.unmount()
+})
+
+it('tries again only what was changed here, not what was changed elsewhere since', async () => {
+  answer = () => apiError(503, 'accounts_unavailable')
+  const { wrapper, box } = await open({ places: [1], warnings: 1, weather: [] })
+  await box('Mielec').setValue(true)
+  await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
+  await wrapper.setProps({ saved: { places: [1], warnings: 3, weather: ['rain'] } })
+  answer = done
+  const again = wrapper.findAll('button').find((one) => one.text() === 'Spróbuj ponownie')!
+  await again.trigger('click')
+  await vi.waitFor(() =>
+    expect(sent[1]).toEqual({ places: [1, 2], warnings: 3, weather: ['rain'] })
+  )
   wrapper.unmount()
 })
 

@@ -1,4 +1,9 @@
-import { type Language, type PushSettings, firstPushSettings } from '@weatherhub/shared'
+import {
+  type Language,
+  type PushSettings,
+  type PushState,
+  firstPushSettings
+} from '@weatherhub/shared'
 import { computed, onMounted, onScopeDispose, ref, shallowRef } from 'vue'
 import { useAccountStore } from '~/stores/account'
 import { usePlacesStore } from '~/stores/places'
@@ -39,8 +44,19 @@ export function usePush(accountId: string) {
   const elsewhere = computed(() => data.value?.elsewhere === true)
   /** What they are about; null until they are first turned on or chosen. */
   const settings = computed(() => data.value?.settings ?? null)
-  const setSettings = (settings: PushSettings) => {
-    if (data.value) data.value = { ...data.value, settings }
+  /** Grows with each change made here: an answer asked for before it is out of date. */
+  let changes = 0
+  function set(change: Partial<PushState>) {
+    changes++
+    if (data.value) data.value = { ...data.value, ...change }
+  }
+  const setSettings = (settings: PushSettings) => set({ settings })
+
+  /** What another device may have changed. */
+  async function readAgain() {
+    const before = changes
+    await load()
+    if (changes !== before) await load()
   }
 
   async function look() {
@@ -49,9 +65,11 @@ export function usePush(accountId: string) {
     const worker = await navigator.serviceWorker.getRegistration().catch(() => undefined)
     subscription.value = (await worker?.pushManager.getSubscription().catch(() => null)) ?? null
   }
-  /** Someone may come back from the settings of the browser. */
+  /** Someone may come back from the settings of the browser, or from another device. */
   const onShown = () => {
-    if (document.visibilityState === 'visible') void look()
+    if (document.visibilityState !== 'visible') return
+    void look()
+    void readAgain()
   }
   onMounted(() => {
     support.value = supported()
@@ -100,16 +118,15 @@ export function usePush(accountId: string) {
         throw error
       }
       subscription.value = made
-      if (data.value) data.value = { ...data.value, on: true }
-      // As the API has just written them down.
-      setSettings(settings.value ?? firstPushSettings(places.places))
+      // With the settings that the API has just written down.
+      set({ on: true, settings: settings.value ?? firstPushSettings(places.places) })
       return 'on'
     })
 
   const turnOff = () =>
     run('turnOff', async () => {
       await apiSend('POST', '/api/account/push/off', { body: { accountId } })
-      if (data.value) data.value = { ...data.value, on: false }
+      set({ on: false })
       // No one sends to it any more, so it does not matter if this fails.
       await subscription.value?.unsubscribe().catch(() => false)
       subscription.value = null

@@ -82,6 +82,21 @@ describe('the push sender', () => {
     }
   })
 
+  it('forgets the signatures it can no longer use', async () => {
+    const made = vi.spyOn(Map.prototype, 'delete')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      await send(subscribed('https://a.push.apple.com/abc').target, message, options)
+      vi.advanceTimersByTime(SIGNATURE_USED_MS)
+      await send(subscribed('https://b.push.apple.com/abc').target, message, options)
+      expect(made.mock.calls.flat()).toContain('https://a.push.apple.com')
+      expect(made.mock.calls.flat()).not.toContain('https://b.push.apple.com')
+    } finally {
+      vi.useRealTimers()
+      made.mockRestore()
+    }
+  })
+
   it.each([404, 410])('says that the address is gone after a %i', async (status) => {
     fetched.mockResolvedValue(new Response('gone', { status }))
     await expect(send(subscribed().target, message, options)).rejects.toThrow(PushGoneError)

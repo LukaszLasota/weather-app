@@ -1,6 +1,7 @@
 import { type PushSettings, firstPushSettings } from '@weatherhub/shared'
 import { computed, shallowRef } from 'vue'
 import { useAccountStore } from '~/stores/account'
+import { useAccountSyncStore } from '~/stores/account-sync'
 import { usePlacesStore } from '~/stores/places'
 import { type ApiFailure, apiSend } from '~/utils/api'
 
@@ -15,33 +16,40 @@ export function usePushSettings(
   onSaved: (settings: PushSettings) => void
 ) {
   const store = useAccountStore()
+  const sync = useAccountSyncStore()
   const places = usePlacesStore()
 
-  /** Chosen here and not saved yet. */
-  const chosen = shallowRef<PushSettings | null>(null)
-  const settings = computed(() => chosen.value ?? saved() ?? firstPushSettings(places.places))
-  const failure = shallowRef<{ why: ApiFailure; lost: PushSettings } | null>(null)
+  /** Changed here and not saved yet: over what is saved, which another device may change too. */
+  const changed = shallowRef<Partial<PushSettings>>({})
+  const settings = computed<PushSettings>(() => ({
+    ...(saved() ?? firstPushSettings(places.places)),
+    ...changed.value
+  }))
+  const failure = shallowRef<{ why: ApiFailure; lost: Partial<PushSettings> } | null>(null)
   let saving = false
 
+  /** A place removed from the list does not come back by itself. */
+  const listed = (ids: number[]) => (sync.hasRead ? ids.filter(places.has) : ids)
+
   async function choose(change: Partial<PushSettings>) {
-    const next = { ...settings.value, ...change }
-    // A place removed from the list since then does not come back by itself.
-    chosen.value = { ...next, places: next.places.filter(places.has) }
+    changed.value = { ...changed.value, ...change }
     failure.value = null
     if (saving) return
     saving = true
     try {
       // Only the last of the choices made while one is being saved goes next.
-      while (chosen.value) {
-        const settings: PushSettings = chosen.value
-        await apiSend('PUT', '/api/account/push/settings', { body: { accountId, settings } })
-        onSaved(settings)
-        if (chosen.value === settings) chosen.value = null
+      let sent: Partial<PushSettings> | undefined
+      while (sent !== changed.value) {
+        sent = changed.value
+        const next = { ...settings.value, places: listed(settings.value.places) }
+        const body = { accountId, settings: next }
+        await apiSend('PUT', '/api/account/push/settings', { body })
+        onSaved(next)
       }
     } catch (error) {
-      failure.value = { why: store.explain(error), lost: chosen.value! }
-      chosen.value = null
+      failure.value = { why: store.explain(error), lost: changed.value }
     } finally {
+      changed.value = {}
       saving = false
     }
   }
