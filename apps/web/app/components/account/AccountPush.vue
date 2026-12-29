@@ -92,7 +92,11 @@ const status = computed(() => {
           </div>
           <p class="text-sm text-muted">{{ t('account.push.ends') }}</p>
         </template>
-        <AccountPushNoPlaces v-else-if="places.places.length === 0" />
+        <template v-else-if="places.places.length === 0">
+          <!-- The settings below say that a place is needed. -->
+          <p v-if="elsewhere">{{ t('account.push.elsewhere') }}</p>
+          <AccountPushNoPlaces v-else />
+        </template>
         <template v-else>
           <p>{{ t(elsewhere ? 'account.push.elsewhere' : 'account.push.text') }}</p>
           <UiButton variant="primary" :aria-disabled="waits" @click="act(() => turnOn(locale))">{{

@@ -272,6 +272,47 @@ describe('what they are about', () => {
     wrapper.unmount()
   })
 
+  it('are read again on coming back: another device may have changed them', async () => {
+    alreadyOn()
+    const { wrapper } = await ready(ON)
+    const level = (name: string) =>
+      wrapper
+        .findAll('label')
+        .find((one) => one.text().startsWith(name))!
+        .get<HTMLInputElement>('input').element.checked
+    expect(level('Wszystkie')).toBe(true)
+    state = () => api({ on: true, settings: { ...SETTINGS, warnings: 3 } })
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.waitFor(() => expect(level('Tylko 3. stopień')).toBe(true))
+    wrapper.unmount()
+  })
+
+  it('are read once more when they change while the answer is on its way', async () => {
+    alreadyOn()
+    const { wrapper, button, buttons } = await ready(ON)
+    const answers: ((body: unknown) => void)[] = []
+    state = () => new Promise((resolve) => answers.push(resolve))
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    await button('Wyłącz')!.trigger('click')
+    await vi.waitFor(() => expect(buttons()).toEqual(OFF))
+    answers[0]!(api({ on: true, settings: SETTINGS }))
+    await vi.waitFor(() => expect(answers).toHaveLength(2))
+    answers[1]!(api({ settings: SETTINGS }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(buttons()).toEqual(OFF)
+    wrapper.unmount()
+  })
+
+  it('says once that a place is needed when another device gets them', async () => {
+    usePlacesStore().replace([])
+    state = () => api({ elsewhere: true, settings: SETTINGS })
+    const { wrapper } = await open()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Przychodzą na inne twoje urządzenie'))
+    expect(wrapper.text().split('Najpierw dodaj miejsce')).toHaveLength(2)
+    wrapper.unmount()
+  })
+
   it('needs a place first', async () => {
     usePlacesStore().replace([])
     const { wrapper, buttons } = await open()

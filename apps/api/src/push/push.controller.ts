@@ -51,7 +51,7 @@ export class PushController {
     operationId: 'savePushSettings',
     summary: 'What notifications are about, on every device of the account',
     description:
-      'The last save counts. A warning is sent once to each device, and again only when its level goes up; from 22:00 to 7:00 in Poland only warnings of level 3 are.'
+      'The last save counts. A warning is sent once to each device, and again only when its level goes up or it outlasts the end it was sent with; from 22:00 to 7:00 in Poland only warnings of level 3 are.'
   })
   @ApiJsonBody('PushSettingsSave')
   @ApiNoContentResponse({ description: 'Saved' })

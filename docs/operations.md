@@ -29,7 +29,7 @@ Logs, live counters and how the setup would grow. Back to the [README](../README
 
 ## Notifications
 
-They are on with a pair of keys in `shared/.env`, `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, and accounts switched on. To switch them off, remove both and restart the API. The account page then hides its card; what people turned on stays in the database until they sign out there (the API also still takes `POST /api/account/push/off`). New keys end what was turned on with the old ones: the account page then offers to turn them on again, and a message to an old address is refused.
+They are on with a pair of keys in `shared/.env`, `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, and accounts switched on. To switch them off, remove both and restart the API. The account page then hides its card; what people turned on stays in the database until they sign out there (the API also still takes `POST /api/account/push/off`). New keys end what was turned on with the old ones: the account page then offers to turn them on again. Run `DELETE FROM push_targets;` together with the change, or the push services refuse each message to an old address and it is tried again every 5 minutes.
 
 An address that a push service no longer knows (404 or 410) is deleted without a line in the log, and the page offers to turn notifications on again. When a message is not taken for another reason, the log names the service, the HTTP status and, from Apple, one word like `BadJwtToken`. It never holds the address of a browser.
 

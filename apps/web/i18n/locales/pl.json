@@ -1000,7 +1000,7 @@
         "2": "2. i 3. stopień",
         "3": "najpoważniejsze"
       },
-      "warningsNote": "Dla powiatu, w którym leży miejsce. Jedno ostrzeżenie to jedno powiadomienie. Drugie przyjdzie tylko wtedy, gdy IMGW podniesie stopień.",
+      "warningsNote": "Dla powiatu, w którym leży miejsce. Jedno ostrzeżenie to jedno powiadomienie. Drugie przyjdzie tylko wtedy, gdy IMGW podniesie stopień albo przedłuży ostrzeżenie.",
       "nothing": "Nic nie przyjdzie: zaznacz co najmniej jedno miejsce i jeden rodzaj powiadomień.",
       "quiet": "Od 22:00 do 7:00 jest cisza.",
       "quietNote": "W nocy przyjdzie tylko ostrzeżenie 3. stopnia. Reszta poczeka do rana, jeśli nadal będzie ważna.",

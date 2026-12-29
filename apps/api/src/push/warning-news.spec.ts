@@ -123,6 +123,13 @@ describe('warningNews', () => {
     expect(run(lists, { hoursApart: 0.6 }).map((news) => news.length)).toEqual([1, 0, 1])
   })
 
+  it('tells once of a warning that ends when it begins, or before', () => {
+    for (const to of [at(2), at(1)]) {
+      const list = [wind({ from: at(2), to })]
+      expect(run([list, list]).map((news) => news.length)).toEqual([1, 0])
+    }
+  })
+
   it('forgets what has ended', () => {
     const { told } = warningNews([wind({ from: at(-5), to: at(1) })], [krakow], [], NOW)
     expect(told).toHaveLength(1)

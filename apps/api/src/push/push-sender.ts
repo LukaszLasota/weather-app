@@ -31,6 +31,8 @@ export function createPushSender({ subject, publicKey, privateKey }: PushConfig)
     if (known && known.until > Date.now()) return known
     const made = getVapidHeaders(audience, subject, publicKey, privateKey, 'aes128gcm')
     const kept = { ...made, until: Date.now() + SIGNATURE_USED_MS }
+    // Apple and Microsoft have many addresses, so they would pile up.
+    for (const [one, { until }] of signatures) if (until <= Date.now()) signatures.delete(one)
     signatures.set(audience, kept)
     return kept
   }

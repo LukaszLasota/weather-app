@@ -14,6 +14,7 @@ import {
 import { MAX_PLACE_ID, languageSchema } from './places.js'
 import { pushSettingsSchema } from './push-settings.js'
 import { SIGN_IN_PROVIDERS } from './sign-in.js'
+import { warningLevelSchema } from './warnings.js'
 
 /** Half of a surrogate pair is no character: a database cannot keep it. */
 const wellFormed = [
@@ -281,7 +282,17 @@ export const accountExportSchema = z.object({
       /** Whose service delivers them, like `fcm.googleapis.com`. */
       service: z.string(),
       lang: languageSchema,
-      turnedOnAt: z.iso.datetime()
+      turnedOnAt: z.iso.datetime(),
+      /** The warnings it has been told of that have not ended yet. */
+      told: z.array(
+        z.object({
+          event: z.string(),
+          level: warningLevelSchema,
+          from: z.string(),
+          to: z.string(),
+          at: z.iso.datetime()
+        })
+      )
     })
   ),
   /** What they are about; null until someone turns them on or chooses. */
