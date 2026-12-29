@@ -55,6 +55,7 @@ The target is WCAG 2.1 AA. Back to the [README](../README.md).
   - **Keyboard:** at 390 px, in both themes. Every stop has a visible focus ring, a name, and is in view. An activity is one button that opens its hours; the table of hours is a stop of its own, so it can be scrolled with the arrows.
   - **Screen reader's view:** the bars are for the eye only: the best hours, and which hours to avoid and why, are in words in the name of the button, and the table says the rating of each hour in words. On a phone the button says whether its hours are open, beside them on a wide screen whether it is the chosen one.
   - **Reflow and text resize:** the page does not scroll sideways at 320 px, nor with text at 200% at 390, 768 and 1280 px. The table of hours did push the page by up to 194 px on a phone with text at 200%. Now only the table scrolls, and it is tested.
+  - **Lighthouse** (the planner of a place, on production, the median of three runs each): accessibility, best practices and SEO 100; performance 99 on a phone, 100 on a desktop.
 
 ## Not covered
 
