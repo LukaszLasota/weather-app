@@ -29,7 +29,7 @@ wyłącznie z darmowych API, które nie wymagają klucza ani rejestracji.
 | Wydanie | publiczna wersja na cyber_Folks po etapie 3 (z modułem klimatycznym) to gotowe portfolio: README ze zrzutami, audyt WCAG 2.1 AA, Lighthouse, testy e2e i publiczny Storybook (`/storybook/`, link w README) (G1, G10). Kolejne funkcje dokładane na żywo |
 | Stara wersja | v1 pod starym adresem na vot.pl (`project-overview.md`) działa do publicznego wydania po etapie 3 |
 | `.claude/` | commitowany do publicznego repo (bez `settings.local.json` i bez sekretów) |
-| Konto | opcjonalne: aplikacja działa w trybie gościa (dane w przeglądarce); konto dodaje synchronizację, ustawienia, pulpit i profile aktywności |
+| Konto | opcjonalne: aplikacja działa w trybie gościa (dane w przeglądarce); konto dodaje synchronizację, ustawienia, pulpit i powiadomienia |
 | Logowanie | „Zaloguj przez Google”, „Zaloguj przez GitHub” (pierwsze logowanie zakłada konto) albo e-mail i hasło z potwierdzeniem adresu (zmiana 2026-12-24, S9). Biblioteka: Better Auth z adapterem Drizzle. Jedna aplikacja OAuth na GitHubie wystarczy (do 10 adresów zwrotnych). Passkeys: na później |
 | Firebase | usuwamy; własny backend na Node |
 | Funkcje w zakresie | klimat i archiwum, mapa interaktywna, planer aktywności (etap 8) |
@@ -153,7 +153,6 @@ Etap 5b: [plans/2026-12-25-etap-5b-pulpit.md](plans/2026-12-25-etap-5b-pulpit.md
 Po etapie 5: [plans/2026-12-28-lista-urzadzen.md](plans/2026-12-28-lista-urzadzen.md) (wydanie `v2.6.0`: lista zalogowanych urządzeń na stronie konta, z ogólną nazwą przeglądarki i wylogowaniem każdego z osobna).
 Etap 6: [plans/2026-12-28-pwa.md](plans/2026-12-28-pwa.md) (wydanie `v2.7.0`: instalacja, strona i dane bez internetu, wyłącznik service workera).
 Etap 7: [plans/2026-12-29-powiadomienia.md](plans/2026-12-29-powiadomienia.md) (wydanie `v2.8.0`: ostrzeżenia IMGW, jutrzejsza pogoda, ustawienia na koncie, powiadomienia także po długiej nieobecności).
-
 Etap 8: [plans/2026-12-29-planer.md](plans/2026-12-29-planer.md) (w toku, do wydania `v2.9.0`).
 Etap 3: [plans/2026-12-20-etap-3-klimat-wydanie.md](plans/2026-12-20-etap-3-klimat-wydanie.md) (zrobiony 2026-12-21, wydanie `v2.0.0`; plan po rozmowie 2026-12-20: norma ERA5 per oczko z pulą 4000 wywołań dziennie, zapas NASA POWER, nocne wypełnianie oczek polskich miast).
 Makiety ekranów (Start, Prognoza, Klimat, Mapa) zaakceptowane 2026-12-15: https://claude.ai/artifact/DUydnHSwC4VsaMcYJzQ6kp

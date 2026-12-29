@@ -25,8 +25,8 @@ const OLDEST_MS = 12 * 3_600_000
 const MOST_FAILURES = 3
 
 /**
- * Forecasts loaded only for these messages, for everyone together: a fifth of
- * the day's budget at most, and a third of a minute's.
+ * Forecasts loaded only for these messages, for everyone together: at most
+ * about a fifth of the day's budget, and a third of a minute's.
  */
 export const TOMORROW_LIMITS: NewPlacesLimits = { minute: 50, hour: 500, day: 500 }
 export class TomorrowQuota extends NewPlacesQuota {

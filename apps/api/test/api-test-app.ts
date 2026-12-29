@@ -96,7 +96,7 @@ export function fakeClient() {
   }
 }
 
-/** 48 hours of the air model from `start` (ms) on: an index of 20, one more each hour. */
+/** The hours of the air model from `start` (ms) on: an index of 20, one more each hour. */
 export function airHours(start: number): AirHour[] {
   return Array.from({ length: AIR_HOURS }, (_, i) => ({
     time: new Date(start + i * 3_600_000).toISOString(),

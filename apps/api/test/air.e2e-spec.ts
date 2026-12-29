@@ -97,6 +97,24 @@ describe('GET /api/air', () => {
       station: { ...krasinskiego, reading: reading(2), distanceKm: 0.9 }
     })
     expect(client.airQuality).toHaveBeenCalledWith(50.1, 19.9)
+    // The hours carry the index alone (the schema would drop the rest unseen).
+    const [first] = (response.body as { hours: object[] }).hours
+    expect(Object.keys(first!)).toEqual(['time', 'europeanAqi'])
+  })
+
+  it('leaves the shorter entries of an older release alone', async () => {
+    // During a deploy both releases run: each has its own entries.
+    const older = {
+      value: airHours(NOW - (NOW % HOUR)).slice(0, 48),
+      fetchedAt: new Date(NOW),
+      freshUntil: new Date(NOW + HOUR),
+      staleUntil: new Date(NOW + 24 * HOUR)
+    }
+    store.entries.set('air:v1:50.1:19.9', older)
+    await air()
+    expect(client.airQuality).toHaveBeenCalledTimes(1)
+    expect(store.entries.get('air:v1:50.1:19.9')).toBe(older)
+    expect(store.entries.get('air:v2:50.1:19.9')?.value).toHaveLength(72)
   })
 
   it('reads later hours from the same entry, also while it refreshes', async () => {
