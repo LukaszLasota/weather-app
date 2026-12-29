@@ -80,7 +80,9 @@ describe('mapForecast', () => {
       date: '2026-12-17',
       weatherCode: 45,
       temperatureMax: 1.5,
-      temperatureMin: -2.5
+      temperatureMin: -2.5,
+      windSpeedMax: 9,
+      windGustsMax: 19.8
     })
   })
 

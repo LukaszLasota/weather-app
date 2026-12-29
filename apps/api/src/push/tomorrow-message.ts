@@ -26,7 +26,9 @@ const VALUE: Record<WeatherKind, (day: ForecastDay) => number | null> = {
   wind: ({ windGustsMax }) => whole(windGustsMax),
   rain: ({ precipitationSum }) => whole(precipitationSum)
 }
-const whole = (value: number | null) => (value === null ? null : Math.round(value))
+/** A half counts away from zero, as on the pages: `Math.round(-0.5)` is 0. */
+const whole = (value: number | null) =>
+  value === null ? null : Math.sign(value) * Math.round(Math.abs(value))
 
 /** Whether tomorrow passes the limit of a kind. */
 function passes(kind: WeatherKind, day: ForecastDay): boolean {
@@ -104,7 +106,7 @@ export function tomorrowMessage(
   )
   const told = hit.length > MOST_PLACES ? hit.slice(0, MOST_PLACES - 1) : hit
   const lines = told.map(({ place, day, here }) => {
-    const facts = here.map((kind) => texts[kind](measured(kind, VALUE[kind](day)!, units)))
+    const facts = here.map((kind) => texts[kind](measured(lang, kind, VALUE[kind](day)!, units)))
     return `${placeName(lang, place)}: ${facts.join(', ')}.`
   })
   if (told.length < hit.length) lines.push(texts.more(hit.length - told.length))
@@ -114,19 +116,24 @@ export function tomorrowMessage(
 
 const NBSP = '\u00a0'
 const WIND = {
-  kmh: { of: 1, name: 'km/h' },
-  ms: { of: 3.6, name: 'm/s' },
-  mph: { of: 1.609344, name: 'mph' }
+  kmh: { of: 1, name: 'km/h', decimals: 0 },
+  ms: { of: 3.6, name: 'm/s', decimals: 1 },
+  mph: { of: 1.609344, name: 'mph', decimals: 0 }
 } as const
 
+/** As the pages write it. */
 function measured(
+  lang: Language,
   kind: WeatherKind,
   value: number,
   { temperatureUnit, windUnit }: PushUnits
 ): string {
   if (kind === 'rain') return `${value}${NBSP}mm`
-  if (kind === 'wind')
-    return `${Math.round(value / WIND[windUnit].of)}${NBSP}${WIND[windUnit].name}`
+  if (kind === 'wind') {
+    const { of, name, decimals } = WIND[windUnit]
+    const format = new Intl.NumberFormat(lang, { maximumFractionDigits: decimals })
+    return `${format.format(value / of)}${NBSP}${name}`
+  }
   const degrees = temperatureUnit === 'f' ? Math.round((value * 9) / 5 + 32) : value
   return `${degrees < 0 ? '−' : ''}${Math.abs(degrees)}${NBSP}°${temperatureUnit.toUpperCase()}`
 }

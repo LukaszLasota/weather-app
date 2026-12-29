@@ -39,13 +39,13 @@ export function usePushSettings(
     saving = true
     try {
       // Only the last of the choices made while one is being saved goes next.
-      let sent: PushSettingsChange | undefined
-      while (sent !== changed.value) {
-        sent = changed.value
+      while (Object.keys(changed.value).length > 0) {
+        const sent = changed.value
         const change = sent.places ? { ...sent, places: listed(sent.places) } : sent
         const body = { accountId, settings: change }
         const now = await apiSend<unknown>('PUT', '/api/account/push/settings', { body })
         onSaved(isPushSettings(now) ? now : { ...settings.value, ...change })
+        changed.value = without(changed.value, sent)
       }
     } catch (error) {
       failure.value = { why: store.explain(error), lost: changed.value }
@@ -59,3 +59,9 @@ export function usePushSettings(
 
   return { settings, choose, failure, retry }
 }
+
+/** What was chosen after `sent` went, or is not in it. */
+const without = (changed: PushSettingsChange, sent: PushSettingsChange): PushSettingsChange =>
+  Object.fromEntries(
+    Object.entries(changed).filter(([name, value]) => sent[name as keyof typeof sent] !== value)
+  )

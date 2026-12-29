@@ -42,7 +42,7 @@ const day = (date: string, temperatureMin: number): ForecastDay => ({
   windGustsMax: 20,
   uvIndexMax: 1
 })
-const daily = vi.fn((latitude: number, _: number, beforeLoad: () => void) => {
+const forecast = (latitude: number, _: number, beforeLoad: () => void) => {
   beforeLoad()
   if (latitude === refused) throw new BudgetExhaustedError(now)
   // Colder still today and the day after: only tomorrow counts.
@@ -52,7 +52,8 @@ const daily = vi.fn((latitude: number, _: number, beforeLoad: () => void) => {
     day('2026-12-31', -30)
   ]
   return Promise.resolve({ daily: days, fetchedAt })
-})
+}
+const daily = vi.fn(forecast)
 /** A process of the API: during a deployment there are two. */
 const notifier = (setup = { state: 'on', config } as const) =>
   new TomorrowNotifier(setup, new PushStore(testDb.db), send, { daily }, quota, () => now)
@@ -109,7 +110,7 @@ beforeEach(async () => {
   quota = new TomorrowQuota(undefined, () => now.getTime())
   refused = null
   send.mockReset().mockResolvedValue()
-  daily.mockClear()
+  daily.mockReset().mockImplementation(forecast)
   await clearTables(testDb.db, 'users')
 })
 afterEach(() => vi.restoreAllMocks())
@@ -211,6 +212,40 @@ describe('when something does not work', () => {
     )
     await runAt('19:00')
     expect(bodies()).toEqual(['Zakopane: najniżej −11\u00a0°C.'])
+  })
+
+  it('asks again for a place it knows nothing of while there is nothing to say of the others', async () => {
+    warned()
+    await someone()
+    refused = ZAKOPANE.latitude
+    await runAt('18:00')
+    await runAt('19:00')
+    expect(send).not.toHaveBeenCalled()
+    refused = null
+    await runAt('19:05')
+    await runAt('19:10')
+    expect(bodies()).toEqual(['Zakopane: najniżej −11\u00a0°C.'])
+  })
+
+  it('asks last for the places that failed the last time', async () => {
+    warned()
+    const places = [40, 41, 42, 43].map((latitude, i) => ({ ...KRAKOW, id: i + 1, latitude }))
+    const jan = await addSignedIn(testDb.db)
+    await save(jan.id, { places: [1, 2, 3, 4], warnings: null, weather: ALL }, { places })
+    await turnOn(jan)
+    cold = { 43: -5 }
+    daily.mockImplementation((latitude) => {
+      if (latitude < 43) throw new BudgetExhaustedError(now)
+      return Promise.resolve({ daily: [day('2026-12-30', cold[latitude]!)], fetchedAt })
+    })
+    // One notifier, as in a process: it remembers.
+    const one = notifier()
+    for (const time of ['19:00', '19:05']) {
+      now = new Date(`2026-12-29T${time}:00+01:00`)
+      fetchedAt = now
+      await one.run()
+    }
+    expect(send).toHaveBeenCalledOnce()
   })
 
   it('does not take an old forecast for one of tomorrow', async () => {

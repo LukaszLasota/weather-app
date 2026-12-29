@@ -1014,7 +1014,7 @@
       "warningsNote": "Dla powiatu, w którym leży miejsce. Jedno ostrzeżenie to jedno powiadomienie. Drugie przyjdzie tylko wtedy, gdy IMGW podniesie stopień albo przedłuży ostrzeżenie.",
       "nothing": "Nic nie przyjdzie: zaznacz co najmniej jedno miejsce i jeden rodzaj powiadomień.",
       "quiet": "Od 22:00 do 7:00 jest cisza.",
-      "quietNote": "W nocy przyjdzie tylko ostrzeżenie 3. stopnia. Reszta poczeka do rana, jeśli nadal będzie ważna.",
+      "quietNote": "W nocy przyjdzie tylko ostrzeżenie 3. stopnia. Inne ostrzeżenia poczekają do rana, jeśli nadal będą ważne.",
       "noAlarm": "To pomoc, a nie system alarmowy: powiadomienie może się spóźnić albo nie dojść. Źródła: IMGW-PIB (dane przetworzone) i Open-Meteo.",
       "lastSaved": "Pokazujemy ostatnie zapisane ustawienia.",
       "weather": "Jutrzejsza pogoda",
@@ -1029,7 +1029,7 @@
         "frost": "poniżej {limit}, zimą bywa codziennie",
         "heat": "od {limit}",
         "wind": "porywy od {limit}",
-        "rain": "od {limit} w ciągu dnia"
+        "rain": "od {limit} w ciągu dnia, także śniegu"
       }
     },
     "signOut": {

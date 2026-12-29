@@ -103,6 +103,16 @@ describe('forecastResponseSchema', () => {
     expect(forecastResponseSchema.safeParse({ ...response, current: old }).success).toBe(false)
   })
 
+  it('takes a day without wind gusts for one that does not know them', () => {
+    const days = response.daily.map((day) => {
+      const old: Record<string, unknown> = { ...day }
+      delete old.windGustsMax
+      return old
+    })
+    const { daily } = forecastResponseSchema.parse({ ...response, daily: days })
+    expect(daily[0]).toEqual({ ...response.daily[0], windGustsMax: null })
+  })
+
   it('rejects a response without meta', () => {
     expect(forecastResponseSchema.safeParse({ ...response, meta: undefined }).success).toBe(false)
   })

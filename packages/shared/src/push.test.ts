@@ -43,7 +43,7 @@ describe('pushSettingsSchema', () => {
   })
 
   it('changes nothing that is left out of a change', () => {
-    expect(pushSettingsChangeSchema.parse({ warnings: null })).toEqual({ warnings: null })
+    expect(pushSettingsChangeSchema.parse({ warnings: null })).toStrictEqual({ warnings: null })
     expect(pushSettingsChangeSchema.safeParse({ weather: ['snow'] }).success).toBe(false)
   })
 

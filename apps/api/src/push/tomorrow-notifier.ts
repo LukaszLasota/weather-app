@@ -40,6 +40,8 @@ const EVERYONE = 'tomorrow'
 /** Once an evening tells each device of tomorrow's weather, when it passes a limit someone chose. */
 export class TomorrowNotifier {
   private readonly logger = new Logger(TomorrowNotifier.name)
+  /** The cells without a forecast at the last look: asked for last, or they could keep out the rest. */
+  private failed: ReadonlySet<string> = new Set()
 
   constructor(
     private readonly setup: PushSetup,
@@ -84,9 +86,10 @@ export class TomorrowNotifier {
     const patient = warsawHour(now.getTime()) < COMPLETE_UNTIL_HOUR
     if (known.length === 0 || (patient && known.length < places.length)) return []
 
-    if (!(await this.store.claimWeather(id, date))) return []
     const message = tomorrowMessage(lang, origin, settings!.weather, known, units ?? undefined)
-    if (!message) return []
+    // There may be something to say of the missing ones yet.
+    if (!message && known.length < places.length) return []
+    if (!(await this.store.claimWeather(id, date)) || !message) return []
     // After midnight "tomorrow" would be the wrong day.
     const midnight = warsawToUtc(`${date} 00:00:00`)!
     const ttlSeconds = Math.max(1, Math.floor((midnight.getTime() - now.getTime()) / 1000))
@@ -106,8 +109,12 @@ export class TomorrowNotifier {
     const days = new Map<string, ForecastDay>()
     const failures: string[] = []
     let inARow = 0
+    const failedLast = [...cells].sort(
+      ([one], [other]) => Number(this.failed.has(one)) - Number(this.failed.has(other))
+    )
+    const failed = new Set<string>()
     // One after another: the pages ask the source at the same time.
-    for (const [cell, { latitude, longitude }] of cells) {
+    for (const [cell, { latitude, longitude }] of failedLast) {
       if (inARow === MOST_FAILURES) break
       try {
         const { daily, fetchedAt } = await this.forecasts.daily(latitude, longitude, () =>
@@ -124,8 +131,10 @@ export class TomorrowNotifier {
         if (!isSourceFailure(error) && !(error instanceof TooManyNewPlacesError)) throw error
         failures.push((error as Error).name)
       }
+      failed.add(cell)
       inARow++
     }
+    this.failed = failed
     if (failures.length > 0) {
       const missing = cells.size - days.size
       const names = [...new Set(failures)].join(', ')

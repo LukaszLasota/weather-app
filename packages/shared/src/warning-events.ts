@@ -37,8 +37,9 @@ export function warningEvent(name: string): WarningEvent | null {
   const key = name
     .trim()
     .toLocaleLowerCase('pl')
-    .replace(/\s*\/\s*/g, '/')
     .replace(/\s+/g, ' ')
+    // At most one space is left on each side: `\s*` would be slow on many.
+    .replace(/ ?\/ ?/g, '/')
   // hasOwnProperty, not Object.hasOwn: the latter is missing before Safari 15.4.
   const known = Object.prototype.hasOwnProperty.call(EVENTS, key)
   return known ? EVENTS[key as keyof typeof EVENTS] : null
