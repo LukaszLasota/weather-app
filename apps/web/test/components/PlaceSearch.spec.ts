@@ -46,7 +46,7 @@ afterEach(() => {
   mounted = undefined
 })
 
-async function typeInto(text: string, props: { target?: 'forecast' | 'climate' } = {}) {
+async function typeInto(text: string, props: { target?: 'forecast' | 'climate' | 'planner' } = {}) {
   const host = document.body.appendChild(document.createElement('div'))
   const wrapper = await mountSuspended(PlaceSearch, { attachTo: host, props })
   mounted = wrapper
@@ -90,14 +90,17 @@ describe('PlaceSearch', () => {
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/en/place/3094802-krakow'))
   })
 
-  it("opens the place's climate when that is the target", async () => {
-    await typeInto('kra', { target: 'climate' })
-    await vi.waitFor(() => expect(options()).toHaveLength(2))
-    ;(options()[0] as HTMLElement).click()
-    await vi.waitFor(() =>
-      expect(navigate).toHaveBeenCalledWith('/en/place/3094802-krakow/climate')
-    )
-  })
+  it.each(['climate', 'planner'] as const)(
+    "opens the place's %s when that is the target",
+    async (target) => {
+      await typeInto('kra', { target })
+      await vi.waitFor(() => expect(options()).toHaveLength(2))
+      ;(options()[0] as HTMLElement).click()
+      await vi.waitFor(() =>
+        expect(navigate).toHaveBeenCalledWith(`/en/place/3094802-krakow/${target}`)
+      )
+    }
+  )
 
   it('closes the list on Escape and keeps the text', async () => {
     const { input } = await typeInto('kra')

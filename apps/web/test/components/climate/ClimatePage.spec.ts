@@ -276,6 +276,11 @@ describe('climate page without a place', () => {
     const link = empty.findAll('main a').find((a) => a.text() === 'Last viewed: Kraków')!
     expect(link.attributes('href')).toBe('/en/place/3094802-krakow/climate')
     expect(empty.get('nav a[href="/en/place/3094802-krakow/climate"]').text()).toBe('Climate')
+
+    // A position has a climate too, and no name.
+    store({ slug: '@50.06,19.94', id: null, names: {}, latitude: 50.06, longitude: 19.94 })
+    await vi.waitFor(() => expect(empty.text()).toContain('Last viewed: My location'))
+    expect(empty.find('main a[href="/en/place/@50.06,19.94/climate"]').exists()).toBe(true)
     store(null)
     empty.unmount()
   })

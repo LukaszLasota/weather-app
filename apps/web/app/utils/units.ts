@@ -51,9 +51,17 @@ export function formatDegrees(
   unit: TemperatureUnit,
   locale: string
 ): string {
+  return missing(celsius) ? MISSING : `${temperatureNumber(celsius, unit, locale)}°`
+}
+
+/** The same without the sign of a degree, where the unit stands above a column. */
+export function temperatureNumber(
+  celsius: number | null,
+  unit: TemperatureUnit,
+  locale: string
+): string {
   if (missing(celsius)) return MISSING
-  const value = unit === 'f' ? (celsius * 9) / 5 + 32 : celsius
-  return `${number(value, locale, 0)}°`
+  return number(unit === 'f' ? (celsius * 9) / 5 + 32 : celsius, locale, 0)
 }
 
 /**
@@ -99,6 +107,11 @@ export function formatWhole(value: number | null, locale: string): string {
   return missing(value) ? MISSING : number(value, locale, 0)
 }
 
+/** A number without a unit, with one decimal place at most. */
+export function formatDecimal(value: number | null, locale: string): string {
+  return missing(value) ? MISSING : number(value, locale, 1)
+}
+
 /** "1,2 km", from 10 km up without the fraction. */
 export function formatDistance(km: number | null, locale: string): string {
   return missing(km) ? MISSING : `${number(km, locale, km < 10 ? 1 : 0)}${NBSP}km`
@@ -114,11 +127,18 @@ export function formatCoordinates(lat: number, lon: number, locale: string): str
   return `${part(lat, 'N', 'S')}, ${part(lon, 'E', 'W')}`
 }
 
+const WIND_SYMBOL: Record<WindUnit, string> = { kmh: 'km/h', ms: 'm/s', mph: 'mph' }
+
 export function formatWind(kmh: number | null, unit: WindUnit, locale: string): string {
   if (missing(kmh)) return MISSING
-  if (unit === 'ms') return `${number(kmh / KMH_PER_MS, locale, 1)}${NBSP}m/s`
-  if (unit === 'mph') return `${number(kmh / KMH_PER_MPH, locale, 0)}${NBSP}mph`
-  return `${number(kmh, locale, 0)}${NBSP}km/h`
+  return `${windNumber(kmh, unit, locale)}${NBSP}${WIND_SYMBOL[unit]}`
+}
+
+/** The speed without its unit, where that stands above a column. */
+export function windNumber(kmh: number | null, unit: WindUnit, locale: string): string {
+  if (missing(kmh)) return MISSING
+  if (unit === 'ms') return number(kmh / KMH_PER_MS, locale, 1)
+  return number(unit === 'mph' ? kmh / KMH_PER_MPH : kmh, locale, 0)
 }
 
 export function formatPrecipitation(mm: number | null, locale: string): string {

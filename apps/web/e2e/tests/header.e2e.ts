@@ -40,8 +40,8 @@ for (const lang of ['pl', 'en'])
         )
       await page.goto(`/${lang}/`)
       const menu = page.getByRole('navigation').first().getByRole('link')
-      // A phone has neither "Start" nor "Data sources" there.
-      await expect(menu).toHaveCount((viewed ? 6 : 5) - (isMobile ? 2 : 0))
+      // A phone has neither "Start", "Planner" nor "Data sources" there.
+      await expect(menu).toHaveCount((viewed ? 7 : 6) - (isMobile ? 3 : 0))
       for (const [width, height] of heights(viewed, isMobile)) {
         await page.setViewportSize({ width, height: 800 })
         const header = (await page.locator('header').first().boundingBox())!

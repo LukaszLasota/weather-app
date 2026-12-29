@@ -10,7 +10,8 @@ const config: StorybookConfig = {
     '../app/components/climate/**/*.stories.ts',
     '../app/components/dashboard/**/*.stories.ts',
     '../app/components/map/**/*.stories.ts',
-    '../app/components/place/**/*.stories.ts'
+    '../app/components/place/**/*.stories.ts',
+    '../app/components/planner/**/*.stories.ts'
   ],
   framework: { name: '@nuxtjs/storybook', options: {} },
   core: { disableTelemetry: true }

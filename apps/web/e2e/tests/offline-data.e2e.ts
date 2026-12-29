@@ -99,6 +99,18 @@ test('a place seen once opens without a connection, with the time of its data', 
   await expect(page.getByRole('heading', { level: 1, name: /Kraków/ })).toBeVisible()
 })
 
+test('the planner rates the hours of a forecast that was kept', async ({ page, context }) => {
+  await visit(page, KRAKOW)
+  await allKept(page)
+  await cutOff(page, context)
+  await page.goto(`${KRAKOW}/planner/`)
+  await expect(page.getByText(/^Pokazujemy prognozę z .*\d{1,2}:\d{2}/)).toBeVisible()
+  await page.getByRole('radio', { name: /^Jutro/ }).check()
+  const run = page.getByRole('table', { name: 'Bieganie, jutro' })
+  await expect(run.getByRole('rowheader').first()).toHaveText('6:00')
+  await expectNoAxeViolations(page)
+})
+
 test('an answer on its way when the service worker comes is kept as well', async ({
   page,
   context,

@@ -21,16 +21,22 @@ export function formatLocalTime(local: string, locale: string): string {
   }).format(asUtc(local))
 }
 
-/** "śr 16" (short) or "środa, 16 grudnia" (long); accepts a date or a date-time. */
-export function formatLocalDay(local: string, locale: string, style: 'short' | 'long'): string {
+/** "śr 16" (short), "śr. 16 grudnia" (medium) or "środa, 16 grudnia" (long); accepts a date or a date-time. */
+export function formatLocalDay(
+  local: string,
+  locale: string,
+  style: 'short' | 'medium' | 'long'
+): string {
   const date = asUtc(local.slice(0, 10))
-  if (style === 'long') {
-    return new Intl.DateTimeFormat(locale, {
-      weekday: 'long',
+  if (style !== 'short') {
+    const text = new Intl.DateTimeFormat(locale, {
+      weekday: style === 'long' ? 'long' : 'short',
       day: 'numeric',
       month: 'long',
       timeZone: 'UTC'
     }).format(date)
+    // "śr., 16 grudnia" has a comma too many.
+    return style === 'medium' ? text.replace('.,', '.') : text
   }
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' })
     .format(date)

@@ -6,6 +6,7 @@ import { polishOffsetSeconds } from '~/utils/warnings'
 import {
   compassPoint,
   formatConcentration,
+  formatDecimal,
   formatDegrees,
   formatDistance,
   formatLevel,
@@ -17,7 +18,9 @@ import {
   formatTemperature,
   formatTemperatureDelta,
   formatWhole,
-  formatWind
+  formatWind,
+  temperatureNumber,
+  windNumber
 } from '~/utils/units'
 
 /**
@@ -66,6 +69,8 @@ export function useFormat() {
       formatTemperature(celsius, settings.temperatureUnit, tag.value).replace('\u00a0', ' '),
     degrees: (celsius: number | null) =>
       formatDegrees(celsius, settings.temperatureUnit, tag.value),
+    temperatureNumber: (celsius: number | null) =>
+      temperatureNumber(celsius, settings.temperatureUnit, tag.value),
     temperatureDelta: (celsius: number | null) =>
       formatTemperatureDelta(celsius, settings.temperatureUnit, tag.value),
     /** The size of a difference, for "warmer by 2.6 °C". */
@@ -78,15 +83,18 @@ export function useFormat() {
     level: (cm: number | null) => formatLevel(cm, tag.value),
     levelChange: (cm: number | null) => formatLevelChange(cm, tag.value),
     concentration: (value: number | null) => formatConcentration(value, tag.value),
+    decimal: (value: number | null) => formatDecimal(value, tag.value),
     whole: (value: number | null) => formatWhole(value, tag.value),
     distance: (km: number | null) => formatDistance(km, tag.value),
     wind,
+    windNumber: (kmh: number | null) => windNumber(kmh, settings.windUnit, tag.value),
     windFrom,
     precipitation: (mm: number | null) => formatPrecipitation(mm, tag.value),
     pressure: (hpa: number | null) => formatPressure(hpa, tag.value),
     percent: (value: number | null) => formatPercent(value, tag.value),
     time: (local: string | null) => (local ? formatLocalTime(local, tag.value) : '—'),
-    day: (local: string, style: 'short' | 'long') => formatLocalDay(local, tag.value, style),
+    day: (local: string, style: 'short' | 'medium' | 'long') =>
+      formatLocalDay(local, tag.value, style),
     date: (local: string) => formatLocalDate(local, tag.value),
     placeMoment,
     polishMoment

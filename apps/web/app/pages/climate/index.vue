@@ -1,18 +1,11 @@
 <script setup lang="ts">
-import { usePlacesStore } from '~/stores/places'
-import { climatePath, placePath } from '~/utils/place-path'
+import { useLastPlaceLink } from '~/composables/useLastPlaceLink'
+import { climatePath } from '~/utils/place-path'
 
 // "Climate" before any place has been viewed (or to pick another): search,
 // and a link to the place viewed last when there is one.
-const { t, locale } = useI18n()
-const places = usePlacesStore()
-
-const last = computed(() => {
-  const place = places.lastPlace
-  if (!place) return null
-  const name = place.names[locale.value === 'pl' ? 'pl' : 'en'] ?? Object.values(place.names)[0]
-  return name ? { name, to: climatePath(placePath(locale.value, place.slug)) } : null
-})
+const { t } = useI18n()
+const last = useLastPlaceLink(climatePath)
 
 useHead({ title: () => `${t('climate.title')} · WeatherHub` })
 </script>

@@ -18,6 +18,8 @@ describe('local time of a place', () => {
     expect(formatLocalDay('2026-12-16', 'en', 'short')).toBe('Wed 16')
     expect(formatLocalDay('2026-12-16', 'pl', 'long')).toBe('środa, 16 grudnia')
     expect(formatLocalDay('2026-12-16T23:30', 'en-GB', 'long')).toBe('Wednesday 16 December')
+    expect(formatLocalDay('2026-12-16', 'pl-PL', 'medium')).toBe('śr. 16 grudnia')
+    expect(formatLocalDay('2026-12-16', 'en-GB', 'medium')).toBe('Wed 16 December')
   })
 
   it('formats a day with its year', () => {
