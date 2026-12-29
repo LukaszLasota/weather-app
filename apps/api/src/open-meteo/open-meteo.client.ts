@@ -115,7 +115,7 @@ const CURRENT_FIELDS =
 const HOURLY_FIELDS =
   'temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m'
 const DAILY_FIELDS =
-  'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,wind_speed_10m_max,uv_index_max'
+  'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,wind_speed_10m_max,wind_gusts_10m_max,uv_index_max'
 
 const AIR_FIELDS = 'european_aqi,pm10,pm2_5,nitrogen_dioxide,ozone'
 /** Hours of air quality in one call, from the current one on. */

@@ -1,5 +1,11 @@
 import { BadRequestException, Injectable, Logger, type OnModuleInit } from '@nestjs/common'
-import type { Language, PushSettings, PushState, PushTarget } from '@weatherhub/shared'
+import type {
+  Language,
+  PushSettings,
+  PushSettingsChange,
+  PushState,
+  PushTarget
+} from '@weatherhub/shared'
 import { ECDH } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
 import { AttemptLimiter, TooManyAttemptsError } from '../auth/attempt-limiter.js'
@@ -53,9 +59,9 @@ export class PushService implements OnModuleInit {
     return { publicKey, on: target !== null, elsewhere, settings }
   }
 
-  async choose(userId: string, settings: PushSettings): Promise<void> {
+  async choose(userId: string, change: PushSettingsChange): Promise<PushSettings> {
     if (this.setup.state !== 'on') throw new PushUnavailableError()
-    await this.settings.save(userId, settings)
+    return this.settings.save(userId, change)
   }
 
   async turnOn(

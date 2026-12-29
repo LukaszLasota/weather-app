@@ -70,6 +70,7 @@ const rawForecastSchema = rawLocationSchema.extend({
       sunrise: z.array(z.string().nullable()),
       sunset: z.array(z.string().nullable()),
       wind_speed_10m_max: values,
+      wind_gusts_10m_max: values,
       uv_index_max: values
     },
     FORECAST_DAYS
@@ -206,6 +207,7 @@ export function mapForecast(
       sunrise: d.sunrise[i] ?? null,
       sunset: d.sunset[i] ?? null,
       windSpeedMax: d.wind_speed_10m_max[i] ?? null,
+      windGustsMax: d.wind_gusts_10m_max[i] ?? null,
       uvIndexMax: d.uv_index_max[i] ?? null
     }))
   }

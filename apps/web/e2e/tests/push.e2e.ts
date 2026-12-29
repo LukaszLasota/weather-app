@@ -44,6 +44,8 @@ const subscribing = (page: Page, address: string) =>
 interface WorkerScope {
   clients: object
   registration: ServiceWorkerRegistration
+  /** Set by the test: how many it has shown. */
+  shown: number
   NotificationEvent: new (type: string, init: { notification: Notification }) => Event
   dispatchEvent: (event: Event) => boolean
 }
@@ -65,11 +67,15 @@ test('turns notifications on, sends a test after a while and turns them off', as
   // What they are about is kept with the account.
   const saved = page.waitForResponse((answer) => answer.url().endsWith('/push/settings'))
   await card.getByRole('radio', { name: 'Od 2. stopnia' }).check()
-  expect((await saved).status()).toBe(204)
+  expect(await (await saved).json()).toMatchObject({ warnings: 2, weather: [] })
+  const weather = page.waitForResponse((answer) => answer.url().endsWith('/push/settings'))
+  await card.getByRole('checkbox', { name: 'Mróz' }).check()
+  expect(await (await weather).json()).toMatchObject({ warnings: 2, weather: ['frost'] })
   // The browser played here forgets its address with the page: turned on once more.
   await page.reload()
   await card.getByRole('button', { name: 'Włącz na tym urządzeniu' }).click()
   await expect(card.getByRole('radio', { name: 'Od 2. stopnia' })).toBeChecked()
+  await expect(card.getByRole('checkbox', { name: 'Mróz' })).toBeChecked()
 
   await card.getByRole('button', { name: 'Wyślij próbne powiadomienie' }).click()
   await expect(card.getByText('wyjdzie za 10 sekund')).toBeVisible()
@@ -104,12 +110,27 @@ test('the service worker shows what comes and opens its page', async ({ page, ba
   )
   await session.send('ServiceWorker.enable')
   const registrationId = await registered
-  const deliver = (data: string) =>
-    session.send('ServiceWorker.deliverPushMessage', {
+  const worker = page.context().serviceWorkers()[0]!
+  await worker.evaluate(() => {
+    const scope = self as unknown as WorkerScope
+    const show = scope.registration.showNotification.bind(scope.registration)
+    scope.shown = 0
+    scope.registration.showNotification = async (...args) => {
+      await show(...args)
+      scope.shown++
+    }
+  })
+  let sent = 0
+  /** Until it is shown: asked for its list while it shows one, Chromium loses that one. */
+  const deliver = async (data: string) => {
+    await session.send('ServiceWorker.deliverPushMessage', {
       origin: baseURL!,
       registrationId,
       data
     })
+    const count = () => worker.evaluate(() => (self as unknown as WorkerScope).shown)
+    await expect.poll(count).toBe(++sent)
+  }
   const shown = () =>
     page.evaluate(async () => {
       const registration = await navigator.serviceWorker.ready
@@ -122,10 +143,9 @@ test('the service worker shows what comes and opens its page', async ({ page, ba
   const navigate = `${baseURL}/pl/account/`
   const notification = { title: 'Ostrzeżenie', body: 'Silny mróz', lang: 'pl', navigate }
   await deliver(JSON.stringify({ web_push: 8030, notification }))
-  await expect.poll(shown).toEqual([{ title: 'Ostrzeżenie', body: 'Silny mróz', lang: 'pl' }])
+  expect(await shown()).toEqual([{ title: 'Ostrzeżenie', body: 'Silny mróz', lang: 'pl' }])
 
   // No test can tap a notification of the system: the service worker is told of a tap.
-  const worker = page.context().serviceWorkers()[0]!
   const opened = await worker.evaluate(async () => {
     const scope = self as unknown as WorkerScope
     const urls: string[] = []
@@ -144,6 +164,6 @@ test('the service worker shows what comes and opens its page', async ({ page, ba
 
   // Also for a message it cannot read: a browser punishes silence.
   await deliver('nonsense')
-  await expect.poll(shown).toMatchObject([{ title: 'WeatherHub' }])
+  expect(await shown()).toMatchObject([{ title: 'WeatherHub' }])
   await session.detach()
 })

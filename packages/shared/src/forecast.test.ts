@@ -73,6 +73,7 @@ describe('forecastResponseSchema', () => {
       sunrise: '2026-12-17T07:34',
       sunset: '2026-12-17T15:40',
       windSpeedMax: 14.2,
+      windGustsMax: 38.5,
       uvIndexMax: null
     })),
     meta: {
@@ -100,6 +101,16 @@ describe('forecastResponseSchema', () => {
     const old: Record<string, unknown> = { ...response.current }
     delete old.windGusts
     expect(forecastResponseSchema.safeParse({ ...response, current: old }).success).toBe(false)
+  })
+
+  it('takes a day without wind gusts for one that does not know them', () => {
+    const days = response.daily.map((day) => {
+      const old: Record<string, unknown> = { ...day }
+      delete old.windGustsMax
+      return old
+    })
+    const { daily } = forecastResponseSchema.parse({ ...response, daily: days })
+    expect(daily[0]).toEqual({ ...response.daily[0], windGustsMax: null })
   })
 
   it('rejects a response without meta', () => {

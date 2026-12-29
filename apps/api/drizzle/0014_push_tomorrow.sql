@@ -1,0 +1,1 @@
+ALTER TABLE `push_targets` ADD IF NOT EXISTS `weather_for` char(10);

@@ -56,7 +56,7 @@ const sent = () =>
 
 async function save(
   userId: string,
-  settings: PushSettings | null,
+  settings: Omit<PushSettings, 'weather'> | null,
   places = [KRAKOW, MIELEC, PRAGUE]
 ) {
   await testDb.db.insert(accountData).values({

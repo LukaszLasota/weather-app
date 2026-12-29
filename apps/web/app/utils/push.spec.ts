@@ -64,19 +64,22 @@ describe('isPushState', () => {
       publicKey: 'BA',
       on: true,
       elsewhere: false,
-      settings: { places: [1], warnings: 2 }
+      settings: { places: [1], warnings: 2, weather: [] }
     }
     expect(isPushState(state)).toBe(true)
     const none = { publicKey: null, on: false, settings: null }
     expect(isPushState({ ...state, ...none })).toBe(true)
-    expect(isPushState({ ...state, settings: { places: [], warnings: null } })).toBe(true)
+    expect(isPushState({ ...state, settings: { places: [], warnings: null, weather: [] } })).toBe(
+      true
+    )
     const wrong = [
       { publicKey: 7 },
       { on: undefined },
       { elsewhere: undefined },
       { settings: undefined },
       { settings: { places: [1] } },
-      { settings: { places: ['1'], warnings: 1 } }
+      { settings: { places: [1], warnings: 1 } },
+      { settings: { places: ['1'], warnings: 1, weather: [] } }
     ]
     for (const other of [null, {}, ...wrong.map((one) => ({ ...state, ...one }))])
       expect(isPushState(other)).toBe(false)

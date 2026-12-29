@@ -292,7 +292,9 @@ export const accountExportSchema = z.object({
           to: z.string(),
           at: z.iso.datetime()
         })
-      )
+      ),
+      /** The last day whose weather it has been told of, or that had nothing to tell. */
+      weatherFor: z.iso.date().nullable()
     })
   ),
   /** What they are about; null until someone turns them on or chooses. */

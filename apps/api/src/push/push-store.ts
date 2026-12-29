@@ -1,13 +1,15 @@
 import { Logger } from '@nestjs/common'
 import {
+  type AccountSettings,
   type Language,
   type PushSettings,
   type PushTarget,
   type SavedPlace,
   accountDataSchema,
+  accountSettingsSchema,
   pushSettingsSchema
 } from '@weatherhub/shared'
-import { and, eq, ne, or } from 'drizzle-orm'
+import { and, eq, isNull, ne, or } from 'drizzle-orm'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
@@ -28,12 +30,18 @@ export interface Recipient extends StoredTarget {
   /** Null: not chosen yet. */
   settings: PushSettings | null
   places: SavedPlace[]
+  /** Null: those of a new visitor. */
+  units: AccountSettings | null
   told: ToldWarning[]
+  /** The day of its last look at the weather of tomorrow, "2026-12-30". */
+  weatherFor: string | null
 }
 
 const chosenSchema = z.object({
   settings: pushSettingsSchema.nullable(),
-  places: accountDataSchema.shape.places
+  places: accountDataSchema.shape.places,
+  // Not worth a message that does not come.
+  units: accountSettingsSchema.nullable().catch(null)
 })
 
 /** Which devices get notifications, one row for each session that does. */
@@ -72,7 +80,8 @@ export class PushStore {
         .select({
           target: pushTargets,
           places: accountData.places,
-          settings: accountData.notifications
+          settings: accountData.notifications,
+          units: accountData.settings
         })
         .from(pushTargets)
         .innerJoin(accountData, eq(accountData.userId, pushTargets.userId))
@@ -82,7 +91,8 @@ export class PushStore {
       // One person's data must not keep the others without notifications.
       if (!chosen.success) this.logger.error('Could not read what an account has chosen')
       const told = toldWarningsSchema.parse(target.told ?? [])
-      return chosen.success ? [{ ...stored(target), ...chosen.data, told }] : []
+      const { weatherFor } = target
+      return chosen.success ? [{ ...stored(target), ...chosen.data, told, weatherFor }] : []
     })
   }
 
@@ -109,6 +119,32 @@ export class PushStore {
           return result
         })
       )
+    )
+  }
+
+  /** Whether nobody has looked at this day for this device yet; then nobody else will. */
+  async claimWeather(id: string, day: string): Promise<boolean> {
+    const [{ affectedRows }] = await query(() =>
+      this.db
+        .update(pushTargets)
+        .set({ weatherFor: day })
+        .where(
+          and(
+            eq(pushTargets.id, id),
+            or(isNull(pushTargets.weatherFor), ne(pushTargets.weatherFor, day))
+          )
+        )
+    )
+    return affectedRows === 1
+  }
+
+  /** The message did not go out: it can be tried again. */
+  async releaseWeather(id: string, day: string): Promise<void> {
+    await query(() =>
+      this.db
+        .update(pushTargets)
+        .set({ weatherFor: null })
+        .where(and(eq(pushTargets.id, id), eq(pushTargets.weatherFor, day)))
     )
   }
 

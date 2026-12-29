@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pushSettingsSchema } from './push-settings.js'
+import { pushSettingsChangeSchema, pushSettingsSchema } from './push-settings.js'
 import { firstPushSettings } from './push-start.js'
 import { pushOnSchema, pushTargetSchema } from './push.js'
 
@@ -37,9 +37,19 @@ describe('pushOnSchema', () => {
 describe('pushSettingsSchema', () => {
   it('takes what notifications start with, also without a place', () => {
     const first = firstPushSettings([{ id: 3094802 }, { id: 768409 }])
-    expect(first).toEqual({ places: [3094802, 768409], warnings: 1 })
+    expect(first).toEqual({ places: [3094802, 768409], warnings: 1, weather: [] })
     expect(pushSettingsSchema.parse(first)).toEqual(first)
-    expect(pushSettingsSchema.parse(firstPushSettings([]))).toEqual({ places: [], warnings: 1 })
+    expect(pushSettingsSchema.parse(firstPushSettings([])).places).toEqual([])
+  })
+
+  it('changes nothing that is left out of a change', () => {
+    expect(pushSettingsChangeSchema.parse({ warnings: null })).toStrictEqual({ warnings: null })
+    expect(pushSettingsChangeSchema.safeParse({ weather: ['snow'] }).success).toBe(false)
+  })
+
+  it('reads what was saved before there was any weather', () => {
+    const settings = { places: [1], warnings: null }
+    expect(pushSettingsSchema.parse(settings)).toEqual({ ...settings, weather: [] })
   })
 
   it.each([
@@ -50,7 +60,9 @@ describe('pushSettingsSchema', () => {
     ],
     ['a place that is none', { places: [0], warnings: 1 }],
     ['a level that is none', { places: [1], warnings: 4 }],
-    ['no word on warnings', { places: [1] }]
+    ['no word on warnings', { places: [1] }],
+    ['a kind of weather twice', { places: [1], warnings: 1, weather: ['heat', 'heat'] }],
+    ['weather that is none', { places: [1], warnings: 1, weather: ['fog'] }]
   ])('refuses %s', (_, value) => {
     expect(pushSettingsSchema.safeParse(value).success).toBe(false)
   })

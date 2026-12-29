@@ -243,7 +243,8 @@ export class AccountStore {
               endpoint: pushTargets.endpoint,
               lang: pushTargets.lang,
               turnedOnAt: pushTargets.createdAt,
-              told: pushTargets.told
+              told: pushTargets.told,
+              weatherFor: pushTargets.weatherFor
             })
             .from(pushTargets)
             .innerJoin(sessions, eq(sessions.id, pushTargets.sessionId))
@@ -260,12 +261,13 @@ export class AccountStore {
         signedInAt: signedInAt.toISOString(),
         expiresAt: expiresAt.toISOString()
       })),
-      notifications: targets.map(({ device, endpoint, lang, turnedOnAt, told }) => ({
+      notifications: targets.map(({ device, endpoint, lang, turnedOnAt, told, weatherFor }) => ({
         device,
         service: new URL(endpoint).hostname,
         lang,
         turnedOnAt: turnedOnAt.toISOString(),
-        told: toldWarningsSchema.parse(told ?? [])
+        told: toldWarningsSchema.parse(told ?? []),
+        weatherFor
       })),
       notificationSettings: chosen[0]?.notifications ?? null,
       places,

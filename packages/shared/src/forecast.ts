@@ -64,6 +64,8 @@ export const forecastDaySchema = z.object({
   sunrise: localTime.nullable(),
   sunset: localTime.nullable(),
   windSpeedMax: value,
+  /** Missing in what the API stored before it asked for it. */
+  windGustsMax: value.default(null),
   uvIndexMax: value
 })
 export type ForecastDay = z.infer<typeof forecastDaySchema>

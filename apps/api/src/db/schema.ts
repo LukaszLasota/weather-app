@@ -297,6 +297,8 @@ export const pushTargets = mysqlTable(
     lang: mysqlEnum('lang', ['pl', 'en']).notNull(),
     /** The warnings this device has been told of, until they end (see src/push/warning-news.ts). */
     told: json('told'),
+    /** The day of the last look at the weather of tomorrow for this device, "2026-12-30". */
+    weatherFor: char('weather_for', { length: 10 }),
     createdAt: time('created_at')
   },
   (table) => [

@@ -27,7 +27,7 @@ const DONE = () => new Response(null, { status: 204 })
 const meta = {
   title: 'Account/AccountPushSettings',
   component: AccountPushSettings,
-  args: { accountId: 'account-1', saved: { places: [1, 2], warnings: 1 } }
+  args: { accountId: 'account-1', saved: { places: [1, 2], warnings: 1, weather: [] } }
 } satisfies Meta<typeof AccountPushSettings>
 
 export default meta
@@ -52,9 +52,9 @@ const showing = (
 
 export const Chosen = showing(PLACES)
 /** Nothing would come. */
-export const Nothing = showing(PLACES, { places: [], warnings: 2 })
+export const Nothing = showing(PLACES, { places: [], warnings: 2, weather: [] })
 export const NoPlaces = showing([])
 /** Any change is taken back, and can be tried again. */
-export const NotSaved = showing(PLACES, { places: [1], warnings: 3 }, () =>
+export const NotSaved = showing(PLACES, { places: [1], warnings: 3, weather: [] }, () =>
   Response.json({ error: 'accounts_unavailable' }, { status: 503 })
 )
