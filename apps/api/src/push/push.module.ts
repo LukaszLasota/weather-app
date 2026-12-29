@@ -3,6 +3,7 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { DRIZZLE } from '../db/database.module.js'
 import type { PushSetup } from './push-config.js'
 import { type PushSender, createPushSender } from './push-sender.js'
+import { PushSettingsStore } from './push-settings-store.js'
 import { PushStore } from './push-store.js'
 import { PushController } from './push.controller.js'
 import { PushService, TEST_DELAY_MS } from './push.service.js'
@@ -32,12 +33,22 @@ export class PushModule {
           useFactory: (db: MySql2Database) => new PushStore(db)
         },
         {
+          provide: PushSettingsStore,
+          inject: [DRIZZLE],
+          useFactory: (db: MySql2Database) => new PushSettingsStore(db)
+        },
+        {
           provide: PushService,
-          inject: [PushStore, PUSH_SENDER, TEST_DELAY],
-          useFactory: (store: PushStore, send: PushSender | null, delayMs: number) =>
-            new PushService(setup, store, send, delayMs)
+          inject: [PushStore, PushSettingsStore, PUSH_SENDER, TEST_DELAY],
+          useFactory: (
+            store: PushStore,
+            settings: PushSettingsStore,
+            send: PushSender | null,
+            delayMs: number
+          ) => new PushService(setup, store, settings, send, delayMs)
         }
-      ]
+      ],
+      exports: [PushStore, PUSH_SENDER]
     }
   }
 }

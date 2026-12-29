@@ -33,6 +33,8 @@ They are on with a pair of keys in `shared/.env`, `VAPID_PUBLIC_KEY` and `VAPID_
 
 An address that a push service no longer knows (404 or 410) is deleted without a line in the log, and the page offers to turn notifications on again. When a message is not taken for another reason, the log names the service, the HTTP status and, from Apple, one word like `BadJwtToken`. It never holds the address of a browser.
 
+The warnings of IMGW are looked at every 5 minutes. When some did not go out, one line says how many and why (`Could not send 3 notification(s), will try again: …`), and they are tried again 5 minutes later, as long as the warning lasts.
+
 ## Restoring a backup of the database
 
 Only `users`, `user_avatars`, `auth_accounts`, `sessions` and `account_data` hold something that cannot be fetched again. After a restore, end every session before the API starts:

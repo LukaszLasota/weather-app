@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common'
-import type { WarningsResponse } from '@weatherhub/shared'
+import type { MeteoWarning, WarningsResponse } from '@weatherhub/shared'
 import type { CachePolicy, CachedResult } from '../cache/cached-fetcher.js'
 import { HeldValue } from '../cache/held-value.js'
 import { cacheControl } from '../http/cache-headers.js'
@@ -53,6 +53,16 @@ export class WarningsService {
         now,
         results.length < 2 ? PARTIAL_MAX_AGE_SECONDS : undefined
       )
+    }
+  }
+
+  /** The weather warnings alone, for our own use; null when they cannot be had. */
+  async weather(): Promise<MeteoWarning[] | null> {
+    try {
+      return (await this.meteo.get()).value.warnings
+    } catch {
+      // Logged where it was fetched.
+      return null
     }
   }
 

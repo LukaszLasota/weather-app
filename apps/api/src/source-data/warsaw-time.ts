@@ -6,9 +6,12 @@ const inWarsaw = new Intl.DateTimeFormat('en-US', {
   hour: 'numeric'
 })
 
+/** The hour on Polish clocks at `utc` (ms), 0 to 23. */
+export const warsawHour = (utc: number): number => Number(inWarsaw.format(utc))
+
 /** Hours Polish time is ahead of UTC at `utc` (ms): 1 or 2. */
 function offsetHours(utc: number): number {
-  return (Number(inWarsaw.format(utc)) - new Date(utc).getUTCHours() + 24) % 24
+  return (warsawHour(utc) - new Date(utc).getUTCHours() + 24) % 24
 }
 
 /**

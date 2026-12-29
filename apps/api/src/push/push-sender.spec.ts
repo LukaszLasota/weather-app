@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pushConfig, subscribed } from '../../test/push.js'
 import { PushFailedError, PushGoneError } from './push-errors.js'
 import { testMessage } from './push-messages.js'
-import { createPushSender } from './push-sender.js'
+import { SIGNATURE_USED_MS, createPushSender } from './push-sender.js'
 
 const config = pushConfig()
 const send = createPushSender(config)
@@ -62,6 +62,24 @@ describe('the push sender', () => {
         Buffer.from(signature, 'base64url')
       )
     ).toBe(true)
+  })
+
+  it('signs in with one signature for an hour, to each push service with its own', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const signedIn = async (address: string) => {
+        await send(subscribed(address).target, message, options)
+        return new Headers(fetched.mock.lastCall![1]!.headers).get('authorization')
+      }
+      const apple = await signedIn('https://web.push.apple.com/abc')
+      vi.advanceTimersByTime(SIGNATURE_USED_MS - 1000)
+      expect(await signedIn('https://web.push.apple.com/def')).toBe(apple)
+      expect(await signedIn('https://fcm.googleapis.com/fcm/send/abc')).not.toBe(apple)
+      vi.advanceTimersByTime(1000)
+      expect(await signedIn('https://web.push.apple.com/abc')).not.toBe(apple)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it.each([404, 410])('says that the address is gone after a %i', async (status) => {

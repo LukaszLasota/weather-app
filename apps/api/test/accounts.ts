@@ -82,12 +82,26 @@ export async function addSignedIn(
   db: MySql2Database,
   { name = 'Jan', email = 'jan@example.com', days = SESSION_DAYS, minutesAgo = 0 } = {}
 ): Promise<{ id: string; cookie: string; sessionId: string }> {
+  const createdAt = new Date(Date.now() - minutesAgo * 60_000)
+  const id = randomUUID()
+  await db
+    .insert(users)
+    .values({ id, name, email, emailVerified: true, createdAt, updatedAt: createdAt })
+  return addSession(db, id, { days, minutesAgo })
+}
+
+/** The same person on one more device. */
+export async function addSession(
+  db: MySql2Database,
+  userId: string,
+  { days = SESSION_DAYS, minutesAgo = 0 } = {}
+): Promise<{ id: string; cookie: string; sessionId: string }> {
   const now = Date.now()
   const createdAt = new Date(now - minutesAgo * 60_000)
-  const times = { createdAt, updatedAt: createdAt }
-  const [id, sessionId, token] = [randomUUID(), randomUUID(), randomUUID()]
-  await db.insert(users).values({ id, name, email, emailVerified: true, ...times })
+  const [id, token] = [randomUUID(), randomUUID()]
   const expiresAt = new Date(now + days * DAY_MS)
-  await db.insert(sessions).values({ id: sessionId, userId: id, token, expiresAt, ...times })
-  return { id, sessionId, cookie: sessionCookie(token) }
+  await db
+    .insert(sessions)
+    .values({ id, userId, token, expiresAt, createdAt, updatedAt: createdAt })
+  return { id: userId, sessionId: id, cookie: sessionCookie(token) }
 }

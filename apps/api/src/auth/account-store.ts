@@ -69,7 +69,8 @@ export class AccountStore {
    * told of the conflict and gets what the other saved.
    */
   async write(save: AccountSave): Promise<AccountSaved> {
-    const written = save.version === 0 ? await this.insert(save) : await this.update(save)
+    // Also version 0 may have a row: what notifications are about can come first.
+    const written = (save.version === 0 && (await this.insert(save))) || (await this.update(save))
     if (!written) throw new VersionConflictError(await this.read(save.accountId))
     return { version: save.version + 1 }
   }
@@ -213,9 +214,15 @@ export class AccountStore {
 
   /** Everything we keep about a person, for them to take away. */
   async exportOf(account: Account): Promise<AccountExport> {
-    const [{ places, settings, dashboard }, signInMethods, photo, signedIn, targets] =
+    const [{ places, settings, dashboard }, chosen, signInMethods, photo, signedIn, targets] =
       await Promise.all([
         this.read(account.id),
+        query(() =>
+          this.db
+            .select({ notifications: accountData.notifications })
+            .from(accountData)
+            .where(eq(accountData.userId, account.id))
+        ),
         this.methodRows(account.id),
         this.avatars.read(account.id),
         query(() =>
@@ -257,6 +264,7 @@ export class AccountStore {
         lang,
         turnedOnAt: turnedOnAt.toISOString()
       })),
+      notificationSettings: chosen[0]?.notifications ?? null,
       places,
       settings,
       dashboard

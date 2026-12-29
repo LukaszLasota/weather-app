@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Logger, type OnModuleInit } from '@nestjs/common'
-import type { Language, PushState, PushTarget } from '@weatherhub/shared'
+import type { Language, PushSettings, PushState, PushTarget } from '@weatherhub/shared'
 import { ECDH } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
 import { AttemptLimiter, TooManyAttemptsError } from '../auth/attempt-limiter.js'
@@ -8,6 +8,7 @@ import { PushGoneError, PushOffError, PushUnavailableError } from './push-errors
 import { testMessage } from './push-messages.js'
 import type { PushSender } from './push-sender.js'
 import { pushServiceOf } from './push-services.js'
+import type { PushSettingsStore } from './push-settings-store.js'
 import type { PushStore, StoredTarget } from './push-store.js'
 
 /** Time to close the app and lock the phone before a test comes. */
@@ -29,6 +30,7 @@ export class PushService implements OnModuleInit {
   constructor(
     private readonly setup: PushSetup,
     private readonly store: PushStore,
+    private readonly settings: PushSettingsStore,
     private readonly send: PushSender | null,
     private readonly testDelayMs = TEST_DELAY_MS
   ) {}
@@ -39,10 +41,21 @@ export class PushService implements OnModuleInit {
       this.logger.error(`Notifications are off: ${problem}`)
   }
 
-  async state(sessionId: string): Promise<PushState> {
-    if (this.setup.state !== 'on') return { publicKey: null, on: false }
+  async state(userId: string, sessionId: string): Promise<PushState> {
+    if (this.setup.state !== 'on')
+      return { publicKey: null, on: false, elsewhere: false, settings: null }
     const { publicKey } = this.setup.config
-    return { publicKey, on: (await this.store.of(sessionId)) !== null }
+    const [target, elsewhere, settings] = await Promise.all([
+      this.store.of(sessionId),
+      this.store.elsewhere(userId, sessionId),
+      this.settings.of(userId)
+    ])
+    return { publicKey, on: target !== null, elsewhere, settings }
+  }
+
+  async choose(userId: string, settings: PushSettings): Promise<void> {
+    if (this.setup.state !== 'on') throw new PushUnavailableError()
+    await this.settings.save(userId, settings)
   }
 
   async turnOn(
@@ -58,6 +71,7 @@ export class PushService implements OnModuleInit {
       throw new BadRequestException('Unknown push service')
     }
     if (!isKey(target.keys.p256dh)) throw new BadRequestException('Invalid key')
+    await this.settings.start(userId)
     await this.store.save(userId, sessionId, lang, target)
   }
 

@@ -1,13 +1,20 @@
 import type { INestApplication } from '@nestjs/common'
 import { type PushState, accountExportSchema, pushStateSchema } from '@weatherhub/shared'
 import { eq } from 'drizzle-orm'
+import { randomUUID } from 'node:crypto'
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ORIGIN, addSignedIn, authConfig, startAccountApp } from '../../test/accounts.js'
+import {
+  ORIGIN,
+  addSession,
+  addSignedIn,
+  authConfig,
+  startAccountApp
+} from '../../test/accounts.js'
 import type { App } from '../../test/api-test-app.js'
 import { clearTables, openTestDb, testDatabaseUrl, type TestDb } from '../../test/int-db.js'
 import { pushConfig, subscribed } from '../../test/push.js'
-import { pushTargets, sessions } from '../db/schema.js'
+import { accountData, pushTargets, sessions } from '../db/schema.js'
 import { PushFailedError, PushGoneError } from './push-errors.js'
 import type { PushSender } from './push-sender.js'
 
@@ -66,17 +73,43 @@ const turnOn = (who = jan, target = subscribed().target, lang = 'pl') =>
 const turnOff = (who = jan) => call('post', '/push/off', who).send({ accountId: who.id })
 const test = (who = jan) => call('post', '/push/test', who).send({ accountId: who.id })
 const rows = () => testDb.db.select().from(pushTargets)
+const choose = (settings: unknown, who = jan) =>
+  call('put', '/push/settings', who).send({ accountId: who.id, settings })
+const place = (id: number) => ({
+  id,
+  names: { pl: `Miejsce ${id}` },
+  admin1: null,
+  country: 'Polska',
+  latitude: 50.06,
+  longitude: 19.94
+})
+/** Saves "my places", over `version`. */
+const savePlaces = (ids: number[], version = 0) =>
+  call('put', '/data')
+    .send({
+      accountId: jan.id,
+      version,
+      saveId: randomUUID(),
+      places: ids.map(place),
+      settings: null
+    })
+    .expect(200)
 
 describe('turning notifications on and off', () => {
   it('starts off, with the key to subscribe with', async () => {
-    expect(await state()).toEqual({ publicKey: config.publicKey, on: false })
+    expect(await state()).toEqual({
+      publicKey: config.publicKey,
+      on: false,
+      elsewhere: false,
+      settings: null
+    })
   })
 
   it('turns them on for this device only', async () => {
     const eva = await addSignedIn(testDb.db, { name: 'Ewa', email: 'ewa@example.com' })
     await turnOn().expect(204)
-    expect((await state()).on).toBe(true)
-    expect((await state(eva)).on).toBe(false)
+    expect(await state()).toMatchObject({ on: true, elsewhere: false })
+    expect(await state(eva)).toMatchObject({ on: false, elsewhere: false })
     await turnOff(eva).expect(204)
     expect((await state()).on).toBe(true)
   })
@@ -134,9 +167,11 @@ describe('turning notifications on and off', () => {
 
   it('needs someone signed in, the account of the page and our own page', async () => {
     await call('get', '/push', { ...jan, cookie: '' }).expect(401)
-    const other = { accountId: 'someone', lang: 'pl', target: subscribed().target }
+    const settings = { places: [], warnings: 1 }
+    const other = { accountId: 'someone', lang: 'pl', target: subscribed().target, settings }
     for (const [method, path] of [
       ['put', '/push'],
+      ['put', '/push/settings'],
       ['post', '/push/off'],
       ['post', '/push/test']
     ] as const) {
@@ -166,6 +201,62 @@ describe('turning notifications on and off', () => {
     ])
     for (const secret of ['/secret', target.keys.auth, target.keys.p256dh])
       expect(answer.text).not.toContain(secret)
+  })
+})
+
+describe('what notifications are about', () => {
+  it('starts with every warning for the places saved by then', async () => {
+    await savePlaces([1, 2])
+    expect((await state()).settings).toBeNull()
+    await turnOn().expect(204)
+    await savePlaces([1, 2, 3], 1)
+    expect((await state()).settings).toEqual({ places: [1, 2], warnings: 1 })
+  })
+
+  it('is not decided by turning them on without a place', async () => {
+    await turnOn().expect(204)
+    expect((await state()).settings).toBeNull()
+  })
+
+  it('is what someone chose last, on every device', async () => {
+    await savePlaces([1, 2])
+    const phone = await addSession(testDb.db, jan.id)
+    await choose({ places: [2], warnings: 3 }).expect(204)
+    await turnOn(phone).expect(204)
+    const settings = { places: [2], warnings: 3 }
+    expect(await state(phone)).toMatchObject({ on: true, elsewhere: false, settings })
+    expect(await state()).toMatchObject({ on: false, elsewhere: true, settings })
+    await choose({ places: [], warnings: null }, phone).expect(204)
+    expect((await state()).settings).toEqual({ places: [], warnings: null })
+    await turnOn(phone).expect(204)
+    expect((await state()).settings).toEqual({ places: [], warnings: null })
+  })
+
+  it('and the places do not get in the way of each other', async () => {
+    // Before the account has saved anything of its own.
+    await choose({ places: [1], warnings: 2 }).expect(204)
+    await savePlaces([1])
+    await savePlaces([1, 2], 1)
+    await choose({ places: [1, 2], warnings: 2 }).expect(204)
+    const body: unknown = (await call('get', '/data').expect(200)).body
+    expect(body).toMatchObject({ version: 2, places: [{ id: 1 }, { id: 2 }] })
+    expect(body).not.toHaveProperty('notifications')
+    expect((await state()).settings).toEqual({ places: [1, 2], warnings: 2 })
+  })
+
+  it('refuses what is no choice', async () => {
+    await choose({ places: [1, 1], warnings: 1 }).expect(400)
+    await choose({ places: [1], warnings: 4 }).expect(400)
+    expect(await testDb.db.select().from(accountData)).toEqual([])
+  })
+
+  it('is in the file of the account', async () => {
+    const chosen = async () =>
+      accountExportSchema.parse((await call('get', '/export').expect(200)).body)
+        .notificationSettings
+    expect(await chosen()).toBeNull()
+    await choose({ places: [1], warnings: 2 }).expect(204)
+    expect(await chosen()).toEqual({ places: [1], warnings: 2 })
   })
 })
 
@@ -248,13 +339,20 @@ describe('without the keys', () => {
       const ask = (method: 'get' | 'put' | 'post', path: string) =>
         call(method, path, jan, { server: off })
       const answer = await ask('get', '/push').expect(200)
-      expect(answer.body).toEqual({ publicKey: null, on: false })
+      expect(answer.body).toEqual({
+        publicKey: null,
+        on: false,
+        elsewhere: false,
+        settings: null
+      })
       const accountId = jan.id
       const on = { accountId, lang: 'pl', target: subscribed().target }
       expect((await ask('put', '/push').send(on).expect(503)).body).toMatchObject({
         error: 'push_unavailable'
       })
       await ask('post', '/push/test').send({ accountId }).expect(503)
+      const settings = { places: [], warnings: 1 }
+      await ask('put', '/push/settings').send({ accountId, settings }).expect(503)
       await ask('post', '/push/off').send({ accountId }).expect(204)
       expect(await rows()).toEqual([])
     } finally {

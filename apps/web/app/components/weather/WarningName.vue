@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { WarningLevel } from '@weatherhub/shared'
-import { warningEvent } from '~/utils/warnings'
+import { type WarningLevel, warningEvent } from '@weatherhub/shared'
 
 // "Level 2 warning: Strong wind"; a drought has no level, only its name. On
 // the Polish page the event has IMGW's own name; on the English one a name

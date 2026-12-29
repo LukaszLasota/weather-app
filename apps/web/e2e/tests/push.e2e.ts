@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expectNoAxeViolations } from './axe'
+import { KRAKOW, keepPlaces } from './dashboard-page'
 import { visit } from './service-worker'
 import { signIn, somebody } from './sign-in'
 import { expect, test } from './test'
@@ -52,15 +53,27 @@ const address = (end = '') =>
 
 test('turns notifications on, sends a test after a while and turns them off', async ({ page }) => {
   await subscribing(page, address())
+  await keepPlaces(page, [KRAKOW])
   await signIn(page, somebody('Nina Nowak'))
   const card = page.getByRole('region', { name: 'Powiadomienia' })
   await card.getByRole('button', { name: 'Włącz na tym urządzeniu' }).click()
   await expect(card.getByText('Włączone na tym urządzeniu')).toBeVisible()
+  await expect(card.getByRole('checkbox', { name: 'Kraków' })).toBeChecked()
+  await expect(card.getByText('miasto Kraków')).toBeVisible()
   await expectNoAxeViolations(page)
 
+  // What they are about is kept with the account.
+  const saved = page.waitForResponse((answer) => answer.url().endsWith('/push/settings'))
+  await card.getByRole('radio', { name: 'Od 2. stopnia' }).check()
+  expect((await saved).status()).toBe(204)
+  // The browser played here forgets its address with the page: turned on once more.
+  await page.reload()
+  await card.getByRole('button', { name: 'Włącz na tym urządzeniu' }).click()
+  await expect(card.getByRole('radio', { name: 'Od 2. stopnia' })).toBeChecked()
+
   await card.getByRole('button', { name: 'Wyślij próbne powiadomienie' }).click()
-  await expect(card.getByRole('status')).toContainText('wyjdzie za 10 sekund')
-  await expect(card.getByRole('status')).toContainText('Wysłane.', { timeout: 15_000 })
+  await expect(card.getByText('wyjdzie za 10 sekund')).toBeVisible()
+  await expect(card.getByText('Wysłane.')).toBeVisible({ timeout: 15_000 })
 
   await card.getByRole('button', { name: 'Wyłącz' }).click()
   await expect(card.getByRole('button', { name: 'Włącz na tym urządzeniu' })).toBeVisible()
@@ -70,13 +83,15 @@ test('says that they have ended when the push service knows the address no more'
   page
 }) => {
   await subscribing(page, address('gone'))
+  await keepPlaces(page, [KRAKOW])
   await signIn(page, somebody('Olga Ptak'))
-  await page.getByRole('button', { name: 'Włącz na tym urządzeniu' }).click()
-  await page.getByRole('button', { name: 'Wyślij próbne powiadomienie' }).click()
-  await expect(page.getByRole('alert')).toContainText('przestały działać na tym urządzeniu', {
+  const card = page.getByRole('region', { name: 'Powiadomienia' })
+  await card.getByRole('button', { name: 'Włącz na tym urządzeniu' }).click()
+  await card.getByRole('button', { name: 'Wyślij próbne powiadomienie' }).click()
+  await expect(card.getByRole('alert')).toContainText('przestały działać na tym urządzeniu', {
     timeout: 15_000
   })
-  await expect(page.getByRole('button', { name: 'Włącz na tym urządzeniu' })).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Włącz na tym urządzeniu' })).toBeVisible()
 })
 
 test('the service worker shows what comes and opens its page', async ({ page, baseURL }) => {

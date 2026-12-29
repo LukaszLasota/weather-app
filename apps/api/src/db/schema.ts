@@ -257,6 +257,8 @@ export const accountData = mysqlTable('account_data', {
   places: json('places').notNull(),
   settings: json('settings'),
   dashboard: json('dashboard'),
+  /** What notifications are about (pushSettingsSchema); saved by itself, without a new version. */
+  notifications: json('notifications'),
   /** The ids of the last saves, the latest first (see accountDataSchema). */
   saves: json('saves').notNull(),
   updatedAt: time('updated_at')
@@ -293,6 +295,8 @@ export const pushTargets = mysqlTable(
     p256dh: exactText('p256dh', { length: 87 }).notNull(),
     auth: exactText('auth', { length: 22 }).notNull(),
     lang: mysqlEnum('lang', ['pl', 'en']).notNull(),
+    /** The warnings this device has been told of, until they end (see src/push/warning-news.ts). */
+    told: json('told'),
     createdAt: time('created_at')
   },
   (table) => [

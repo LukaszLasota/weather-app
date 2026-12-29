@@ -18,7 +18,7 @@ const picked = defineModel<T | null>({ required: true })
 
 <template>
   <label
-    class="flex min-h-11 cursor-pointer items-center gap-2.5 border border-border py-1.5 has-checked:border-accent has-checked:bg-accent-soft has-disabled:cursor-not-allowed has-disabled:opacity-60"
+    class="choice-box"
     :class="round ? 'rounded-full px-3.5 font-semibold' : 'rounded-control px-3'"
   >
     <input

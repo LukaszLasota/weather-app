@@ -1,6 +1,7 @@
-import type { Language } from '@weatherhub/shared'
+import { type Language, type PushSettings, firstPushSettings } from '@weatherhub/shared'
 import { computed, onMounted, onScopeDispose, ref, shallowRef } from 'vue'
 import { useAccountStore } from '~/stores/account'
+import { usePlacesStore } from '~/stores/places'
 import { ApiFailure, apiSend } from '~/utils/api'
 import { hasKey, isPushState } from '~/utils/push'
 
@@ -18,6 +19,7 @@ export type PushOutcome = 'on' | 'off' | 'dismissed' | 'sent' | 'unsure'
 /** Notifications on this device: whether it gets them, turning them on and off, a test. */
 export function usePush(accountId: string) {
   const store = useAccountStore()
+  const places = usePlacesStore()
   const { data, failure: loadFailure, load } = useAccountRead('/api/account/push', isPushState)
 
   const support = ref<PushSupport>()
@@ -33,6 +35,13 @@ export function usePush(accountId: string) {
     return subscription.value !== null && hasKey(subscription.value, publicKey)
   })
   const offered = computed(() => data.value?.publicKey !== null)
+  /** Whether another device of the account gets them. */
+  const elsewhere = computed(() => data.value?.elsewhere === true)
+  /** What they are about; null until they are first turned on or chosen. */
+  const settings = computed(() => data.value?.settings ?? null)
+  const setSettings = (settings: PushSettings) => {
+    if (data.value) data.value = { ...data.value, settings }
+  }
 
   async function look() {
     if (support.value !== 'yes') return
@@ -91,7 +100,9 @@ export function usePush(accountId: string) {
         throw error
       }
       subscription.value = made
-      data.value = { publicKey, on: true }
+      if (data.value) data.value = { ...data.value, on: true }
+      // As the API has just written them down.
+      setSettings(settings.value ?? firstPushSettings(places.places))
       return 'on'
     })
 
@@ -124,6 +135,9 @@ export function usePush(accountId: string) {
     permission,
     offered,
     on,
+    elsewhere,
+    settings,
+    setSettings,
     loadFailure,
     load,
     busy,

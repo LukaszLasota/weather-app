@@ -60,9 +60,25 @@ describe('ownPage', () => {
 
 describe('isPushState', () => {
   it('knows the answer of the API', () => {
-    expect(isPushState({ publicKey: 'BA', on: true })).toBe(true)
-    expect(isPushState({ publicKey: null, on: false })).toBe(true)
-    for (const other of [null, {}, { publicKey: 7, on: true }, { publicKey: 'BA' }])
+    const state = {
+      publicKey: 'BA',
+      on: true,
+      elsewhere: false,
+      settings: { places: [1], warnings: 2 }
+    }
+    expect(isPushState(state)).toBe(true)
+    const none = { publicKey: null, on: false, settings: null }
+    expect(isPushState({ ...state, ...none })).toBe(true)
+    expect(isPushState({ ...state, settings: { places: [], warnings: null } })).toBe(true)
+    const wrong = [
+      { publicKey: 7 },
+      { on: undefined },
+      { elsewhere: undefined },
+      { settings: undefined },
+      { settings: { places: [1] } },
+      { settings: { places: ['1'], warnings: 1 } }
+    ]
+    for (const other of [null, {}, ...wrong.map((one) => ({ ...state, ...one }))])
       expect(isPushState(other)).toBe(false)
   })
 })

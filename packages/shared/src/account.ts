@@ -12,6 +12,7 @@ import {
   PASSWORD_LENGTH
 } from './limits.js'
 import { MAX_PLACE_ID, languageSchema } from './places.js'
+import { pushSettingsSchema } from './push-settings.js'
 import { SIGN_IN_PROVIDERS } from './sign-in.js'
 
 /** Half of a surrogate pair is no character: a database cannot keep it. */
@@ -283,6 +284,8 @@ export const accountExportSchema = z.object({
       turnedOnAt: z.iso.datetime()
     })
   ),
+  /** What they are about; null until someone turns them on or chooses. */
+  notificationSettings: pushSettingsSchema.nullable(),
   places: savedPlacesSchema,
   settings: accountSettingsSchema.nullable(),
   dashboard: dashboardSchema

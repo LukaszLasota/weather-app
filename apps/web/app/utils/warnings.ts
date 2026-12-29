@@ -7,50 +7,6 @@ import type {
   WarningsResponse
 } from '@weatherhub/shared'
 
-/**
- * IMGW's names of what it warns about, from its tables of criteria, to the
- * keys of their translations (`warnings.event.*`). The Polish page shows
- * IMGW's own name; a name that is not here stays Polish on the English page.
- */
-const EVENTS = {
-  'silny wiatr': 'wind',
-  burze: 'storms',
-  'burze z gradem': 'hail',
-  'silny deszcz z burzami': 'stormRain',
-  'intensywne opady deszczu': 'rain',
-  'intensywne opady śniegu': 'heavySnow',
-  'opady śniegu': 'snow',
-  'zawieje/zamiecie śnieżne': 'blowingSnow',
-  'opady marznące': 'freezingRain',
-  oblodzenie: 'ice',
-  'gęsta mgła': 'fog',
-  'silna mgła': 'fog',
-  'mgła intensywnie osadzająca szadź': 'rimeFog',
-  'gęsta mgła osadzająca szadź': 'rimeFog',
-  upał: 'heat',
-  'silny mróz': 'severeCold',
-  przymrozki: 'frost',
-  roztopy: 'thaw',
-  'gwałtowne wzrosty stanów wody': 'rise',
-  'wezbranie z przekroczeniem stanów ostrzegawczych': 'overWarning',
-  'wezbranie z przekroczeniem stanów alarmowych': 'overAlarm',
-  'susza hydrologiczna': 'drought'
-} as const
-
-export type WarningEvent = (typeof EVENTS)[keyof typeof EVENTS]
-
-/** The translation key of an event, or null for a name we do not know. */
-export function warningEvent(name: string): WarningEvent | null {
-  const key = name
-    .trim()
-    .toLocaleLowerCase('pl')
-    .replace(/\s*\/\s*/g, '/')
-    .replace(/\s+/g, ' ')
-  // hasOwnProperty, not Object.hasOwn: the latter is missing before Safari 15.4.
-  const known = Object.prototype.hasOwnProperty.call(EVENTS, key)
-  return known ? EVENTS[key as keyof typeof EVENTS] : null
-}
-
 /** Yellow, orange and red, as IMGW marks its levels; the level is always written out too. */
 export const LEVEL_CLASS: Record<WarningLevel, string> = {
   1: 'border-warning-border bg-warning-bg text-warning-text',

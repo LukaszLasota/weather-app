@@ -2,7 +2,7 @@
 
 Cel: WeatherHub sam daje znać o ostrzeżeniu IMGW albo o jutrzejszym mrozie, także gdy aplikacja jest zamknięta.
 
-Zgoda z 2026-12-29 obejmuje tylko próbę (PR 1), bez pytania o PR, scalenie i wdrożenie. Reszta dopiero, gdy próbne powiadomienie dojdzie na telefon, i po osobnej zgodzie.
+Zgody z 2026-12-29: najpierw próba (PR 1), a gdy próbne powiadomienie doszło na telefon i makieta została przyjęta, także reszta aż do wydania 2.8.0, bez pytania o każdy PR, scalenie i wdrożenie. Nowe paczki i inne zmiany na serwerze wymagają osobnej zgody.
 
 ## PR 1: próba (`feat/push-trial`)
 
@@ -11,14 +11,26 @@ Zgoda z 2026-12-29 obejmuje tylko próbę (PR 1), bez pytania o PR, scalenie i w
 - Dwa wpisy w `shared/.env`: `VAPID_PUBLIC_KEY` i `VAPID_PRIVATE_KEY`. Bez nich karty nie ma, więc to także wyłącznik. Adresem kontaktowym dla serwisów powiadomień jest adres strony, nie prywatny e-mail.
 - Wiersz należy do sesji i znika razem z nią, więc każde wylogowanie wyłącza powiadomienia na tym urządzeniu.
 
-## Zaproponowane na później (bez zgody)
+## Decyzje z przyjętej makiety
 
-- Wybór miejsc z „Moich miejsc” i rodzajów powiadomień; tylko dla osób z kontem.
-- Ostrzeżenia IMGW dla powiatu miejsca, od wybranego stopnia; jedno ostrzeżenie to jedno powiadomienie na urządzenie, kolejne dopiero po podniesieniu stopnia.
-- Jutrzejsza pogoda raz dziennie około 18:00: mróz (poniżej 0 °C), upał (od 30 °C), porywy od 70 km/h, opad od 20 mm. Progi stałe.
-- Cisza od 22:00 do 7:00; w nocy tylko ostrzeżenia 3. stopnia.
-- Do rozstrzygnięcia: wygasła sesja (30 dni bez wizyty) kasuje dziś także powiadomienia, a sama długa nieobecność nie ma ich wyłączać.
-- Do zrobienia przy wysyłce na większą skalę: ten sam podpis (JWT) używany najwyżej przez godzinę, bo tak zaleca Apple, i obsługa `pushsubscriptionchange`, gdy przeglądarka sama zmieni adres.
+- Tylko dla osób z kontem. Wybór miejsc i rodzajów jest wspólny dla całego konta, włączenie osobne dla każdego urządzenia. Każda zmiana zapisuje się od razu.
+- Przy pierwszym włączeniu: wszystkie ostrzeżenia IMGW dla wszystkich miejsc z „Moich miejsc”, bez jutrzejszej pogody. Miejsce dodane później trzeba zaznaczyć.
+- Ostrzeżenia IMGW dla powiatu miejsca: wszystkie, od 2. stopnia, tylko 3. stopień albo żadne. Jedno ostrzeżenie to jedno powiadomienie na urządzenie, kolejne dopiero po podniesieniu stopnia.
+- Jutrzejsza pogoda najwyżej raz dziennie, około 18:00, jednym powiadomieniem dla wszystkich miejsc: mróz (poniżej 0 °C), upał (od 30 °C), porywy od 70 km/h, opad od 20 mm. Progi stałe.
+- Cisza od 22:00 do 7:00 czasu polskiego; w nocy tylko ostrzeżenia 3. stopnia, reszta rano, jeśli nadal ważna.
+- Stuknięcie otwiera stronę miejsca, a gdy miejsc jest więcej, „Moje miejsca”.
+
+## PR 2: ostrzeżenia IMGW (`feat/push-warnings`)
+
+- Bez nowej tabeli: kolumny `account_data.notifications` (wybór) i `push_targets.told` (o czym urządzenie już wie), migracja `0013`; nowy adres `PUT /api/account/push/settings`.
+- `WarningNotifier` sprawdza listę co 5 minut. „To samo ostrzeżenie” to to samo zjawisko w tym samym powiecie i czasie, nie ten sam numer IMGW, bo ostrzeżenie wydane ponownie może mieć nowy.
+- Zapis „już powiedziane” powstaje przed wysłaniem, pod blokadą wiersza, więc dwa procesy podczas wdrożenia nie wyślą tego samego.
+- Jeden podpis (JWT) na serwis powiadomień używany najwyżej przez godzinę, bo tak zaleca Apple.
+
+## Dalej
+
+- PR 3: jutrzejsza pogoda.
+- PR 4: wygasła sesja (30 dni bez wizyty) nie wyłącza powiadomień, obsługa `pushsubscriptionchange`, odnośnik pod ostrzeżeniami na stronie miejsca, wydanie 2.8.0.
 
 ## Ograniczenia
 

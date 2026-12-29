@@ -1,4 +1,4 @@
-import type { PushMessage, PushState } from '@weatherhub/shared'
+import type { PushMessage, PushSettings, PushState } from '@weatherhub/shared'
 
 // What the pages and the service worker (service-worker/sw.ts) know of
 // notifications; nothing here may import more than types.
@@ -43,8 +43,21 @@ export function ownPage(address: unknown, origin: string): string {
 }
 
 export const isPushState = (value: unknown): value is PushState => {
-  const { publicKey, on } = (value ?? {}) as Partial<PushState>
-  return (publicKey === null || typeof publicKey === 'string') && typeof on === 'boolean'
+  const { publicKey, on, elsewhere, settings } = (value ?? {}) as Partial<PushState>
+  return (
+    (publicKey === null || typeof publicKey === 'string') &&
+    typeof on === 'boolean' &&
+    typeof elsewhere === 'boolean' &&
+    (settings === null || isPushSettings(settings))
+  )
+}
+const isPushSettings = (value: unknown): value is PushSettings => {
+  const { places, warnings } = (value ?? {}) as Partial<PushSettings>
+  return (
+    Array.isArray(places) &&
+    places.every((id) => typeof id === 'number') &&
+    (warnings === null || typeof warnings === 'number')
+  )
 }
 
 /** Whether a browser subscribed with this key: messages signed with another are refused. */
