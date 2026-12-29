@@ -600,26 +600,76 @@ describe('usePlaceForecast', () => {
       stop()
     })
 
-    it('waits while no one sees the page, and ten minutes after a try that gave nothing newer', async () => {
-      const old = fetchedAt(Date.now(), true)
-      answers.set('/api/forecast', () => old)
+    it('waits while no one sees the page, and ten minutes after a try that failed', async () => {
+      const first = fetchedAt(Date.now())
+      answers.set('/api/forecast', () => first)
       const { forecast, status, stop } = start('3094802-krakow')
       const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
       await vi.advanceTimersByTimeAsync(3 * HOUR)
       expect(asked()).toBe(1)
       hidden.mockReturnValue(false)
+      const fails = (kind: 'unavailable' | 'not_found') =>
+        answers.set('/api/forecast', () => {
+          throw new ApiFailure(kind)
+        })
+      fails('unavailable')
       document.dispatchEvent(new Event('visibilitychange'))
-      await vi.advanceTimersByTimeAsync(0)
-      expect(asked()).toBe(2)
-      answers.set('/api/forecast', () => {
-        throw new ApiFailure('unavailable')
-      })
       await vi.advanceTimersByTimeAsync(9 * 60_000)
       expect(asked()).toBe(2)
+      fails('not_found')
       await vi.advanceTimersByTimeAsync(2 * 60_000)
       expect(asked()).toBe(3)
+      // What is on the page is better than that.
       expect(status.value).toBe('ready')
-      expect(forecast.value).toEqual(old)
+      expect(forecast.value).toEqual(first)
+      stop()
+    })
+
+    it('asks sooner after an old answer, three times: a newer one may be on its way', async () => {
+      // Also when only the weather now is old, and not the hours.
+      const old = fetchedAt(Date.now(), true)
+      answers.set('/api/forecast', () => old)
+      const { stop } = start('3094802-krakow')
+      await vi.advanceTimersByTimeAsync(9 * 60_000)
+      expect(asked()).toBe(4)
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+      expect(asked()).toBe(5)
+      stop()
+    })
+
+    it('goes on asking when all it got was what the browser kept', async () => {
+      const kept = fetchedAt(Date.now() - 2 * HOUR)
+      answers.set('/api/forecast', () => {
+        throw new ApiFailure('network', null, { kept })
+      })
+      const { forecast, stop } = start('3094802-krakow')
+      // The tries soon after a copy are over by then.
+      await vi.advanceTimersByTimeAsync(AFTER_COPY_MS[1]! + TICK_MS)
+      expect(forecast.value?.meta.stale).toBe(true)
+      answers.set('/api/forecast', () => fetchedAt(Date.now()))
+      await vi.advanceTimersByTimeAsync(11 * 60_000)
+      expect(forecast.value?.meta.stale).toBe(false)
+      stop()
+    })
+
+    it('does not make its place the last one again, over another tab', async () => {
+      answers.set('/api/forecast', () => fetchedAt(Date.now()))
+      const { stop } = start('3094802-krakow')
+      await vi.advanceTimersByTimeAsync(0)
+      const places = usePlacesStore()
+      expect(places.lastPlace?.id).toBe(3094802)
+      const { id, latitude, longitude } = zakopane
+      places.remember({
+        slug: '3080866-zakopane',
+        id,
+        lang: 'en',
+        name: 'Zakopane',
+        latitude,
+        longitude
+      })
+      await vi.advanceTimersByTimeAsync(HOUR + 2 * TICK_MS)
+      expect(asked()).toBe(2)
+      expect(places.lastPlace?.id).toBe(3080866)
       stop()
     })
   })

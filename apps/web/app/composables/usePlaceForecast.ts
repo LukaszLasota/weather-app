@@ -5,7 +5,7 @@ import { ApiFailure, apiGet, asFailure, orKept } from '~/utils/api'
 import { parsePlaceSlug } from '~/utils/place-slug'
 import { isId, nameIn } from '~/utils/stored-place'
 import { formatCoordinates } from '~/utils/units'
-import { DATA_REFRESH_MS } from './useApiData'
+import { DATA_REFRESH_MS, DATA_RETRIES, DATA_RETRY_MS } from './useApiData'
 import type { Coordinates } from './useForecast'
 import { useKnownPlace } from './useKnownPlace'
 import { useAskAgain } from './useOnline'
@@ -116,6 +116,10 @@ export function usePlaceForecast(
   let loading = false
   /** When the last load began (ms). */
   let askedAt = 0
+  /** Old answers of the API in a row. */
+  let oldAnswers = 0
+  /** The address remembered as the place viewed last. */
+  let remembered: string | null = null
   /** The forecast on the page is what the browser kept. */
   let copied = false
   /** The address of the last load: a retry keeps its name on screen, a new address does not. */
@@ -134,6 +138,7 @@ export function usePlaceForecast(
     if (!quietly) {
       failure.value = null
       forecast.value = null
+      oldAnswers = 0
       naming.value = target?.kind === 'coords'
     }
     if (!target) {
@@ -192,11 +197,14 @@ export function usePlaceForecast(
       if (!isForecast(body)) throw new ApiFailure('unknown')
       forecast.value = body
       copied = copy
+      oldAnswers = !copy && body.meta.stale ? oldAnswers + 1 : 0
       if (copy) again.soon()
       else again.reset()
       failure.value = null
       status.value = 'ready'
-      if (remember && !guessed)
+      // Not again for a newer forecast: another tab may have gone on to another place.
+      if (remember && !guessed && !(quietly && remembered === slug.value)) {
+        remembered = slug.value
         places.remember({
           slug: slug.value,
           id: view.id,
@@ -205,15 +213,16 @@ export function usePlaceForecast(
           latitude: view.latitude,
           longitude: view.longitude
         })
+      }
     } catch (error) {
       if (current.signal.aborted) return
+      if (quietly && forecast.value) return
       const why = asFailure(error)
       if (why.kind === 'not_found') {
         place.value = null
         status.value = 'not_found'
         return
       }
-      if (quietly && forecast.value) return
       failure.value = why
       status.value = 'error'
     } finally {
@@ -278,18 +287,19 @@ export function usePlaceForecast(
   })
   useTicks(() => {
     if (loading || !forecast.value) return
-    if (!copied) {
-      // A page left open asks for a newer one when there is one, and someone to see it.
-      const age = Date.now() - Date.parse(forecast.value.meta.forecastFetchedAt)
-      const isDue = age > FRESH_MS && Date.now() - askedAt > DATA_REFRESH_MS
-      if (isDue && !document.hidden) void load({ quietly: true })
+    // A copy goes when its time is over.
+    if (copied && forecastHolds(forecast.value) <= Date.now()) {
+      forecast.value = null
+      failure.value = new ApiFailure('network')
+      status.value = 'error'
       return
     }
-    // A copy goes when its time is over.
-    if (forecastHolds(forecast.value) > Date.now()) return
-    forecast.value = null
-    failure.value = new ApiFailure('network')
-    status.value = 'error'
+    // A page left open asks for a newer one when there may be one, and someone to see it.
+    const { stale, forecastFetchedAt } = forecast.value.meta
+    const isOld = stale || Date.now() - Date.parse(forecastFetchedAt) > FRESH_MS
+    const isSoon = oldAnswers > 0 && oldAnswers <= DATA_RETRIES
+    const isDue = Date.now() - askedAt >= (isSoon ? DATA_RETRY_MS : DATA_REFRESH_MS)
+    if (isOld && isDue && !document.hidden) void load({ quietly: true })
   })
   if (import.meta.client) {
     // A prerendered page shows the loading state: load once hydration ends,
