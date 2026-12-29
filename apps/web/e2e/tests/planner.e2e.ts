@@ -21,11 +21,11 @@ test('the best hours of tomorrow, and an activity hour by hour', async ({ page }
   await expect(page).toHaveURL(/\/pl\/place\/3094802-krakow\/planner\/?$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Planer: Kraków' })).toBeVisible()
 
-  // Tomorrow has all of its hours, whatever the time is now.
+  // Tomorrow has its hours whatever the time is now: all but the last ones just after midnight.
   await page.getByRole('radio', { name: /^Jutro/ }).check()
   const run = page.getByRole('table', { name: 'Bieganie, jutro' })
-  await expect(run.getByRole('row')).toHaveCount(18)
   await expect(run.getByRole('rowheader').first()).toHaveText('6:00')
+  await expect.poll(() => run.getByRole('row').count()).toBeGreaterThan(15)
 
   // The other one takes its place.
   await page.getByRole('button', { name: /^Pranie na dworze/ }).press('Enter')

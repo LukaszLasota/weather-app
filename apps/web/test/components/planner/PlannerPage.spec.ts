@@ -1,6 +1,6 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useNuxtApp } from '#imports'
+import { useNuxtApp, useRouter } from '#imports'
 import App from '~/app.vue'
 import { LAST_PLACE_KEY } from '~/stores/places'
 import { useSettingsStore } from '~/stores/settings'
@@ -83,6 +83,11 @@ async function open(route = '/pl/place/3094802-krakow/planner', rated = true) {
   if (rated) await vi.waitFor(() => expect(hours(wrapper)).toHaveLength(1))
   return wrapper
 }
+/** On a page left open, seen again at that time. */
+function later(time: string) {
+  vi.setSystemTime(time)
+  document.dispatchEvent(new Event('visibilitychange'))
+}
 const pickDay = (wrapper: Wrapper, name: string) =>
   wrapper
     .findAll('label')
@@ -148,8 +153,12 @@ describe('the planner of a place', () => {
     const states = () =>
       wrapper.findAll('main ul button').map((one) => one.attributes('aria-expanded'))
     expect(states()).toEqual(['true', 'false', 'false', 'false', 'false'])
+    // The table closed above it must not take the row out of sight.
+    const shown = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
     await button(3).trigger('click')
     expect(states()).toEqual(['false', 'false', 'false', 'true', 'false'])
+    await vi.waitFor(() => expect(shown.mock.contexts).toEqual([button(3).element]))
+    expect(shown).toHaveBeenCalledWith({ block: 'nearest' })
     expect(hours(wrapper)).toHaveLength(1)
     expect(wrapper.get(`#${button(3).attributes('aria-controls')} caption`).text()).toContain(
       'Pranie na dworze, dziś'
@@ -192,6 +201,49 @@ describe('the planner of a place', () => {
     const wrapper = await open('/en/place/3094802-krakow/planner')
     expect(hours(wrapper)[0]!.get('caption').text()).toBe('Running, tomorrow, hour by hour')
     expect(wrapper.findAll('label')[0]!.text()).toBe('TodayTue 13 April, from 18:00')
+    wrapper.unmount()
+  })
+
+  it('stays on the day it began with, for as long as that has hours to come', async () => {
+    vi.setSystemTime('2027-04-13T15:50:00Z')
+    const wrapper = await open()
+    const caption = () => hours(wrapper)[0]!.get('caption').text()
+    expect(rows(wrapper)[0]![0]).toBe('17:00')
+    later('2027-04-13T16:05:00Z')
+    await vi.waitFor(() => expect(rows(wrapper)[0]![0]).toBe('18:00'))
+    expect(caption()).toContain('Bieganie, dziś')
+    later('2027-04-13T21:05:00Z')
+    await vi.waitFor(() => expect(caption()).toContain('Bieganie, jutro'))
+    later('2027-04-13T22:05:00Z')
+    await vi.waitFor(() => expect(caption()).toContain('Bieganie, dziś'))
+    expect(rows(wrapper)).toHaveLength(17)
+    wrapper.unmount()
+  })
+
+  it('begins anew at another place', async () => {
+    const wrapper = await open()
+    await pickDay(wrapper, 'Jutro')
+    await useRouter().push('/pl/place/1850144-tokyo/planner')
+    await vi.waitFor(() => expect(wrapper.get('h1').text()).toBe('Planer: Tokyo'))
+    await vi.waitFor(() => expect(hours(wrapper)).toHaveLength(1))
+    expect(hours(wrapper)[0]!.get('caption').text()).toContain('Bieganie, dziś')
+    wrapper.unmount()
+  })
+
+  it('stays as it is while the smog is asked for again', async () => {
+    air = down
+    const wrapper = await open()
+    await wrapper.findAll('main ul button')[4]!.trigger('click')
+    const caption = () => hours(wrapper)[0]?.get('caption').text()
+    let answer: ((response: Response) => void) | undefined
+    air = () => new Promise((resolve) => (answer = resolve))
+    later('2027-04-13T12:30:00Z')
+    await vi.waitFor(() => expect(answer).toBeTypeOf('function'))
+    expect(caption()).toContain('Grill, dziś')
+    expect(wrapper.get('main p[role="status"]').text()).toBe('Oceny godzin gotowe.')
+    answer!(json(plannerAir()))
+    await vi.waitFor(() => expect(main(wrapper)).not.toContain('prognozy smogu.'))
+    expect(caption()).toContain('Grill, dziś')
     wrapper.unmount()
   })
 
@@ -270,10 +322,11 @@ describe('the planner of a place', () => {
       )
     const wrapper = await open(undefined, false)
     await vi.waitFor(() => expect(main(wrapper)).toContain('Ta prognoza już się skończyła.'))
+    expect(wrapper.get('main p[role="status"]').text()).toBe('Ta prognoza już się skończyła.')
     forecast = () => json(plannerForecast())
     await wrapper
       .findAll('main button')
-      .find((one) => one.text() === 'Spróbuj ponownie')!
+      .find((one) => one.text() === 'Pobierz nowszą')!
       .trigger('click')
     await vi.waitFor(() => expect(hours(wrapper)).toHaveLength(1))
     wrapper.unmount()
@@ -305,7 +358,7 @@ describe('the planner of a place', () => {
     await wrapper.get('main [role="alert"] button').trigger('click')
     await vi.waitFor(() => expect(hours(wrapper)).toHaveLength(1))
     expect(activities(wrapper)[0]).toMatch(
-      /^Running ?best 17:00–20:00.*Fair 14:00–17:00: windy, may rain\.$/
+      /^Running ?best 17:00–20:00.*Fair 14:00–17:00: windy, may be wet\.$/
     )
     wrapper.unmount()
   })
@@ -337,28 +390,38 @@ describe('the planner of a place', () => {
         .find(([first]) => first?.startsWith(name))
     expect(rule('Feels-like')).toEqual([
       'Feels-like temperature, °C',
-      '3 to 18-10 to 26',
-      '10 to 272 to 33',
-      '8 to 27-5 to 32',
+      'good: 3 to 18fair: -10 to 26',
+      'good: 10 to 27fair: 2 to 33',
+      'good: 8 to 27fair: -5 to 32',
       '–does not matter',
       '–does not matter'
     ])
-    expect(rule('Temperature')?.slice(4)).toEqual(['from 12from 5', 'from 15from 8'])
-    expect(rule('Chance')?.slice(1, 3)).toEqual(['up to 30up to 60', 'up to 20up to 50'])
-    expect(rule('Rain in')).toEqual([
-      'Rain in an hour, mm',
-      'up to 0.1up to 1',
-      'no rainup to 0.3',
-      'up to 0.1up to 0.5',
-      'no rain',
-      'no rain'
+    expect(rule('Temperature')?.slice(4)).toEqual([
+      'good: from 12fair: from 5',
+      'good: from 15fair: from 8'
     ])
-    expect(rule('Humidity')?.[4]).toBe('up to 65up to 80')
-    expect(rule('Smog')?.[1]).toBe('up to 60up to 80')
+    expect(rule('Chance')?.slice(1, 3)).toEqual([
+      'good: up to 30fair: up to 60',
+      'good: up to 20fair: up to 50'
+    ])
+    expect(rule('Precipitation in')).toEqual([
+      'Precipitation in an hour, mm',
+      'good: up to 0.1fair: up to 1',
+      'good: nonefair: up to 0.3',
+      'good: up to 0.1fair: up to 0.5',
+      // The same limit for both: beyond it, better not.
+      'good: none',
+      'good: none'
+    ])
+    expect(rule('Humidity')?.[4]).toBe('good: up to 65fair: up to 80')
+    expect(rule('Smog')?.[1]).toBe('good: up to 60fair: up to 80')
     Object.assign(useSettingsStore(), { temperatureUnit: 'f', windUnit: 'ms' })
     await vi.waitFor(() => expect(rule('Temperature')?.[0]).toBe('Temperature, °F'))
-    expect(rule('Temperature')?.[4]).toBe('from 54from 41')
-    expect(rule('Wind')?.slice(0, 2)).toEqual(['Wind gusts, m/s', 'up to 11.1up to 16.7'])
+    expect(rule('Temperature')?.[4]).toBe('good: from 54fair: from 41')
+    expect(rule('Wind')?.slice(0, 2)).toEqual([
+      'Wind gusts, m/s',
+      'good: up to 11.1fair: up to 16.7'
+    ])
     expect(rows(wrapper)[0]?.slice(2)).toEqual(['46', '45', '15.3'])
     wrapper.unmount()
   })

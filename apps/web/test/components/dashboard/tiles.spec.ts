@@ -365,6 +365,7 @@ describe('the planner', () => {
     await vi.waitFor(() => expect(over.text()).toContain('Ta prognoza już się skończyła.'))
     answers.forecast = () => plannerForecast()
     clearSharedForecasts()
+    expect(over.wrapper.get('button').text()).toBe('Pobierz nowszą')
     await over.wrapper.get('button').trigger('click')
     await vi.waitFor(() => expect(lines(over)).toHaveLength(3))
     over.wrapper.unmount()

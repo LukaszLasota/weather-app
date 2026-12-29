@@ -41,8 +41,13 @@ const pickedBest = computed(() => {
 
 const ids = { title: useId(), hours: useId(), hoursTitle: useId() }
 
-function pick(activity: Activity) {
+async function pick(activity: Activity, event: Event) {
   open.value = !beside.value && open.value === activity ? null : activity
+  if (beside.value) return
+  // Hours closed above it take the row up, out of sight where the browser does not hold it.
+  const row = event.currentTarget as HTMLElement
+  await nextTick()
+  row.scrollIntoView({ block: 'nearest' })
 }
 </script>
 
@@ -78,7 +83,7 @@ function pick(activity: Activity) {
               :aria-pressed="beside ? row.isOpen : undefined"
               :aria-expanded="beside ? undefined : row.isOpen"
               :aria-controls="row.isOpen ? ids.hours : undefined"
-              @click="pick(row.activity)"
+              @click="pick(row.activity, $event)"
             >
               <span class="flex items-center justify-between gap-3">
                 <span class="flex min-w-0 flex-col gap-0.5 lg:self-start">

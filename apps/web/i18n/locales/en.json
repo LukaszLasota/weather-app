@@ -636,7 +636,7 @@
       "cold": "cold",
       "warm": "warm",
       "hot": "hot",
-      "mayRain": "may rain",
+      "mayRain": "may be wet",
       "rain": "rain",
       "snow": "snow",
       "freezingRain": "freezing rain",
@@ -652,8 +652,8 @@
     "condition": {
       "apparentTemperature": "Feels-like temperature",
       "temperature": "Temperature",
-      "precipitationProbability": "Chance of rain",
-      "precipitation": "Rain in an hour",
+      "precipitationProbability": "Chance of precipitation",
+      "precipitation": "Precipitation in an hour",
       "windGusts": "Wind gusts",
       "humidity": "Humidity",
       "smog": "Smog (European index)"
@@ -661,8 +661,8 @@
     "column": {
       "apparentTemperature": "Feels",
       "temperature": "Temp.",
-      "precipitationProbability": "Rain",
-      "precipitation": "Rain",
+      "precipitationProbability": "Precip.",
+      "precipitation": "Precip.",
       "windGusts": "Gusts",
       "humidity": "Humid.",
       "smog": "Smog"
@@ -684,7 +684,8 @@
       "none": "There is no smog forecast now. We rate the weather alone.",
       "some": "Some hours have no smog forecast. We rate them by the weather alone."
     },
-    "over": "This forecast is over. Get a newer one.",
+    "over": "This forecast is over.",
+    "getNewer": "Get a newer one",
     "retry": "Try again",
     "rules": {
       "title": "How we rate the hours",
@@ -694,7 +695,7 @@
       "range": "{from} to {to}",
       "from": "from {from}",
       "to": "up to {to}",
-      "dry": "no rain",
+      "dry": "none",
       "any": "does not matter",
       "point": {
         "worst": "The worst condition decides: a warm, dry hour with gusts over the limit is “better not”.",
@@ -713,7 +714,7 @@
     },
     "empty": {
       "text": "Pick a place, and we will show when it is best to run, cycle or walk, hang the laundry out or light the barbecue.",
-      "last": "Viewed last: {place}"
+      "last": "Last viewed: {place}"
     }
   },
   "map": {

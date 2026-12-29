@@ -684,7 +684,8 @@
       "none": "Nie mamy teraz prognozy smogu. Oceniamy samą pogodę.",
       "some": "Dla części godzin nie mamy prognozy smogu. Oceniamy je po samej pogodzie."
     },
-    "over": "Ta prognoza już się skończyła. Pobierz nowszą.",
+    "over": "Ta prognoza już się skończyła.",
+    "getNewer": "Pobierz nowszą",
     "retry": "Spróbuj ponownie",
     "rules": {
       "title": "Jak oceniamy godziny",

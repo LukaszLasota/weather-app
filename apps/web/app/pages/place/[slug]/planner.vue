@@ -28,10 +28,14 @@ const { days, next } = usePlannerDays(
   () => airState.status.value
 )
 
-/** The date someone picked; it counts for as long as that day has hours to come. */
+/** The date on the page; it stays for as long as that day has hours to come. */
 const picked = ref<string | null>(null)
 watch(slug, () => (picked.value = null))
 const day = computed(() => days.value?.find(({ date }) => date === picked.value) ?? next.value)
+// Also the one it began with: at 18:00 the hours must not change under a reader.
+watch(day, (shown) => {
+  if (shown) picked.value = shown.date
+})
 const date = computed({
   get: () => day.value?.date ?? '',
   set: (value) => (picked.value = value)
@@ -66,6 +70,7 @@ const inPoland = computed(
 const statusText = computed(() => {
   if (status.value === 'not_found') return t('place.notFound.title')
   if (loading.value) return t('planner.loading')
+  if (over.value) return t('planner.over')
   return day.value ? t('planner.loaded') : ''
 })
 
@@ -119,7 +124,7 @@ useHead({
       </UiAlert>
       <UiAlert v-else-if="over" tone="warning" class="flex flex-col items-start gap-3">
         <p>{{ t('planner.over') }}</p>
-        <UiButton variant="primary" @click="onRetry">{{ t('planner.retry') }}</UiButton>
+        <UiButton variant="primary" @click="onRetry">{{ t('planner.getNewer') }}</UiButton>
       </UiAlert>
       <div v-else-if="loading" class="flex flex-col gap-5" aria-hidden="true">
         <UiSkeleton class="h-22 w-lg" />

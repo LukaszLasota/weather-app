@@ -38,7 +38,7 @@ const time = useTimed(() =>
     :status="status === 'ready' && !days ? 'loading' : status"
     :failure="failure"
     :none="days && !day ? t('planner.over') : null"
-    :again="t('planner.retry')"
+    :again="t(days && !day ? 'planner.getNewer' : 'planner.retry')"
     :old="stale ? time : null"
     @retry="retry()"
   >

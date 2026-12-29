@@ -79,16 +79,19 @@ describe('rateHour', () => {
     ['bike', 'smog', [null, 60], [null, 80], ['', 'smog', '', 'heavySmog']],
     ['walk', 'smog', [null, 60], [null, 80], ['', 'smog', '', 'heavySmog']]
   ] as const)('%s by %s', (activity, condition, good, fair, words) => {
-    const past = 0.01
+    /** What the table still shows as the limit is not past it. */
+    const [still, past] = condition === 'precipitation' ? [0, 0.01] : [0.49, 0.51]
     const at = (value: number) => rate(activity, { [condition]: value })
     ;[0, 1].forEach((side) => {
       const sign = side === 0 ? -1 : 1
       const [goodEnd, fairEnd] = [good[side], fair[side]]
       if (goodEnd === null || goodEnd === undefined || typeof fairEnd !== 'number') return
       expect(at(goodEnd)).toBe('good')
+      expect(at(goodEnd + sign * still)).toBe('good')
       if (goodEnd !== fairEnd) {
         expect(at(goodEnd + sign * past)).toBe(`fair ${words[side]}`)
         expect(at(fairEnd)).toBe(`fair ${words[side]}`)
+        expect(at(fairEnd + sign * still)).toBe(`fair ${words[side]}`)
       }
       expect(at(fairEnd + sign * past)).toBe(`poor ${words[side + 2]}`)
     })
@@ -216,21 +219,28 @@ describe('plannerDays', () => {
   })
 
   it('matches the smog by the hour in UTC, also with half an hour between', () => {
-    const smogAt = (utcOffsetSeconds: number) => {
+    /** That of 15:00 to 16:00, asked for so many minutes after 15:00: the API begins with the current hour of UTC. */
+    const smogAt = (utcOffsetSeconds: number, minutes = 10) => {
       const forecast = forecastFixture(({ location }) =>
         Object.assign(location, { utcOffsetSeconds })
       )
+      const now = Date.parse('2026-12-17T15:00:00Z') - utcOffsetSeconds * 1000 + minutes * 60_000
+      const first = Math.floor(now / 3_600_000)
       const hours = Array.from({ length: 48 }, (_, i) => ({
-        time: new Date(Date.parse('2026-12-17T08:00:00Z') + i * 3_600_000).toISOString(),
-        europeanAqi: 8 + i
+        time: new Date((first + i) * 3_600_000).toISOString(),
+        europeanAqi: (first + i) % 24
       }))
-      const now = new Date(Date.parse('2026-12-17T15:10:00Z') - utcOffsetSeconds * 1000)
-      return plannerDays(forecast, { ...air, hours }, now)[0]?.hours[0]?.smog
+      return plannerDays(forecast, { ...air, hours }, new Date(now))[0]?.hours[0]?.smog
     }
     expect(smogAt(3600)).toBe(14)
     expect(smogAt(0)).toBe(15)
-    // 15:00 in Delhi is 9:30 UTC.
-    expect(smogAt(19_800)).toBe(9)
+    expect(smogAt(0, 55)).toBe(15)
+    // 15:00 in Delhi is 9:30 UTC, and in Kathmandu 9:15: the one in the middle of the hour.
+    for (const minutes of [10, 50]) {
+      expect(smogAt(19_800, minutes)).toBe(10)
+      expect(smogAt(20_700, minutes)).toBe(10)
+      expect(smogAt(-9_000, minutes)).toBe(18)
+    }
   })
 
   it('goes without the smog when there is none, or an answer from before it had hours', () => {
