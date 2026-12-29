@@ -58,6 +58,8 @@ const subscribing = (page: Page, address: string) =>
 interface WorkerScope {
   clients: object
   registration: ServiceWorkerRegistration
+  /** Set by the test: how many it has shown. */
+  shown: number
   NotificationEvent: new (type: string, init: { notification: Notification }) => Event
   dispatchEvent: (event: Event) => boolean
 }
@@ -140,12 +142,27 @@ test('the service worker shows what comes and opens its page', async ({ page, ba
   )
   await session.send('ServiceWorker.enable')
   const registrationId = await registered
-  const deliver = (data: string) =>
-    session.send('ServiceWorker.deliverPushMessage', {
+  const worker = page.context().serviceWorkers()[0]!
+  await worker.evaluate(() => {
+    const scope = self as unknown as WorkerScope
+    const show = scope.registration.showNotification.bind(scope.registration)
+    scope.shown = 0
+    scope.registration.showNotification = async (...args) => {
+      await show(...args)
+      scope.shown++
+    }
+  })
+  let sent = 0
+  /** Until it is shown: asked for its list while it shows one, Chromium loses that one. */
+  const deliver = async (data: string) => {
+    await session.send('ServiceWorker.deliverPushMessage', {
       origin: baseURL!,
       registrationId,
       data
     })
+    const count = () => worker.evaluate(() => (self as unknown as WorkerScope).shown)
+    await expect.poll(count).toBe(++sent)
+  }
   const shown = () =>
     page.evaluate(async () => {
       const registration = await navigator.serviceWorker.ready
@@ -158,10 +175,9 @@ test('the service worker shows what comes and opens its page', async ({ page, ba
   const navigate = `${baseURL}/pl/account/`
   const notification = { title: 'Ostrzeżenie', body: 'Silny mróz', lang: 'pl', navigate }
   await deliver(JSON.stringify({ web_push: 8030, notification }))
-  await expect.poll(shown).toEqual([{ title: 'Ostrzeżenie', body: 'Silny mróz', lang: 'pl' }])
+  expect(await shown()).toEqual([{ title: 'Ostrzeżenie', body: 'Silny mróz', lang: 'pl' }])
 
   // No test can tap a notification of the system: the service worker is told of a tap.
-  const worker = page.context().serviceWorkers()[0]!
   const opened = await worker.evaluate(async () => {
     const scope = self as unknown as WorkerScope
     const urls: string[] = []
@@ -180,7 +196,7 @@ test('the service worker shows what comes and opens its page', async ({ page, ba
 
   // Also for a message it cannot read: a browser punishes silence.
   await deliver('nonsense')
-  await expect.poll(shown).toMatchObject([{ title: 'WeatherHub' }])
+  expect(await shown()).toMatchObject([{ title: 'WeatherHub' }])
   await session.detach()
 })
 
