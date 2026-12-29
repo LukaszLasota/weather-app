@@ -76,6 +76,16 @@ export function hasKey(subscription: PushSubscription, publicKey: string): boole
   return key === null || key === publicKey
 }
 
+const PAUSES_MS = [3_000, 15_000]
+/** Up to three times: what only this browser knows must not get lost on a bad connection. */
+export async function insist(attempt: () => Promise<boolean>): Promise<boolean> {
+  for (const pause of PAUSES_MS) {
+    if (await attempt()) return true
+    await new Promise((resolve) => setTimeout(resolve, pause))
+  }
+  return attempt()
+}
+
 /**
  * What to tell the API when a browser has changed its address by itself: null
  * when there is nothing to tell. Some browsers only say that the old one is

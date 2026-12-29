@@ -367,6 +367,10 @@ describe('a browser that is still subscribed', () => {
     await resume(eva, target).expect(204)
     expect(await rows()).toEqual([])
     expect((await state(eva)).on).toBe(false)
+    // Also when nothing could be sent to it for now.
+    await turnOn(jan, target).expect(204)
+    await resume(eva, target, 'another').expect(204)
+    expect(await rows()).toEqual([])
   })
 
   it('stays off when it was turned off, or when its key is not ours any more', async () => {
@@ -478,6 +482,17 @@ describe('the test notification', () => {
     sender.mockRejectedValue(new PushGoneError())
     expect((await test().expect(409)).body).toMatchObject({ error: 'push_off' })
     expect((await state()).on).toBe(false)
+  })
+
+  it('leaves the address that the browser has given meanwhile', async () => {
+    const [before, now] = [subscribed().target, subscribed().target]
+    await turnOn(jan, before).expect(204)
+    sender.mockImplementation(async () => {
+      await move(before.endpoint, now).expect(204)
+      throw new PushGoneError()
+    })
+    await test().expect(409)
+    expect(await rows()).toMatchObject([{ endpoint: now.endpoint }])
   })
 
   it('leaves them on when the push service refuses', async () => {

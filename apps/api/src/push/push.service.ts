@@ -75,14 +75,19 @@ export class PushService implements OnModuleInit {
     await this.store.save(userId, sessionId, lang, target)
   }
 
-  /** See PushStore.resume. An address made with another key of ours is of no use. */
+  /**
+   * See PushStore.resume. While the site sends none, or to an address made
+   * with another key of ours, there is nothing to go on: only what someone
+   * else had there ends, in case it could be sent to again.
+   */
   async resume(
     userId: string,
     sessionId: string,
     publicKey: string,
     target: PushTarget
   ): Promise<void> {
-    if (this.setup.state !== 'on' || this.setup.config.publicKey !== publicKey) return
+    if (this.setup.state !== 'on' || this.setup.config.publicKey !== publicKey)
+      return this.store.endOthers(userId, target)
     this.check(target)
     await this.store.resume(userId, sessionId, target)
   }
@@ -115,13 +120,13 @@ export class PushService implements OnModuleInit {
       await this.required(sessionId)
       await wait(this.testDelayMs)
       // Once more: someone may have turned them off or signed out.
-      const { id, lang, target } = await this.required(sessionId)
-      const message = testMessage(lang, setup.config.origin)
+      const device = await this.required(sessionId)
+      const message = testMessage(device.lang, setup.config.origin)
       try {
-        await send(target, message, { ttlSeconds: TEST_TTL_SECONDS, urgency: 'high' })
+        await send(device.target, message, { ttlSeconds: TEST_TTL_SECONDS, urgency: 'high' })
       } catch (error) {
         if (!(error instanceof PushGoneError)) throw error
-        await this.store.drop(id)
+        await this.store.drop(device)
         throw new PushOffError()
       }
     } finally {

@@ -392,9 +392,25 @@ describe('someone who is back after a long absence', () => {
     expect(sent).toEqual([])
   })
 
-  it('keeps quiet when that fails', async () => {
+  it('is told once more after a while when the API could not take it', async () => {
     stillSubscribed()
-    answer.resume = () => apiError(503, 'accounts_unavailable')
+    answer.resume = () => (sent.length === 1 ? apiError(503, 'accounts_unavailable') : done())
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const told = resumePush('account-1')
+      await vi.waitFor(async () => {
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(sent).toHaveLength(2)
+      })
+      await told
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps quiet when that is refused: someone else has signed in meanwhile', async () => {
+    stillSubscribed()
+    answer.resume = () => apiError(409, 'account_mismatch')
     await expect(resumePush('account-1')).resolves.toBeUndefined()
     expect(sent).toHaveLength(1)
   })

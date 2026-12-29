@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { hasKey, isPushState, movedAddress, ownPage, pushToShow } from './push'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { hasKey, insist, isPushState, movedAddress, ownPage, pushToShow } from './push'
 
 const ORIGIN = 'https://weather.example'
 const message = (value: unknown) => ({ json: () => value })
@@ -98,6 +98,29 @@ describe('hasKey', () => {
 
   it('takes a key the browser does not tell for ours', () => {
     expect(hasKey(withKey(null), 'BAAA')).toBe(true)
+  })
+})
+
+describe('insist', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('tries again after a while, until it works', async () => {
+    const attempt = vi.fn(() => Promise.resolve(attempt.mock.calls.length === 2))
+    const done = insist(attempt)
+    await vi.advanceTimersByTimeAsync(2_900)
+    expect(attempt).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(await done).toBe(true)
+    expect(attempt).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives up after three times', async () => {
+    const attempt = vi.fn(() => Promise.resolve(false))
+    const done = insist(attempt)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(await done).toBe(false)
+    expect(attempt).toHaveBeenCalledTimes(3)
   })
 })
 

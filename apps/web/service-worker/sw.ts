@@ -20,7 +20,7 @@ import {
   isKeptFile,
   isWorthKeeping
 } from '../app/utils/kept'
-import { movedAddress, ownPage, pushToShow } from '../app/utils/push'
+import { insist, movedAddress, ownPage, pushToShow } from '../app/utils/push'
 
 declare const self: ServiceWorkerGlobalScope
 
@@ -148,10 +148,14 @@ async function moveAddress(event: PushSubscriptionChangeEvent): Promise<void> {
   const { pushManager } = self.registration
   const moved = await movedAddress(event, (options) => pushManager.subscribe(options))
   if (!moved) return
-  await fetch('/api/push/address', {
+  const request = {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(moved)
+  }
+  await insist(async () => {
+    const answer = await fetch('/api/push/address', request).catch(() => null)
+    return answer !== null && answer.status < 500 && answer.status !== 429
   })
 }
 

@@ -79,6 +79,21 @@ const opened = async (lang?: 'pl' | 'en') => {
   return page
 }
 
+/** This browser still has a subscription. */
+function subscribed() {
+  vi.stubGlobal('PushManager', vi.fn())
+  vi.stubGlobal('Notification', { permission: 'granted' })
+  const subscription = {
+    options: { applicationServerKey: new Uint8Array([4, 1, 2, 3]).buffer },
+    toJSON: () => ({ endpoint: 'https://push.example/1', keys: { p256dh: 'p', auth: 'a' } })
+  }
+  const pushManager = { getSubscription: () => Promise.resolve(subscription) }
+  Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    value: { getRegistration: () => Promise.resolve({ pushManager }) }
+  })
+}
+
 describe('the list of devices', () => {
   it('names each, marks this one, and offers to sign out the others', async () => {
     const { wrapper, rows } = await opened()
@@ -142,20 +157,32 @@ describe('the list of devices', () => {
   it('does not go on showing the session that this browser had before a long absence', async () => {
     sessions[1]!.expired = true
     const { wrapper, rows } = await opened()
-    vi.stubGlobal('PushManager', vi.fn())
-    vi.stubGlobal('Notification', { permission: 'granted' })
-    const subscription = {
-      options: { applicationServerKey: new Uint8Array([4, 1, 2, 3]).buffer },
-      toJSON: () => ({ endpoint: 'https://push.example/1', keys: { p256dh: 'p', auth: 'a' } })
-    }
-    const pushManager = { getSubscription: () => Promise.resolve(subscription) }
-    Object.defineProperty(navigator, 'serviceWorker', {
-      configurable: true,
-      value: { getRegistration: () => Promise.resolve({ pushManager }) }
-    })
+    subscribed()
     await resumePush('account-1')
     await vi.waitFor(() => expect(rows()).toHaveLength(2))
     expect(wrapper.text()).not.toContain('nadal na nie przychodzą')
+    wrapper.unmount()
+  })
+
+  it('judges by the newest list when it is read again meanwhile', async () => {
+    end = (id) => (drop(id), apiError(503, 'accounts_unavailable'))
+    const { wrapper, rows, button } = await opened()
+    subscribed()
+    const answers: (() => void)[] = []
+    list = () => new Promise((resolve) => answers.push(() => resolve({ sessions })))
+    await button('Wyloguj: Nieznane').trigger('click')
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    await resumePush('account-1')
+    await vi.waitFor(() => expect(answers).toHaveLength(2))
+    answers[0]!()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(rows()).toHaveLength(3)
+    answers[1]!()
+    await vi.waitFor(() =>
+      expect(wrapper.get('[role="status"]').text()).toContain('Wylogowano: Nieznane')
+    )
+    expect(rows()).toHaveLength(1)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     wrapper.unmount()
   })
 

@@ -228,9 +228,16 @@ export class PushStore {
     await query(() => this.db.delete(pushTargets).where(eq(pushTargets.sessionId, sessionId)))
   }
 
-  /** Lets go of an address that no longer works; not of one the device has sent since. */
-  async drop(id: string): Promise<void> {
-    await query(() => this.db.delete(pushTargets).where(eq(pushTargets.id, id)))
+  /** Someone else is signed in to this browser now: whoever had notifications there gets no more. */
+  async endOthers(userId: string, { endpoint }: PushTarget): Promise<void> {
+    const there = eq(pushTargets.endpointHash, hashOf(endpoint))
+    await query(() => this.db.delete(pushTargets).where(and(there, ne(pushTargets.userId, userId))))
+  }
+
+  /** Lets go of an address that no longer works; not of one the device has given since. */
+  async drop({ id, target }: Pick<StoredTarget, 'id' | 'target'>): Promise<void> {
+    const same = eq(pushTargets.endpointHash, hashOf(target.endpoint))
+    await query(() => this.db.delete(pushTargets).where(and(eq(pushTargets.id, id), same)))
   }
 }
 
