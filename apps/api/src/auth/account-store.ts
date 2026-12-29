@@ -20,6 +20,7 @@ import {
   accountData,
   authAccounts,
   authVerifications,
+  pushTargets,
   sessions,
   userAvatars,
   users
@@ -212,21 +213,34 @@ export class AccountStore {
 
   /** Everything we keep about a person, for them to take away. */
   async exportOf(account: Account): Promise<AccountExport> {
-    const [{ places, settings, dashboard }, signInMethods, photo, signedIn] = await Promise.all([
-      this.read(account.id),
-      this.methodRows(account.id),
-      this.avatars.read(account.id),
-      query(() =>
-        this.db
-          .select({
-            device: sessions.device,
-            signedInAt: sessions.createdAt,
-            expiresAt: sessions.expiresAt
-          })
-          .from(sessions)
-          .where(eq(sessions.userId, account.id))
-      )
-    ])
+    const [{ places, settings, dashboard }, signInMethods, photo, signedIn, targets] =
+      await Promise.all([
+        this.read(account.id),
+        this.methodRows(account.id),
+        this.avatars.read(account.id),
+        query(() =>
+          this.db
+            .select({
+              device: sessions.device,
+              signedInAt: sessions.createdAt,
+              expiresAt: sessions.expiresAt
+            })
+            .from(sessions)
+            .where(eq(sessions.userId, account.id))
+        ),
+        query(() =>
+          this.db
+            .select({
+              device: sessions.device,
+              endpoint: pushTargets.endpoint,
+              lang: pushTargets.lang,
+              turnedOnAt: pushTargets.createdAt
+            })
+            .from(pushTargets)
+            .innerJoin(sessions, eq(sessions.id, pushTargets.sessionId))
+            .where(eq(pushTargets.userId, account.id))
+        )
+      ])
     return accountExportSchema.parse({
       exportedAt: this.clock().toISOString(),
       account,
@@ -236,6 +250,12 @@ export class AccountStore {
         device,
         signedInAt: signedInAt.toISOString(),
         expiresAt: expiresAt.toISOString()
+      })),
+      notifications: targets.map(({ device, endpoint, lang, turnedOnAt }) => ({
+        device,
+        service: new URL(endpoint).hostname,
+        lang,
+        turnedOnAt: turnedOnAt.toISOString()
       })),
       places,
       settings,

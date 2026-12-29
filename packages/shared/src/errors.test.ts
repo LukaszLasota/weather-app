@@ -36,7 +36,10 @@ describe('apiErrorCodeSchema', () => {
       'leaked_password',
       'too_many_attempts',
       'invalid_token',
-      'mail_limited'
+      'mail_limited',
+      'push_unavailable',
+      'push_off',
+      'push_failed'
     ])
   })
 })

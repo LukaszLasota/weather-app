@@ -32,6 +32,8 @@ export const statusResponseSchema = z.object({
    * `misconfigured` when some are missing or wrong (the log names them).
    */
   accounts: z.enum(['on', 'off', 'misconfigured']),
+  /** The same for notifications. */
+  notifications: z.enum(['on', 'off', 'misconfigured']),
   uptimeSeconds: count,
   memoryRssMb: z.number().nonnegative(),
   cache: z.object({

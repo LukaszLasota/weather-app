@@ -28,6 +28,8 @@ import {
   nearestGaugeResponseSchema,
   placeSchema,
   placeSearchResponseSchema,
+  pushOnSchema,
+  pushStateSchema,
   riversResponseSchema,
   signInMethodsSchema,
   signInRedirectSchema,
@@ -73,6 +75,8 @@ const components = {
   NearestGaugeResponse: nearestGaugeResponseSchema,
   PlaceSearchResponse: placeSearchResponseSchema,
   Place: placeSchema,
+  PushOn: pushOnSchema,
+  PushState: pushStateSchema,
   RiversResponse: riversResponseSchema,
   SignInMethods: signInMethodsSchema,
   SignInRedirect: signInRedirectSchema,
@@ -134,11 +138,12 @@ export function ApiThrottled(): MethodDecorator {
 }
 
 /** The 429 of a route with a limit of its own on top. */
-export function ApiTooManyAttempts(): MethodDecorator {
+export function ApiTooManyAttempts(
+  what = 'or too many attempts: from it, or wrong passwords for this account'
+): MethodDecorator {
   return ApiResponse({
     status: 429,
-    description:
-      'Too many requests from this address, or too many attempts (`too_many_attempts`): from it, or wrong passwords for this account',
+    description: `Too many requests from this address, ${what} (\`too_many_attempts\`)`,
     schema: ref('ApiError'),
     headers: retryAfter('Seconds to wait; always sent')
   })
@@ -257,6 +262,32 @@ export function ApiOtherAccount(conflict?: ComponentName): MethodDecorator {
         }
       : { description: mismatch, schema: ref('ApiError') })
   })
+}
+
+/** What can go wrong with notifications, on top of the errors of every account route. */
+export function ApiPushErrors(route?: 'test'): MethodDecorator {
+  const unavailable = ApiResponse({
+    status: 503,
+    description:
+      'Accounts are switched off or unavailable (`accounts_unavailable`), or the site sends no notifications (`push_unavailable`)',
+    schema: ref('ApiError')
+  })
+  if (!route) return unavailable
+  return applyDecorators(
+    unavailable,
+    ApiTooManyAttempts('or too many tests for this account'),
+    ApiResponse({
+      status: 409,
+      description:
+        'Another account is signed in (`account_mismatch`), or this device gets no notifications (`push_off`), also when its browser has given them up',
+      schema: ref('ApiError')
+    }),
+    ApiResponse({
+      status: 502,
+      description: 'The push service of the browser did not take it (`push_failed`)',
+      schema: ref('ApiError')
+    })
+  )
 }
 
 /** The 409 of removing the only way to sign in. */

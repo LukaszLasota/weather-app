@@ -1,0 +1,114 @@
+import { BadRequestException, Injectable, Logger, type OnModuleInit } from '@nestjs/common'
+import type { Language, PushState, PushTarget } from '@weatherhub/shared'
+import { ECDH } from 'node:crypto'
+import { setTimeout as wait } from 'node:timers/promises'
+import { AttemptLimiter, TooManyAttemptsError } from '../auth/attempt-limiter.js'
+import type { PushSetup } from './push-config.js'
+import { PushGoneError, PushOffError, PushUnavailableError } from './push-errors.js'
+import { testMessage } from './push-messages.js'
+import type { PushSender } from './push-sender.js'
+import { pushServiceOf } from './push-services.js'
+import type { PushStore, StoredTarget } from './push-store.js'
+
+/** Time to close the app and lock the phone before a test comes. */
+export const TEST_DELAY_MS = 10_000
+/** A test that comes much later tells nothing. */
+const TEST_TTL_SECONDS = 5 * 60
+/** Each holds a connection of the host all the while. */
+const MOST_TESTS_AT_ONCE = 10
+
+/** Turns notifications on and off for one device, and sends it a test. */
+@Injectable()
+export class PushService implements OnModuleInit {
+  private readonly logger = new Logger(PushService.name)
+  /** By account: tests sent. */
+  private readonly tests = new AttemptLimiter({ minute: 5, hour: 30 })
+  /** Tests that wait or are being sent now, for everyone. */
+  private underWay = 0
+
+  constructor(
+    private readonly setup: PushSetup,
+    private readonly store: PushStore,
+    private readonly send: PushSender | null,
+    private readonly testDelayMs = TEST_DELAY_MS
+  ) {}
+
+  onModuleInit(): void {
+    if (this.setup.state !== 'misconfigured') return
+    for (const problem of this.setup.problems)
+      this.logger.error(`Notifications are off: ${problem}`)
+  }
+
+  async state(sessionId: string): Promise<PushState> {
+    if (this.setup.state !== 'on') return { publicKey: null, on: false }
+    const { publicKey } = this.setup.config
+    return { publicKey, on: (await this.store.of(sessionId)) !== null }
+  }
+
+  async turnOn(
+    userId: string,
+    sessionId: string,
+    lang: Language,
+    target: PushTarget
+  ): Promise<void> {
+    if (this.setup.state !== 'on') throw new PushUnavailableError()
+    if (!pushServiceOf(target.endpoint)) {
+      // A browser may have moved to another host: then the list needs it.
+      this.logger.warn(`Unknown push service: ${new URL(target.endpoint).hostname.slice(0, 100)}`)
+      throw new BadRequestException('Unknown push service')
+    }
+    if (!isKey(target.keys.p256dh)) throw new BadRequestException('Invalid key')
+    await this.store.save(userId, sessionId, lang, target)
+  }
+
+  /** Works also while the site sends none, so that nobody has to wait with it. */
+  async turnOff(sessionId: string): Promise<void> {
+    await this.store.remove(sessionId)
+  }
+
+  /**
+   * Sends this device a test, after a while. The answer waits for it, to say
+   * how it went to a page that is still open; when the page is closed
+   * meanwhile, which is the point of the wait, the test goes out all the same.
+   */
+  async sendTest(userId: string, sessionId: string): Promise<void> {
+    const { setup, send } = this
+    if (setup.state !== 'on' || !send) throw new PushUnavailableError()
+    if (this.underWay >= MOST_TESTS_AT_ONCE)
+      throw new TooManyAttemptsError(new Date(Date.now() + this.testDelayMs))
+    this.tests.take(userId)
+    this.underWay++
+    try {
+      await this.required(sessionId)
+      await wait(this.testDelayMs)
+      // Once more: someone may have turned them off or signed out.
+      const { id, lang, target } = await this.required(sessionId)
+      const message = testMessage(lang, setup.config.origin)
+      try {
+        await send(target, message, { ttlSeconds: TEST_TTL_SECONDS, urgency: 'high' })
+      } catch (error) {
+        if (!(error instanceof PushGoneError)) throw error
+        await this.store.drop(id)
+        throw new PushOffError()
+      }
+    } finally {
+      this.underWay--
+    }
+  }
+
+  private async required(sessionId: string): Promise<StoredTarget> {
+    const stored = await this.store.of(sessionId)
+    if (!stored) throw new PushOffError()
+    return stored
+  }
+}
+
+/** Whether it is a point of the curve; the schema has checked only how it is written. */
+function isKey(p256dh: string): boolean {
+  try {
+    ECDH.convertKey(p256dh, 'prime256v1', 'base64url')
+    return true
+  } catch {
+    return false
+  }
+}

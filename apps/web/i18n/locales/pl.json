@@ -840,6 +840,7 @@
       "title": "Konto (opcjonalne)",
       "what": "Konto pozwala mieć te same miejsca, pulpit i ustawienia na kilku urządzeniach. Zapisujemy w bazie: imię lub nazwę i adres e-mail (z Google, GitHuba albo z rejestracji), identyfikator z Google albo GitHuba, małą kopię zdjęcia profilowego, hasło w postaci skrótu, z którego nie da się go odczytać, listę „Moje miejsca”, układ pulpitu z miejscami kafelków i ustawienia, przy każdej sesji ogólną nazwę przeglądarki i systemu albo urządzenia (np. „Chrome, Windows” lub „Safari, iPhone”), żeby dało się poznać, gdzie konto jest zalogowane, a do tego daty: założenia konta, początku, przedłużenia i końca każdej sesji, dodania i ostatniego użycia każdego sposobu logowania (dla hasła: jego ostatniej zmiany) oraz ostatniego zapisu tych danych i zdjęcia. Nie zapisujemy przy koncie adresu IP, wersji przeglądarki, modelu urządzenia ani kluczy dostępu do Google i GitHuba.",
       "why": "Robimy to tylko po to, żeby prowadzić konto, które zakładasz (art. 6 ust. 1 lit. b RODO). Tych danych nikomu nie przekazujemy i nie używamy do reklam ani statystyk; leżą na serwerze firmy cyber_Folks.",
+      "push": "Powiadomienia włączasz osobno na każdym urządzeniu. Zapisujemy wtedy przy sesji: adres, pod którym przyjmuje je serwis twojej przeglądarki (Google, Apple, Mozilla albo Microsoft), klucze do szyfrowania, język i datę włączenia. Ten serwis wie, że i kiedy WeatherHub wysyła coś na to urządzenie, ale nie zna treści, bo jest zaszyfrowana. Te dane znikają od razu po wyłączeniu powiadomień, wylogowaniu urządzenia albo usunięciu konta.",
       "providers": "Logowanie przez Google albo GitHub odbywa się na stronie Google albo GitHuba. Ten serwis dowiaduje się, że logujesz się do WeatherHub, i podaje nam identyfikator, imię lub nazwę, adres e-mail i adres zdjęcia. Reszty, którą przy tym przesyła (np. publicznego profilu i pozostałych adresów e-mail z GitHuba), nie zapisujemy. Zdjęcie pobiera nasz serwer przy każdym logowaniu, a strony wczytują je od nas, więc Google i GitHub nie widzą, kiedy je oglądasz.",
       "cookies": "Zalogowanie pamięta ciasteczko {session}: losowy klucz sesji, ważny 30 dni i przedłużany, gdy korzystasz ze strony. Na czas samego logowania, najwyżej 10 minut, pojawia się też {start}. Oba są niezbędne do logowania i nie służą do niczego innego; bez logowania ich nie ma.",
       "keep": "Dane trzymamy, dopóki istnieje konto. Na stronie konta pobierzesz je w pliku i usuniesz konto: dane znikają z bazy od razu, a z kopii zapasowych hostingu wtedy, gdy hosting usunie te kopie (według jego dokumentacji trzyma je do 28 dni). Log dostępu serwera WWW może zawierać identyfikator konta, które usuwasz albo od którego odłączasz sposób logowania, i jednorazowy kod logowania, który po użyciu jest bezwartościowy.",
@@ -900,7 +901,11 @@
       "link": "Ten link już nie działa: jest za stary, był użyty albo zastąpił go nowszy.",
       "attempts": "Za dużo prób. Spróbuj ponownie za {wait}.",
       "attemptsSoon": "Za dużo prób. Spróbuj ponownie później.",
-      "mailLimited": "Dziś nie możemy wysłać więcej maili. Spróbuj jutro."
+      "mailLimited": "Dziś nie możemy wysłać więcej maili. Spróbuj jutro.",
+      "pushOff": "Powiadomienia przestały działać na tym urządzeniu. Włącz je jeszcze raz.",
+      "pushFailed": "Serwis, przez który ta przeglądarka dostaje powiadomienia, nie przyjął wiadomości. Spróbuj ponownie za kilka minut.",
+      "pushUnavailable": "Strona teraz nie wysyła powiadomień.",
+      "pushRefused": "Przeglądarka ich nie włączyła. Sprawdź jej ustawienia powiadomień i spróbuj ponownie; w oknie prywatnym mogą nie działać."
     },
     "synced": "Lista „Moje miejsca”, pulpit i ustawienia są takie same na każdym urządzeniu, na którym się zalogujesz.",
     "notSynced": "Synchronizacja teraz nie działa; zmiany czekają w tej przeglądarce",
@@ -941,6 +946,39 @@
       "ended": "Wylogowano: {device}. Lista miejsc i pulpit znikną z tamtej przeglądarki, gdy ktoś otworzy w niej tę stronę.",
       "loadFailed": "Nie udało się wczytać listy urządzeń",
       "endFailed": "Nie udało się wylogować urządzenia"
+    },
+    "push": {
+      "title": "Powiadomienia",
+      "text": "Na razie to próba: sprawdź, czy powiadomienia z WeatherHub dochodzą na to urządzenie. Później będą nimi ostrzeżenia IMGW i zapowiedzi pogody dla twoich miejsc.",
+      "support": {
+        "install": "Na iPhonie i iPadzie powiadomienia działają tylko w zainstalowanej aplikacji (iOS 16.4 lub nowszy). Wybierz „Zainstaluj aplikację” na dole strony, otwórz WeatherHub z ekranu początkowego i zaloguj się tam.",
+        "no": "Ta przeglądarka nie obsługuje powiadomień."
+      },
+      "blocked": "Powiadomienia z tej strony są zablokowane. Odblokuj je w ustawieniach przeglądarki albo telefonu i wróć tutaj.",
+      "turnOn": "Włącz na tym urządzeniu",
+      "turnOff": "Wyłącz",
+      "isOn": "Włączone na tym urządzeniu",
+      "ends": "Wylogowanie z tego urządzenia i 30 dni bez wizyty wyłączają powiadomienia.",
+      "test": "Wyślij próbne powiadomienie",
+      "testHint": "Próbne powiadomienie wyjdzie po 10 sekundach, więc zdążysz zamknąć aplikację i zablokować ekran.",
+      "busy": {
+        "turnOn": "Włączam…",
+        "turnOff": "Wyłączam…",
+        "test": "Powiadomienie wyjdzie za 10 sekund. Możesz już zamknąć aplikację."
+      },
+      "outcome": {
+        "on": "Powiadomienia są włączone.",
+        "off": "Powiadomienia są wyłączone.",
+        "dismissed": "Bez twojej zgody przeglądarka nie pokaże powiadomień.",
+        "sent": "Wysłane. Jeśli nie pojawi się w ciągu minuty, sprawdź ustawienia powiadomień i oszczędzania baterii na tym urządzeniu.",
+        "unsure": "Połączenie się przerwało, więc nie wiemy, czy powiadomienie wyszło. Jeśli nie przyszło, wyślij je jeszcze raz."
+      },
+      "failed": {
+        "turnOn": "Nie udało się włączyć powiadomień",
+        "turnOff": "Nie udało się wyłączyć powiadomień",
+        "test": "Nie udało się wysłać próbnego powiadomienia"
+      },
+      "loadFailed": "Nie udało się sprawdzić powiadomień"
     },
     "signOut": {
       "title": "Wylogowanie",

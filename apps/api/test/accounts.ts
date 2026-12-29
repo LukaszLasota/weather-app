@@ -9,6 +9,9 @@ import { SESSION_DAYS } from '../src/auth/auth.js'
 import type { LeakCheck } from '../src/auth/leaked-passwords.js'
 import type { MailSender } from '../src/auth/mail-sender.js'
 import { EVEN_MS } from '../src/auth/password.service.js'
+import type { PushSetup } from '../src/push/push-config.js'
+import type { PushSender } from '../src/push/push-sender.js'
+import { PUSH_SENDER, TEST_DELAY } from '../src/push/push.module.js'
 import { configureApp } from '../src/configure-app.js'
 import { sessions, users } from '../src/db/schema.js'
 import type { App } from './api-test-app.js'
@@ -40,10 +43,16 @@ export async function startAccountApp(
   databaseUrl: string,
   auth: AuthSetup = { state: 'on', config: authConfig },
   send: MailSender | null = null,
-  isLeaked: LeakCheck = () => Promise.resolve(false)
+  isLeaked: LeakCheck = () => Promise.resolve(false),
+  push: { setup: PushSetup; send: PushSender | null; delayMs?: number } = {
+    setup: { state: 'off' },
+    send: null
+  }
 ): Promise<INestApplication<App>> {
   const moduleRef = await Test.createTestingModule({
-    imports: [AppModule.forRoot({ databaseUrl, port: 3001, version: '9.9.9', auth })]
+    imports: [
+      AppModule.forRoot({ databaseUrl, port: 3001, version: '9.9.9', auth, push: push.setup })
+    ]
   })
     .overrideProvider(MAIL_SENDER)
     .useValue(send)
@@ -51,6 +60,10 @@ export async function startAccountApp(
     .useValue(isLeaked)
     .overrideProvider(EVEN_MS)
     .useValue(0)
+    .overrideProvider(PUSH_SENDER)
+    .useValue(push.send)
+    .overrideProvider(TEST_DELAY)
+    .useValue(push.delayMs ?? 0)
     .compile()
   const app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false })
   configureApp(app)

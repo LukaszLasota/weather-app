@@ -1,0 +1,58 @@
+import { z } from 'zod'
+import { accountRefSchema } from './account.js'
+import { languageSchema } from './places.js'
+
+/** So many bytes as base64url, which is how browsers write the keys. */
+const base64url = (length: number) =>
+  z
+    .string()
+    .length(length)
+    .regex(/^[A-Za-z0-9_-]+$/)
+
+/**
+ * Where a push service takes messages for one browser, and the keys that only
+ * this browser can open them with: `PushSubscription.toJSON()`.
+ */
+export const pushTargetSchema = z.object({
+  endpoint: z.url({ protocol: /^https$/ }).max(1024),
+  keys: z.object({
+    /** The public key of the browser, 65 bytes. */
+    p256dh: base64url(87),
+    /** A secret shared with the browser, 16 bytes. */
+    auth: base64url(22)
+  })
+})
+export type PushTarget = z.infer<typeof pushTargetSchema>
+
+/** The body of GET /api/account/push. */
+export const pushStateSchema = z.object({
+  /** What a browser needs to subscribe; null while the site sends no notifications. */
+  publicKey: z.string().nullable(),
+  /** Whether this device, that is this session, gets them. */
+  on: z.boolean()
+})
+export type PushState = z.infer<typeof pushStateSchema>
+
+/** The body of PUT /api/account/push. */
+export const pushOnSchema = accountRefSchema.extend({
+  /** What the notifications are written in. */
+  lang: languageSchema,
+  target: pushTargetSchema
+})
+export type PushOn = z.infer<typeof pushOnSchema>
+
+/**
+ * What a push service delivers, in the format of Declarative Web Push: Safari
+ * can show it by itself, elsewhere the service worker does.
+ */
+export interface PushMessage {
+  /** Says that this is that format. */
+  web_push: 8030
+  notification: {
+    title: string
+    body: string
+    lang: string
+    /** The page a tap opens, as a whole address. */
+    navigate: string
+  }
+}

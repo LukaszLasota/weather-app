@@ -840,6 +840,7 @@
       "title": "Account (optional)",
       "what": "An account gives you the same places, dashboard and settings on several devices. The database keeps: your name and e-mail address (from Google, GitHub or the sign-up form), your id from Google or GitHub, a small copy of your profile photo, a hash of your password from which it cannot be read, the \"My places\" list, the layout of your dashboard with the places of its tiles, your settings, with each session the general name of the browser and of the system or device (like \"Chrome, Windows\" or \"Safari, iPhone\"), so that you can tell where the account is signed in, and dates: when the account was opened, when each session began, was extended and ends, when each way to sign in was added and last used (for a password: last changed), and when these data and the photo were last saved. With an account we do not keep your IP address, the version of your browser, the model of your device, or keys to your Google or GitHub account.",
       "why": "We do this only to run the account you open (Article 6(1)(b) of the GDPR). The data are passed on to no one and not used for ads or statistics; they are on a server of cyber_Folks.",
+      "push": "You turn notifications on for each device on its own. With its session we then keep: the address at which the service of your browser (Google, Apple, Mozilla or Microsoft) takes them, the keys for encryption, the language and the date you turned them on. That service knows that WeatherHub sends something to this device, and when, but not what it says, because it is encrypted. These data are gone at once when you turn notifications off, sign the device out or delete the account.",
       "providers": "Signing in with Google or GitHub happens on their page. That service learns that you are signing in to WeatherHub, and gives us your id, name, e-mail address and the address of your photo. We do not keep the rest of what it sends (such as the public profile and your other e-mail addresses from GitHub). Our server fetches the photo at each sign-in and the pages load it from us, so Google and GitHub do not see when you look at them.",
       "cookies": "The cookie {session} remembers that you are signed in: a random session key, valid for 30 days and extended while you use the site. During the sign-in itself, for 10 minutes at most, there is also {start}. Both are needed for signing in and used for nothing else; without signing in there are none.",
       "keep": "We keep the data for as long as the account exists. On the account page you can download them as a file and delete the account: the data leave the database at once, and the hosting company’s backups when it removes those (it keeps them for up to 28 days, by its documentation). The web server’s access log may hold the id of an account that is deleted or has a way to sign in removed, and a one-time sign-in code that is worthless once used.",
@@ -900,7 +901,11 @@
       "link": "This link no longer works: it is too old, has been used, or a newer one replaced it.",
       "attempts": "Too many tries. Try again in {wait}.",
       "attemptsSoon": "Too many tries. Try again later.",
-      "mailLimited": "We cannot send any more mail today. Please try tomorrow."
+      "mailLimited": "We cannot send any more mail today. Please try tomorrow.",
+      "pushOff": "Notifications have stopped working on this device. Turn them on again.",
+      "pushFailed": "The service that brings notifications to this browser did not take the message. Try again in a few minutes.",
+      "pushUnavailable": "The site sends no notifications at the moment.",
+      "pushRefused": "The browser did not turn them on. Check its settings for notifications and try again; they may not work in a private window."
     },
     "synced": "Your \"My places\" list, dashboard and settings are the same on every device you sign in on.",
     "notSynced": "Synchronising does not work now; changes wait in this browser",
@@ -941,6 +946,39 @@
       "ended": "Signed out: {device}. The list of places and the dashboard leave that browser when someone opens this site in it.",
       "loadFailed": "The list of devices could not be loaded",
       "endFailed": "The device could not be signed out"
+    },
+    "push": {
+      "title": "Notifications",
+      "text": "This is a trial for now: see whether notifications from WeatherHub reach this device. Later they will bring warnings of IMGW, the Polish weather service, and the weather ahead in your places.",
+      "support": {
+        "install": "On an iPhone or iPad notifications work only in the installed app (iOS 16.4 or later). Choose \"Install the app\" at the bottom of the page, open WeatherHub from the Home Screen and sign in there.",
+        "no": "This browser does not support notifications."
+      },
+      "blocked": "Notifications from this site are blocked. Allow them in the settings of your browser or phone and come back here.",
+      "turnOn": "Turn on for this device",
+      "turnOff": "Turn off",
+      "isOn": "On for this device",
+      "ends": "Signing out on this device, or 30 days without a visit, turns notifications off.",
+      "test": "Send a test notification",
+      "testHint": "A test goes out after 10 seconds, so there is time to close the app and lock the screen.",
+      "busy": {
+        "turnOn": "Turning on…",
+        "turnOff": "Turning off…",
+        "test": "The notification goes out in 10 seconds. You can close the app now."
+      },
+      "outcome": {
+        "on": "Notifications are on.",
+        "off": "Notifications are off.",
+        "dismissed": "Without your permission the browser shows no notifications.",
+        "sent": "Sent. If it does not show within a minute, check the settings for notifications and battery saving on this device.",
+        "unsure": "The connection broke, so we do not know whether the notification went out. If it did not come, send it again."
+      },
+      "failed": {
+        "turnOn": "Could not turn notifications on",
+        "turnOff": "Could not turn notifications off",
+        "test": "Could not send the test notification"
+      },
+      "loadFailed": "Could not check the notifications"
     },
     "signOut": {
       "title": "Signing out",

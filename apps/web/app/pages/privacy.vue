@@ -7,7 +7,7 @@
 const { t, d } = useI18n()
 
 const EMAIL = 'lukaszlasota89r@gmail.com'
-const UPDATED = new Date('2026-12-28T12:00:00Z')
+const UPDATED = new Date('2026-12-29T12:00:00Z')
 
 useHead({ title: () => `${t('privacy.title')} · WeatherHub` })
 </script>
@@ -50,6 +50,7 @@ useHead({ title: () => `${t('privacy.title')} · WeatherHub` })
       <div class="flex flex-col gap-3">
         <p>{{ t('privacy.account.what') }}</p>
         <p>{{ t('privacy.account.why') }}</p>
+        <p>{{ t('privacy.account.push') }}</p>
         <p>{{ t('privacy.account.providers') }}</p>
         <p>{{ t('privacy.account.mail') }}</p>
         <p>{{ t('privacy.account.guard') }}</p>

@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+import { createECDH } from 'node:crypto'
 
 // The static build (`nuxt generate`) behind a server with the production
 // rules, and the API from its build, on its own database, with Open-Meteo and
@@ -13,6 +14,12 @@ const MAIL_PORT = 3102
 /** Where the tests read the mails; `linkMailedTo` in e2e/tests/sign-in.ts knows it too. */
 const MAIL_HTTP_PORT = 3103
 const ORIGIN = `http://127.0.0.1:${WEB_PORT}`
+
+/** The keys for notifications, new for each run: none belong in the repository. */
+const vapid = createECDH('prime256v1')
+vapid.generateKeys()
+// Without the zeros it begins with, one key in 256 is shorter.
+const vapidPrivate = Buffer.from(vapid.getPrivateKey('hex').padStart(64, '0'), 'hex')
 
 export default defineConfig({
   testDir: './tests',
@@ -54,7 +61,9 @@ export default defineConfig({
         GITHUB_CLIENT_ID: 'e2e-github',
         GITHUB_CLIENT_SECRET: 'e2e',
         MAIL_URL: `smtp://127.0.0.1:${MAIL_PORT}`,
-        MAIL_FROM: 'noreply@weather.example'
+        MAIL_FROM: 'noreply@weather.example',
+        VAPID_PUBLIC_KEY: vapid.getPublicKey('base64url'),
+        VAPID_PRIVATE_KEY: vapidPrivate.toString('base64url')
       },
       // A 503 until the hourly task has collected the stations, 15 s after the
       // start: the tests of the air read them.
