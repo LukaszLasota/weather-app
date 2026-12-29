@@ -116,7 +116,7 @@ export function usePlaceForecast(
   let loading = false
   /** When the last load began (ms). */
   let askedAt = 0
-  /** Old answers of the API in a row. */
+  /** Tries in a row since the API gave an old answer, that one too. */
   let oldAnswers = 0
   /** The address remembered as the place viewed last. */
   let remembered: string | null = null
@@ -216,7 +216,10 @@ export function usePlaceForecast(
       }
     } catch (error) {
       if (current.signal.aborted) return
-      if (quietly && forecast.value) return
+      if (quietly && forecast.value) {
+        if (oldAnswers > 0) oldAnswers++
+        return
+      }
       const why = asFailure(error)
       if (why.kind === 'not_found') {
         place.value = null

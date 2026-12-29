@@ -637,6 +637,18 @@ describe('usePlaceForecast', () => {
       stop()
     })
 
+    it('counts a try that failed after an old answer as well', async () => {
+      answers.set('/api/forecast', () => fetchedAt(Date.now(), true))
+      const { stop } = start('3094802-krakow')
+      await vi.advanceTimersByTimeAsync(0)
+      answers.set('/api/forecast', () => {
+        throw new ApiFailure('unavailable')
+      })
+      await vi.advanceTimersByTimeAsync(9 * 60_000)
+      expect(asked()).toBe(4)
+      stop()
+    })
+
     it('goes on asking when all it got was what the browser kept', async () => {
       const kept = fetchedAt(Date.now() - 2 * HOUR)
       answers.set('/api/forecast', () => {
