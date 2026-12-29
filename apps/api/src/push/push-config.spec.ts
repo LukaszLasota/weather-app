@@ -42,6 +42,7 @@ describe('loadPushSetup', () => {
     ['half a pair', { VAPID_PUBLIC_KEY: publicKey }, /without VAPID_PRIVATE_KEY/],
     ['the other half', { VAPID_PRIVATE_KEY: privateKey }, /without VAPID_PUBLIC_KEY/],
     ['keys of two pairs', { ...env, VAPID_PUBLIC_KEY: keyPair().publicKey }, /not a pair/],
+    ['a key with padding', { ...env, VAPID_PRIVATE_KEY: `${privateKey}=` }, /not a pair/],
     ['something else', { ...env, VAPID_PRIVATE_KEY: 'nonsense' }, /not a pair/],
     [
       'the two swapped',

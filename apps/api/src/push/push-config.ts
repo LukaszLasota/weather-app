@@ -38,6 +38,8 @@ export function loadPushSetup(env: Record<string, string | undefined>, auth: Aut
 }
 
 function isPair(publicKey: string, privateKey: string): boolean {
+  // Node also reads a key with padding or in plain base64, and `web-push` refuses it.
+  if (!/^[\w-]{87}$/.test(publicKey) || !/^[\w-]{43}$/.test(privateKey)) return false
   try {
     const curve = createECDH('prime256v1')
     curve.setPrivateKey(privateKey, 'base64url')

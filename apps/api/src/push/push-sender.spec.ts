@@ -85,11 +85,15 @@ describe('the push sender', () => {
     expect(failed).toMatchObject({ service: 'fcm.googleapis.com', why })
   })
 
-  it('fails when the push service does not answer', async () => {
-    fetched.mockRejectedValue(new DOMException('Timed out', 'TimeoutError'))
+  const noHost = Object.assign(new Error('getaddrinfo'), { code: 'ENOTFOUND' })
+  it.each([
+    ['TimeoutError', new DOMException('Timed out', 'TimeoutError')],
+    ['ENOTFOUND', new TypeError('fetch failed', { cause: noHost })]
+  ])('fails with %s when the push service does not answer', async (why, error) => {
+    fetched.mockRejectedValue(error)
     await expect(send(subscribed().target, message, options)).rejects.toMatchObject({
       name: 'PushFailedError',
-      why: 'TimeoutError'
+      why
     })
   })
 

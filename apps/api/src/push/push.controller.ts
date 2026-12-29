@@ -96,7 +96,7 @@ export class PushController {
     operationId: 'testPush',
     summary: 'Sends this device a test notification',
     description:
-      'After 10 seconds, so that there is time to close the app. The answer comes after that; the notification also goes out when nobody waits for it. At most 5 a minute and 30 an hour for an account.'
+      'After 10 seconds, so that there is time to close the app. The answer comes after that; the notification also goes out when nobody waits for it. At most 5 a minute and 30 an hour for an account, and 10 waiting at once for everyone.'
   })
   @ApiJsonBody('AccountRef')
   @ApiNoContentResponse({ description: 'The push service of the browser has taken it' })

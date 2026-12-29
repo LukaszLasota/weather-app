@@ -8,7 +8,10 @@ export function keyPair() {
   curve.generateKeys()
   return {
     publicKey: curve.getPublicKey('base64url'),
-    privateKey: curve.getPrivateKey('base64url').padStart(43, 'A')
+    // Without the zeros it begins with, one key in 256 is shorter.
+    privateKey: Buffer.from(curve.getPrivateKey('hex').padStart(64, '0'), 'hex').toString(
+      'base64url'
+    )
   }
 }
 

@@ -18,6 +18,8 @@ const ORIGIN = `http://127.0.0.1:${WEB_PORT}`
 /** The keys for notifications, new for each run: none belong in the repository. */
 const vapid = createECDH('prime256v1')
 vapid.generateKeys()
+// Without the zeros it begins with, one key in 256 is shorter.
+const vapidPrivate = Buffer.from(vapid.getPrivateKey('hex').padStart(64, '0'), 'hex')
 
 export default defineConfig({
   testDir: './tests',
@@ -61,7 +63,7 @@ export default defineConfig({
         MAIL_URL: `smtp://127.0.0.1:${MAIL_PORT}`,
         MAIL_FROM: 'noreply@weather.example',
         VAPID_PUBLIC_KEY: vapid.getPublicKey('base64url'),
-        VAPID_PRIVATE_KEY: vapid.getPrivateKey('base64url').padStart(43, 'A')
+        VAPID_PRIVATE_KEY: vapidPrivate.toString('base64url')
       },
       // A 503 until the hourly task has collected the stations, 15 s after the
       // start: the tests of the air read them.

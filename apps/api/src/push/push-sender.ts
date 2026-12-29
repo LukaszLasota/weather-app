@@ -1,5 +1,6 @@
 import type { PushMessage, PushTarget } from '@weatherhub/shared'
 import { generateRequestDetails } from 'web-push'
+import { errorCode } from '../db/error-code.js'
 import { readBody } from '../http/read-body.js'
 import type { PushConfig } from './push-config.js'
 import { PushFailedError, PushGoneError } from './push-errors.js'
@@ -37,7 +38,8 @@ export function createPushSender({ subject, publicKey, privateKey }: PushConfig)
         signal: AbortSignal.timeout(TIMEOUT_MS)
       })
     } catch (error) {
-      throw new PushFailedError(service, error instanceof Error ? error.name : 'unknown')
+      const name = error instanceof Error ? error.name : 'unknown'
+      throw new PushFailedError(service, errorCode(error) ?? name)
     }
     const reason = await reasonOf(response)
     if (response.status === 404 || response.status === 410) throw new PushGoneError()

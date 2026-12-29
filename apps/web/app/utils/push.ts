@@ -32,8 +32,14 @@ export function pushToShow(data: { json: () => unknown } | null, origin: string)
 
 /** A tap opens a page of this site, or its start page. */
 export function ownPage(address: unknown, origin: string): string {
-  const url = typeof address === 'string' && URL.canParse(address) ? new URL(address) : null
-  return url?.origin === origin ? url.href : `${origin}/`
+  try {
+    // Not `URL.canParse`: Safari has it since 17, notifications since 16.4.
+    const url = new URL(String(address))
+    if (url.origin === origin) return url.href
+  } catch {
+    // Not an address.
+  }
+  return `${origin}/`
 }
 
 export const isPushState = (value: unknown): value is PushState => {

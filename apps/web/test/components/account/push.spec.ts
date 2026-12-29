@@ -43,6 +43,7 @@ const browser = {
   made: 0,
   refuses: false
 }
+const requestPermission = vi.fn(() => Promise.resolve((browser.permission = browser.says)))
 const pushManager = {
   getSubscription: () => Promise.resolve(browser.subscription),
   subscribe: vi.fn(() => {
@@ -57,7 +58,7 @@ function withPush() {
     get permission() {
       return browser.permission
     },
-    requestPermission: () => Promise.resolve((browser.permission = browser.says))
+    requestPermission
   })
   const worker = { pushManager }
   Object.defineProperty(navigator, 'serviceWorker', {
@@ -84,6 +85,7 @@ beforeEach(() => {
     refuses: false
   })
   pushManager.subscribe.mockClear()
+  requestPermission.mockClear()
   withPush()
 })
 afterEach(async () => {
@@ -117,9 +119,11 @@ describe('notifications on this device', () => {
   it('turns them on after a click, and keeps focus in the card', async () => {
     const { wrapper, button, buttons, status } = await ready(OFF)
     await expectNoAxeViolations(document.body)
-    expect(browser.permission).toBe('default')
+    expect(requestPermission).not.toHaveBeenCalled()
     button(OFF[0]!)!.element.focus()
-    await button(OFF[0]!)!.trigger('click')
+    button(OFF[0]!)!.element.click()
+    // At once, not after a request: Safari asks only while it handles the tap.
+    expect(requestPermission).toHaveBeenCalledOnce()
     await vi.waitFor(() => expect(status()).toBe('Powiadomienia są włączone.'))
     expect(pushManager.subscribe).toHaveBeenCalledExactlyOnceWith({
       userVisibleOnly: true,
@@ -235,23 +239,27 @@ describe('the test notification', () => {
     const { wrapper, button, status } = await press()
     await vi.waitFor(() => expect(sent).toEqual([['/test', { accountId: 'account-1' }]]))
     expect(status()).toContain('za 10 sekund')
+    for (const one of wrapper.findAll('button'))
+      expect(one.attributes('aria-disabled')).toBe('true')
     await button(ON[0]!)!.trigger('click')
     send()
     await vi.waitFor(() => expect(status()).toMatch(/^Wysłane\./))
     expect(sent).toHaveLength(1)
+    expect(button(ON[0]!)!.attributes('aria-disabled')).toBeUndefined()
     wrapper.unmount()
   })
 
   it('does not call it a failure when the connection broke: it may have gone out', async () => {
     const ask = fetch
+    const lost = vi.fn<typeof fetch>(() => Promise.reject(new TypeError('Failed to fetch')))
     vi.stubGlobal('fetch', (...args: Parameters<typeof fetch>) =>
-      String(args[0]).endsWith('/test')
-        ? Promise.reject(new TypeError('Failed to fetch'))
-        : ask(...args)
+      String(args[0]).endsWith('/test') ? lost(...args) : ask(...args)
     )
     const { wrapper, status } = await press()
     await vi.waitFor(() => expect(status()).toContain('Połączenie się przerwało'))
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    // Asked for so that closing the app does not stop it.
+    expect(lost.mock.calls[0]![1]).toMatchObject({ keepalive: true })
     wrapper.unmount()
   })
 

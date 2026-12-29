@@ -26,7 +26,7 @@ export class PushGoneError extends Error {
 export class PushFailedError extends Error {
   constructor(
     readonly service: string,
-    /** For the log: "HTTP 403 BadJwtToken", "TimeoutError". Never the address or an answer in full. */
+    /** For the log: "HTTP 403 BadJwtToken", "TimeoutError", "ENOTFOUND". Never the address or an answer in full. */
     readonly why: string
   ) {
     super('The push service did not take the message')

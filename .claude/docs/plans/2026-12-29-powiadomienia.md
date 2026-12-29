@@ -18,6 +18,7 @@ Zgoda z 2026-12-29 obejmuje tylko próbę (PR 1), bez pytania o PR, scalenie i w
 - Jutrzejsza pogoda raz dziennie około 18:00: mróz (poniżej 0 °C), upał (od 30 °C), porywy od 70 km/h, opad od 20 mm. Progi stałe.
 - Cisza od 22:00 do 7:00; w nocy tylko ostrzeżenia 3. stopnia.
 - Do rozstrzygnięcia: wygasła sesja (30 dni bez wizyty) kasuje dziś także powiadomienia, a sama długa nieobecność nie ma ich wyłączać.
+- Do zrobienia przy wysyłce na większą skalę: ten sam podpis (JWT) używany najwyżej przez godzinę, bo tak zaleca Apple, i obsługa `pushsubscriptionchange`, gdy przeglądarka sama zmieni adres.
 
 ## Ograniczenia
 

@@ -39,6 +39,14 @@ const subscribing = (page: Page, address: string) =>
       } as unknown as PushSubscription)
     }
   }, address)
+/** What the last test uses of a service worker: the types here are those of a page. */
+interface WorkerScope {
+  clients: object
+  registration: ServiceWorkerRegistration
+  NotificationEvent: new (type: string, init: { notification: Notification }) => Event
+  dispatchEvent: (event: Event) => boolean
+}
+
 const address = (end = '') =>
   `https://fcm.googleapis.com/fcm/send/${Math.random().toString(36).slice(2)}${end}`
 
@@ -104,13 +112,15 @@ test('the service worker shows what comes and opens its page', async ({ page, ba
   // No test can tap a notification of the system: the service worker is told of a tap.
   const worker = page.context().serviceWorkers()[0]!
   const opened = await worker.evaluate(async () => {
-    const scope = self as unknown as ServiceWorkerGlobalScope
+    const scope = self as unknown as WorkerScope
     const urls: string[] = []
     Object.defineProperty(scope.clients, 'openWindow', {
       value: (url: string) => Promise.resolve(void urls.push(url))
     })
     const [notification] = await scope.registration.getNotifications()
-    scope.dispatchEvent(new NotificationEvent('notificationclick', { notification: notification! }))
+    scope.dispatchEvent(
+      new scope.NotificationEvent('notificationclick', { notification: notification! })
+    )
     for (let i = 0; i < 50 && urls.length === 0; i++) await new Promise((r) => setTimeout(r, 20))
     return urls
   })

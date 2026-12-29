@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { hasKey, isPushState, ownPage, pushToShow } from './push'
 
 const ORIGIN = 'https://weather.example'
@@ -37,6 +37,15 @@ describe('pushToShow', () => {
 })
 
 describe('ownPage', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('works in Safari 16, which has notifications and no URL.canParse', () => {
+    const Older = class extends URL {}
+    Object.defineProperty(Older, 'canParse', { value: undefined })
+    vi.stubGlobal('URL', Older)
+    expect(ownPage(`${ORIGIN}/en/account/`, ORIGIN)).toBe(`${ORIGIN}/en/account/`)
+  })
+
   it.each([
     [`${ORIGIN}/en/account/`, `${ORIGIN}/en/account/`],
     ['https://evil.example/pl/', `${ORIGIN}/`],

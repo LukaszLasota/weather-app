@@ -102,7 +102,8 @@ export function usePush(accountId: string) {
   const test = () =>
     run('test', async () => {
       try {
-        const options = { body: { accountId }, timeoutMs: TEST_TIMEOUT_MS }
+        // Closing the app at once must not stop the request on its way out.
+        const options = { body: { accountId }, timeoutMs: TEST_TIMEOUT_MS, keepalive: true }
         await apiSend('POST', '/api/account/push/test', options)
         return 'sent'
       } catch (error) {

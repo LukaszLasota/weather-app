@@ -33,6 +33,8 @@ async function act(action: () => Promise<void>) {
   if (document.activeElement === document.body) body.value?.focus({ preventScroll: true })
 }
 
+/** Not `disabled`: the button pressed keeps the focus. A test takes over 10 seconds. */
+const waits = computed(() => busy.value !== null || undefined)
 const status = computed(() => {
   if (busy.value) return t(`account.push.busy.${busy.value}`)
   return outcome.value ? t(`account.push.outcome.${outcome.value}`) : ''
@@ -60,17 +62,28 @@ const status = computed(() => {
       </UiAlert>
       <template v-else-if="on">
         <p class="font-semibold">{{ t('account.push.isOn') }}</p>
+        <p class="text-sm text-muted">{{ t('account.push.ends') }}</p>
         <p id="push-test-hint" class="text-sm text-muted">{{ t('account.push.testHint') }}</p>
         <div class="flex flex-wrap gap-3">
-          <UiButton variant="primary" aria-describedby="push-test-hint" @click="act(test)">{{
-            t('account.push.test')
+          <UiButton
+            variant="primary"
+            aria-describedby="push-test-hint"
+            :aria-disabled="waits"
+            @click="act(test)"
+            >{{ t('account.push.test') }}</UiButton
+          >
+          <UiButton :aria-disabled="waits" @click="act(turnOff)">{{
+            t('account.push.turnOff')
           }}</UiButton>
-          <UiButton @click="act(turnOff)">{{ t('account.push.turnOff') }}</UiButton>
         </div>
       </template>
-      <UiButton v-else variant="primary" @click="act(() => turnOn(locale))">{{
-        t('account.push.turnOn')
-      }}</UiButton>
+      <UiButton
+        v-else
+        variant="primary"
+        :aria-disabled="waits"
+        @click="act(() => turnOn(locale))"
+        >{{ t('account.push.turnOn') }}</UiButton
+      >
       <AccountFailure
         v-if="failure"
         :title="t(`account.push.failed.${failure.action}`)"

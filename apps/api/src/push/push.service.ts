@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, Logger, type OnModuleInit } from '@nes
 import type { Language, PushState, PushTarget } from '@weatherhub/shared'
 import { ECDH } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
-import { AttemptLimiter } from '../auth/attempt-limiter.js'
+import { AttemptLimiter, TooManyAttemptsError } from '../auth/attempt-limiter.js'
 import type { PushSetup } from './push-config.js'
 import { PushGoneError, PushOffError, PushUnavailableError } from './push-errors.js'
 import { testMessage } from './push-messages.js'
@@ -14,6 +14,8 @@ import type { PushStore, StoredTarget } from './push-store.js'
 export const TEST_DELAY_MS = 10_000
 /** A test that comes much later tells nothing. */
 const TEST_TTL_SECONDS = 5 * 60
+/** Each holds a connection of the host all the while. */
+const MOST_TESTS_AT_ONCE = 10
 
 /** Turns notifications on and off for one device, and sends it a test. */
 @Injectable()
@@ -21,6 +23,8 @@ export class PushService implements OnModuleInit {
   private readonly logger = new Logger(PushService.name)
   /** By account: tests sent. */
   private readonly tests = new AttemptLimiter({ minute: 5, hour: 30 })
+  /** Tests that wait or are being sent now, for everyone. */
+  private underWay = 0
 
   constructor(
     private readonly setup: PushSetup,
@@ -48,7 +52,11 @@ export class PushService implements OnModuleInit {
     target: PushTarget
   ): Promise<void> {
     if (this.setup.state !== 'on') throw new PushUnavailableError()
-    if (!pushServiceOf(target.endpoint)) throw new BadRequestException('Unknown push service')
+    if (!pushServiceOf(target.endpoint)) {
+      // A browser may have moved to another host: then the list needs it.
+      this.logger.warn(`Unknown push service: ${new URL(target.endpoint).hostname.slice(0, 100)}`)
+      throw new BadRequestException('Unknown push service')
+    }
     if (!isKey(target.keys.p256dh)) throw new BadRequestException('Invalid key')
     await this.store.save(userId, sessionId, lang, target)
   }
@@ -66,20 +74,25 @@ export class PushService implements OnModuleInit {
   async sendTest(userId: string, sessionId: string): Promise<void> {
     const { setup, send } = this
     if (setup.state !== 'on' || !send) throw new PushUnavailableError()
+    if (this.underWay >= MOST_TESTS_AT_ONCE)
+      throw new TooManyAttemptsError(new Date(Date.now() + this.testDelayMs))
     this.tests.take(userId)
-    await this.required(sessionId)
-    await wait(this.testDelayMs)
-    // Once more: someone may have turned them off or signed out.
-    const { id, lang, target } = await this.required(sessionId)
+    this.underWay++
     try {
-      await send(target, testMessage(lang, setup.config.origin), {
-        ttlSeconds: TEST_TTL_SECONDS,
-        urgency: 'high'
-      })
-    } catch (error) {
-      if (!(error instanceof PushGoneError)) throw error
-      await this.store.drop(id)
-      throw new PushOffError()
+      await this.required(sessionId)
+      await wait(this.testDelayMs)
+      // Once more: someone may have turned them off or signed out.
+      const { id, lang, target } = await this.required(sessionId)
+      const message = testMessage(lang, setup.config.origin)
+      try {
+        await send(target, message, { ttlSeconds: TEST_TTL_SECONDS, urgency: 'high' })
+      } catch (error) {
+        if (!(error instanceof PushGoneError)) throw error
+        await this.store.drop(id)
+        throw new PushOffError()
+      }
+    } finally {
+      this.underWay--
     }
   }
 
