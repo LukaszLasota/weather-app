@@ -28,11 +28,12 @@ Weather and climate from open public data, in Polish and English: forecasts for 
 - **Forecast** for any place: now, the next 48 hours as a chart, 16 days, sunrise and sunset; search in Polish or English.
 - **My location**, rounded to about 1 km and named after the nearest town or village (about 270,000 places from GeoNames).
 - **Climate:** today and the last 30 days against the 1991–2020 normal of each calendar day, with records and totals. Normals come from 30 years of ERA5 reanalysis, with NASA POWER standing in while a place is being prepared.
-- **Climate since 1940** for the 21 cities of the map: the mean temperature of every year with its trend, the records, and a page that compares two cities. A nightly job downloads about three cities a night, inside the free limits; a city that is not complete yet says how many of its years are there.
+- **Climate since 1940** for the 21 cities of the map: the mean temperature of every year with its trend, the records, and a page that compares two cities.
+- **Planner:** the best hours of the next two days for running, cycling, a walk, the laundry and a barbecue, and why.
 - **Warnings** of the Polish weather service (IMGW) on the page of a place, by its county, and as a badge on your saved places; the event, level and hours also in English.
 - **Air and rivers:** the European air quality index for any place; in Poland also the nearest measuring station within 10 km and the nearest river gauge within 20 km, with its warning and alarm levels.
 - **Map** of Poland, one layer at a time: the weather in 21 cities hour by hour for two days, with a slider that can play, and a click anywhere shows the weather there now; the warnings by county; 289 air quality stations; 600 river gauges. Each layer is also a list or a table beside the map, and these work without WebGL.
-- **A dashboard of your own:** up to 12 tiles of eight kinds, each for a place you choose, arranged by dragging or with the keyboard alone.
+- **A dashboard of your own:** up to 12 tiles of nine kinds, each for a place you choose, arranged by dragging or with the keyboard alone.
 - **An account, if you want one:** sign in with Google, GitHub or a password, and your saved places, dashboard, units and theme follow you to other devices. You can see where you are signed in and end it, download your data and delete the account. Without one they stay in the browser.
 - **An app on your screen, also without a connection:** install the site on a phone or a computer. Without a network the places you looked at last and the dashboard still open, with the time of their data; warnings are never shown from the copy.
 - **Notifications, with an account:** a phone or a computer that turns them on gets each new IMGW warning for the places you pick, quiet at night unless it is the highest level, and once an evening tomorrow's frost, heat, gales or heavy rain. They come when the site is closed, too.

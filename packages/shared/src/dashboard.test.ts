@@ -51,7 +51,7 @@ describe('canShow', () => {
     expect(kindsFor(zakopane)).toEqual(TILE_KINDS.filter((kind) => kind !== 'climate'))
   })
   it('has the warnings and rivers of IMGW near Poland only', () => {
-    const anywhere = ['now', 'hours', 'days', 'normal', 'air']
+    const anywhere = ['now', 'hours', 'days', 'planner', 'normal', 'air']
     expect(kindsFor(berlin)).toEqual(anywhere)
     expect(kindsFor(lisbon)).toEqual(anywhere)
   })
@@ -79,10 +79,6 @@ describe('the dashboard in an account', () => {
     for (const kind of TILE_KINDS)
       for (const size of TILE_SIZES)
         expect(accepts([{ kind, size, place: lisbon }]), `${kind} ${size}`).toBe(true)
-  })
-
-  it('takes the planner before the pages offer it, so that a rollback can still read it', () => {
-    expect(accepts([{ ...tile('now'), kind: 'planner' }])).toBe(true)
   })
 
   it('refuses too many tiles, the same one twice, and what is not a tile', () => {

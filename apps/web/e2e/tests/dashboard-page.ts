@@ -20,12 +20,13 @@ export const KRAKOW = place(3094802, 'Kraków', 50.06143, 19.93658)
 export const MIELEC = place(3091300, 'Mielec', 50.28708, 21.42414)
 
 export type Tile = [kind: string, size: 'small' | 'wide', place: typeof KRAKOW]
-/** All eight kinds, in both sizes. */
+/** All nine kinds, in both sizes. */
 export const ALL: Tile[] = [
   ['now', 'small', KRAKOW],
   ['normal', 'small', KRAKOW],
   ['hours', 'wide', KRAKOW],
   ['days', 'wide', KRAKOW],
+  ['planner', 'small', KRAKOW],
   ['air', 'small', MIELEC],
   ['warnings', 'small', KRAKOW],
   ['river', 'wide', KRAKOW],

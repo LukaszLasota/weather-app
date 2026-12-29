@@ -13,7 +13,10 @@ test('the best hours of tomorrow, and an activity hour by hour', async ({ page }
   else {
     // A phone has no room for it in the menu.
     await expect(menu).toBeHidden()
-    await page.goto('/pl/place/3094802-krakow/planner')
+    await page
+      .getByRole('region', { name: /^Kiedy (dziś|jutro) najlepiej\?$/ })
+      .getByRole('link', { name: 'Otwórz planer' })
+      .click()
   }
   await expect(page).toHaveURL(/\/pl\/place\/3094802-krakow\/planner\/?$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Planer: Kraków' })).toBeVisible()

@@ -3,19 +3,11 @@ import { nearPoland } from '@weatherhub/shared'
 import { useAir } from '~/composables/useAir'
 import { usePlaceForecast } from '~/composables/usePlaceForecast'
 import { hourText, usePlannerText } from '~/composables/usePlannerText'
-import { useTimed } from '~/composables/useTicks'
+import { usePlannerDays } from '~/composables/usePlannerDays'
 import { failureText } from '~/utils/failure-text'
 import { focusPage } from '~/utils/focus'
-import { placeNow } from '~/utils/local-time'
 import { placePath } from '~/utils/place-path'
-import {
-  FIRST_HOUR,
-  LAST_HOUR,
-  betterDay,
-  dayToPlan,
-  plannerDays,
-  smogKnown
-} from '~/utils/planner'
+import { FIRST_HOUR, LAST_HOUR, betterDay, smogKnown } from '~/utils/planner'
 
 // When it is best to go out: /<locale>/place/3094802-krakow/planner. The place
 // and its forecast come as on its forecast page, and the ratings are worked out
@@ -30,24 +22,16 @@ const language = computed(() => (locale.value === 'pl' ? 'pl' : 'en'))
 const { place, point, forecast, status, failure, retry } = usePlaceForecast(slug, language)
 const airState = useAir(() => point.value)
 
-/** The smog changes the ratings: they wait until it is there, or cannot be had. */
-const airSettled = computed(() => ['ready', 'error'].includes(airState.status.value))
-const days = useTimed((now) =>
-  forecast.value && airSettled.value ? plannerDays(forecast.value, airState.air.value, now) : null
-)
-const placeTime = useTimed((now) =>
-  forecast.value ? placeNow(forecast.value.location.utcOffsetSeconds, now) : ''
+const { days, next } = usePlannerDays(
+  () => forecast.value,
+  () => airState.air.value,
+  () => airState.status.value
 )
 
 /** The date someone picked; it counts for as long as that day has hours to come. */
 const picked = ref<string | null>(null)
 watch(slug, () => (picked.value = null))
-const day = computed(() => {
-  if (!days.value) return null
-  return (
-    days.value.find(({ date }) => date === picked.value) ?? dayToPlan(days.value, placeTime.value)
-  )
-})
+const day = computed(() => days.value?.find(({ date }) => date === picked.value) ?? next.value)
 const date = computed({
   get: () => day.value?.date ?? '',
   set: (value) => (picked.value = value)

@@ -22,6 +22,7 @@ import { archiveFixture } from '../../climate-archive-fixture'
 import { climateFixture } from '../../climate-fixture'
 import { placeFixture } from '../../dashboard-fixture'
 import { forecastFixture } from '../../forecast-fixture'
+import { PLANNER_NOW, badTomorrow, plannerAir, plannerForecast } from '../../planner-fixture'
 import { gaugeFixture, nearestGaugeFixture } from '../../rivers-fixture'
 import { KRAKOW_COUNTY, riseFixture, warningFixture } from '../../warnings-fixture'
 
@@ -102,6 +103,7 @@ describe('every tile', () => {
     ['now', FORECAST_NOW],
     ['hours', FORECAST_NOW],
     ['days', FORECAST_NOW],
+    ['planner', FORECAST_NOW],
     ['normal', CLIMATE_NOW],
     ['air', FORECAST_NOW],
     ['warnings', FORECAST_NOW],
@@ -127,13 +129,16 @@ describe('every tile', () => {
     tile.wrapper.unmount()
   })
 
-  it('leads to the page of its place, and the archive to the climate there', async () => {
+  it('leads to the page of its place, the archive to the climate there, the planner to it', async () => {
     const now = await show('now')
     expect(now.wrapper.get('h2 a').attributes('href')).toBe('/en/place/3094802-krakow')
     now.wrapper.unmount()
     const climate = await show('climate')
     expect(climate.wrapper.get('h2 a').attributes('href')).toBe('/en/place/3094802-krakow/climate')
     climate.wrapper.unmount()
+    const planner = await show('planner')
+    expect(planner.wrapper.get('h2 a').attributes('href')).toBe('/en/place/3094802-krakow/planner')
+    planner.wrapper.unmount()
   })
 
   it('fails on its own, says why and asks again, with focus staying in the tile', async () => {
@@ -284,6 +289,85 @@ describe('a few days', () => {
       expect(tile.wrapper.findAll('li li')[1]!.text()).toContain('Sat')
       tile.wrapper.unmount()
     }
+  })
+})
+
+describe('the planner', () => {
+  const lines = (tile: Awaited<ReturnType<typeof show>>) =>
+    tile.wrapper.findAll('li li').map((line) => line.text().replaceAll('\u00a0', ' '))
+  beforeEach(async () => {
+    at(PLANNER_NOW.getTime())
+    answers.forecast = () => plannerForecast()
+    answers.air = () => plannerAir()
+    await useNuxtApp().$i18n.setLocale('pl')
+  })
+
+  it('has the best hours of today for three activities, and for all in the wide one', async () => {
+    const small = await show('planner')
+    await small.ready()
+    expect(small.text()).toContain('dziś, wt. 13 kwietnia')
+    const three = ['Bieganie17:00–20:00', 'Rowermoże być 15:00–23:00', 'Spacer17:00–19:00']
+    expect(lines(small)).toEqual(three)
+    small.wrapper.unmount()
+    const wide = await show('planner', 'wide')
+    await wide.ready()
+    expect(lines(wide)).toEqual([
+      ...three,
+      'Pranie na dworzemoże być 15:00–20:00',
+      'Grillmoże być 17:00–22:00'
+    ])
+    expect(wide.text()).not.toContain('smogu')
+    wide.wrapper.unmount()
+  })
+
+  it('goes over to tomorrow at 18:00 on a page left open', async () => {
+    answers.forecast = () => plannerForecast(badTomorrow)
+    const tile = await show('planner')
+    await tile.ready()
+    expect(lines(tile)[0]).toBe('Bieganie17:00–20:00')
+    at(Date.parse('2027-04-13T16:00:00Z'))
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.waitFor(() => expect(tile.text()).toContain('jutro, śr. 14 kwietnia'))
+    expect(lines(tile)).toEqual(['Bieganielepiej nie', 'Rowerlepiej nie', 'Spacerlepiej nie'])
+    tile.wrapper.unmount()
+  })
+
+  it('waits for the smog, and goes without it when there is none', async () => {
+    let answer!: (air: unknown) => void
+    answers.air = () => new Promise((resolve) => (answer = resolve))
+    const tile = await show('planner')
+    await vi.waitFor(() => expect(asked).toContain('air'))
+    await vi.waitFor(() => expect(asked).toContain('forecast'))
+    expect(lines(tile)).toEqual([])
+    expect(tile.wrapper.find('[aria-busy="true"]').exists()).toBe(true)
+    answer(apiError(503, 'upstream_unavailable'))
+    await tile.ready()
+    expect(tile.text()).toContain('Nie mamy teraz prognozy smogu.')
+    expect(lines(tile)).toHaveLength(3)
+    tile.wrapper.unmount()
+  })
+
+  it('says so when the forecast failed, is old, or is over', async () => {
+    answers.forecast = () => apiError(503, 'upstream_unavailable')
+    const failed = await show('planner')
+    await vi.waitFor(() => expect(failed.text()).toContain('nie odpowiada'))
+    failed.wrapper.unmount()
+
+    answers.forecast = () => plannerForecast((forecast) => (forecast.meta.stale = true))
+    const old = await show('planner')
+    await old.ready()
+    expect(old.text()).toContain('Dane z: 14:10. Nowszych nie udało się teraz pobrać.')
+    old.wrapper.unmount()
+
+    clearSharedForecasts()
+    answers.forecast = () => forecastFixture()
+    const over = await show('planner')
+    await vi.waitFor(() => expect(over.text()).toContain('Ta prognoza już się skończyła.'))
+    answers.forecast = () => plannerForecast()
+    clearSharedForecasts()
+    await over.wrapper.get('button').trigger('click')
+    await vi.waitFor(() => expect(lines(over)).toHaveLength(3))
+    over.wrapper.unmount()
   })
 })
 
