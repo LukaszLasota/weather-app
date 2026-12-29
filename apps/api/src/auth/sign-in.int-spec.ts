@@ -21,7 +21,15 @@ import {
 import type { App } from '../../test/api-test-app.js'
 import { clearTables, openTestDb, testDatabaseUrl, type TestDb } from '../../test/int-db.js'
 import { JPEG, PNG, stubProviders } from '../../test/providers.js'
-import { authAccounts, authVerifications, sessions, userAvatars, users } from '../db/schema.js'
+import { notify } from '../../test/push.js'
+import {
+  authAccounts,
+  authVerifications,
+  pushTargets,
+  sessions,
+  userAvatars,
+  users
+} from '../db/schema.js'
 import { AccountStore } from './account-store.js'
 import { LastSignInMethodError } from './auth-errors.js'
 import { AuthService } from './auth.service.js'
@@ -208,6 +216,22 @@ describe('coming back signed in', () => {
     await send('get', '/account', first).expect(401)
     const account = await send('get', '/account', second).expect(200)
     expect(account.body).toMatchObject({ name: 'Jan Kowalski', email: 'jan@example.com' })
+  })
+
+  it('keeps the notifications of this device when the same person signs in again', async () => {
+    providers.google(JAN)
+    const first = kept(await signIn('google'))
+    const [session] = await testDb.db.select().from(sessions)
+    await notify(testDb.db, { id: session!.userId, sessionId: session!.id })
+    const second = kept(await signIn('google', { cookie: first }))
+    const [now, ...others] = await testDb.db.select().from(sessions)
+    expect(others).toEqual([])
+    expect(now!.id).not.toBe(session!.id)
+    expect(await testDb.db.select().from(pushTargets)).toMatchObject([{ sessionId: now!.id }])
+    // Someone else in the same browser does not get them.
+    providers.google({ ...JAN, id: '999', email: 'ola@example.com' })
+    await signIn('google', { cookie: second })
+    expect(await testDb.db.$count(pushTargets)).toBe(0)
   })
 
   it('keeps the name of the browser with the session', async () => {

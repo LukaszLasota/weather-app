@@ -70,15 +70,33 @@ export class PushService implements OnModuleInit {
     lang: Language,
     target: PushTarget
   ): Promise<void> {
-    if (this.setup.state !== 'on') throw new PushUnavailableError()
-    if (!pushServiceOf(target.endpoint)) {
-      // A browser may have moved to another host: then the list needs it.
-      this.logger.warn(`Unknown push service: ${new URL(target.endpoint).hostname.slice(0, 100)}`)
-      throw new BadRequestException('Unknown push service')
-    }
-    if (!isKey(target.keys.p256dh)) throw new BadRequestException('Invalid key')
+    this.check(target)
     await this.settings.start(userId)
     await this.store.save(userId, sessionId, lang, target)
+  }
+
+  /**
+   * See PushStore.resume. While the site sends none, or to an address made
+   * with another key of ours, there is nothing to go on: only what someone
+   * else had there ends, in case it could be sent to again.
+   */
+  async resume(
+    userId: string,
+    sessionId: string,
+    publicKey: string,
+    target: PushTarget
+  ): Promise<void> {
+    if (this.setup.state !== 'on' || this.setup.config.publicKey !== publicKey)
+      return this.store.endOthers(userId, target)
+    this.check(target)
+    await this.store.resume(userId, sessionId, target)
+  }
+
+  /** For a browser that changes its address by itself, also when nobody is signed in to it. */
+  async move(before: string, target: PushTarget): Promise<void> {
+    // Unknown services are not logged for just anyone: that could fill the log.
+    this.check(target, { log: false })
+    await this.store.move(before, target)
   }
 
   /** Works also while the site sends none, so that nobody has to wait with it. */
@@ -102,18 +120,29 @@ export class PushService implements OnModuleInit {
       await this.required(sessionId)
       await wait(this.testDelayMs)
       // Once more: someone may have turned them off or signed out.
-      const { id, lang, target } = await this.required(sessionId)
-      const message = testMessage(lang, setup.config.origin)
+      const device = await this.required(sessionId)
+      const message = testMessage(device.lang, setup.config.origin)
       try {
-        await send(target, message, { ttlSeconds: TEST_TTL_SECONDS, urgency: 'high' })
+        await send(device.target, message, { ttlSeconds: TEST_TTL_SECONDS, urgency: 'high' })
       } catch (error) {
         if (!(error instanceof PushGoneError)) throw error
-        await this.store.drop(id)
+        await this.store.drop(device)
         throw new PushOffError()
       }
     } finally {
       this.underWay--
     }
+  }
+
+  private check(target: PushTarget, { log } = { log: true }): void {
+    if (this.setup.state !== 'on') throw new PushUnavailableError()
+    if (!pushServiceOf(target.endpoint)) {
+      // A browser may have moved to another host: then the list needs it.
+      const { hostname } = new URL(target.endpoint)
+      if (log) this.logger.warn(`Unknown push service: ${hostname.slice(0, 100)}`)
+      throw new BadRequestException('Unknown push service')
+    }
+    if (!isKey(target.keys.p256dh)) throw new BadRequestException('Invalid key')
   }
 
   private async required(sessionId: string): Promise<StoredTarget> {

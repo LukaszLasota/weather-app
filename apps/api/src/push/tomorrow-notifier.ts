@@ -83,6 +83,8 @@ export class TomorrowNotifier {
       return day ? [{ place, day }] : []
     })
     const now = this.clock()
+    // The forecasts, or the devices before this one, may have taken a while.
+    if (isQuiet(now)) return []
     const patient = warsawHour(now.getTime()) < COMPLETE_UNTIL_HOUR
     if (known.length === 0 || (patient && known.length < places.length)) return []
 

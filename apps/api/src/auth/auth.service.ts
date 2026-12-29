@@ -6,6 +6,7 @@ import { errorCode } from '../db/error-code.js'
 import { STORAGE_TIMEOUT_MS } from '../db/storage-timeout.js'
 import { within } from '../db/within.js'
 import type { AccountMailer } from './account-mailer.js'
+import type { AccountStore } from './account-store.js'
 import type { AuthSetup } from './auth-config.js'
 import { AccountMismatchError, AccountsUnavailableError, NotSignedInError } from './auth-errors.js'
 import { logAuth } from './auth-log.js'
@@ -59,7 +60,8 @@ export class AuthService implements OnModuleInit {
     private readonly setup: AuthSetup,
     private readonly auth: Auth | null,
     private readonly mailer: Pick<AccountMailer, 'state'> | null = null,
-    private readonly providerTimeoutMs = PROVIDER_TIMEOUT_MS
+    private readonly providerTimeoutMs = PROVIDER_TIMEOUT_MS,
+    private readonly accounts: Pick<AccountStore, 'handOverNotifications'> | null = null
   ) {}
 
   onModuleInit(): void {
@@ -172,11 +174,20 @@ export class AuthService implements OnModuleInit {
    * the answer with the new cookie arrives, other tabs still use the old one,
    * and a 401 in between would sign them out. Never throws; what is left ends
    * by itself after 30 days.
+   *
+   * `cookies` hold the new session. When it is the same person's, who has
+   * signed in again to change something in the account, this device keeps its
+   * notifications.
    */
-  async endReplaced(headers: IncomingHttpHeaders): Promise<void> {
+  async endReplaced(headers: IncomingHttpHeaders, cookies: string[]): Promise<void> {
     const end = async () => {
       const { value } = await this.session(headers, { disableRefresh: true })
-      if (value) await this.store((store) => store.deleteSession(value.session.token))
+      if (!value) return
+      const cookie = cookies.map((one) => one.split(';', 1)[0]).join('; ')
+      const { value: now } = await this.session({ cookie }, { disableRefresh: true })
+      if (now?.user.id === value.user.id)
+        await this.accounts?.handOverNotifications(value.session.id, now.session.id)
+      await this.store((store) => store.deleteSession(value.session.token))
     }
     try {
       await within(STORAGE_TIMEOUT_MS, end())

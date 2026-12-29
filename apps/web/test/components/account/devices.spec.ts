@@ -3,6 +3,7 @@ import type { AccountSessions } from '@weatherhub/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
 import AccountDevices from '~/components/account/AccountDevices.vue'
+import { resumePush } from '~/composables/usePushResume'
 import { apiError, sentTo } from '../../account-fixture'
 import { expectNoAxeViolations } from '../../axe'
 
@@ -13,6 +14,7 @@ const session = (id: string, device: string | null, more: Partial<Session> = {})
   signedInAt: '2026-12-20T12:05:00.000Z',
   lastUsedAt: '2026-12-27T12:00:00.000Z',
   current: false,
+  expired: false,
   ...more
 })
 
@@ -27,6 +29,13 @@ registerEndpoint('/api/account/sessions/end', {
     const body = await sentTo(event)
     sent.push(body)
     return end((JSON.parse(body) as { sessionId: string }).sessionId)
+  }
+})
+registerEndpoint('/api/account/push/resume', {
+  method: 'POST',
+  handler: () => {
+    drop('phone')
+    return new Response(null, { status: 204 })
   }
 })
 // Asked by the store when an answer says that someone else is signed in.
@@ -48,6 +57,8 @@ beforeEach(() => {
 })
 afterEach(async () => {
   document.body.innerHTML = ''
+  vi.unstubAllGlobals()
+  Reflect.deleteProperty(navigator, 'serviceWorker')
   await useNuxtApp().$i18n.setLocale('en')
 })
 
@@ -66,6 +77,21 @@ const opened = async (lang?: 'pl' | 'en') => {
   const page = await open(lang)
   await vi.waitFor(() => expect(page.rows()).toHaveLength(sessions.length))
   return page
+}
+
+/** This browser still has a subscription. */
+function subscribed() {
+  vi.stubGlobal('PushManager', vi.fn())
+  vi.stubGlobal('Notification', { permission: 'granted' })
+  const subscription = {
+    options: { applicationServerKey: new Uint8Array([4, 1, 2, 3]).buffer },
+    toJSON: () => ({ endpoint: 'https://push.example/1', keys: { p256dh: 'p', auth: 'a' } })
+  }
+  const pushManager = { getSubscription: () => Promise.resolve(subscription) }
+  Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    value: { getRegistration: () => Promise.resolve({ pushManager }) }
+  })
 }
 
 describe('the list of devices', () => {
@@ -100,6 +126,63 @@ describe('the list of devices', () => {
     expect(sent).toEqual(['{"accountId":"account-1","sessionId":"phone"}'])
     expect(rows()).toHaveLength(2)
     expect(document.activeElement).toBe(wrapper.get('ul').element)
+    wrapper.unmount()
+  })
+
+  it('turns off the notifications of one that is signed out after a long absence', async () => {
+    sessions[1]!.expired = true
+    const { wrapper, rows, button } = await opened()
+    expect(rows()[1]).toMatch(/powiadomienia nadal na nie przychodzą\.Wyłącz powiadomienia$/)
+    await expectNoAxeViolations(document.body)
+    await button('Wyłącz powiadomienia: Safari, iPhone, zalogowano 20 grudnia').trigger('click')
+    await vi.waitFor(() =>
+      expect(wrapper.get('[role="status"]').text()).toBe('Wyłączono powiadomienia: Safari, iPhone.')
+    )
+    expect(sent).toEqual(['{"accountId":"account-1","sessionId":"phone"}'])
+    expect(rows()).toHaveLength(2)
+    wrapper.unmount()
+  })
+
+  it('says so when that did not work', async () => {
+    sessions[1]!.expired = true
+    end = () => apiError(503, 'accounts_unavailable')
+    const { wrapper, button } = await opened()
+    await button('Wyłącz powiadomienia').trigger('click')
+    await vi.waitFor(() =>
+      expect(wrapper.get('[role="alert"]').text()).toContain('Nie udało się wyłączyć powiadomień')
+    )
+    wrapper.unmount()
+  })
+
+  it('does not go on showing the session that this browser had before a long absence', async () => {
+    sessions[1]!.expired = true
+    const { wrapper, rows } = await opened()
+    subscribed()
+    await resumePush('account-1')
+    await vi.waitFor(() => expect(rows()).toHaveLength(2))
+    expect(wrapper.text()).not.toContain('nadal na nie przychodzą')
+    wrapper.unmount()
+  })
+
+  it('judges by the newest list when it is read again meanwhile', async () => {
+    end = (id) => (drop(id), apiError(503, 'accounts_unavailable'))
+    const { wrapper, rows, button } = await opened()
+    subscribed()
+    const answers: (() => void)[] = []
+    list = () => new Promise((resolve) => answers.push(() => resolve({ sessions })))
+    await button('Wyloguj: Nieznane').trigger('click')
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    await resumePush('account-1')
+    await vi.waitFor(() => expect(answers).toHaveLength(2))
+    answers[0]!()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(rows()).toHaveLength(3)
+    answers[1]!()
+    await vi.waitFor(() =>
+      expect(wrapper.get('[role="status"]').text()).toContain('Wylogowano: Nieznane')
+    )
+    expect(rows()).toHaveLength(1)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     wrapper.unmount()
   })
 

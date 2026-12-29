@@ -36,16 +36,16 @@ export async function toEach<T>(
 export async function deliver(
   send: PushSender,
   store: Pick<PushStore, 'drop'>,
-  { id, target }: StoredTarget,
+  device: StoredTarget,
   message: PushMessage,
   options: PushOptions
 ): Promise<'sent' | 'gone' | { failed: string }> {
   try {
-    await send(target, message, options)
+    await send(device.target, message, options)
     return 'sent'
   } catch (error) {
     if (error instanceof PushGoneError) {
-      await store.drop(id)
+      await store.drop(device)
       return 'gone'
     }
     if (error instanceof PushFailedError) return { failed: `${error.service} ${error.why}` }

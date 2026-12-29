@@ -53,13 +53,13 @@ describe('the days for someone who can wait', () => {
   it('are the new ones when the entry is old, however slow the source is', async () => {
     await service.daily(50.06, 19.94, free)
     now += 2 * HOUR
-    // Slower than a page waits (2 s).
+    // A page waits 2 s; the slot, the budget and the write come on top of the call.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     source.mockImplementation(
-      () => new Promise((resolve) => setTimeout(() => resolve(loaded), 6000))
+      () => new Promise((resolve) => setTimeout(() => resolve(loaded), 12_000))
     )
     const waiting = service.daily(50.06, 19.94, free)
-    await vi.advanceTimersByTimeAsync(6000)
+    await vi.advanceTimersByTimeAsync(12_000)
     vi.useRealTimers()
     expect((await waiting).fetchedAt).toEqual(new Date(now))
   })

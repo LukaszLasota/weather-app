@@ -4,7 +4,7 @@ import {
   type PushState,
   firstPushSettings
 } from '@weatherhub/shared'
-import { computed, onMounted, onScopeDispose, ref, shallowRef } from 'vue'
+import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useAccountStore } from '~/stores/account'
 import { usePlacesStore } from '~/stores/places'
 import { ApiFailure, apiSend } from '~/utils/api'
@@ -25,7 +25,8 @@ export type PushOutcome = 'on' | 'off' | 'dismissed' | 'sent' | 'unsure'
 export function usePush(accountId: string) {
   const store = useAccountStore()
   const places = usePlacesStore()
-  const { data, failure: loadFailure, load } = useAccountRead('/api/account/push', isPushState)
+  const read = useAccountRead('/api/account/push', isPushState)
+  const { data, failure: loadFailure } = read
 
   const support = ref<PushSupport>()
   const permission = ref<NotificationPermission>('default')
@@ -44,20 +45,21 @@ export function usePush(accountId: string) {
   const elsewhere = computed(() => data.value?.elsewhere === true)
   /** What they are about; null until they are first turned on or chosen. */
   const settings = computed(() => data.value?.settings ?? null)
-  /** Grows with each change made here: an answer asked for before it is out of date. */
+  /** Grows with each change made here. */
   let changes = 0
   function set(change: Partial<PushState>) {
     changes++
+    read.outdate()
     if (data.value) data.value = { ...data.value, ...change }
   }
   const setSettings = (settings: PushSettings) => set({ settings })
 
-  /** What another device may have changed. */
-  async function readAgain() {
+  /** What another device may have changed; once more when something changes here meanwhile. */
+  async function load() {
     let before: number
     do {
       before = changes
-      await load()
+      await read.load()
     } while (changes !== before)
   }
 
@@ -67,11 +69,13 @@ export function usePush(accountId: string) {
     const worker = await navigator.serviceWorker.getRegistration().catch(() => undefined)
     subscription.value = (await worker?.pushManager.getSubscription().catch(() => null)) ?? null
   }
+  // They may have just come back to this device.
+  watch(usePushResumed(), () => void load())
   /** Someone may come back from the settings of the browser, or from another device. */
   const onShown = () => {
     if (document.visibilityState !== 'visible') return
     void look()
-    void readAgain()
+    void load()
   }
   onMounted(() => {
     support.value = supported()
@@ -124,7 +128,7 @@ export function usePush(accountId: string) {
       // With the settings that the API has just written down.
       set({ on: true, settings: known ?? firstPushSettings(places.places) })
       // Unless another device has chosen others meanwhile.
-      if (!known) void readAgain()
+      if (!known) void load()
       return 'on'
     })
 

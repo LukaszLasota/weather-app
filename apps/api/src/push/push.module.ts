@@ -5,7 +5,7 @@ import type { PushSetup } from './push-config.js'
 import { type PushSender, createPushSender } from './push-sender.js'
 import { PushSettingsStore } from './push-settings-store.js'
 import { PushStore } from './push-store.js'
-import { PushController } from './push.controller.js'
+import { PushAddressController, PushController } from './push.controller.js'
 import { PushService, TEST_DELAY_MS } from './push.service.js'
 
 /** How a notification leaves, or null without the settings for it. */
@@ -20,7 +20,7 @@ export class PushModule {
     return {
       module: PushModule,
       imports: [auth],
-      controllers: [PushController],
+      controllers: [PushController, PushAddressController],
       providers: [
         {
           provide: PUSH_SENDER,

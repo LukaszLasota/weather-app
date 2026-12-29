@@ -20,7 +20,8 @@ import {
 } from '../../test/accounts.js'
 import type { App } from '../../test/api-test-app.js'
 import { clearTables, openTestDb, testDatabaseUrl, type TestDb } from '../../test/int-db.js'
-import { sessions } from '../db/schema.js'
+import { notify } from '../../test/push.js'
+import { pushTargets, sessions } from '../db/schema.js'
 import { SESSION_DAYS } from './auth.js'
 
 const FIREFOX = 'Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0'
@@ -103,9 +104,34 @@ describe('the list of devices', () => {
     ])
   })
 
+  it('has a device that is signed out by itself while it still gets notifications', async () => {
+    const away = await addDevice('Safari, iPhone', 40, -10)
+    await notify(testDb.db, { id: jan.id, sessionId: away.id })
+    expect((await list()).map(({ id, expired }) => [id, expired])).toEqual([
+      [jan.sessionId, false],
+      [away.id, true]
+    ])
+    await end(away.id).expect(204)
+    expect(await list()).toHaveLength(1)
+    expect(await testDb.db.$count(pushTargets)).toBe(0)
+  })
+
+  it('is empty after signing out everywhere, notifications included', async () => {
+    const away = await addDevice('Safari, iPhone', 40, -10)
+    await notify(testDb.db, { id: jan.id, sessionId: away.id })
+    await request(app.getHttpServer())
+      .post('/api/auth/sign-out-everywhere')
+      .set({ 'X-Forwarded-For': `198.51.100.${visitor}`, Origin: ORIGIN, Cookie: jan.cookie })
+      .send({ accountId: jan.id })
+      .expect(204)
+    expect(await testDb.db.$count(pushTargets)).toBe(0)
+  })
+
   it('stops at a number, and has this device also when it was used least', async () => {
     // Half a day ago: too soon for this request to renew it, and so to move it up.
     const last = await addDevice('Chrome, Android', 0.5)
+    const away = await addDevice('Safari, iPhone', 40, -10)
+    await notify(testDb.db, { id: jan.id, sessionId: away.id })
     const now = new Date()
     await testDb.db.insert(sessions).values(
       Array.from({ length: MAX_LISTED_SESSIONS }, () => ({
@@ -124,6 +150,8 @@ describe('the list of devices', () => {
       current: true,
       lastUsedAt: last.updatedAt.toISOString()
     })
+    // The only way to turn those notifications off on their own.
+    expect(found[1]).toMatchObject({ id: away.id, expired: true })
   })
 
   it('needs someone signed in', async () => {

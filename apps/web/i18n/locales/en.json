@@ -143,6 +143,12 @@
     "probability": "probability {value}",
     "published": "issued: {time}",
     "credit": "Source: IMGW-PIB, the Polish weather service, which publishes the description in Polish; the data have been processed.",
+    "notify": {
+      "guest": "Do you want a warning like this on your phone? {signUp} or {signIn}.",
+      "signUp": "Create an account",
+      "signIn": "sign in",
+      "settings": "Set up notifications"
+    },
     "event": {
       "wind": "Strong wind",
       "storms": "Thunderstorms",
@@ -840,7 +846,7 @@
       "title": "Account (optional)",
       "what": "An account gives you the same places, dashboard and settings on several devices. The database keeps: your name and e-mail address (from Google, GitHub or the sign-up form), your id from Google or GitHub, a small copy of your profile photo, a hash of your password from which it cannot be read, the \"My places\" list, the layout of your dashboard with the places of its tiles, your settings, with each session the general name of the browser and of the system or device (like \"Chrome, Windows\" or \"Safari, iPhone\"), so that you can tell where the account is signed in, and dates: when the account was opened, when each session began, was extended and ends, when each way to sign in was added and last used (for a password: last changed), and when these data and the photo were last saved. With an account we do not keep your IP address, the version of your browser, the model of your device, or keys to your Google or GitHub account.",
       "why": "We do this only to run the account you open (Article 6(1)(b) of the GDPR). The data are passed on to no one and not used for ads or statistics; they are on a server of cyber_Folks.",
-      "push": "You turn notifications on for each device on its own. With its session we then keep: the address at which the service of your browser (Google, Apple, Mozilla or Microsoft) takes them, the keys for encryption, the language and the date you turned them on. That service knows that WeatherHub sends something to this device, and when, but not what it says, because it is encrypted. We also keep which warnings it has been sent (the event, level, county and time), so as not to repeat them; notes on those that have ended are deleted with the next notification. We keep the day we last looked at tomorrow's weather for, too. These data are gone at once when you turn notifications off, sign the device out or delete the account. Your choice of places, of the level of warnings and of the kinds of weather is kept with the account, for all its devices, until you delete the account.",
+      "push": "You turn notifications on for each device on its own. With its session we then keep: the address at which the service of your browser (Google, Apple, Mozilla or Microsoft) takes them, the keys for encryption, the language and the date you turned them on. That service knows that WeatherHub sends something to this device, and when, but not what it says, because it is encrypted. We also keep which warnings it has been sent (the event, level, county and time), so as not to repeat them; notes on those that have ended are deleted with the next notification. We keep the day we last looked at tomorrow's weather for, too. These data are gone at once when you turn notifications off, sign the device out or delete the account. A long absence alone does not remove them: a session that has run out then stays in the database for as long as the device gets notifications, and the list of devices shows it. Your choice of places, of the level of warnings and of the kinds of weather is kept with the account, for all its devices, until you delete the account.",
       "providers": "Signing in with Google or GitHub happens on their page. That service learns that you are signing in to WeatherHub, and gives us your id, name, e-mail address and the address of your photo. We do not keep the rest of what it sends (such as the public profile and your other e-mail addresses from GitHub). Our server fetches the photo at each sign-in and the pages load it from us, so Google and GitHub do not see when you look at them.",
       "cookies": "The cookie {session} remembers that you are signed in: a random session key, valid for 30 days and extended while you use the site. During the sign-in itself, for 10 minutes at most, there is also {start}. Both are needed for signing in and used for nothing else; without signing in there are none.",
       "keep": "We keep the data for as long as the account exists. On the account page you can download them as a file and delete the account: the data leave the database at once, and the hosting company’s backups when it removes those (it keeps them for up to 28 days, by its documentation). The web server’s access log may hold the id of an account that is deleted or has a way to sign in removed, and a one-time sign-in code that is worthless once used.",
@@ -944,6 +950,12 @@
       "endOne": "Sign out: {device}, signed in on {date}",
       "ending": "Signing out: {device}…",
       "ended": "Signed out: {device}. The list of places and the dashboard leave that browser when someone opens this site in it.",
+      "expired": "Signed out after a long absence, but still getting notifications.",
+      "silence": "Turn notifications off",
+      "silenceOne": "Turn notifications off: {device}, signed in on {date}",
+      "silencing": "Turning notifications off: {device}…",
+      "silenced": "Notifications turned off: {device}.",
+      "silenceFailed": "Notifications could not be turned off",
       "loadFailed": "The list of devices could not be loaded",
       "endFailed": "The device could not be signed out"
     },
@@ -958,7 +970,7 @@
       "turnOn": "Turn on for this device",
       "turnOff": "Turn off",
       "isOn": "On for this device",
-      "ends": "Signing out on this device, or 30 days without a visit, turns notifications off.",
+      "ends": "Signing out on this device turns them off too.",
       "test": "Send a test notification",
       "busy": {
         "turnOn": "Turning on…",

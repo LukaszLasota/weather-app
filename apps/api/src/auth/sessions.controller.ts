@@ -35,9 +35,14 @@ export class SessionsController {
   @Get()
   @ApiOperation({
     operationId: 'getSessions',
-    summary: 'The devices the account is signed in on'
+    summary: 'The devices the account is signed in on',
+    description:
+      'Also those signed out by a long absence that still get notifications (`expired`): ending such a session turns them off.'
   })
-  @ApiOkBody('AccountSessions', 'This device first, then those used last, 50 at most')
+  @ApiOkBody(
+    'AccountSessions',
+    'This device first, then `expired` ones, then those used last; 50 at most'
+  )
   @ApiAccountErrors()
   @Header('Cache-Control', NO_STORE)
   list(

@@ -46,6 +46,22 @@ export const pushOnSchema = accountRefSchema.extend({
 })
 export type PushOn = z.infer<typeof pushOnSchema>
 
+/** The body of POST /api/account/push/resume: what a browser is still subscribed to. */
+export const pushResumeSchema = accountRefSchema.extend({
+  /** The key it subscribed with. */
+  publicKey: z.string().max(200),
+  target: pushTargetSchema
+})
+export type PushResume = z.infer<typeof pushResumeSchema>
+
+/** The body of PUT /api/push/address: a browser has changed its address by itself. */
+export const pushMoveSchema = z.object({
+  /** The address before; only that browser and we know it. */
+  before: pushTargetSchema.shape.endpoint,
+  target: pushTargetSchema
+})
+export type PushMove = z.infer<typeof pushMoveSchema>
+
 /** The body of PUT /api/account/push/settings: what is left out stays as it is. */
 export const pushSettingsSaveSchema = accountRefSchema.extend({
   settings: pushSettingsChangeSchema

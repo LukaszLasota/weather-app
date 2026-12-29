@@ -110,6 +110,16 @@ describe('tomorrowMessage', () => {
     expect(shown('en', ORIGIN, ALL, gusty, units)?.[1]).toBe('Zakopane: gusts up to 19.4\u00a0m/s.')
   })
 
+  it('counts and writes as the pages do in those units, not from the rounded degrees', () => {
+    const units = { temperatureUnit: 'f', windUnit: 'ms' } as const
+    const say = (more: Partial<ForecastDay>) =>
+      shown('en', ORIGIN, ALL, [{ place: zakopane, day: day(more) }], units)?.[1]
+    expect(say({ temperatureMin: -11.4 })).toBe('Zakopane: down to 11\u00a0°F.')
+    expect(say({ windGustsMax: 70.4 })).toBe('Zakopane: gusts up to 19.6\u00a0m/s.')
+    // Below the limits as the settings show them: 86 °F and 19.4 m/s.
+    expect(say({ temperatureMax: 29.6, windGustsMax: 69.5 })).toBeUndefined()
+  })
+
   it('names four places at most', () => {
     const cold = (count: number) =>
       Array.from({ length: count }, (_, i) => ({

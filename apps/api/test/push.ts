@@ -1,5 +1,7 @@
 import type { PushTarget } from '@weatherhub/shared'
-import { createDecipheriv, createECDH, hkdfSync, randomBytes } from 'node:crypto'
+import type { MySql2Database } from 'drizzle-orm/mysql2'
+import { createDecipheriv, createECDH, hkdfSync, randomBytes, randomUUID } from 'node:crypto'
+import { pushTargets } from '../src/db/schema.js'
 import type { PushConfig } from '../src/push/push-config.js'
 
 /** A new pair of VAPID keys, or of a browser's own. */
@@ -51,4 +53,15 @@ export function subscribed(
     return JSON.parse(plain.subarray(0, plain.lastIndexOf(2)).toString())
   }
   return { target, open }
+}
+
+/** Turns notifications on for a session, in the database alone. */
+export async function notify(
+  db: MySql2Database,
+  { id: userId, sessionId }: { id: string; sessionId: string }
+): Promise<void> {
+  const { endpoint, keys } = subscribed().target
+  const id = randomUUID()
+  const row = { id, userId, sessionId, endpoint, endpointHash: id, ...keys, lang: 'pl' as const }
+  await db.insert(pushTargets).values({ ...row, createdAt: new Date() })
 }

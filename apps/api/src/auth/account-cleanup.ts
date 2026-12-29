@@ -1,6 +1,6 @@
-import { and, eq, lt } from 'drizzle-orm'
+import { and, eq, lt, notExists } from 'drizzle-orm'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { accountMails, authVerifications, sessions, users } from '../db/schema.js'
+import { accountMails, authVerifications, pushTargets, sessions, users } from '../db/schema.js'
 import { withStorageTimeout } from '../db/storage-timeout.js'
 
 const DAY = 24 * 60 * 60_000
@@ -23,8 +23,15 @@ export class AccountCleanup {
       eq(users.emailVerified, false),
       lt(users.createdAt, before(WAITING_DAYS))
     )
+    // Nobody is signed in with it any more, but the notifications of a device
+    // go on when its person has not been here for long: see PushStore.resume.
+    const notified = this.db
+      .select({ id: pushTargets.id })
+      .from(pushTargets)
+      .where(eq(pushTargets.sessionId, sessions.id))
+    const signedOut = and(lt(sessions.expiresAt, before(0)), notExists(notified))
     const deletions = [
-      () => this.db.delete(sessions).where(lt(sessions.expiresAt, before(0))),
+      () => this.db.delete(sessions).where(signedOut),
       () => this.db.delete(authVerifications).where(lt(authVerifications.expiresAt, before(0))),
       () => this.db.delete(accountMails).where(lt(accountMails.reservedAt, before(1))),
       () => this.db.delete(users).where(waitedTooLong)

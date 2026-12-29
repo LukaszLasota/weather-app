@@ -154,6 +154,18 @@ describe('the weather of tomorrow', () => {
     expect(send).toHaveBeenCalledOnce()
   })
 
+  it('does not go on into the quiet hours', async () => {
+    await someone()
+    // The forecasts of a look begun at 21:59 take a while.
+    daily.mockImplementation((...args) => {
+      now = new Date('2026-12-29T22:00:00+01:00')
+      return forecast(...args)
+    })
+    await runAt('21:59')
+    expect(daily).toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
+  })
+
   it('is one look also when there is nothing to say', async () => {
     cold = {}
     await someone()
