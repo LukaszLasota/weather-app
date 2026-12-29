@@ -23,7 +23,9 @@ export function useAccountRead<T>(path: string, isIt: (value: unknown) => value 
       if (turn === last) failure.value = why
     }
   }
+  /** What has been asked for so far is out of date, because of a change made here. */
+  const outdate = () => void last++
   onMounted(load)
 
-  return { data, failure, load }
+  return { data, failure, load, outdate }
 }

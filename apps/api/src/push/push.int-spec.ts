@@ -173,6 +173,17 @@ describe('turning notifications on and off', () => {
     expect(await rows()).toEqual([])
   })
 
+  it('lets nobody in with a session that has run out, and ends when one is shown', async () => {
+    await turnOn().expect(204)
+    const expiresAt = new Date(Date.now() - 1000)
+    await testDb.db.update(sessions).set({ expiresAt }).where(eq(sessions.id, jan.sessionId))
+    expect(await rows()).toHaveLength(1)
+    await call('get', '/push').expect(401)
+    await resume().expect(401)
+    // The library deletes the session then. The cookie runs out with it, so that is rare.
+    expect(await rows()).toEqual([])
+  })
+
   it('needs someone signed in, the account of the page and our own page', async () => {
     await call('get', '/push', { ...jan, cookie: '' }).expect(401)
     const settings = { places: [], warnings: 1 }
@@ -315,6 +326,26 @@ describe('a browser that is still subscribed', () => {
     expect(await rows()).toMatchObject([{ sessionId: back.sessionId, lang: 'pl', told }])
   })
 
+  it('is only read when nothing has changed, which is so on most visits', async () => {
+    const { target } = subscribed()
+    await turnOn(jan, target).expect(204)
+    // A change would have to wait for the end of this, and fail.
+    await testDb.db.transaction(async (tx) => {
+      await tx.select().from(pushTargets).for('update')
+      await resume(jan, target).expect(204)
+      await resume(await addSession(testDb.db, jan.id)).expect(204)
+    })
+    expect(await rows()).toMatchObject([{ sessionId: jan.sessionId }])
+  })
+
+  it('has its new keys written down also when the address is the same', async () => {
+    const { target } = subscribed()
+    await turnOn(jan, target).expect(204)
+    const { keys } = subscribed().target
+    await resume(jan, { ...target, keys }).expect(204)
+    expect(await rows()).toMatchObject([{ endpoint: target.endpoint, ...keys }])
+  })
+
   it('takes the place of another address of this session', async () => {
     const [before, now] = [subscribed().target, subscribed().target]
     await turnOn(jan, before).expect(204)
@@ -380,6 +411,14 @@ describe('a browser that has changed its address', () => {
     expect(await rows()).toMatchObject([{ sessionId: jan.sessionId, endpoint: now.endpoint }])
     await move(now.endpoint, now).expect(204)
     expect(await rows()).toHaveLength(1)
+    // Whoever had it before: a push service gives an address to one browser.
+    const eva = await addSignedIn(testDb.db, { name: 'Ewa', email: 'ewa@example.com' })
+    const theirs = subscribed().target
+    await turnOn(eva, theirs).expect(204)
+    await move(now.endpoint, theirs).expect(204)
+    expect(await rows()).toMatchObject([
+      { userId: jan.id, sessionId: jan.sessionId, endpoint: theirs.endpoint }
+    ])
   })
 
   it('is asked for from our own page, and has a push service that we know', async () => {

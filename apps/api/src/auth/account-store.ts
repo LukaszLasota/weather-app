@@ -14,7 +14,7 @@ import type {
   SignInMethods,
   SignInProvider
 } from '@weatherhub/shared'
-import { and, desc, eq, exists, gt, or, sql } from 'drizzle-orm'
+import { and, desc, eq, exists, gt, lte, or, sql } from 'drizzle-orm'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import {
   accountData,
@@ -174,7 +174,10 @@ export class AccountStore {
     }))
   }
 
-  /** Where the account is signed in: the session `currentId` first, then those used last. */
+  /**
+   * Where the account is signed in: the session `currentId` first, then those
+   * that have run out but still get notifications, then those used last.
+   */
   async sessionsOf(accountId: string, currentId: string): Promise<AccountSessions> {
     const now = this.clock()
     const notified = this.db
@@ -196,6 +199,7 @@ export class AccountStore {
         )
         .orderBy(
           desc(eq(sessions.id, currentId)),
+          desc(lte(sessions.expiresAt, now)),
           desc(sessions.updatedAt),
           desc(sessions.createdAt)
         )

@@ -955,6 +955,7 @@
       "silenceOne": "Turn notifications off: {device}, signed in on {date}",
       "silencing": "Turning notifications off: {device}…",
       "silenced": "Notifications turned off: {device}.",
+      "silenceFailed": "Notifications could not be turned off",
       "loadFailed": "The list of devices could not be loaded",
       "endFailed": "The device could not be signed out"
     },

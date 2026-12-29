@@ -2,6 +2,7 @@ import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
 import AccountPush from '~/components/account/AccountPush.vue'
+import AccountPushSettings from '~/components/account/AccountPushSettings.vue'
 import { resumePush } from '~/composables/usePushResume'
 import { usePlacesStore } from '~/stores/places'
 import { apiError, sentTo } from '../../account-fixture'
@@ -326,14 +327,17 @@ describe('what they are about', () => {
     for (const [i, name] of ['Od 2.', 'Tylko 3.'].entries()) {
       await vi.waitFor(() => expect(answers).toHaveLength(i + 1))
       await level(name).setValue()
-      await vi.waitFor(() => expect(sent).toHaveLength(i + 1))
-      await new Promise((resolve) => setTimeout(resolve, 20))
-      // From before that change.
+      const settings = wrapper.getComponent(AccountPushSettings)
+      await vi.waitFor(() => expect(settings.emitted('saved')).toHaveLength(i + 1))
+      // From before that change: it is asked for again, and not shown meanwhile.
       answers[i]!(api({ on: true, settings: SETTINGS }))
+      await vi.waitFor(() => expect(answers).toHaveLength(i + 2))
+      expect(level(name).element.checked).toBe(true)
     }
-    await vi.waitFor(() => expect(answers).toHaveLength(3))
-    answers[2]!(api({ on: true, settings: { ...SETTINGS, warnings: 3 } }))
-    await vi.waitFor(() => expect(level('Tylko 3.').element.checked).toBe(true))
+    // Nor when there is no newer one.
+    answers[2]!(apiError(503, 'accounts_unavailable'))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(level('Tylko 3.').element.checked).toBe(true)
     wrapper.unmount()
   })
 

@@ -194,6 +194,9 @@ export class PushStore {
       eq(pushTargets.sessionId, sessionId),
       eq(pushTargets.endpointHash, address.endpointHash)
     )
+    // Most visits change nothing, and then nothing has to be locked.
+    const found = await query(() => this.db.select().from(pushTargets).where(known))
+    if (found.every((row) => row.sessionId === sessionId && isAt(row, address))) return
     await this.changing(async (tx) => {
       const rows = await tx.select().from(pushTargets).where(known).for('update')
       const here = rows.find((row) => row.endpointHash === address.endpointHash)
@@ -238,6 +241,8 @@ const addressOf = ({ endpoint, keys }: PushTarget) => ({
   p256dh: keys.p256dh,
   auth: keys.auth
 })
+const isAt = (row: ReturnType<typeof addressOf>, { endpointHash, ...keys }: typeof row) =>
+  row.endpointHash === endpointHash && row.p256dh === keys.p256dh && row.auth === keys.auth
 
 function stored(row: typeof pushTargets.$inferSelect): StoredTarget {
   const { id, lang, endpoint, p256dh, auth } = row

@@ -89,7 +89,8 @@ export class PushService implements OnModuleInit {
 
   /** For a browser that changes its address by itself, also when nobody is signed in to it. */
   async move(before: string, target: PushTarget): Promise<void> {
-    this.check(target)
+    // Unknown services are not logged for just anyone: that could fill the log.
+    this.check(target, { log: false })
     await this.store.move(before, target)
   }
 
@@ -128,11 +129,12 @@ export class PushService implements OnModuleInit {
     }
   }
 
-  private check(target: PushTarget): void {
+  private check(target: PushTarget, { log } = { log: true }): void {
     if (this.setup.state !== 'on') throw new PushUnavailableError()
     if (!pushServiceOf(target.endpoint)) {
       // A browser may have moved to another host: then the list needs it.
-      this.logger.warn(`Unknown push service: ${new URL(target.endpoint).hostname.slice(0, 100)}`)
+      const { hostname } = new URL(target.endpoint)
+      if (log) this.logger.warn(`Unknown push service: ${hostname.slice(0, 100)}`)
       throw new BadRequestException('Unknown push service')
     }
     if (!isKey(target.keys.p256dh)) throw new BadRequestException('Invalid key')

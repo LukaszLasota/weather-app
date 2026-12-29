@@ -79,8 +79,9 @@ export function hasKey(subscription: PushSubscription, publicKey: string): boole
 /**
  * What to tell the API when a browser has changed its address by itself: null
  * when there is nothing to tell. Some browsers only say that the old one is
- * gone, and have to be asked for another; without the old one (Firefox before
- * 137) the next visit puts it right, see usePushResume.
+ * gone, and have to be asked for another. Without the old one (Firefox before
+ * 137) we cannot tell which device it is: a visit puts it right while that
+ * person is still signed in (usePushResume), else notifications end there.
  */
 export async function movedAddress(
   { oldSubscription: before, newSubscription: now }: ChangedSubscription,

@@ -33,8 +33,8 @@ export const FORECAST_POLICY: CachePolicy = { freshMs: 3_600_000, staleMs: STALE
  * mostly answers within a second; when it is silent, the old one is served.
  */
 export const REFRESH_WAIT_MS = 2000
-/** Longer than any call to the source lasts. */
-const PATIENT_WAIT_MS = 10_000
+/** Longer than a call to the source lasts with all around it: the slot, the budget, the write. */
+const PATIENT_WAIT_MS = 15_000
 
 // The two cache entries a forecast is built from. A new shape needs a new
 // key version (v2): entries of the old shape then simply count as missing.

@@ -19,22 +19,37 @@ export interface PlaceTomorrow {
 export type PushUnits = Pick<AccountSettings, 'temperatureUnit' | 'windUnit'>
 const METRIC: PushUnits = { temperatureUnit: 'c', windUnit: 'kmh' }
 
-/** The value a kind is about, in whole units as the message says it; null: not known. */
+/** The value a kind is about, as the source gives it; null: not known. */
 const VALUE: Record<WeatherKind, (day: ForecastDay) => number | null> = {
-  frost: ({ temperatureMin }) => whole(temperatureMin),
-  heat: ({ temperatureMax }) => whole(temperatureMax),
-  wind: ({ windGustsMax }) => whole(windGustsMax),
-  rain: ({ precipitationSum }) => whole(precipitationSum)
+  frost: ({ temperatureMin }) => temperatureMin,
+  heat: ({ temperatureMax }) => temperatureMax,
+  wind: ({ windGustsMax }) => windGustsMax,
+  rain: ({ precipitationSum }) => precipitationSum
 }
-/** A half counts away from zero, as on the pages: `Math.round(-0.5)` is 0. */
-const whole = (value: number | null) =>
-  value === null ? null : Math.sign(value) * Math.round(Math.abs(value))
 
-/** Whether tomorrow passes the limit of a kind. */
-function passes(kind: WeatherKind, day: ForecastDay): boolean {
+const WIND = {
+  kmh: { of: 1, name: 'km/h', decimals: 0 },
+  ms: { of: 3.6, name: 'm/s', decimals: 1 },
+  mph: { of: 1.609344, name: 'mph', decimals: 0 }
+} as const
+
+/** A half counts away from zero, as on the pages: `Math.round(-0.5)` is 0. */
+const rounded = (value: number, decimals = 0) =>
+  (Math.sign(value) * Math.round(Math.abs(value) * 10 ** decimals)) / 10 ** decimals
+
+/** A value of the source as the person reads it, in their units. */
+function read(kind: WeatherKind, value: number, { temperatureUnit, windUnit }: PushUnits): number {
+  if (kind === 'rain') return rounded(value)
+  if (kind === 'wind') return rounded(value / WIND[windUnit].of, WIND[windUnit].decimals)
+  return rounded(temperatureUnit === 'f' ? (value * 9) / 5 + 32 : value)
+}
+
+/** Whether tomorrow passes the limit of a kind, both as the person reads them. */
+function passes(kind: WeatherKind, day: ForecastDay, units: PushUnits): boolean {
   const value = VALUE[kind](day)
   if (value === null) return false
-  return kind === 'frost' ? value < WEATHER_LIMITS.frost : value >= WEATHER_LIMITS[kind]
+  const [here, limit] = [read(kind, value, units), read(kind, WEATHER_LIMITS[kind], units)]
+  return kind === 'frost' ? here < limit : here >= limit
 }
 
 const NAMES = {
@@ -89,7 +104,7 @@ export function tomorrowMessage(
   units: PushUnits = METRIC
 ): PushMessage | null {
   const hit = places.flatMap(({ place, day }) => {
-    const here = WEATHER_KINDS.filter((kind) => kinds.includes(kind) && passes(kind, day))
+    const here = WEATHER_KINDS.filter((kind) => kinds.includes(kind) && passes(kind, day, units))
     return here.length > 0 ? [{ place, day, here }] : []
   })
   const [first, ...others] = hit
@@ -115,25 +130,12 @@ export function tomorrowMessage(
 }
 
 const NBSP = '\u00a0'
-const WIND = {
-  kmh: { of: 1, name: 'km/h', decimals: 0 },
-  ms: { of: 3.6, name: 'm/s', decimals: 1 },
-  mph: { of: 1.609344, name: 'mph', decimals: 0 }
-} as const
 
 /** As the pages write it. */
-function measured(
-  lang: Language,
-  kind: WeatherKind,
-  value: number,
-  { temperatureUnit, windUnit }: PushUnits
-): string {
-  if (kind === 'rain') return `${value}${NBSP}mm`
-  if (kind === 'wind') {
-    const { of, name, decimals } = WIND[windUnit]
-    const format = new Intl.NumberFormat(lang, { maximumFractionDigits: decimals })
-    return `${format.format(value / of)}${NBSP}${name}`
-  }
-  const degrees = temperatureUnit === 'f' ? Math.round((value * 9) / 5 + 32) : value
-  return `${degrees < 0 ? '−' : ''}${Math.abs(degrees)}${NBSP}°${temperatureUnit.toUpperCase()}`
+function measured(lang: Language, kind: WeatherKind, value: number, units: PushUnits): string {
+  const here = read(kind, value, units)
+  if (kind === 'rain') return `${here}${NBSP}mm`
+  if (kind === 'wind')
+    return `${new Intl.NumberFormat(lang).format(here)}${NBSP}${WIND[units.windUnit].name}`
+  return `${here < 0 ? '−' : ''}${Math.abs(here)}${NBSP}°${units.temperatureUnit.toUpperCase()}`
 }

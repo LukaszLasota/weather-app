@@ -31,7 +31,7 @@ What protects the site and its accounts, checked against [OWASP ASVS 5.0](https:
 - **Only to push services we know** (`push-services.ts`): the browser says where to send, so the address is checked against a list of hosts when it is saved and again before each message; redirects are not followed.
 - **Encrypted for one browser.** Google, Mozilla, Apple or Microsoft pass a message on and see when it was sent and to which device, but not what it says.
 - **They end with a sign-out**, on the device or from another one, with a new password and with the account, and are sent only to the device that turned them on. A long absence alone does not end them; the list of devices shows such a device, with a button to turn them off. When someone else signs in to that browser, they end there.
-- **A new address for the old one.** A browser that changes its address by itself tells us without a sign-in, naming the one before. Who does not know that address, which only the browser, its push service and we do, changes nothing and learns nothing.
+- **A new address for the old one.** A browser that changes its address by itself tells us without a sign-in, naming the one before. Who does not know that address, which only the browser, its push service and we do, changes nothing and learns nothing. Who can open that browser's profile can read it, and so take the notifications over: on a shared computer, sign out.
 - **What they are about** is saved like everything else of an account: only for the signed-in person, checked against a schema, and refused when the page was opened for someone else.
 - The private key is only in `shared/.env`. With it alone nobody can send: it takes the address and keys of a browser too, and these are in the database.
 

@@ -3,6 +3,7 @@ import type { AccountSessions } from '@weatherhub/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
 import AccountDevices from '~/components/account/AccountDevices.vue'
+import { resumePush } from '~/composables/usePushResume'
 import { apiError, sentTo } from '../../account-fixture'
 import { expectNoAxeViolations } from '../../axe'
 
@@ -30,6 +31,13 @@ registerEndpoint('/api/account/sessions/end', {
     return end((JSON.parse(body) as { sessionId: string }).sessionId)
   }
 })
+registerEndpoint('/api/account/push/resume', {
+  method: 'POST',
+  handler: () => {
+    drop('phone')
+    return new Response(null, { status: 204 })
+  }
+})
 // Asked by the store when an answer says that someone else is signed in.
 registerEndpoint('/api/account', () => apiError(503, 'accounts_unavailable'))
 
@@ -49,6 +57,8 @@ beforeEach(() => {
 })
 afterEach(async () => {
   document.body.innerHTML = ''
+  vi.unstubAllGlobals()
+  Reflect.deleteProperty(navigator, 'serviceWorker')
   await useNuxtApp().$i18n.setLocale('en')
 })
 
@@ -115,6 +125,37 @@ describe('the list of devices', () => {
     )
     expect(sent).toEqual(['{"accountId":"account-1","sessionId":"phone"}'])
     expect(rows()).toHaveLength(2)
+    wrapper.unmount()
+  })
+
+  it('says so when that did not work', async () => {
+    sessions[1]!.expired = true
+    end = () => apiError(503, 'accounts_unavailable')
+    const { wrapper, button } = await opened()
+    await button('Wyłącz powiadomienia').trigger('click')
+    await vi.waitFor(() =>
+      expect(wrapper.get('[role="alert"]').text()).toContain('Nie udało się wyłączyć powiadomień')
+    )
+    wrapper.unmount()
+  })
+
+  it('does not go on showing the session that this browser had before a long absence', async () => {
+    sessions[1]!.expired = true
+    const { wrapper, rows } = await opened()
+    vi.stubGlobal('PushManager', vi.fn())
+    vi.stubGlobal('Notification', { permission: 'granted' })
+    const subscription = {
+      options: { applicationServerKey: new Uint8Array([4, 1, 2, 3]).buffer },
+      toJSON: () => ({ endpoint: 'https://push.example/1', keys: { p256dh: 'p', auth: 'a' } })
+    }
+    const pushManager = { getSubscription: () => Promise.resolve(subscription) }
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { getRegistration: () => Promise.resolve({ pushManager }) }
+    })
+    await resumePush('account-1')
+    await vi.waitFor(() => expect(rows()).toHaveLength(2))
+    expect(wrapper.text()).not.toContain('nadal na nie przychodzą')
     wrapper.unmount()
   })
 

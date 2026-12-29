@@ -27,6 +27,8 @@ const isSessions = (value: unknown): value is AccountSessions => {
   )
 }
 const { data, failure: loadFailure, load } = useAccountRead('/api/account/sessions', isSessions)
+// The session this browser had before a long absence is no device any more.
+watch(usePushResumed(), () => void load())
 
 const nameOf = ({ device }: Session) => device ?? t('account.devices.unknown')
 const rows = computed(() =>
@@ -51,7 +53,7 @@ const rows = computed(() =>
 const list = useTemplateRef<HTMLElement>('list')
 const ending = shallowRef<Session | null>(null)
 const ended = shallowRef<Session | null>(null)
-const endFailure = shallowRef<ApiFailure | null>(null)
+const endFailure = shallowRef<{ title: string; why: ApiFailure } | null>(null)
 
 function onRetry() {
   void load()
@@ -71,22 +73,23 @@ async function onEnd(session: Session) {
 }
 
 async function end(session: Session) {
-  let why: ApiFailure | null = null
+  let failure: typeof endFailure.value = null
   try {
     const body = { accountId, sessionId: session.id }
     await apiSend('POST', '/api/account/sessions/end', { body })
     data.value = { sessions: data.value?.sessions.filter(({ id }) => id !== session.id) ?? [] }
   } catch (error) {
-    why = store.explain(error)
-    if (why.code === 'account_mismatch') {
+    const title = t(`account.devices.${session.expired ? 'silenceFailed' : 'endFailed'}`)
+    failure = { title, why: store.explain(error) }
+    if (failure.why.code === 'account_mismatch') {
       // The list would be someone else's.
-      endFailure.value = why
+      endFailure.value = failure
       return
     }
   }
   // The list knows better than an answer that never came.
   await load()
-  if (data.value?.sessions.some(({ id }) => id === session.id)) endFailure.value = why
+  if (data.value?.sessions.some(({ id }) => id === session.id)) endFailure.value = failure
   else ended.value = session
 }
 
@@ -109,11 +112,7 @@ const status = computed(() => {
     <template #title>{{ t('account.devices.title') }}</template>
     <div class="flex flex-col gap-3">
       <p>{{ t('account.devices.text') }}</p>
-      <AccountFailure
-        v-if="endFailure"
-        :title="t('account.devices.endFailed')"
-        :failure="endFailure"
-      />
+      <AccountFailure v-if="endFailure" :title="endFailure.title" :failure="endFailure.why" />
       <template v-if="loadFailure && !rows">
         <AccountFailure :title="t('account.devices.loadFailed')" :failure="loadFailure" />
         <UiButton class="self-start" @click="onRetry">{{ t('place.error.retry') }}</UiButton>

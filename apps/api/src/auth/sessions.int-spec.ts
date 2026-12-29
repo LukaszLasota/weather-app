@@ -130,6 +130,8 @@ describe('the list of devices', () => {
   it('stops at a number, and has this device also when it was used least', async () => {
     // Half a day ago: too soon for this request to renew it, and so to move it up.
     const last = await addDevice('Chrome, Android', 0.5)
+    const away = await addDevice('Safari, iPhone', 40, -10)
+    await notify(testDb.db, { id: jan.id, sessionId: away.id })
     const now = new Date()
     await testDb.db.insert(sessions).values(
       Array.from({ length: MAX_LISTED_SESSIONS }, () => ({
@@ -148,6 +150,8 @@ describe('the list of devices', () => {
       current: true,
       lastUsedAt: last.updatedAt.toISOString()
     })
+    // The only way to turn those notifications off on their own.
+    expect(found[1]).toMatchObject({ id: away.id, expired: true })
   })
 
   it('needs someone signed in', async () => {

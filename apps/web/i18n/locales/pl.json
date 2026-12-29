@@ -955,6 +955,7 @@
       "silenceOne": "Wyłącz powiadomienia: {device}, zalogowano {date}",
       "silencing": "Wyłączam powiadomienia: {device}…",
       "silenced": "Wyłączono powiadomienia: {device}.",
+      "silenceFailed": "Nie udało się wyłączyć powiadomień",
       "loadFailed": "Nie udało się wczytać listy urządzeń",
       "endFailed": "Nie udało się wylogować urządzenia"
     },
