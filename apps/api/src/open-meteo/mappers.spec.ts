@@ -75,7 +75,17 @@ describe('mapForecast', () => {
     for (const day of daily) forecastDaySchema.parse(day)
     expect(Object.keys(hourly[0]!).sort()).toEqual(Object.keys(forecastHourSchema.shape).sort())
     expect(Object.keys(daily[0]!).sort()).toEqual(Object.keys(forecastDaySchema.shape).sort())
-    expect(hourly[0]!.time).toBe('2026-12-17T17:00')
+    expect(hourly[0]).toEqual({
+      time: '2026-12-17T17:00',
+      temperature: -0.1,
+      precipitationProbability: 0,
+      precipitation: 0,
+      weatherCode: 45,
+      windSpeed: 5.4,
+      apparentTemperature: -3.0,
+      humidity: 100,
+      windGusts: 7.9
+    })
     expect(daily[0]).toMatchObject({
       date: '2026-12-17',
       weatherCode: 45,
@@ -117,9 +127,9 @@ describe('mapForecast', () => {
 describe('mapAir', () => {
   const raw = () => fixture('air-krakow') as { hourly: Record<string, unknown[]> }
 
-  it('gives the 48 hours in UTC, with the values under our names', () => {
-    const hours = mapAir(raw(), 48)
-    expect(hours).toHaveLength(48)
+  it('gives the 72 hours in UTC, with the values under our names', () => {
+    const hours = mapAir(raw(), 72)
+    expect(hours).toHaveLength(72)
     const { hourly } = raw()
     expect(hours[0]).toEqual({
       time: `${hourly.time![0] as string}:00.000Z`,
@@ -136,15 +146,15 @@ describe('mapAir', () => {
     body.hourly.pm10![0] = -0.1
     body.hourly.ozone![0] = null
     body.hourly.pm2_5![0] = -999
-    expect(mapAir(body, 48)[0]).toMatchObject({ pm10: 0, o3: null, pm25: null })
+    expect(mapAir(body, 72)[0]).toMatchObject({ pm10: 0, o3: null, pm25: null })
   })
 
   it('refuses fewer hours, a short column and local time', () => {
-    expect(() => mapAir(raw(), 47)).toThrow()
+    expect(() => mapAir(raw(), 48)).toThrow()
     const short = raw()
     short.hourly.ozone!.pop()
-    expect(() => mapAir(short, 48)).toThrow()
-    expect(() => mapAir({ ...raw(), utc_offset_seconds: 3600 }, 48)).toThrow()
+    expect(() => mapAir(short, 72)).toThrow()
+    expect(() => mapAir({ ...raw(), utc_offset_seconds: 3600 }, 72)).toThrow()
   })
 })
 

@@ -32,7 +32,7 @@ wyłącznie z darmowych API, które nie wymagają klucza ani rejestracji.
 | Konto | opcjonalne: aplikacja działa w trybie gościa (dane w przeglądarce); konto dodaje synchronizację, ustawienia, pulpit i profile aktywności |
 | Logowanie | „Zaloguj przez Google”, „Zaloguj przez GitHub” (pierwsze logowanie zakłada konto) albo e-mail i hasło z potwierdzeniem adresu (zmiana 2026-12-24, S9). Biblioteka: Better Auth z adapterem Drizzle. Jedna aplikacja OAuth na GitHubie wystarczy (do 10 adresów zwrotnych). Passkeys: na później |
 | Firebase | usuwamy; własny backend na Node |
-| Funkcje w zakresie | klimat i archiwum, mapa interaktywna; planer aktywności na później (przegląd planu, G3) |
+| Funkcje w zakresie | klimat i archiwum, mapa interaktywna, planer aktywności (etap 8) |
 | Funkcja „hero” | klimat: „dziś na tle 30 lat”, odchylenia od normy, wykresy z archiwum (zmiana z mapy po weryfikacji: nad Polską brak satelity na żywo, radar zgrubny, brak kolorowych pól). Mapa jest drugą funkcją, z naciskiem na polskie warstwy (np. suwak czasu z temperaturą i opadami na 48 h; szczegóły w projekcie etapu 4) |
 | Opis projektu | „pogoda i klimat z otwartych danych publicznych” (README, strona startowa), nie „aplikacja pogodowa” |
 | Mapa: warstwy | znaczniki: miasta z temperaturą, ostrzeżenia IMGW, stacje GIOŚ, wodowskazy; radar RainViewer (przybliżenie maks. 7, tylko ostatnie 2 h, 100 zapytań/min z IP) tylko po udanym teście na żywo nad Polską. Zdjęcie NASA GIBS (nad Polską raz na dobę) i opad IMERG (ok. 6 h opóźnienia): na później (G8) |
@@ -53,8 +53,8 @@ wyłącznie z darmowych API, które nie wymagają klucza ani rejestracji.
 
 ## Na później (zapisane, nie teraz)
 
-- **Planer aktywności.** Ocena godzin dla aktywności liczona na backendzie (wstępnie: bieganie, rower, spacer, suszenie
-  prania, fotografia, grill i ogród), profile użytkownika z progami. Zdjęty z etapów (G3).
+- **Planer aktywności: ciąg dalszy.** (Bieganie, rower, spacer, pranie na dworze i grill ze stałymi progami to etap 8.)
+  Fotografia (złota godzina), własne progi na koncie, powiadomienie o dobrej godzinie.
 - **Awaryjne pobieranie prognozy przez przeglądarkę** prosto z Open-Meteo, gdy backend wyczerpie budżet wywołań
   (limit liczony wtedy na IP odwiedzającego). Wymaga drugiej kopii przeliczania danych we froncie (G4).
 - **Porównanie modeli i weryfikacja prognoz.** Backend codziennie zapisuje prognozy modeli (ECMWF, ICON, GFS) i porównuje je
@@ -139,6 +139,7 @@ klient wznawia połączenie; dopóki strumień dłuższy niż 5 min nie przejdzi
 | 5b | Pulpit | osobna strona z kafelkami (rodzaj danych i miejsce), kolejność i rozmiar zmieniane przeciąganiem albo klawiaturą, układ na koncie lub w przeglądarce gościa | własny pulpit, wydanie `v2.5.0` |
 | 6 | Aplikacja i praca bez internetu | instalacja na telefonie i komputerze, ostatnio oglądane miejsca i pulpit bez sieci, z godziną danych ([plan](plans/2026-12-28-pwa.md)); planowane tu dopracowanie (audyt WCAG, Lighthouse, e2e, README) weszło do każdego z wydań od etapu 4a | aplikacja PWA, wydanie `v2.7.0` |
 | 7 | Powiadomienia | ostrzeżenia IMGW dla wybranych miejsc i jutrzejsza pogoda (mróz, upał, wiatr, ulewa) raz dziennie około 18:00, dla osób z kontem ([plan](plans/2026-12-29-powiadomienia.md)) | powiadomienia na telefonie i komputerze, wydanie `v2.8.0` |
+| 8 | Planer aktywności | ocena godzin dla biegania, roweru, spaceru, prania i grilla na 48 godzin, karta na prognozie i kafelek na pulpicie ([plan](plans/2026-12-29-planer.md)) | planer działa dla każdego miejsca, wydanie `v2.9.0` |
 
 Szczegółowe plany etapów są w [plans/](plans/): każdy pisany przed startem etapu, etapy wdrażane po kolei, jeden po drugim.
 Etap 0: [plans/2026-12-15-etap-0-fundamenty.md](plans/2026-12-15-etap-0-fundamenty.md).
@@ -152,6 +153,8 @@ Etap 5b: [plans/2026-12-25-etap-5b-pulpit.md](plans/2026-12-25-etap-5b-pulpit.md
 Po etapie 5: [plans/2026-12-28-lista-urzadzen.md](plans/2026-12-28-lista-urzadzen.md) (wydanie `v2.6.0`: lista zalogowanych urządzeń na stronie konta, z ogólną nazwą przeglądarki i wylogowaniem każdego z osobna).
 Etap 6: [plans/2026-12-28-pwa.md](plans/2026-12-28-pwa.md) (wydanie `v2.7.0`: instalacja, strona i dane bez internetu, wyłącznik service workera).
 Etap 7: [plans/2026-12-29-powiadomienia.md](plans/2026-12-29-powiadomienia.md) (wydanie `v2.8.0`: ostrzeżenia IMGW, jutrzejsza pogoda, ustawienia na koncie, powiadomienia także po długiej nieobecności).
+
+Etap 8: [plans/2026-12-29-planer.md](plans/2026-12-29-planer.md) (w toku, do wydania `v2.9.0`).
 Etap 3: [plans/2026-12-20-etap-3-klimat-wydanie.md](plans/2026-12-20-etap-3-klimat-wydanie.md) (zrobiony 2026-12-21, wydanie `v2.0.0`; plan po rozmowie 2026-12-20: norma ERA5 per oczko z pulą 4000 wywołań dziennie, zapas NASA POWER, nocne wypełnianie oczek polskich miast).
 Makiety ekranów (Start, Prognoza, Klimat, Mapa) zaakceptowane 2026-12-15: https://claude.ai/artifact/DUydnHSwC4VsaMcYJzQ6kp
 

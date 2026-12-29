@@ -80,7 +80,7 @@ export const ARCHIVE_TIMEOUT_MS = 20_000
 /** Cost counted before a call; the real one comes in X-RateLimit-Cost. */
 export const ESTIMATED_COST = {
   current: 1,
-  forecast: 2,
+  forecast: 2.1,
   search: 1,
   place: 1,
   recent: 2,
@@ -109,17 +109,18 @@ export function dailyCallCost(days: number, variables: number): number {
   return Math.max(1, Math.ceil((days / 14) * (variables / 10) * 100) / 100)
 }
 
-// Ten variables at most: Open-Meteo charges one more call for each ten.
+// Ten variables at most in `current`: Open-Meteo charges one more call for each
+// ten. The forecast has 18 for 16 days, which costs 2.06.
 const CURRENT_FIELDS =
   'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m'
 const HOURLY_FIELDS =
-  'temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m'
+  'temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,apparent_temperature,relative_humidity_2m,wind_gusts_10m'
 const DAILY_FIELDS =
   'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,wind_speed_10m_max,wind_gusts_10m_max,uv_index_max'
 
 const AIR_FIELDS = 'european_aqi,pm10,pm2_5,nitrogen_dioxide,ozone'
-/** Hours of air quality in one call, from the current one on. */
-export const AIR_HOURS = 48
+/** Hours of air quality in one call, from the current one on: as cheap as 48. */
+export const AIR_HOURS = 72
 
 /** A plain decimal, as Open-Meteo writes it ("1.0", "1.7142857"). */
 const COST_PATTERN = /^\d{1,9}(\.\d{1,12})?$/

@@ -194,7 +194,9 @@ const savedPlacesSchema = z
   })
 
 export const dashboardTileSchema = z.object({
-  kind: z.enum(TILE_KINDS),
+  // The planner is still to come: the pages offer it a release after the API
+  // takes it, and TILE_KINDS names it then.
+  kind: z.enum([...TILE_KINDS, 'planner'] as unknown as typeof TILE_KINDS),
   size: z.enum(TILE_SIZES),
   place: savedPlaceSchema
 }) satisfies z.ZodType<DashboardTile>

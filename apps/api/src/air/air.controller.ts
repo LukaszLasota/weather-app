@@ -23,7 +23,7 @@ export class AirController {
   @ApiOperation({
     operationId: 'getAir',
     summary: 'Air quality at a point: the model and the nearest station',
-    description: `\`model\` is the current hour of the CAMS forecast for the 0.1° cell of the point, anywhere in the world, with the European index (0 is the best, over 100 extremely poor). \`station\` is the nearest GIOŚ station in Poland with an index, 10 km away at most. A part that could not be fetched is \`null\`; without either the answer is an error. ${STATIONS}`
+    description: `\`model\` is the current hour of the CAMS forecast for the 0.1° cell of the point, anywhere in the world, with the European index (0 is the best, over 100 extremely poor). \`hours\` has the same index for each of the next 48 hours: fewer from an old entry, none without \`model\`. \`station\` is the nearest GIOŚ station in Poland with an index, 10 km away at most. A part that could not be fetched is \`null\`; without either the answer is an error. ${STATIONS}`
   })
   @ApiOkBody('AirResponse', 'The model and the station')
   @ApiSourceErrors()

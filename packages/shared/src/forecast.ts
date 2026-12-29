@@ -41,6 +41,9 @@ export const forecastCurrentSchema = z.object({
 })
 export type ForecastCurrent = z.infer<typeof forecastCurrentSchema>
 
+/** Missing in what the API stored before it asked for it. */
+const later = value.default(null)
+
 /** One of the next 48 hours. */
 export const forecastHourSchema = z.object({
   time: localTime,
@@ -48,7 +51,10 @@ export const forecastHourSchema = z.object({
   precipitationProbability: value,
   precipitation: value,
   weatherCode: code,
-  windSpeed: value
+  windSpeed: value,
+  apparentTemperature: later,
+  humidity: later,
+  windGusts: later
 })
 export type ForecastHour = z.infer<typeof forecastHourSchema>
 
@@ -64,8 +70,7 @@ export const forecastDaySchema = z.object({
   sunrise: localTime.nullable(),
   sunset: localTime.nullable(),
   windSpeedMax: value,
-  /** Missing in what the API stored before it asked for it. */
-  windGustsMax: value.default(null),
+  windGustsMax: later,
   uvIndexMax: value
 })
 export type ForecastDay = z.infer<typeof forecastDaySchema>

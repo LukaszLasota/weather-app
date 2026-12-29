@@ -14,7 +14,7 @@ a decyzja trafia do tabeli w [master-plan.md](master-plan.md). Kolejność: najp
 | 7 | Komponenty UI | ustalone: A |
 | 8 | Projekt graficzny | ustalone: B |
 | 9 | Język domyślny | ustalone: wg przeglądarki, fallback EN |
-| 10 | Aktywności w planerze | na później (planer zdjęty z etapów, G3) |
+| 10 | Aktywności w planerze | ustalone: pięć aktywności, etap 8 |
 | 11 | ORM | ustalone: Drizzle |
 | 12 | Metoda logowania | zmienione (E2, potem S9): Google, GitHub, e-mail i hasło |
 | 13 | Hosting | ustalone: istniejące konto cyber_Folks (wspólne z dwiema stronami WordPress, G11, A5), lokalnie DDEV |
@@ -120,6 +120,7 @@ Zalogowani mogą tworzyć własne profile z progami temperatury, wiatru i opadó
 
 **Wstępnie (2026-12-15):** lista z propozycji wchodzi do planu, szczegóły dopracujemy przy projekcie etapu 6. Niski priorytet.
 **Zmienione (G3, 2026-12-15):** planer zdjęty z etapów, zapisany w „Na później” w master-plan.md razem z listą aktywności.
+**Ustalone (2026-12-29):** etap 8: bieganie, rower, spacer, pranie na dworze i grill, ze stałymi progami, liczone w przeglądarce ([plan](plans/2026-12-29-planer.md)).
 
 ## 11. ORM
 
@@ -270,7 +271,7 @@ Przepytanie z planu skillem `grilling`. Fakty o hostingu zebrał agent z dokumen
 |---|---|---|
 | G1 | Kiedy portfolio jest gotowe | ustalone: po etapie 3; README, audyt WCAG, Lighthouse i testy e2e przeniesione do etapu 3 |
 | G2 | Hosting dopiero po odpowiedziach supportu | nieaktualne po G11 (konto już jest, nic nie kupujemy) |
-| G3 | Planer aktywności | ustalone: na później |
+| G3 | Planer aktywności | wrócił jako etap 8 (2026-12-29) |
 | G4 | Awaryjne pobieranie prognozy przez przeglądarkę | ustalone: na później; zostaje licznik wywołań i dane z cache z godziną pobrania |
 | G5 | Dodatki dla Polski w etapie 2 | ustalone: przeniesione do etapu 4, razem z mapą |
 | G6 | Rundy review w PR | ustalone: od 2026-12-23 stałym recenzentem jest CodeRabbit, a DeepSeek rusza tylko ręcznie, przy dużych lub ryzykownych zmianach (koszt API); po „approve” poprawiamy tylko realne błędy, resztę kwitujemy jedną odpowiedzią bez pusha; niezależne review agentem Fable przy każdej zmianie przed pushem, z `effort: xhigh` (od 2026-12-23, wcześniej `medium`; samo review od 2026-12-16; wcześniej tylko przy PR-ach o bezpieczeństwie, danych i deployu) |

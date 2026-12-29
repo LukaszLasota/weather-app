@@ -86,16 +86,16 @@ describe('OpenMeteoClient', () => {
     )
   })
 
-  it('asks for 48 hours of air quality in UTC, as one call', async () => {
+  it('asks for 72 hours of air quality in UTC, as one call', async () => {
     fetchFn.mockResolvedValue(json(fixture('air-krakow'), 200, { 'X-RateLimit-Cost': '1.0' }))
-    expect(await client.airQuality(50.1, 19.9)).toHaveLength(48)
+    expect(await client.airQuality(50.1, 19.9)).toHaveLength(72)
     const url = urlOf()
     expect(url.origin + url.pathname).toBe('https://air-quality-api.open-meteo.com/v1/air-quality')
     expect(Object.fromEntries(url.searchParams)).toEqual({
       latitude: '50.1',
       longitude: '19.9',
       hourly: 'european_aqi,pm10,pm2_5,nitrogen_dioxide,ozone',
-      forecast_hours: '48',
+      forecast_hours: '72',
       timezone: 'GMT'
     })
     expect(budget.reserve).toHaveBeenCalledWith(1, NOW, undefined)
@@ -110,10 +110,13 @@ describe('OpenMeteoClient', () => {
     expect(Object.fromEntries(urlOf().searchParams)).toMatchObject({
       forecast_hours: '48',
       forecast_days: '16',
-      timezone: 'auto'
+      timezone: 'auto',
+      hourly:
+        'temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,apparent_temperature,relative_humidity_2m,wind_gusts_10m'
     })
-    expect(budget.reserve).toHaveBeenCalledWith(2, NOW, undefined)
-    expect(budget.record).toHaveBeenCalledWith(2, NOW)
+    // 18 variables for 16 days: 18 / 10 × 16 / 14.
+    expect(budget.reserve).toHaveBeenCalledWith(2.1, NOW, undefined)
+    expect(budget.record).toHaveBeenCalledWith(2.1, NOW)
   })
 
   it.each(['', 'abc', '-1', '1e3', 'Infinity', '150000.5'])(
@@ -276,7 +279,7 @@ describe('OpenMeteoClient', () => {
     const call = client.forecast(50.1, 19.9)
     await expect(call).rejects.toBeInstanceOf(UpstreamError)
     await expect(call).rejects.toMatchObject({ kind, status })
-    expect(budget.record).toHaveBeenCalledWith(2, NOW)
+    expect(budget.record).toHaveBeenCalledWith(2.1, NOW)
   })
 
   it('turns a network error into UpstreamError(unavailable) and records the estimate', async () => {

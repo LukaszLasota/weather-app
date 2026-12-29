@@ -69,6 +69,12 @@ afterEach(async () => {
   vi.restoreAllMocks()
 })
 
+/** `count` hours from the one of `at`, each one worse than the last. */
+const hoursFrom = (at: number, europeanAqi: number, count: number) =>
+  Array.from({ length: count }, (_, i) => ({
+    time: new Date(Math.floor(at / HOUR) * HOUR + i * HOUR).toISOString(),
+    europeanAqi: europeanAqi + i
+  }))
 const collect = () => app.get(AirStationsService).collect()
 const get = (path = '/api/air?lat=50.061&lon=19.937') => request(app.getHttpServer()).get(path)
 const air = async (path?: string) => airResponseSchema.parse((await get(path).expect(200)).body)
@@ -87,6 +93,7 @@ describe('GET /api/air', () => {
         no2: 10,
         o3: 41
       },
+      hours: hoursFrom(NOW, 20, 48),
       station: { ...krasinskiego, reading: reading(2), distanceKm: 0.9 }
     })
     expect(client.airQuality).toHaveBeenCalledWith(50.1, 19.9)
@@ -95,14 +102,19 @@ describe('GET /api/air', () => {
   it('reads later hours from the same entry, also while it refreshes', async () => {
     await air()
     vi.setSystemTime(NOW + 3 * HOUR)
-    expect((await air()).model).toMatchObject({ time: '2026-12-23T15:00:00.000Z', europeanAqi: 23 })
+    const later = await air()
+    expect(later.model).toMatchObject({ time: '2026-12-23T15:00:00.000Z', europeanAqi: 23 })
+    expect(later.hours).toEqual(hoursFrom(NOW + 3 * HOUR, 23, 48))
     expect(client.airQuality).toHaveBeenCalledTimes(1)
     client.airQuality.mockImplementation(() =>
       Promise.reject(new SourceError('Open-Meteo', 'unavailable'))
     )
     vi.setSystemTime(NOW + 41 * HOUR)
     const response = await get().expect(200).expect('Cache-Control', 'no-cache')
-    expect(airResponseSchema.parse(response.body).model).toMatchObject({ europeanAqi: 61 })
+    const old = airResponseSchema.parse(response.body)
+    expect(old.model).toMatchObject({ europeanAqi: 61 })
+    // An old entry has fewer hours left, never made up ones.
+    expect(old.hours).toEqual(hoursFrom(NOW + 41 * HOUR, 61, 31))
   })
 
   it('skips a station without an index for one that has it, within 10 km', async () => {
@@ -125,8 +137,9 @@ describe('GET /api/air', () => {
     const failed = await get().expect(503).expect('Cache-Control', 'no-store')
     expect(apiErrorSchema.parse(failed.body).error).toBe('budget_exhausted')
     await collect()
-    const { model, station } = await air()
+    const { model, hours, station } = await air()
     expect(model).toBeNull()
+    expect(hours).toEqual([])
     expect(station?.id).toBe(400)
     // With no station near, there is nothing to show.
     await get('/api/air?lat=52&lon=13').expect(503)

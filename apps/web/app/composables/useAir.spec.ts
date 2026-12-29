@@ -44,7 +44,7 @@ describe('useAir', () => {
     wrapper.unmount()
   })
 
-  const { model, station } = airFixture()
+  const { model, hours, station } = airFixture()
   const measuredAt = Date.parse(station!.reading!.measuredAt)
   const older = {
     ...station!,
@@ -53,10 +53,14 @@ describe('useAir', () => {
   it.each<[string, AirResponse, number]>([
     [
       'the model, three hours from its hour',
-      { model, station },
+      { model, hours, station },
       Date.parse(model!.time) + 3 * HOUR
     ],
-    ['an older measurement, four hours from it', { model, station: older }, measuredAt + 2 * HOUR]
+    [
+      'an older measurement, four hours from it',
+      { model, hours, station: older },
+      measuredAt + 2 * HOUR
+    ]
   ])('keeps an answer while the API is down as long as holds %s', async (_, answer, until) => {
     vi.mocked(apiGet).mockResolvedValueOnce(answer).mockRejectedValue(new ApiFailure('unavailable'))
     const { air, status, stale, wrapper } = page()
