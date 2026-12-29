@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { accountRefSchema } from './account.js'
 import { languageSchema } from './places.js'
-import { pushSettingsSchema } from './push-settings.js'
+import { pushSettingsChangeSchema, pushSettingsSchema } from './push-settings.js'
 
 /** So many bytes as base64url, which is how browsers write the keys. */
 const base64url = (length: number) =>
@@ -46,8 +46,10 @@ export const pushOnSchema = accountRefSchema.extend({
 })
 export type PushOn = z.infer<typeof pushOnSchema>
 
-/** The body of PUT /api/account/push/settings. */
-export const pushSettingsSaveSchema = accountRefSchema.extend({ settings: pushSettingsSchema })
+/** The body of PUT /api/account/push/settings: what is left out stays as it is. */
+export const pushSettingsSaveSchema = accountRefSchema.extend({
+  settings: pushSettingsChangeSchema
+})
 export type PushSettingsSave = z.infer<typeof pushSettingsSaveSchema>
 
 /**

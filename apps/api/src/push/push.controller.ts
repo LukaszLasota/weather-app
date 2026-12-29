@@ -4,6 +4,7 @@ import {
   type Account,
   type AccountRef,
   type PushOn,
+  type PushSettings,
   type PushSettingsSave,
   type PushState,
   accountRefSchema,
@@ -46,15 +47,14 @@ export class PushController {
 
   /** PUT /api/account/push/settings */
   @Put('settings')
-  @HttpCode(204)
   @ApiOperation({
     operationId: 'savePushSettings',
     summary: 'What notifications are about, on every device of the account',
     description:
-      'The last save counts. A warning is sent once to each device, and again only when its level goes up or it outlasts the end it was sent with; from 22:00 to 7:00 in Poland only warnings of level 3 are.'
+      'What is left out stays as it is; of two saves of the same thing the last one counts. A warning is sent once to each device, and again only when its level goes up or it outlasts the end it was sent with; from 22:00 to 7:00 in Poland only warnings of level 3 are.'
   })
   @ApiJsonBody('PushSettingsSave')
-  @ApiNoContentResponse({ description: 'Saved' })
+  @ApiOkBody('PushSettings', 'What they are about from now on')
   @ApiPushErrors()
   @ApiSameOrigin()
   @ApiOtherAccount()
@@ -63,9 +63,9 @@ export class PushController {
   async choose(
     @SignedIn() account: Account,
     @Body({ schema: pushSettingsSaveSchema }) { accountId, settings }: PushSettingsSave
-  ): Promise<void> {
+  ): Promise<PushSettings> {
     if (accountId !== account.id) throw new AccountMismatchError()
-    await this.push.choose(account.id, settings)
+    return this.push.choose(account.id, settings)
   }
 
   /** PUT /api/account/push */

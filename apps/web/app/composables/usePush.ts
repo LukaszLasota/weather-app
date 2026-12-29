@@ -54,9 +54,11 @@ export function usePush(accountId: string) {
 
   /** What another device may have changed. */
   async function readAgain() {
-    const before = changes
-    await load()
-    if (changes !== before) await load()
+    let before: number
+    do {
+      before = changes
+      await load()
+    } while (changes !== before)
   }
 
   async function look() {

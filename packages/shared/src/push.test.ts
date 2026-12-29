@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pushSettingsSchema } from './push-settings.js'
+import { pushSettingsChangeSchema, pushSettingsSchema } from './push-settings.js'
 import { firstPushSettings } from './push-start.js'
 import { pushOnSchema, pushTargetSchema } from './push.js'
 
@@ -40,6 +40,11 @@ describe('pushSettingsSchema', () => {
     expect(first).toEqual({ places: [3094802, 768409], warnings: 1, weather: [] })
     expect(pushSettingsSchema.parse(first)).toEqual(first)
     expect(pushSettingsSchema.parse(firstPushSettings([])).places).toEqual([])
+  })
+
+  it('changes nothing that is left out of a change', () => {
+    expect(pushSettingsChangeSchema.parse({ warnings: null })).toEqual({ warnings: null })
+    expect(pushSettingsChangeSchema.safeParse({ weather: ['snow'] }).success).toBe(false)
   })
 
   it('reads what was saved before there was any weather', () => {

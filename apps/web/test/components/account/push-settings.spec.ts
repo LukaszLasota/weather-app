@@ -1,4 +1,4 @@
-import type { PushSettings } from '@weatherhub/shared'
+import type { PushSettings, PushSettingsChange } from '@weatherhub/shared'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ref, toRaw } from 'vue'
@@ -25,22 +25,25 @@ const ROME = { ...placeFixture(4, { pl: 'Rzym' }), country: null, latitude: 41.9
 
 let counties: () => unknown
 let answer: () => unknown
-let sent: PushSettings[] = []
+let sent: PushSettingsChange[] = []
+/** What the API has. */
+let kept: PushSettings
 registerEndpoint('/api/counties', () => counties())
 registerEndpoint('/api/account/push/settings', {
   method: 'PUT',
   handler: async (event) => {
     const { accountId, settings } = JSON.parse(await sentTo(event)) as {
       accountId: string
-      settings: PushSettings
+      settings: PushSettingsChange
     }
     expect(accountId).toBe('account-1')
     sent.push(settings)
-    return answer()
+    const refusal = await answer()
+    return refusal ?? (kept = { ...kept, ...settings })
   }
 })
 registerEndpoint('/api/account', () => apiError(503, 'accounts_unavailable'))
-const done = () => new Response(null, { status: 204 })
+const done = () => undefined
 /** Whether this tab has read the places of the account. */
 const placesRead = (read: boolean) =>
   Object.assign(toRaw(useAccountSyncStore()), { hasRead: ref(read) })
@@ -59,6 +62,7 @@ afterEach(async () => {
 })
 
 async function open(saved: PushSettings | null, lang: 'pl' | 'en' = 'pl') {
+  kept = saved ?? { places: [1, 2, 3, 4], warnings: 1, weather: [] }
   await useNuxtApp().$i18n.setLocale(lang)
   const wrapper = await mountSuspended(AccountPushSettings, {
     props: {
@@ -130,18 +134,18 @@ it('saves each change at once', async () => {
   const { wrapper, box } = await open({ places: [1, 2, 99], warnings: 1, weather: [] })
   await box('Mielec').setValue(false)
   // Without a place that is not on the list any more.
-  await vi.waitFor(() => expect(sent).toEqual([{ places: [1], warnings: 1, weather: [] }]))
+  await vi.waitFor(() => expect(sent).toEqual([{ places: [1] }]))
   await vi.waitFor(() =>
     expect(wrapper.props('saved')).toEqual({ places: [1], warnings: 1, weather: [] })
   )
   await box('Nie wysyłaj').setValue()
-  await vi.waitFor(() => expect(sent[1]).toEqual({ places: [1], warnings: null, weather: [] }))
+  await vi.waitFor(() => expect(sent[1]).toEqual({ warnings: null }))
   expect(wrapper.text()).toContain(NOTHING)
   await box('Tylko 3.').setValue()
-  await vi.waitFor(() => expect(sent[2]).toEqual({ places: [1], warnings: 3, weather: [] }))
+  await vi.waitFor(() => expect(sent[2]).toEqual({ warnings: 3 }))
   expect(wrapper.text()).not.toContain(NOTHING)
   await box('Kraków').setValue(false)
-  await vi.waitFor(() => expect(sent[3]).toEqual({ places: [], warnings: 3, weather: [] }))
+  await vi.waitFor(() => expect(sent[3]).toEqual({ places: [] }))
   expect(wrapper.text()).toContain(NOTHING)
   wrapper.unmount()
 })
@@ -152,7 +156,7 @@ it('has something to send with the weather alone, in the units of the page', asy
   expect(wrapper.text()).toContain(NOTHING)
   expect(labelOf(box('Mróz').element)).toContain('32\u00a0°F')
   await box('Mróz').setValue(true)
-  await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ warnings: null, weather: ['frost'] }))
+  await vi.waitFor(() => expect(sent.at(-1)).toEqual({ weather: ['frost'] }))
   expect(wrapper.text()).not.toContain(NOTHING)
   await box('Upał').setValue(true)
   await vi.waitFor(() => expect(sent.at(-1)?.weather).toEqual(['frost', 'heat']))
@@ -165,16 +169,14 @@ it('has something to send with the weather alone, in the units of the page', asy
 it('leaves out no place before it knows which ones the account has', async () => {
   placesRead(false)
   const { wrapper, box } = await open({ places: [1, 99], warnings: 1, weather: ['wind'] })
-  await box('Od 2.').setValue()
-  await vi.waitFor(() =>
-    expect(sent).toEqual([{ places: [1, 99], warnings: 2, weather: ['wind'] }])
-  )
+  await box('Mielec').setValue(true)
+  await vi.waitFor(() => expect(sent).toEqual([{ places: [1, 99, 2] }]))
   wrapper.unmount()
 })
 
-it('saves only the last of the changes made while one is being saved', async () => {
+it('saves together the changes made while one is being saved', async () => {
   const answers: (() => void)[] = []
-  answer = () => new Promise((resolve) => answers.push(() => resolve(done())))
+  answer = () => new Promise((resolve) => answers.push(() => resolve(undefined)))
   const { wrapper, box, checked } = await open({ places: [1], warnings: 1, weather: [] })
   await box('Od 2.').setValue()
   await vi.waitFor(() => expect(answers).toHaveLength(1))
@@ -218,17 +220,17 @@ it('takes back a change it could not save, and tries it again', async () => {
   wrapper.unmount()
 })
 
-it('tries again only what was changed here, not what was changed elsewhere since', async () => {
+it('leaves alone what was changed on another device since', async () => {
   answer = () => apiError(503, 'accounts_unavailable')
   const { wrapper, box } = await open({ places: [1], warnings: 1, weather: [] })
   await box('Mielec').setValue(true)
   await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
-  await wrapper.setProps({ saved: { places: [1], warnings: 3, weather: ['rain'] } })
+  kept = { places: [1], warnings: 3, weather: ['rain'] }
   answer = done
   const again = wrapper.findAll('button').find((one) => one.text() === 'Spróbuj ponownie')!
   await again.trigger('click')
   await vi.waitFor(() =>
-    expect(sent[1]).toEqual({ places: [1, 2], warnings: 3, weather: ['rain'] })
+    expect(wrapper.props('saved')).toEqual({ places: [1, 2], warnings: 3, weather: ['rain'] })
   )
   wrapper.unmount()
 })

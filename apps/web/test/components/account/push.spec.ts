@@ -36,6 +36,7 @@ registerEndpoint('/api/account/push', () => state())
 taking('/api/account/push', 'PUT', () => answer.on())
 taking('/api/account/push/off', 'POST', () => answer.off())
 taking('/api/account/push/test', 'POST', () => answer.test())
+taking('/api/account/push/settings', 'PUT', done)
 registerEndpoint('/api/account', () => apiError(503, 'accounts_unavailable'))
 registerEndpoint('/api/counties', () => ({ counties: [KRAKOW_COUNTY] }))
 
@@ -289,18 +290,26 @@ describe('what they are about', () => {
 
   it('are read once more when they change while the answer is on its way', async () => {
     alreadyOn()
-    const { wrapper, button, buttons } = await ready(ON)
+    const { wrapper } = await ready(ON)
+    const level = (name: string) =>
+      wrapper
+        .findAll('label')
+        .find((one) => one.text().startsWith(name))!
+        .get<HTMLInputElement>('input')
     const answers: ((body: unknown) => void)[] = []
     state = () => new Promise((resolve) => answers.push(resolve))
     document.dispatchEvent(new Event('visibilitychange'))
-    await vi.waitFor(() => expect(answers).toHaveLength(1))
-    await button('Wyłącz')!.trigger('click')
-    await vi.waitFor(() => expect(buttons()).toEqual(OFF))
-    answers[0]!(api({ on: true, settings: SETTINGS }))
-    await vi.waitFor(() => expect(answers).toHaveLength(2))
-    answers[1]!(api({ settings: SETTINGS }))
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(buttons()).toEqual(OFF)
+    for (const [i, name] of ['Od 2.', 'Tylko 3.'].entries()) {
+      await vi.waitFor(() => expect(answers).toHaveLength(i + 1))
+      await level(name).setValue()
+      await vi.waitFor(() => expect(sent).toHaveLength(i + 1))
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      // From before that change.
+      answers[i]!(api({ on: true, settings: SETTINGS }))
+    }
+    await vi.waitFor(() => expect(answers).toHaveLength(3))
+    answers[2]!(api({ on: true, settings: { ...SETTINGS, warnings: 3 } }))
+    await vi.waitFor(() => expect(level('Tylko 3.').element.checked).toBe(true))
     wrapper.unmount()
   })
 

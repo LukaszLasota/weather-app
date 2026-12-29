@@ -65,11 +65,15 @@ test('turns notifications on, sends a test after a while and turns them off', as
   // What they are about is kept with the account.
   const saved = page.waitForResponse((answer) => answer.url().endsWith('/push/settings'))
   await card.getByRole('radio', { name: 'Od 2. stopnia' }).check()
-  expect((await saved).status()).toBe(204)
+  expect(await (await saved).json()).toMatchObject({ warnings: 2, weather: [] })
+  const weather = page.waitForResponse((answer) => answer.url().endsWith('/push/settings'))
+  await card.getByRole('checkbox', { name: 'Mróz' }).check()
+  expect(await (await weather).json()).toMatchObject({ warnings: 2, weather: ['frost'] })
   // The browser played here forgets its address with the page: turned on once more.
   await page.reload()
   await card.getByRole('button', { name: 'Włącz na tym urządzeniu' }).click()
   await expect(card.getByRole('radio', { name: 'Od 2. stopnia' })).toBeChecked()
+  await expect(card.getByRole('checkbox', { name: 'Mróz' })).toBeChecked()
 
   await card.getByRole('button', { name: 'Wyślij próbne powiadomienie' }).click()
   await expect(card.getByText('wyjdzie za 10 sekund')).toBeVisible()

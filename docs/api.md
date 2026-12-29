@@ -33,7 +33,7 @@ The front end only talks to our API, at `/api` on the same address. Every reques
 | `POST /api/account/sessions/end` | ends one of them, named by its id in the body |
 | `GET /api/account/push` | whether this device and others get notifications, what they are about, and the key to subscribe with |
 | `PUT /api/account/push` | turns them on for this device |
-| `PUT /api/account/push/settings` | what they are about, for every device of the account |
+| `PUT /api/account/push/settings` | what they are about, for every device of the account; what is left out stays as it is |
 | `POST /api/account/push/off` | turns them off |
 | `POST /api/account/push/test` | sends this device a test, after 10 seconds |
 | `GET /api/account/sign-in-methods` | the ways to sign in to the account |

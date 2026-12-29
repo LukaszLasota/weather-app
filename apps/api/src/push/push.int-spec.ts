@@ -233,12 +233,12 @@ describe('what notifications are about', () => {
   it('is what someone chose last, on every device', async () => {
     await savePlaces([1, 2])
     const phone = await addSession(testDb.db, jan.id)
-    await choose({ places: [2], warnings: 3 }).expect(204)
+    await choose({ places: [2], warnings: 3 }).expect(200)
     await turnOn(phone).expect(204)
     const settings = { places: [2], warnings: 3, weather: [] }
     expect(await state(phone)).toMatchObject({ on: true, elsewhere: false, settings })
     expect(await state()).toMatchObject({ on: false, elsewhere: true, settings })
-    await choose({ places: [], warnings: null }, phone).expect(204)
+    await choose({ places: [], warnings: null }, phone).expect(200)
     expect((await state()).settings).toEqual({ places: [], warnings: null, weather: [] })
     await turnOn(phone).expect(204)
     expect((await state()).settings).toEqual({ places: [], warnings: null, weather: [] })
@@ -246,19 +246,37 @@ describe('what notifications are about', () => {
 
   it('and the places do not get in the way of each other', async () => {
     // Before the account has saved anything of its own.
-    await choose({ places: [1], warnings: 2 }).expect(204)
+    await choose({ places: [1], warnings: 2 }).expect(200)
     await savePlaces([1])
     await savePlaces([1, 2], 1)
-    await choose({ places: [1, 2], warnings: 2 }).expect(204)
+    await choose({ places: [1, 2], warnings: 2 }).expect(200)
     const body: unknown = (await call('get', '/data').expect(200)).body
     expect(body).toMatchObject({ version: 2, places: [{ id: 1 }, { id: 2 }] })
     expect(body).not.toHaveProperty('notifications')
     expect((await state()).settings).toEqual({ places: [1, 2], warnings: 2, weather: [] })
   })
 
+  it('changes only what it is told to: another device may have changed the rest', async () => {
+    await savePlaces([1, 2])
+    const answer = await choose({ warnings: 2 }).expect(200)
+    // The rest is what they start with.
+    expect(answer.body).toEqual({ places: [1, 2], warnings: 2, weather: [] })
+    await choose({ weather: ['frost'] }).expect(200)
+    await choose({ places: [2] }).expect(200)
+    expect((await state()).settings).toEqual({ places: [2], warnings: 2, weather: ['frost'] })
+  })
+
+  it('loses nothing of several saved at once, also as the first of all', async () => {
+    const saves = [{ places: [1] }, { warnings: null }, { weather: ['wind'] }]
+    const answers = await Promise.all(saves.map((change) => choose(change)))
+    expect(answers.map(({ status }) => status)).toEqual([200, 200, 200])
+    expect((await state()).settings).toEqual({ places: [1], warnings: null, weather: ['wind'] })
+  })
+
   it('refuses what is no choice', async () => {
     await choose({ places: [1, 1], warnings: 1 }).expect(400)
     await choose({ places: [1], warnings: 4 }).expect(400)
+    await choose({ weather: ['frost', 'frost'] }).expect(400)
     expect(await testDb.db.select().from(accountData)).toEqual([])
   })
 
@@ -267,7 +285,7 @@ describe('what notifications are about', () => {
       accountExportSchema.parse((await call('get', '/export').expect(200)).body)
         .notificationSettings
     expect(await chosen()).toBeNull()
-    await choose({ places: [1], warnings: 2 }).expect(204)
+    await choose({ places: [1], warnings: 2 }).expect(200)
     expect(await chosen()).toEqual({ places: [1], warnings: 2, weather: [] })
   })
 })

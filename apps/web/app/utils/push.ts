@@ -51,7 +51,7 @@ export const isPushState = (value: unknown): value is PushState => {
     (settings === null || isPushSettings(settings))
   )
 }
-const isPushSettings = (value: unknown): value is PushSettings => {
+export const isPushSettings = (value: unknown): value is PushSettings => {
   const { places, warnings, weather } = (value ?? {}) as Partial<PushSettings>
   return (
     Array.isArray(places) &&
