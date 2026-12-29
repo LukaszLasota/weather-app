@@ -118,6 +118,8 @@ export function usePlaceForecast(
   let askedAt = 0
   /** Tries in a row since the API gave an old answer, that one too. */
   let oldAnswers = 0
+  /** Until when (ms) the API asked to be left alone. */
+  let refusedUntil = 0
   /** The address remembered as the place viewed last. */
   let remembered: string | null = null
   /** The forecast on the page is what the browser kept. */
@@ -218,6 +220,7 @@ export function usePlaceForecast(
       if (current.signal.aborted) return
       if (quietly && forecast.value) {
         if (oldAnswers > 0) oldAnswers++
+        refusedUntil = Date.now() + (asFailure(error).retryAfterSeconds ?? 0) * 1_000
         return
       }
       const why = asFailure(error)
@@ -301,8 +304,8 @@ export function usePlaceForecast(
     const { stale, forecastFetchedAt } = forecast.value.meta
     const isOld = stale || Date.now() - Date.parse(forecastFetchedAt) > FRESH_MS
     const isSoon = oldAnswers > 0 && oldAnswers <= DATA_RETRIES
-    const isDue = Date.now() - askedAt >= (isSoon ? DATA_RETRY_MS : DATA_REFRESH_MS)
-    if (isOld && isDue && !document.hidden) void load({ quietly: true })
+    const askAt = Math.max(askedAt + (isSoon ? DATA_RETRY_MS : DATA_REFRESH_MS), refusedUntil)
+    if (isOld && Date.now() >= askAt && !document.hidden) void load({ quietly: true })
   })
   if (import.meta.client) {
     // A prerendered page shows the loading state: load once hydration ends,

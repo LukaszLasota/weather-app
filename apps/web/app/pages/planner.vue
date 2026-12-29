@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePlaceName } from '~/composables/usePlaceName'
 import { usePlacesStore } from '~/stores/places'
 import { placePath, plannerPath } from '~/utils/place-path'
 
@@ -7,12 +8,14 @@ import { placePath, plannerPath } from '~/utils/place-path'
 const { t, locale } = useI18n()
 const places = usePlacesStore()
 
-const last = computed(() => {
-  const place = places.lastPlace
-  if (!place) return null
-  const name = place.names[locale.value === 'pl' ? 'pl' : 'en'] ?? Object.values(place.names)[0]
-  return name ? { name, to: plannerPath(placePath(locale.value, place.slug)) } : null
-})
+// By the name it has here: a link is not worth a request for another.
+const name = usePlaceName(
+  () => places.lastPlace,
+  () => false
+)
+const to = computed(() =>
+  places.lastPlace ? plannerPath(placePath(locale.value, places.lastPlace.slug)) : null
+)
 
 useHead({ title: () => `${t('planner.title')} · WeatherHub` })
 </script>
@@ -25,11 +28,11 @@ useHead({ title: () => `${t('planner.title')} · WeatherHub` })
     <p>{{ t('planner.empty.text') }}</p>
     <PlaceSearch target="planner" />
     <NuxtLink
-      v-if="last"
-      :to="last.to"
+      v-if="to"
+      :to="to"
       class="inline-flex min-h-11 items-center self-start font-semibold text-accent no-underline"
     >
-      {{ t('planner.empty.last', { place: last.name }) }}
+      {{ t('planner.empty.last', { place: name }) }}
     </NuxtLink>
   </div>
 </template>

@@ -76,6 +76,20 @@ describe('usePlannerDays', () => {
     stop()
   })
 
+  it('takes none of where a place was before it moved', async () => {
+    const { days, forecast, airIs, stop } = start()
+    forecast.value = plannerForecast()
+    await airIs('ready', plannerAir())
+    await airIs('loading')
+    const { location, ...rest } = plannerForecast()
+    forecast.value = { ...rest, location: { ...location, latitude: location.latitude + 1 } }
+    await nextTick()
+    expect(days.value).toBeNull()
+    await airIs('ready', plannerAir())
+    expect(smogKnown(days.value![0]!)).toBe('all')
+    stop()
+  })
+
   it('has no day when all hours are over', async () => {
     const { days, next, forecast, airIs, stop } = start()
     vi.setSystemTime('2027-04-20T12:00:00Z')

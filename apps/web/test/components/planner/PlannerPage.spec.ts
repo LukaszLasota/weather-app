@@ -2,7 +2,7 @@ import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp, useRouter } from '#imports'
 import App from '~/app.vue'
-import { LAST_PLACE_KEY } from '~/stores/places'
+import { LAST_PLACE_KEY, usePlacesStore } from '~/stores/places'
 import { useSettingsStore } from '~/stores/settings'
 import { krakow } from '../../forecast-fixture'
 import { PLANNER_NOW, badTomorrow, plannerAir, plannerForecast } from '../../planner-fixture'
@@ -442,5 +442,24 @@ describe('the planner without a place', () => {
       'Ostatnio oglądane: Kraków'
     )
     again.unmount()
+  })
+
+  it('offers a position too, which has no name', async () => {
+    const position = { id: null, lang: 'pl', name: '', latitude: 50.06, longitude: 19.94 } as const
+    const places = usePlacesStore()
+    places.setOwnPosition('@50.06,19.94')
+    places.remember({ ...position, slug: '@50.06,19.94' })
+    const mine = await open('/pl/planner', false)
+    expect(mine.get('main a[href="/pl/place/@50.06,19.94/planner"]').text()).toBe(
+      'Ostatnio oglądane: Moja lokalizacja'
+    )
+    mine.unmount()
+    places.setOwnPosition('')
+    places.remember({ ...position, latitude: 50.1, slug: '@50.1,19.94' })
+    const other = await open('/pl/planner', false)
+    expect(other.get('main a[href="/pl/place/@50.1,19.94/planner"]').text()).toBe(
+      'Ostatnio oglądane: 50,1°\u00a0N, 19,94°\u00a0E'
+    )
+    other.unmount()
   })
 })

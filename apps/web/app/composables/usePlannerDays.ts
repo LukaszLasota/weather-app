@@ -19,13 +19,19 @@ export function usePlannerDays(
   /** The smog is there, or cannot be had. */
   const settled = ref(false)
   const smog = shallowRef<AirResponse | null>(null)
+  /** The point the forecast is for. */
+  const where = () => {
+    const { latitude, longitude } = forecast()?.location ?? {}
+    return `${latitude},${longitude}`
+  }
   watch(
-    [() => forecast() === null, air, airStatus] as const,
-    ([isGone, latest, status]) => {
+    [where, air, airStatus] as const,
+    ([here, latest, status], [before]) => {
       const isKnown = status === 'ready' || status === 'error'
-      // Without a forecast it may be for another place next.
-      if (isGone || isKnown) smog.value = isKnown ? latest : null
-      if (isGone || isKnown) settled.value = isKnown
+      // What it said of one point is not for another.
+      if (!isKnown && here === before) return
+      smog.value = isKnown ? latest : null
+      settled.value = isKnown
     },
     { immediate: true }
   )
