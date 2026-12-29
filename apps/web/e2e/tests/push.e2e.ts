@@ -11,11 +11,19 @@ test.use({ channel: 'chromium', serviceWorkers: 'allow', permissions: ['notifica
 
 /**
  * The browser of the tests has no push service, so its part is played here:
- * an address at Chrome's (e2e/support/fake-sources.mjs) and real keys.
+ * an address at Chrome's (e2e/support/fake-sources.mjs) and real keys, kept
+ * from page to page.
  */
 const subscribing = (page: Page, address: string) =>
   page.addInitScript((endpoint) => {
-    let current: PushSubscription | null = null
+    const KEPT = 'e2e:subscription'
+    interface Kept {
+      key: string
+      p256dh: string
+      auth: string
+    }
+    const kept = JSON.parse(localStorage.getItem(KEPT) ?? 'null') as Kept | null
+    let current = kept && subscription(kept)
     const base64url = (bytes: ArrayBuffer | Uint8Array) =>
       btoa(String.fromCharCode(...new Uint8Array(bytes as ArrayBuffer)))
         .replaceAll('+', '-')
@@ -27,20 +35,26 @@ const subscribing = (page: Page, address: string) =>
       const { publicKey } = await crypto.subtle.generateKey(curve, true, ['deriveBits'])
       const p256dh = base64url(await crypto.subtle.exportKey('raw', publicKey))
       const auth = base64url(crypto.getRandomValues(new Uint8Array(16)))
-      const text = String(options!.applicationServerKey).replaceAll('-', '+').replaceAll('_', '/')
+      const made = { key: String(options!.applicationServerKey), p256dh, auth }
+      localStorage.setItem(KEPT, JSON.stringify(made))
+      return (current = subscription(made))
+    }
+    function subscription({ key, p256dh, auth }: Kept) {
+      const text = key.replaceAll('-', '+').replaceAll('_', '/')
       const applicationServerKey = Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer
-      return (current = {
+      return {
         endpoint,
         options: { applicationServerKey, userVisibleOnly: true },
         toJSON: () => ({ endpoint, expirationTime: null, keys: { p256dh, auth } }),
         unsubscribe: () => {
+          localStorage.removeItem(KEPT)
           current = null
           return Promise.resolve(true)
         }
-      } as unknown as PushSubscription)
+      } as unknown as PushSubscription
     }
   }, address)
-/** What the last test uses of a service worker: the types here are those of a page. */
+/** What the last two tests use of a service worker: the types here are those of a page. */
 interface WorkerScope {
   clients: object
   registration: ServiceWorkerRegistration
@@ -69,9 +83,7 @@ test('turns notifications on, sends a test after a while and turns them off', as
   const weather = page.waitForResponse((answer) => answer.url().endsWith('/push/settings'))
   await card.getByRole('checkbox', { name: 'Mróz' }).check()
   expect(await (await weather).json()).toMatchObject({ warnings: 2, weather: ['frost'] })
-  // The browser played here forgets its address with the page: turned on once more.
   await page.reload()
-  await card.getByRole('button', { name: 'Włącz na tym urządzeniu' }).click()
   await expect(card.getByRole('radio', { name: 'Od 2. stopnia' })).toBeChecked()
   await expect(card.getByRole('checkbox', { name: 'Mróz' })).toBeChecked()
 
@@ -80,6 +92,26 @@ test('turns notifications on, sends a test after a while and turns them off', as
   await expect(card.getByText('Wysłane.')).toBeVisible({ timeout: 15_000 })
 
   await card.getByRole('button', { name: 'Wyłącz' }).click()
+  await expect(card.getByRole('button', { name: 'Włącz na tym urządzeniu' })).toBeVisible()
+})
+
+test('they go on when a session is lost, and end with a sign-out', async ({ page, context }) => {
+  await subscribing(page, address())
+  await keepPlaces(page, [KRAKOW])
+  const person = somebody('Iga Wrona')
+  await signIn(page, person)
+  const card = page.getByRole('region', { name: 'Powiadomienia' })
+  await card.getByRole('button', { name: 'Włącz na tym urządzeniu' }).click()
+  await expect(card.getByText('Włączone na tym urządzeniu')).toBeVisible()
+
+  // As after a month away: the cookie is gone, the browser is still subscribed.
+  await context.clearCookies()
+  await signIn(page, person)
+  await expect(card.getByText('Włączone na tym urządzeniu')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Wyloguj', exact: true }).click()
+  await expect(page.getByRole('heading', { name: person.name })).toHaveCount(0)
+  await signIn(page, person)
   await expect(card.getByRole('button', { name: 'Włącz na tym urządzeniu' })).toBeVisible()
 })
 
@@ -150,4 +182,29 @@ test('the service worker shows what comes and opens its page', async ({ page, ba
   await deliver('nonsense')
   await expect.poll(shown).toMatchObject([{ title: 'WeatherHub' }])
   await session.detach()
+})
+
+test('the service worker tells the API of a new address', async ({ page, context }) => {
+  await visit(page)
+  const told = context.waitForEvent('response', (one) => one.url().endsWith('/api/push/address'))
+  const worker = context.serviceWorkers()[0]!
+  await worker.evaluate(() => {
+    const at = (endpoint: string) => {
+      const keys = { p256dh: `B${'A'.repeat(86)}`, auth: 'A'.repeat(22) }
+      return { endpoint, toJSON: () => ({ endpoint, keys }) }
+    }
+    const event = Object.assign(new Event('pushsubscriptionchange'), {
+      oldSubscription: at('https://fcm.googleapis.com/fcm/send/before'),
+      newSubscription: at('https://fcm.googleapis.com/fcm/send/after'),
+      waitUntil: () => {}
+    })
+    ;(self as unknown as WorkerScope).dispatchEvent(event)
+  })
+  const answer = await told
+  expect(JSON.parse(answer.request().postData()!)).toMatchObject({
+    before: 'https://fcm.googleapis.com/fcm/send/before',
+    target: { endpoint: 'https://fcm.googleapis.com/fcm/send/after' }
+  })
+  // From our own page as far as the API can tell; the key made up here is none.
+  expect(answer.status()).toBe(400)
 })

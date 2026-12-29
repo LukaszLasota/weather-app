@@ -18,6 +18,8 @@ import { AccountsUnavailableError, NotSignedInError } from '../auth/auth-errors.
 import { accountData, pushTargets } from '../db/schema.js'
 import { type ToldWarning, toldWarningsSchema } from './warning-news.js'
 
+type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
+
 /** A browser that gets notifications. */
 export interface StoredTarget {
   id: string
@@ -44,7 +46,10 @@ const chosenSchema = z.object({
   units: accountSettingsSchema.nullable().catch(null)
 })
 
-/** Which devices get notifications, one row for each session that does. */
+/**
+ * Which devices get notifications, one row for each session that does; also
+ * for one that has ended by itself, after a long absence.
+ */
 export class PushStore {
   private readonly logger = new Logger(PushStore.name)
 
@@ -153,28 +158,66 @@ export class PushStore {
    * signed in to it: another session that had this one gets no more either.
    */
   async save(userId: string, sessionId: string, lang: Language, target: PushTarget): Promise<void> {
-    const { endpoint, keys } = target
-    const endpointHash = createHash('sha256').update(endpoint).digest('hex')
-    const row = { id: randomUUID(), userId, sessionId, endpoint, endpointHash, ...keys, lang }
+    const address = addressOf(target)
+    const { endpointHash } = address
+    const row = { id: randomUUID(), userId, sessionId, ...address, lang }
+    await this.changing(async (tx) => {
+      await tx
+        .delete(pushTargets)
+        .where(or(eq(pushTargets.sessionId, sessionId), eq(pushTargets.endpointHash, endpointHash)))
+      await tx.insert(pushTargets).values({ ...row, createdAt: this.clock() })
+    })
+  }
+
+  /** Several statements as one, for a session that may end meanwhile. */
+  private async changing(change: (tx: Transaction) => Promise<void>): Promise<void> {
     try {
-      await retried(() =>
-        query(() =>
-          this.db.transaction(async (tx) => {
-            await tx
-              .delete(pushTargets)
-              .where(
-                or(eq(pushTargets.sessionId, sessionId), eq(pushTargets.endpointHash, endpointHash))
-              )
-            await tx.insert(pushTargets).values({ ...row, createdAt: this.clock() })
-          })
-        )
-      )
+      await retried(() => query(() => this.db.transaction(change)))
     } catch (error) {
       // Signed out, here or from another device, since the session was checked.
       if (error instanceof AccountsUnavailableError && error.code === 'ER_NO_REFERENCED_ROW_2')
         throw new NotSignedInError()
       throw error
     }
+  }
+
+  /**
+   * Puts right what a browser is subscribed to when its person is back. They
+   * may have been away for so long that their session ended: the
+   * notifications went on, and now belong to the new one. Or the browser has
+   * changed its address. Whoever else had this browser gets no more there.
+   * Turned off, or signed out, they stay off.
+   */
+  async resume(userId: string, sessionId: string, target: PushTarget): Promise<void> {
+    const address = addressOf(target)
+    const known = or(
+      eq(pushTargets.sessionId, sessionId),
+      eq(pushTargets.endpointHash, address.endpointHash)
+    )
+    await this.changing(async (tx) => {
+      const rows = await tx.select().from(pushTargets).where(known).for('update')
+      const here = rows.find((row) => row.endpointHash === address.endpointHash)
+      const kept = here?.userId === userId ? here : rows.find((row) => row.sessionId === sessionId)
+      for (const { id } of rows)
+        if (id !== kept?.id) await tx.delete(pushTargets).where(eq(pushTargets.id, id))
+      if (kept)
+        await tx
+          .update(pushTargets)
+          .set({ sessionId, ...address })
+          .where(eq(pushTargets.id, kept.id))
+    })
+  }
+
+  /** A browser has another address now. Nothing happens when we do not know the one before. */
+  async move(before: string, target: PushTarget): Promise<void> {
+    const address = addressOf(target)
+    const old = eq(pushTargets.endpointHash, hashOf(before))
+    await this.changing(async (tx) => {
+      const [row] = await tx.select().from(pushTargets).where(old).for('update')
+      if (!row || row.endpointHash === address.endpointHash) return
+      await tx.delete(pushTargets).where(eq(pushTargets.endpointHash, address.endpointHash))
+      await tx.update(pushTargets).set(address).where(eq(pushTargets.id, row.id))
+    })
   }
 
   /** Also succeeds when there is nothing to remove. */
@@ -187,6 +230,14 @@ export class PushStore {
     await query(() => this.db.delete(pushTargets).where(eq(pushTargets.id, id)))
   }
 }
+
+const hashOf = (endpoint: string) => createHash('sha256').update(endpoint).digest('hex')
+const addressOf = ({ endpoint, keys }: PushTarget) => ({
+  endpoint,
+  endpointHash: hashOf(endpoint),
+  p256dh: keys.p256dh,
+  auth: keys.auth
+})
 
 function stored(row: typeof pushTargets.$inferSelect): StoredTarget {
   const { id, lang, endpoint, p256dh, auth } = row

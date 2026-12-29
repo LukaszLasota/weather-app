@@ -99,7 +99,7 @@ export class AuthController {
   ): Promise<{ url: string }> {
     const { value, cookies } = await this.auth.finishAtProvider(provider, query, request.headers)
     if (value.picture) await this.avatars.refresh(value.picture)
-    if (value.signedIn) await this.auth.endReplaced(request.headers)
+    if (value.signedIn) await this.auth.endReplaced(request.headers, cookies)
     setCookies(response, cookies)
     return { url: value.location }
   }

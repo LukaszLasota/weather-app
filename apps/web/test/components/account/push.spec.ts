@@ -2,6 +2,7 @@ import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
 import AccountPush from '~/components/account/AccountPush.vue'
+import { resumePush } from '~/composables/usePushResume'
 import { usePlacesStore } from '~/stores/places'
 import { apiError, sentTo } from '../../account-fixture'
 import { expectNoAxeViolations } from '../../axe'
@@ -22,7 +23,7 @@ const keyBytes = () => new Uint8Array([4, 1, 2, 3]).buffer
 const done = () => new Response(null, { status: 204 })
 
 let state: () => unknown
-let answer: { on: () => unknown; off: () => unknown; test: () => unknown }
+let answer: Record<'on' | 'off' | 'test' | 'resume', () => unknown>
 let sent: [path: string, body: unknown][] = []
 const taking = (path: string, method: 'PUT' | 'POST', reply: () => unknown) =>
   registerEndpoint(path, {
@@ -37,6 +38,7 @@ taking('/api/account/push', 'PUT', () => answer.on())
 taking('/api/account/push/off', 'POST', () => answer.off())
 taking('/api/account/push/test', 'POST', () => answer.test())
 taking('/api/account/push/settings', 'PUT', done)
+taking('/api/account/push/resume', 'POST', () => answer.resume())
 registerEndpoint('/api/account', () => apiError(503, 'accounts_unavailable'))
 registerEndpoint('/api/counties', () => ({ counties: [KRAKOW_COUNTY] }))
 
@@ -90,7 +92,7 @@ function alreadyOn() {
 beforeEach(() => {
   sent = []
   state = () => api()
-  answer = { on: done, off: done, test: done }
+  answer = { on: done, off: done, test: done, resume: done }
   Object.assign(browser, {
     subscription: null,
     permission: 'default',
@@ -111,19 +113,20 @@ afterEach(async () => {
   await useNuxtApp().$i18n.setLocale('en')
 })
 
-async function open(lang: 'pl' | 'en' = 'pl') {
+async function open(lang: 'pl' | 'en' = 'pl', route = '/') {
   await useNuxtApp().$i18n.setLocale(lang)
   const wrapper = await mountSuspended(AccountPush, {
     props: { accountId: 'account-1' },
-    attachTo: document.body
+    attachTo: document.body,
+    route
   })
   const button = (name: string) => wrapper.findAll('button').find((one) => one.text() === name)
   const status = () => wrapper.get('[role="status"]').text()
   const buttons = () => wrapper.findAll('button').map((one) => one.text())
   return { wrapper, button, buttons, status }
 }
-const ready = async (names: string[], lang?: 'pl' | 'en') => {
-  const page = await open(lang)
+const ready = async (names: string[], lang?: 'pl' | 'en', route?: string) => {
+  const page = await open(lang, route)
   await vi.waitFor(() => expect(page.buttons()).toEqual(names))
   return page
 }
@@ -330,6 +333,60 @@ describe('what they are about', () => {
     expect(buttons()).toEqual([])
     wrapper.unmount()
   })
+})
+
+describe('someone who is back after a long absence', () => {
+  /** This browser is subscribed, and the API has another session in mind. */
+  const stillSubscribed = () => {
+    alreadyOn()
+    state = () => api({ elsewhere: true, settings: SETTINGS })
+  }
+
+  it('has them again, once the API knows what the browser is subscribed to', async () => {
+    stillSubscribed()
+    const { wrapper, buttons } = await ready(OFF)
+    answer.resume = () => {
+      state = () => api({ on: true, settings: SETTINGS })
+      return done()
+    }
+    await resumePush('account-1')
+    const target = { endpoint: 'https://push.example/before', keys: { p256dh: 'p', auth: 'a' } }
+    expect(sent).toEqual([['/resume', { accountId: 'account-1', publicKey: KEY, target }]])
+    await vi.waitFor(() => expect(buttons()).toEqual(ON))
+    wrapper.unmount()
+  })
+
+  it('sends nothing without a subscription or the permission', async () => {
+    await resumePush('account-1')
+    stillSubscribed()
+    browser.permission = 'default'
+    await resumePush('account-1')
+    vi.unstubAllGlobals()
+    Reflect.deleteProperty(navigator, 'serviceWorker')
+    await resumePush('account-1')
+    expect(sent).toEqual([])
+  })
+
+  it('keeps quiet when that fails', async () => {
+    stillSubscribed()
+    answer.resume = () => apiError(503, 'accounts_unavailable')
+    await expect(resumePush('account-1')).resolves.toBeUndefined()
+    expect(sent).toHaveLength(1)
+  })
+})
+
+it('is scrolled to from a link to it, once it is there', async () => {
+  const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
+  const { wrapper } = await ready(OFF, 'pl', '/pl/account#notifications')
+  const card = wrapper.get('#notifications').element
+  await vi.waitFor(() => expect(scrolled.mock.contexts).toEqual([card]))
+  expect(card.contains(document.activeElement)).toBe(true)
+  wrapper.unmount()
+  // Not without that link.
+  const other = await ready(OFF)
+  expect(scrolled).toHaveBeenCalledOnce()
+  other.wrapper.unmount()
+  scrolled.mockRestore()
 })
 
 describe('the test notification', () => {

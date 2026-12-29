@@ -40,7 +40,10 @@ const rows = computed(() =>
       since: since('medium'),
       used: d(new Date(session.lastUsedAt), { dateStyle: 'medium' }),
       // The same browser can be there twice; a short month is no word to hear.
-      label: t('account.devices.endOne', { device, date: since('long') })
+      label: t(session.expired ? 'account.devices.silenceOne' : 'account.devices.endOne', {
+        device,
+        date: since('long')
+      })
     }
   })
 )
@@ -88,8 +91,16 @@ async function end(session: Session) {
 }
 
 const status = computed(() => {
-  if (ending.value) return t('account.devices.ending', { device: nameOf(ending.value) })
-  return ended.value ? t('account.devices.ended', { device: nameOf(ended.value) }) : ''
+  const session = ending.value ?? ended.value
+  if (!session) return ''
+  const what = ending.value
+    ? session.expired
+      ? 'silencing'
+      : 'ending'
+    : session.expired
+      ? 'silenced'
+      : 'ended'
+  return t(`account.devices.${what}`, { device: nameOf(session) })
 })
 </script>
 
@@ -131,10 +142,13 @@ const status = computed(() => {
             <span v-if="!session.current" class="block text-sm text-muted">{{
               t('account.devices.used', { date: used })
             }}</span>
+            <span v-if="session.expired" class="block text-sm">{{
+              t('account.devices.expired')
+            }}</span>
           </span>
           <UiBadge v-if="session.current" tone="accent">{{ t('account.devices.current') }}</UiBadge>
           <UiButton v-else :aria-label="label" @click="onEnd(session)">{{
-            t('account.devices.end')
+            t(session.expired ? 'account.devices.silence' : 'account.devices.end')
           }}</UiButton>
         </li>
       </ul>

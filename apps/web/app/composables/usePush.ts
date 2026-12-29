@@ -4,7 +4,7 @@ import {
   type PushState,
   firstPushSettings
 } from '@weatherhub/shared'
-import { computed, onMounted, onScopeDispose, ref, shallowRef } from 'vue'
+import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useAccountStore } from '~/stores/account'
 import { usePlacesStore } from '~/stores/places'
 import { ApiFailure, apiSend } from '~/utils/api'
@@ -67,6 +67,8 @@ export function usePush(accountId: string) {
     const worker = await navigator.serviceWorker.getRegistration().catch(() => undefined)
     subscription.value = (await worker?.pushManager.getSubscription().catch(() => null)) ?? null
   }
+  // They may have just come back to this device.
+  watch(usePushResumed(), () => void readAgain())
   /** Someone may come back from the settings of the browser, or from another device. */
   const onShown = () => {
     if (document.visibilityState !== 'visible') return

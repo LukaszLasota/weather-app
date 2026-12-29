@@ -146,7 +146,9 @@ export const accountSessionsSchema = z.object({
         /** Noted once a day at most, so it can be a day behind. */
         lastUsedAt: z.iso.datetime(),
         /** Whether it is the session of this request. */
-        current: z.boolean()
+        current: z.boolean(),
+        /** Signed out by a long absence, and kept only for its notifications. */
+        expired: z.boolean()
       })
     )
     .max(MAX_LISTED_SESSIONS)

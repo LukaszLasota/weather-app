@@ -153,7 +153,7 @@ export class PasswordController {
     request: IncomingMessage,
     response: ServerResponse
   ): Promise<void> {
-    await this.auth.endReplaced(request.headers)
+    await this.auth.endReplaced(request.headers, cookies)
     setCookies(response, cookies)
   }
 }

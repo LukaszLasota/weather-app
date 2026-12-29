@@ -79,9 +79,9 @@ export class AuthModule {
         },
         {
           provide: AuthService,
-          inject: [AUTH, AccountMailer],
-          useFactory: (auth: Auth | null, mailer: AccountMailer | null) =>
-            new AuthService(setup, auth, mailer)
+          inject: [AUTH, AccountMailer, AccountStore],
+          useFactory: (auth: Auth | null, mailer: AccountMailer | null, accounts: AccountStore) =>
+            new AuthService(setup, auth, mailer, undefined, accounts)
         },
         {
           provide: PasswordService,

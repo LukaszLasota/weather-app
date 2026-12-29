@@ -20,7 +20,7 @@ import {
   isKeptFile,
   isWorthKeeping
 } from '../app/utils/kept'
-import { ownPage, pushToShow } from '../app/utils/push'
+import { movedAddress, ownPage, pushToShow } from '../app/utils/push'
 
 declare const self: ServiceWorkerGlobalScope
 
@@ -142,3 +142,17 @@ registerRoute(
     plugins: [answers]
   })
 )
+
+/** The browser has changed its address by itself; nobody may be signed in here any more. */
+async function moveAddress(event: PushSubscriptionChangeEvent): Promise<void> {
+  const { pushManager } = self.registration
+  const moved = await movedAddress(event, (options) => pushManager.subscribe(options))
+  if (!moved) return
+  await fetch('/api/push/address', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(moved)
+  })
+}
+
+self.addEventListener('pushsubscriptionchange', (event) => event.waitUntil(moveAddress(event)))

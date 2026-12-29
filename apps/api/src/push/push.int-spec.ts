@@ -71,6 +71,14 @@ const state = async (who = jan): Promise<PushState> =>
 const turnOn = (who = jan, target = subscribed().target, lang = 'pl') =>
   call('put', '/push', who).send({ accountId: who.id, lang, target })
 const turnOff = (who = jan) => call('post', '/push/off', who).send({ accountId: who.id })
+const resume = (who = jan, target = subscribed().target, publicKey = config.publicKey) =>
+  call('post', '/push/resume', who).send({ accountId: who.id, publicKey, target })
+/** From a service worker: without a session. */
+const move = (before: string, target = subscribed().target, origin = ORIGIN) =>
+  request(app.getHttpServer())
+    .put('/api/push/address')
+    .set({ 'X-Forwarded-For': `198.51.100.${visitor}`, Origin: origin })
+    .send({ before, target })
 const test = (who = jan) => call('post', '/push/test', who).send({ accountId: who.id })
 const rows = () => testDb.db.select().from(pushTargets)
 const choose = (settings: unknown, who = jan) =>
@@ -168,11 +176,14 @@ describe('turning notifications on and off', () => {
   it('needs someone signed in, the account of the page and our own page', async () => {
     await call('get', '/push', { ...jan, cookie: '' }).expect(401)
     const settings = { places: [], warnings: 1 }
-    const other = { accountId: 'someone', lang: 'pl', target: subscribed().target, settings }
+    const { publicKey } = config
+    const { target } = subscribed()
+    const other = { accountId: 'someone', lang: 'pl', target, settings, publicKey }
     for (const [method, path] of [
       ['put', '/push'],
       ['put', '/push/settings'],
       ['post', '/push/off'],
+      ['post', '/push/resume'],
       ['post', '/push/test']
     ] as const) {
       const mismatch = await call(method, path).send(other).expect(409)
@@ -287,6 +298,96 @@ describe('what notifications are about', () => {
     expect(await chosen()).toBeNull()
     await choose({ places: [1], warnings: 2 }).expect(200)
     expect(await chosen()).toEqual({ places: [1], warnings: 2, weather: [] })
+  })
+})
+
+describe('a browser that is still subscribed', () => {
+  const told = [{ id: 'x', counties: ['1261'], sent: true }]
+
+  it('belongs to the new session of the same person, with what it was told of', async () => {
+    const { target } = subscribed()
+    await turnOn(jan, target).expect(204)
+    await testDb.db.update(pushTargets).set({ told })
+    const back = await addSession(testDb.db, jan.id)
+    await resume(back, target).expect(204)
+    expect(await state(back)).toMatchObject({ on: true, elsewhere: false })
+    expect((await state(jan)).on).toBe(false)
+    expect(await rows()).toMatchObject([{ sessionId: back.sessionId, lang: 'pl', told }])
+  })
+
+  it('takes the place of another address of this session', async () => {
+    const [before, now] = [subscribed().target, subscribed().target]
+    await turnOn(jan, before).expect(204)
+    await resume(jan, now).expect(204)
+    expect(await rows()).toMatchObject([
+      { sessionId: jan.sessionId, endpoint: now.endpoint, p256dh: now.keys.p256dh }
+    ])
+    // The older session of this browser had one too.
+    const back = await addSession(testDb.db, jan.id)
+    await turnOn(back, before).expect(204)
+    await resume(back, now).expect(204)
+    expect(await rows()).toMatchObject([{ sessionId: back.sessionId, endpoint: now.endpoint }])
+  })
+
+  it('gets no more of what someone else turned on in it', async () => {
+    const { target } = subscribed()
+    await turnOn(jan, target).expect(204)
+    const eva = await addSignedIn(testDb.db, { name: 'Ewa', email: 'ewa@example.com' })
+    await resume(eva, target).expect(204)
+    expect(await rows()).toEqual([])
+    expect((await state(eva)).on).toBe(false)
+  })
+
+  it('stays off when it was turned off, or when its key is not ours any more', async () => {
+    await resume().expect(204)
+    expect(await rows()).toEqual([])
+    const { target } = subscribed()
+    await turnOn(jan, target).expect(204)
+    await resume(jan, subscribed().target, 'another').expect(204)
+    expect(await rows()).toMatchObject([{ endpoint: target.endpoint }])
+    await resume(jan, { ...target, endpoint: 'https://example.com/push' }).expect(400)
+  })
+
+  it('takes several at once', async () => {
+    const { target } = subscribed()
+    await turnOn(jan, target).expect(204)
+    const back = await addSession(testDb.db, jan.id)
+    const answers = await Promise.all(Array.from({ length: 5 }, () => resume(back, target)))
+    expect(answers.map(({ status }) => status)).toEqual([204, 204, 204, 204, 204])
+    expect(await rows()).toMatchObject([{ sessionId: back.sessionId }])
+  })
+})
+
+describe('a browser that has changed its address', () => {
+  it('needs no session, only the address before', async () => {
+    const [before, now] = [subscribed().target, subscribed().target]
+    await turnOn(jan, before).expect(204)
+    await move(before.endpoint, now).expect(204)
+    expect(await rows()).toMatchObject([
+      { sessionId: jan.sessionId, endpoint: now.endpoint, auth: now.keys.auth }
+    ])
+    // The same once more, and one that we do not know, get the same answer.
+    await move(before.endpoint, now).expect(204)
+    await move(subscribed().target.endpoint).expect(204)
+    expect(await rows()).toMatchObject([{ endpoint: now.endpoint }])
+  })
+
+  it('has one row when the new address is known already', async () => {
+    const [before, now] = [subscribed().target, subscribed().target]
+    await turnOn(jan, before).expect(204)
+    await turnOn(await addSession(testDb.db, jan.id), now).expect(204)
+    await move(before.endpoint, now).expect(204)
+    expect(await rows()).toMatchObject([{ sessionId: jan.sessionId, endpoint: now.endpoint }])
+    await move(now.endpoint, now).expect(204)
+    expect(await rows()).toHaveLength(1)
+  })
+
+  it('is asked for from our own page, and has a push service that we know', async () => {
+    const { target } = subscribed()
+    await turnOn(jan, target).expect(204)
+    await move(target.endpoint, subscribed().target, 'https://evil.example').expect(403)
+    await move(target.endpoint, subscribed('https://example.com/push').target).expect(400)
+    expect(await rows()).toMatchObject([{ endpoint: target.endpoint }])
   })
 })
 

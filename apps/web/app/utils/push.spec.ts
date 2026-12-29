@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { hasKey, isPushState, ownPage, pushToShow } from './push'
+import { hasKey, isPushState, movedAddress, ownPage, pushToShow } from './push'
 
 const ORIGIN = 'https://weather.example'
 const message = (value: unknown) => ({ json: () => value })
@@ -98,5 +98,39 @@ describe('hasKey', () => {
 
   it('takes a key the browser does not tell for ours', () => {
     expect(hasKey(withKey(null), 'BAAA')).toBe(true)
+  })
+})
+
+describe('movedAddress', () => {
+  const subscription = (endpoint: string) => {
+    const options = { applicationServerKey: new ArrayBuffer(1), userVisibleOnly: true }
+    return { endpoint, options, toJSON: () => ({ endpoint, keys: {} }) } as PushSubscription
+  }
+  const [before, now] = [
+    subscription('https://push.example/1'),
+    subscription('https://push.example/2')
+  ]
+  const moved = { before: before.endpoint, target: { endpoint: now.endpoint, keys: {} } }
+  const subscribe = vi.fn(() => Promise.resolve(now))
+  afterEach(() => subscribe.mockClear())
+
+  it('tells the address before and the new one', async () => {
+    const event = { oldSubscription: before, newSubscription: now }
+    expect(await movedAddress(event, subscribe)).toEqual(moved)
+    expect(subscribe).not.toHaveBeenCalled()
+  })
+
+  it('asks for a new one, with the same key, when the browser only took the old one', async () => {
+    const event = { oldSubscription: before, newSubscription: null }
+    expect(await movedAddress(event, subscribe)).toEqual(moved)
+    expect(subscribe).toHaveBeenCalledExactlyOnceWith(before.options)
+  })
+
+  it('has nothing to tell without the old one, or when nothing has changed', async () => {
+    expect(await movedAddress({ newSubscription: now }, subscribe)).toBeNull()
+    expect(await movedAddress({}, subscribe)).toBeNull()
+    const same = { oldSubscription: before, newSubscription: subscription(before.endpoint) }
+    expect(await movedAddress(same, subscribe)).toBeNull()
+    expect(subscribe).not.toHaveBeenCalled()
   })
 })

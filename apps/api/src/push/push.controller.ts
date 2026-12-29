@@ -3,12 +3,16 @@ import { ApiNoContentResponse, ApiOperation, ApiTags } from '@nestjs/swagger'
 import {
   type Account,
   type AccountRef,
+  type PushMove,
   type PushOn,
   type PushSettings,
+  type PushResume,
   type PushSettingsSave,
   type PushState,
   accountRefSchema,
+  pushMoveSchema,
   pushOnSchema,
+  pushResumeSchema,
   pushSettingsSaveSchema
 } from '@weatherhub/shared'
 import { AccountMismatchError } from '../auth/auth-errors.js'
@@ -20,7 +24,8 @@ import {
   ApiOkBody,
   ApiOtherAccount,
   ApiPushErrors,
-  ApiSameOrigin
+  ApiSameOrigin,
+  ApiThrottled
 } from '../docs/openapi.js'
 import { NO_STORE } from '../http/cache-headers.js'
 import { PushService } from './push.service.js'
@@ -75,7 +80,7 @@ export class PushController {
     operationId: 'turnPushOn',
     summary: 'Turns notifications on for this device',
     description:
-      'Ends with the session, however that ends. A browser has one address: what it had before is replaced.'
+      'Until this device signs out or is signed out; a session that ends by itself, 30 days after the last visit, does not end them. A browser has one address: what it had before is replaced.'
   })
   @ApiJsonBody('PushOn')
   @ApiNoContentResponse({ description: 'This device gets notifications' })
@@ -91,6 +96,30 @@ export class PushController {
   ): Promise<void> {
     if (accountId !== account.id) throw new AccountMismatchError()
     await this.push.turnOn(account.id, sessionId, lang, target)
+  }
+
+  /** POST /api/account/push/resume */
+  @Post('resume')
+  @HttpCode(204)
+  @ApiOperation({
+    operationId: 'resumePush',
+    summary: 'Tells what this browser is still subscribed to',
+    description:
+      'Notifications that went on after the session before had ended by itself now belong to this one, and those of someone else in this browser end. Turns nothing on: an address that is not known changes nothing.'
+  })
+  @ApiJsonBody('PushResume')
+  @ApiNoContentResponse({ description: 'Put right, also when there was nothing to do' })
+  @ApiSameOrigin()
+  @ApiOtherAccount()
+  @ApiAccountErrors()
+  @Header('Cache-Control', NO_STORE)
+  async resume(
+    @SignedIn() account: Account,
+    @CurrentSession() sessionId: string,
+    @Body({ schema: pushResumeSchema }) { accountId, publicKey, target }: PushResume
+  ): Promise<void> {
+    if (accountId !== account.id) throw new AccountMismatchError()
+    await this.push.resume(account.id, sessionId, publicKey, target)
   }
 
   /** POST /api/account/push/off */
@@ -137,5 +166,32 @@ export class PushController {
   ): Promise<void> {
     if (accountId !== account.id) throw new AccountMismatchError()
     await this.push.sendTest(account.id, sessionId)
+  }
+}
+
+/** For the service worker of a browser, which may have no session any more. */
+@ApiTags('account')
+@UseGuards(SameOriginGuard)
+@Controller('push')
+export class PushAddressController {
+  constructor(private readonly push: PushService) {}
+
+  /** PUT /api/push/address */
+  @Put('address')
+  @HttpCode(204)
+  @ApiOperation({
+    operationId: 'movePush',
+    summary: 'A browser that gets notifications has another address now',
+    description:
+      'Needs no session: the address before, which only the browser and we know, tells which device it is. The answer does not say whether we know it.'
+  })
+  @ApiJsonBody('PushMove')
+  @ApiNoContentResponse({ description: 'Notifications go to the new address, if they went before' })
+  @ApiPushErrors()
+  @ApiSameOrigin()
+  @ApiThrottled()
+  @Header('Cache-Control', NO_STORE)
+  async move(@Body({ schema: pushMoveSchema }) { before, target }: PushMove): Promise<void> {
+    await this.push.move(before, target)
   }
 }

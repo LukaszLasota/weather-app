@@ -61,11 +61,37 @@ export const isPushSettings = (value: unknown): value is PushSettings => {
   )
 }
 
+/** The key a browser subscribed with, as the API writes it; null when the browser does not tell. */
+export function subscriptionKey(subscription: PushSubscription): string | null {
+  const key = subscription.options?.applicationServerKey
+  if (!key) return null
+  const text = btoa(String.fromCharCode(...new Uint8Array(key)))
+  return text.replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
+}
+
 /** Whether a browser subscribed with this key: messages signed with another are refused. */
 export function hasKey(subscription: PushSubscription, publicKey: string): boolean {
-  const key = subscription.options?.applicationServerKey
+  const key = subscriptionKey(subscription)
   // Not told by this browser: only our own pages subscribe here.
-  if (!key) return true
-  const text = btoa(String.fromCharCode(...new Uint8Array(key)))
-  return text.replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '') === publicKey
+  return key === null || key === publicKey
+}
+
+/**
+ * What to tell the API when a browser has changed its address by itself: null
+ * when there is nothing to tell. Some browsers only say that the old one is
+ * gone, and have to be asked for another; without the old one (Firefox before
+ * 137) the next visit puts it right, see usePushResume.
+ */
+export async function movedAddress(
+  { oldSubscription: before, newSubscription: now }: ChangedSubscription,
+  subscribe: (options: PushSubscriptionOptions) => Promise<PushSubscription>
+): Promise<{ before: string; target: PushSubscriptionJSON } | null> {
+  if (!before) return null
+  const { endpoint } = before
+  const after = now ?? (await subscribe(before.options))
+  return after.endpoint === endpoint ? null : { before: endpoint, target: after.toJSON() }
+}
+interface ChangedSubscription {
+  oldSubscription?: PushSubscription | null
+  newSubscription?: PushSubscription | null
 }

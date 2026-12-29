@@ -35,6 +35,7 @@ Weather and climate from open public data, in Polish and English: forecasts for 
 - **A dashboard of your own:** up to 12 tiles of eight kinds, each for a place you choose, arranged by dragging or with the keyboard alone.
 - **An account, if you want one:** sign in with Google, GitHub or a password, and your saved places, dashboard, units and theme follow you to other devices. You can see where you are signed in and end it, download your data and delete the account. Without one they stay in the browser.
 - **An app on your screen, also without a connection:** install the site on a phone or a computer. Without a network the places you looked at last and the dashboard still open, with the time of their data; warnings are never shown from the copy.
+- **Notifications, with an account:** a phone or a computer that turns them on gets each new IMGW warning for the places you pick, quiet at night unless it is the highest level, and once an evening tomorrow's frost, heat, gales or heavy rain. They come when the site is closed, too.
 - **Accessible:** WCAG 2.1 AA as the target: keyboard use everywhere, visible focus, live regions for loading and errors; every chart can be read as a table, and whole pages are checked with axe in tests.
 
 ## Architecture
@@ -70,6 +71,7 @@ The front end gets all its data from our own API, at `/api` on the same address,
 - **Offline as a fallback, never as a source.** Pages and data come from the server; the service worker's copy opens only when it does not answer: without a network, or after a few seconds of silence. The service worker hands out old answers as failures, so no code can take them for news, and keeps nothing about an account.
 - **No Redis or queue service.** The climate preparation queue lives in memory and the nightly fill runs from cron, which fits one process on shared hosting.
 - **Sessions that can be ended.** Better Auth behind our own routes: the session is a row in the database, the browser has only its random key in a `__Host-` cookie that scripts cannot read, and we keep no keys to anyone's Google or GitHub account.
+- **One warning, one notification.** The API runs through a deployment as two processes, so a device's row is locked and what it is told of is written down before the message goes. Messages are standard Web Push, encrypted for one browser, with no notification service in between.
 - **One schema per contract.** Zod schemas in `packages/shared` validate requests and responses, type the front end and build the OpenAPI document.
 
 ## Run locally

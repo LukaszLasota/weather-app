@@ -143,6 +143,12 @@
     "probability": "prawdopodobieństwo {value}",
     "published": "wydane: {time}",
     "credit": "Źródło: IMGW-PIB; dane zostały przetworzone.",
+    "notify": {
+      "guest": "Chcesz dostać takie ostrzeżenie na telefon? {signUp} albo {signIn}.",
+      "signUp": "Załóż konto",
+      "signIn": "zaloguj się",
+      "settings": "Ustaw powiadomienia"
+    },
     "event": {
       "wind": "Silny wiatr",
       "storms": "Burze",
@@ -840,7 +846,7 @@
       "title": "Konto (opcjonalne)",
       "what": "Konto pozwala mieć te same miejsca, pulpit i ustawienia na kilku urządzeniach. Zapisujemy w bazie: imię lub nazwę i adres e-mail (z Google, GitHuba albo z rejestracji), identyfikator z Google albo GitHuba, małą kopię zdjęcia profilowego, hasło w postaci skrótu, z którego nie da się go odczytać, listę „Moje miejsca”, układ pulpitu z miejscami kafelków i ustawienia, przy każdej sesji ogólną nazwę przeglądarki i systemu albo urządzenia (np. „Chrome, Windows” lub „Safari, iPhone”), żeby dało się poznać, gdzie konto jest zalogowane, a do tego daty: założenia konta, początku, przedłużenia i końca każdej sesji, dodania i ostatniego użycia każdego sposobu logowania (dla hasła: jego ostatniej zmiany) oraz ostatniego zapisu tych danych i zdjęcia. Nie zapisujemy przy koncie adresu IP, wersji przeglądarki, modelu urządzenia ani kluczy dostępu do Google i GitHuba.",
       "why": "Robimy to tylko po to, żeby prowadzić konto, które zakładasz (art. 6 ust. 1 lit. b RODO). Tych danych nikomu nie przekazujemy i nie używamy do reklam ani statystyk; leżą na serwerze firmy cyber_Folks.",
-      "push": "Powiadomienia włączasz osobno na każdym urządzeniu. Zapisujemy wtedy przy sesji: adres, pod którym przyjmuje je serwis twojej przeglądarki (Google, Apple, Mozilla albo Microsoft), klucze do szyfrowania, język i datę włączenia. Ten serwis wie, że i kiedy WeatherHub wysyła coś na to urządzenie, ale nie zna treści, bo jest zaszyfrowana. Zapisujemy też, o jakich ostrzeżeniach już na nie wysłaliśmy (zjawisko, stopień, powiat i czas), żeby się nie powtarzać; zapisy o tych, które się skończyły, usuwamy przy następnym powiadomieniu. Zapisujemy też dzień, dla którego ostatnio sprawdziliśmy jutrzejszą pogodę. Te dane znikają od razu po wyłączeniu powiadomień, wylogowaniu urządzenia albo usunięciu konta. Wybór miejsc, stopnia ostrzeżeń i rodzajów pogody jest zapisany na koncie, wspólnie dla wszystkich urządzeń, i zostaje do usunięcia konta.",
+      "push": "Powiadomienia włączasz osobno na każdym urządzeniu. Zapisujemy wtedy przy sesji: adres, pod którym przyjmuje je serwis twojej przeglądarki (Google, Apple, Mozilla albo Microsoft), klucze do szyfrowania, język i datę włączenia. Ten serwis wie, że i kiedy WeatherHub wysyła coś na to urządzenie, ale nie zna treści, bo jest zaszyfrowana. Zapisujemy też, o jakich ostrzeżeniach już na nie wysłaliśmy (zjawisko, stopień, powiat i czas), żeby się nie powtarzać; zapisy o tych, które się skończyły, usuwamy przy następnym powiadomieniu. Zapisujemy też dzień, dla którego ostatnio sprawdziliśmy jutrzejszą pogodę. Te dane znikają od razu po wyłączeniu powiadomień, wylogowaniu urządzenia albo usunięciu konta. Sama długa nieobecność ich nie usuwa: sesja, która wygasła, zostaje wtedy w bazie, dopóki urządzenie dostaje powiadomienia, i widać ją na liście urządzeń. Wybór miejsc, stopnia ostrzeżeń i rodzajów pogody jest zapisany na koncie, wspólnie dla wszystkich urządzeń, i zostaje do usunięcia konta.",
       "providers": "Logowanie przez Google albo GitHub odbywa się na stronie Google albo GitHuba. Ten serwis dowiaduje się, że logujesz się do WeatherHub, i podaje nam identyfikator, imię lub nazwę, adres e-mail i adres zdjęcia. Reszty, którą przy tym przesyła (np. publicznego profilu i pozostałych adresów e-mail z GitHuba), nie zapisujemy. Zdjęcie pobiera nasz serwer przy każdym logowaniu, a strony wczytują je od nas, więc Google i GitHub nie widzą, kiedy je oglądasz.",
       "cookies": "Zalogowanie pamięta ciasteczko {session}: losowy klucz sesji, ważny 30 dni i przedłużany, gdy korzystasz ze strony. Na czas samego logowania, najwyżej 10 minut, pojawia się też {start}. Oba są niezbędne do logowania i nie służą do niczego innego; bez logowania ich nie ma.",
       "keep": "Dane trzymamy, dopóki istnieje konto. Na stronie konta pobierzesz je w pliku i usuniesz konto: dane znikają z bazy od razu, a z kopii zapasowych hostingu wtedy, gdy hosting usunie te kopie (według jego dokumentacji trzyma je do 28 dni). Log dostępu serwera WWW może zawierać identyfikator konta, które usuwasz albo od którego odłączasz sposób logowania, i jednorazowy kod logowania, który po użyciu jest bezwartościowy.",
@@ -944,6 +950,11 @@
       "endOne": "Wyloguj: {device}, zalogowano {date}",
       "ending": "Wylogowuję: {device}…",
       "ended": "Wylogowano: {device}. Lista miejsc i pulpit znikną z tamtej przeglądarki, gdy ktoś otworzy w niej tę stronę.",
+      "expired": "Wylogowane po długiej nieobecności, ale powiadomienia nadal na nie przychodzą.",
+      "silence": "Wyłącz powiadomienia",
+      "silenceOne": "Wyłącz powiadomienia: {device}, zalogowano {date}",
+      "silencing": "Wyłączam powiadomienia: {device}…",
+      "silenced": "Wyłączono powiadomienia: {device}.",
       "loadFailed": "Nie udało się wczytać listy urządzeń",
       "endFailed": "Nie udało się wylogować urządzenia"
     },
@@ -958,7 +969,7 @@
       "turnOn": "Włącz na tym urządzeniu",
       "turnOff": "Wyłącz",
       "isOn": "Włączone na tym urządzeniu",
-      "ends": "Wylogowanie z tego urządzenia i 30 dni bez wizyty wyłączają powiadomienia.",
+      "ends": "Wylogowanie z tego urządzenia też je wyłącza.",
       "test": "Wyślij próbne powiadomienie",
       "busy": {
         "turnOn": "Włączam…",

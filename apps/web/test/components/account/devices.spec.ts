@@ -13,6 +13,7 @@ const session = (id: string, device: string | null, more: Partial<Session> = {})
   signedInAt: '2026-12-20T12:05:00.000Z',
   lastUsedAt: '2026-12-27T12:00:00.000Z',
   current: false,
+  expired: false,
   ...more
 })
 
@@ -100,6 +101,20 @@ describe('the list of devices', () => {
     expect(sent).toEqual(['{"accountId":"account-1","sessionId":"phone"}'])
     expect(rows()).toHaveLength(2)
     expect(document.activeElement).toBe(wrapper.get('ul').element)
+    wrapper.unmount()
+  })
+
+  it('turns off the notifications of one that is signed out after a long absence', async () => {
+    sessions[1]!.expired = true
+    const { wrapper, rows, button } = await opened()
+    expect(rows()[1]).toMatch(/powiadomienia nadal na nie przychodzą\.Wyłącz powiadomienia$/)
+    await expectNoAxeViolations(document.body)
+    await button('Wyłącz powiadomienia: Safari, iPhone, zalogowano 20 grudnia').trigger('click')
+    await vi.waitFor(() =>
+      expect(wrapper.get('[role="status"]').text()).toBe('Wyłączono powiadomienia: Safari, iPhone.')
+    )
+    expect(sent).toEqual(['{"accountId":"account-1","sessionId":"phone"}'])
+    expect(rows()).toHaveLength(2)
     wrapper.unmount()
   })
 

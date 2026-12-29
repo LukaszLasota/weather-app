@@ -21,7 +21,7 @@ What protects the site and its accounts, checked against [OWASP ASVS 5.0](https:
 
 ## Sessions
 
-- A session ends 30 days after the last visit (it is extended once a day at most), on signing out, on "sign out everywhere", with a new password and with the account. Any number can be open at once.
+- A session ends 30 days after the last visit (it is extended once a day at most), on signing out, on "sign out everywhere", with a new password and with the account. Any number can be open at once. One that ran out while its device gets notifications stays in the database for them alone; nobody is signed in with it.
 - The account page lists the devices that are signed in, by the general name of the browser and system, and signs out any of them at once. We keep no more of a device than that name: no version, model or IP address.
 - Deleting the account and changing the ways to sign in need a sign-in from the last 10 minutes.
 - To end every session at once: `DELETE FROM sessions;`.
@@ -30,7 +30,8 @@ What protects the site and its accounts, checked against [OWASP ASVS 5.0](https:
 
 - **Only to push services we know** (`push-services.ts`): the browser says where to send, so the address is checked against a list of hosts when it is saved and again before each message; redirects are not followed.
 - **Encrypted for one browser.** Google, Mozilla, Apple or Microsoft pass a message on and see when it was sent and to which device, but not what it says.
-- **They end with the session**, whichever way that ends, and are sent only to the device that turned them on.
+- **They end with a sign-out**, on the device or from another one, with a new password and with the account, and are sent only to the device that turned them on. A long absence alone does not end them; the list of devices shows such a device, with a button to turn them off. When someone else signs in to that browser, they end there.
+- **A new address for the old one.** A browser that changes its address by itself tells us without a sign-in, naming the one before. Who does not know that address, which only the browser, its push service and we do, changes nothing and learns nothing.
 - **What they are about** is saved like everything else of an account: only for the signed-in person, checked against a schema, and refused when the page was opened for someone else.
 - The private key is only in `shared/.env`. With it alone nobody can send: it takes the address and keys of a browser too, and these are in the database.
 

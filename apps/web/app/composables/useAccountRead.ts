@@ -8,15 +8,19 @@ export function useAccountRead<T>(path: string, isIt: (value: unknown) => value 
   const data = shallowRef<T | null>(null)
   /** Why the last read did not work; the data from before stay. */
   const failure = shallowRef<ApiFailure | null>(null)
+  let last = 0
 
+  /** Of several at once only the one asked for last counts. */
   async function load() {
+    const turn = ++last
     failure.value = null
     try {
       const body = await apiGet<unknown>(path, {})
       if (!isIt(body)) throw new ApiFailure('unknown')
-      data.value = body
+      if (turn === last) data.value = body
     } catch (error) {
-      failure.value = store.explain(error)
+      const why = store.explain(error)
+      if (turn === last) failure.value = why
     }
   }
   onMounted(load)

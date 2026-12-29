@@ -33,9 +33,12 @@ Zgody z 2026-12-29: najpierw próba (PR 1), a gdy próbne powiadomienie doszło 
 - `TomorrowNotifier` od 18:00: jedno sprawdzenie na miejsce, własny udział w limicie zapytań (500 prognoz dziennie), próg po zaokrągleniu, jednostki z konta, ważność do północy.
 - Do 19:00 czeka na prognozy wszystkich miejsc, potem wysyła bez brakujących; po 22:00 rezygnuje.
 
-## Dalej
+## PR 4: powiadomienia po długiej nieobecności i wydanie 2.8.0 (`feat/push-absence`)
 
-- PR 4: wygasła sesja (30 dni bez wizyty) nie wyłącza powiadomień, obsługa `pushsubscriptionchange`, odnośnik pod ostrzeżeniami na stronie miejsca, wydanie 2.8.0.
+- Sesja, która wygasła po 30 dniach bez wizyty, zostaje w bazie, dopóki urządzenie dostaje powiadomienia. Nikt nie jest nią zalogowany, a lista urządzeń pokazuje ją z przyciskiem „Wyłącz powiadomienia”.
+- Po ponownym zalogowaniu strona mówi API, co przeglądarka ma włączone (`POST /api/account/push/resume`): powiadomienia tej samej osoby idą dalej, cudze się kończą.
+- Przeglądarka, która sama zmieni adres (`pushsubscriptionchange`), podaje stary i nowy (`PUT /api/push/address`, bez logowania).
+- Pod ostrzeżeniami na stronie miejsca: zachęta dla gościa albo „Ustaw powiadomienia”.
 
 ## Ograniczenia
 

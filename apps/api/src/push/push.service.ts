@@ -70,15 +70,27 @@ export class PushService implements OnModuleInit {
     lang: Language,
     target: PushTarget
   ): Promise<void> {
-    if (this.setup.state !== 'on') throw new PushUnavailableError()
-    if (!pushServiceOf(target.endpoint)) {
-      // A browser may have moved to another host: then the list needs it.
-      this.logger.warn(`Unknown push service: ${new URL(target.endpoint).hostname.slice(0, 100)}`)
-      throw new BadRequestException('Unknown push service')
-    }
-    if (!isKey(target.keys.p256dh)) throw new BadRequestException('Invalid key')
+    this.check(target)
     await this.settings.start(userId)
     await this.store.save(userId, sessionId, lang, target)
+  }
+
+  /** See PushStore.resume. An address made with another key of ours is of no use. */
+  async resume(
+    userId: string,
+    sessionId: string,
+    publicKey: string,
+    target: PushTarget
+  ): Promise<void> {
+    if (this.setup.state !== 'on' || this.setup.config.publicKey !== publicKey) return
+    this.check(target)
+    await this.store.resume(userId, sessionId, target)
+  }
+
+  /** For a browser that changes its address by itself, also when nobody is signed in to it. */
+  async move(before: string, target: PushTarget): Promise<void> {
+    this.check(target)
+    await this.store.move(before, target)
   }
 
   /** Works also while the site sends none, so that nobody has to wait with it. */
@@ -114,6 +126,16 @@ export class PushService implements OnModuleInit {
     } finally {
       this.underWay--
     }
+  }
+
+  private check(target: PushTarget): void {
+    if (this.setup.state !== 'on') throw new PushUnavailableError()
+    if (!pushServiceOf(target.endpoint)) {
+      // A browser may have moved to another host: then the list needs it.
+      this.logger.warn(`Unknown push service: ${new URL(target.endpoint).hostname.slice(0, 100)}`)
+      throw new BadRequestException('Unknown push service')
+    }
+    if (!isKey(target.keys.p256dh)) throw new BadRequestException('Invalid key')
   }
 
   private async required(sessionId: string): Promise<StoredTarget> {

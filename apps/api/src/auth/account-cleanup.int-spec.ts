@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { DAY_MS, addSignedIn } from '../../test/accounts.js'
 import { clearTables, openTestDb, type TestDb } from '../../test/int-db.js'
-import { accountMails, authVerifications, sessions, users } from '../db/schema.js'
+import { notify } from '../../test/push.js'
+import { accountMails, authVerifications, pushTargets, sessions, users } from '../db/schema.js'
 import { AccountCleanup } from './account-cleanup.js'
 
 let testDb: TestDb
@@ -27,6 +28,7 @@ it('deletes what has run out, and nothing else', async () => {
     })
   await addSignedIn(db, { name: 'signed in', email: 'in@example.com', days: 0.01 })
   await addSignedIn(db, { name: 'signed out', email: 'out@example.com', days: -0.01 })
+  await notify(db, await addSignedIn(db, { name: 'away', email: 'away@example.com', days: -60 }))
   await person('old', true, at(-400))
   await person('waiting', false, at(-6.9))
   await person('forgotten', false, at(-7.1))
@@ -52,12 +54,15 @@ it('deletes what has run out, and nothing else', async () => {
 
   const names = await db.select({ name: users.name }).from(users)
   expect(names.map(({ name }) => name).sort()).toEqual([
+    'away',
     'old',
     'signed in',
     'signed out',
     'waiting'
   ])
-  expect(await db.$count(sessions)).toBe(1)
+  // An absence alone does not end the notifications of a device.
+  expect(await db.$count(sessions)).toBe(2)
+  expect(await db.$count(pushTargets)).toBe(1)
   const kept = await db.select({ identifier: authVerifications.identifier }).from(authVerifications)
   expect(kept).toEqual([{ identifier: 'valid' }])
   expect(await db.select({ hash: accountMails.addressHash }).from(accountMails)).toEqual([

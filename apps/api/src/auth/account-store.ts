@@ -14,7 +14,7 @@ import type {
   SignInMethods,
   SignInProvider
 } from '@weatherhub/shared'
-import { and, desc, eq, gt, sql } from 'drizzle-orm'
+import { and, desc, eq, exists, gt, or, sql } from 'drizzle-orm'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import {
   accountData,
@@ -176,16 +176,24 @@ export class AccountStore {
 
   /** Where the account is signed in: the session `currentId` first, then those used last. */
   async sessionsOf(accountId: string, currentId: string): Promise<AccountSessions> {
+    const now = this.clock()
+    const notified = this.db
+      .select({ id: pushTargets.id })
+      .from(pushTargets)
+      .where(eq(pushTargets.sessionId, sessions.id))
     const rows = await query(() =>
       this.db
         .select({
           id: sessions.id,
           device: sessions.device,
           signedInAt: sessions.createdAt,
-          lastUsedAt: sessions.updatedAt
+          lastUsedAt: sessions.updatedAt,
+          expiresAt: sessions.expiresAt
         })
         .from(sessions)
-        .where(and(eq(sessions.userId, accountId), gt(sessions.expiresAt, this.clock())))
+        .where(
+          and(eq(sessions.userId, accountId), or(gt(sessions.expiresAt, now), exists(notified)))
+        )
         .orderBy(
           desc(eq(sessions.id, currentId)),
           desc(sessions.updatedAt),
@@ -194,12 +202,13 @@ export class AccountStore {
         .limit(MAX_LISTED_SESSIONS)
     )
     return {
-      sessions: rows.map(({ id, device, signedInAt, lastUsedAt }) => ({
+      sessions: rows.map(({ id, device, signedInAt, lastUsedAt, expiresAt }) => ({
         id,
         device,
         signedInAt: signedInAt.toISOString(),
         lastUsedAt: lastUsedAt.toISOString(),
-        current: id === currentId
+        current: id === currentId,
+        expired: expiresAt <= now
       }))
     }
   }
@@ -210,6 +219,13 @@ export class AccountStore {
       this.db
         .delete(sessions)
         .where(and(eq(sessions.id, sessionId), eq(sessions.userId, accountId)))
+    )
+  }
+
+  /** The notifications of one session go on with the one that has taken its place. */
+  async handOverNotifications(from: string, to: string): Promise<void> {
+    await query(() =>
+      this.db.update(pushTargets).set({ sessionId: to }).where(eq(pushTargets.sessionId, from))
     )
   }
 

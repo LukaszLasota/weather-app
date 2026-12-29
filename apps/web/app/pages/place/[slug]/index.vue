@@ -167,6 +167,7 @@ useHead({
       </div>
       <!-- Also when the forecast fails: a warning must not go with it. -->
       <PlaceWarnings :state="placeWarnings" />
+      <PlaceNotifications :state="placeWarnings" />
       <UiAlert
         v-if="status === 'error'"
         :tone="failure?.kind === 'rate_limited' ? 'warning' : 'error'"

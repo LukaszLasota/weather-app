@@ -38,6 +38,23 @@ async function act(action: () => Promise<void>) {
   if (document.activeElement === document.body) body.value?.focus({ preventScroll: true })
 }
 
+// A link to this card, as from the page of a place, comes before the card is
+// here: it is scrolled to once there is something in it.
+const route = useRoute()
+const ready = computed(
+  () => on.value !== null || loadFailure.value !== null || (support.value ?? 'yes') !== 'yes'
+)
+if (route.hash === '#notifications')
+  watch(
+    ready,
+    (is) => {
+      if (!is || !body.value) return
+      body.value.closest('section')?.scrollIntoView()
+      body.value.focus({ preventScroll: true })
+    },
+    { flush: 'post', once: true }
+  )
+
 /** Not `disabled`: the button pressed keeps the focus. A test takes over 10 seconds. */
 const waits = computed(() => busy.value !== null || undefined)
 const status = computed(() => {
@@ -47,7 +64,7 @@ const status = computed(() => {
 </script>
 
 <template>
-  <UiCard v-if="offered">
+  <UiCard v-if="offered" id="notifications">
     <template #title>{{ t('account.push.title') }}</template>
     <div class="flex flex-col gap-5">
       <div ref="body" tabindex="-1" class="flex flex-col items-start gap-3">
