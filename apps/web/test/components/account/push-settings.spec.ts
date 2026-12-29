@@ -103,7 +103,7 @@ it('shows what was saved, each place with its county', async () => {
       'Mróz: poniżej 0\u00a0°C, zimą bywa codziennie',
       'Upał: od 30\u00a0°C',
       'Silny wiatr: porywy od 70\u00a0km/h',
-      'Ulewa: od 20\u00a0mm w ciągu dnia'
+      'Ulewa: od 20\u00a0mm w ciągu dnia, także śniegu'
     ])
   )
   expect(checked()).toEqual([
@@ -231,6 +231,29 @@ it('leaves alone what was changed on another device since', async () => {
   await again.trigger('click')
   await vi.waitFor(() =>
     expect(wrapper.props('saved')).toEqual({ places: [1, 2], warnings: 3, weather: ['rain'] })
+  )
+  wrapper.unmount()
+})
+
+it('tries again only what was not saved', async () => {
+  const answers: ((refusal?: unknown) => void)[] = []
+  answer = () => new Promise((resolve) => answers.push(resolve))
+  const { wrapper, box, checked } = await open({ places: [1], warnings: 1, weather: [] })
+  await box('Od 2.').setValue()
+  await vi.waitFor(() => expect(answers).toHaveLength(1))
+  await box('Mielec').setValue(true)
+  answers[0]!()
+  await vi.waitFor(() => expect(answers).toHaveLength(2))
+  expect(sent).toEqual([{ warnings: 2 }, { places: [1, 2] }])
+  answers[1]!(apiError(503, 'accounts_unavailable'))
+  await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
+  expect(checked().map((one) => one.split(':')[0])).toEqual(['Kraków', 'Od 2. stopnia'])
+  kept = { ...kept, warnings: 3 }
+  answer = done
+  const again = wrapper.findAll('button').find((one) => one.text() === 'Spróbuj ponownie')!
+  await again.trigger('click')
+  await vi.waitFor(() =>
+    expect(wrapper.props('saved')).toEqual({ places: [1, 2], warnings: 3, weather: [] })
   )
   wrapper.unmount()
 })

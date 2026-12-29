@@ -1003,7 +1003,7 @@
       "warningsNote": "For the county the place is in. One warning is one notification. Another comes only when IMGW raises the level or extends the warning.",
       "nothing": "Nothing will come: tick at least one place and one kind of notification.",
       "quiet": "From 22:00 to 7:00 it is quiet.",
-      "quietNote": "At night, in Polish time, only a level 3 warning comes. The rest waits until morning, if it still holds.",
+      "quietNote": "At night, in Polish time, only a level 3 warning comes. The other warnings wait until morning, if they still hold.",
       "noAlarm": "This is a help, not an alarm system: a notification may be late or not come at all. Sources: IMGW-PIB (processed data) and Open-Meteo.",
       "lastSaved": "What you see is what was last saved.",
       "weather": "Tomorrow's weather",
@@ -1018,7 +1018,7 @@
         "frost": "below {limit}, in winter often every day",
         "heat": "from {limit}",
         "wind": "gusts from {limit}",
-        "rain": "from {limit} in the day"
+        "rain": "from {limit} in the day, also of snow"
       }
     },
     "signOut": {

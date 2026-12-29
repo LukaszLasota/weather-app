@@ -68,7 +68,8 @@ describe('tomorrowMessage', () => {
   })
 
   it.each([
-    ['frost', { temperatureMin: -0.6 }, { temperatureMin: -0.4 }, 'Kraków: najniżej −1\u00a0°C.'],
+    // A half counts away from zero, as on the pages.
+    ['frost', { temperatureMin: -0.5 }, { temperatureMin: -0.4 }, 'Kraków: najniżej −1\u00a0°C.'],
     ['heat', { temperatureMax: 29.5 }, { temperatureMax: 29.4 }, 'Kraków: do 30\u00a0°C.'],
     ['wind', { windGustsMax: 69.5 }, { windGustsMax: 69.4 }, 'Kraków: porywy do 70\u00a0km/h.'],
     ['rain', { precipitationSum: 19.5 }, { precipitationSum: 19.4 }, 'Kraków: opad 20\u00a0mm.']
@@ -103,6 +104,10 @@ describe('tomorrowMessage', () => {
     expect(shown('en', ORIGIN, ['wind'], [{ place: zakopane, day: cold }], mph)?.[1]).toBe(
       'Zakopane: gusts up to 56\u00a0mph.'
     )
+    // The limit itself, as the settings show it.
+    const gusty = [{ place: zakopane, day: day({ windGustsMax: 70 }) }]
+    expect(shown('pl', ORIGIN, ALL, gusty, units)?.[1]).toBe('Zakopane: porywy do 19,4\u00a0m/s.')
+    expect(shown('en', ORIGIN, ALL, gusty, units)?.[1]).toBe('Zakopane: gusts up to 19.4\u00a0m/s.')
   })
 
   it('names four places at most', () => {

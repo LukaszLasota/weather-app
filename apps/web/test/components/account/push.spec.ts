@@ -87,10 +87,18 @@ function alreadyOn() {
   state = () => api({ on: true, settings: SETTINGS })
 }
 
+/** The API writes down what they are about, unless that was chosen already. */
+const turnedOn =
+  (settings: object = SETTINGS) =>
+  () => {
+    state = () => api({ on: true, settings })
+    return done()
+  }
+
 beforeEach(() => {
   sent = []
   state = () => api()
-  answer = { on: done, off: done, test: done }
+  answer = { on: turnedOn(), off: done, test: done }
   Object.assign(browser, {
     subscription: null,
     permission: 'default',
@@ -260,6 +268,19 @@ describe('what they are about', () => {
       expect.stringContaining('Kraków'),
       expect.stringContaining('Wszystkie')
     ])
+    wrapper.unmount()
+  })
+
+  it('are those of the account when another device has chosen them meanwhile', async () => {
+    const { wrapper, button } = await ready(OFF)
+    answer.on = turnedOn({ ...SETTINGS, warnings: 3 })
+    await button(OFF[0]!)!.trigger('click')
+    const level = () =>
+      wrapper
+        .findAll<HTMLInputElement>('input[type="radio"]')
+        .find((one) => one.element.checked)
+        ?.element.closest('label')?.textContent
+    await vi.waitFor(() => expect(level()).toContain('Tylko 3. stopień'))
     wrapper.unmount()
   })
 

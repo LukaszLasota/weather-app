@@ -120,8 +120,11 @@ export function usePush(accountId: string) {
         throw error
       }
       subscription.value = made
+      const known = settings.value
       // With the settings that the API has just written down.
-      set({ on: true, settings: settings.value ?? firstPushSettings(places.places) })
+      set({ on: true, settings: known ?? firstPushSettings(places.places) })
+      // Unless another device has chosen others meanwhile.
+      if (!known) void readAgain()
       return 'on'
     })
 

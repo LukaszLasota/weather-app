@@ -9,16 +9,21 @@ const inWarsaw = new Intl.DateTimeFormat('en-US', {
 /** The hour on Polish clocks at `utc` (ms), 0 to 23. */
 export const warsawHour = (utc: number): number => Number(inWarsaw.format(utc))
 
-const dateInWarsaw = new Intl.DateTimeFormat('en-CA', {
+const dateInWarsaw = new Intl.DateTimeFormat('en-US', {
   timeZone: 'Europe/Warsaw',
-  dateStyle: 'short'
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric'
 })
 
 /** The date in Poland on the day after `now`, "2026-12-30". */
 export function warsawTomorrow(now: Date): string {
+  const parts = dateInWarsaw.formatToParts(now)
+  const part = (type: 'year' | 'month' | 'day') =>
+    Number(parts.find((one) => one.type === type)!.value)
   // Counted from the date: a day in Poland has 23 or 25 hours twice a year.
-  const today = Date.parse(dateInWarsaw.format(now))
-  return new Date(today + 24 * HOUR_MS).toISOString().slice(0, 10)
+  const tomorrow = Date.UTC(part('year'), part('month') - 1, part('day') + 1)
+  return new Date(tomorrow).toISOString().slice(0, 10)
 }
 
 /** Hours Polish time is ahead of UTC at `utc` (ms): 1 or 2. */
