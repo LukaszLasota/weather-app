@@ -14,7 +14,7 @@ const link = 'font-semibold underline underline-offset-2'
     <NuxtLinkLocale
       v-if="store.signedIn"
       :to="{ path: '/account', hash: '#notifications' }"
-      :class="link"
+      :class="['inline-block py-1', link]"
       >{{ t('warnings.notify.settings') }}</NuxtLinkLocale
     >
     <I18nT v-else keypath="warnings.notify.guest" scope="global">

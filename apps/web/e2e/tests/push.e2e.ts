@@ -117,6 +117,21 @@ test('they go on when a session is lost, and end with a sign-out', async ({ page
   await expect(card.getByRole('button', { name: 'Włącz na tym urządzeniu' })).toBeVisible()
 })
 
+test('are offered under the warnings of a place', async ({ page }) => {
+  await subscribing(page, address())
+  await keepPlaces(page, [KRAKOW])
+  const invitation = page.getByText('Chcesz dostać takie ostrzeżenie na telefon?')
+  await page.goto(`/pl/place/${KRAKOW.id}`)
+  await expect(invitation.getByRole('link')).toHaveText(['Załóż konto', 'zaloguj się'])
+
+  await signIn(page, somebody('Ewa Sowa'))
+  await page.goto(`/pl/place/${KRAKOW.id}`)
+  await page.getByRole('link', { name: 'Ustaw powiadomienia' }).click()
+  const heading = page.getByRole('heading', { name: 'Powiadomienia' })
+  await expect(heading).toBeInViewport()
+  await expect(page).toHaveURL(/\/pl\/account\/?#notifications$/)
+})
+
 test('says that they have ended when the push service knows the address no more', async ({
   page
 }) => {
