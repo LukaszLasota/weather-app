@@ -15,7 +15,8 @@ test('a guest asks nothing about accounts', async ({ page }) => {
   const asked = accountRequests(page)
   for (const path of ['/pl/', '/pl/place/3094802-krakow', '/pl/climate', '/pl/privacy']) {
     await page.goto(path)
-    await expect(page.getByRole('link', { name: 'Zaloguj się' })).toBeVisible()
+    // The page of a place has a link of the same name in its text.
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Zaloguj się' })).toBeVisible()
     await page.waitForLoadState('networkidle')
   }
   expect(asked).toEqual([])
