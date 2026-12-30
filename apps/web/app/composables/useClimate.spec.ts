@@ -360,6 +360,19 @@ describe('useClimate', () => {
       state.wrapper.unmount()
     })
 
+    it('counts anew when someone asks for it', async () => {
+      vi.mocked(apiGet).mockImplementation(async () => old())
+      const state = page(ref(KRAKOW))
+      await flush()
+      for (let i = 0; i < 5; i++) await pass(DATA_RETRY_MS)
+      state.retry()
+      await flush()
+      const calls = vi.mocked(apiGet).mock.calls.length
+      await pass(DATA_RETRY_MS)
+      expect(apiGet).toHaveBeenCalledTimes(calls + 1)
+      state.wrapper.unmount()
+    })
+
     it('counts anew after an answer that was not old', async () => {
       const state = page(ref(KRAKOW), { refresh: true })
       const answer = (one: () => ClimateResponse) =>

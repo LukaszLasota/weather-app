@@ -36,7 +36,7 @@ type Look = 'new' | 'poll' | 'refresh'
  * says so (`stalled`), so the page can offer to ask again. A limit
  * (`unavailable` with its time) is not asked about again by itself. Days that
  * are old are: the API gets newer ones meanwhile, so it asks again in a minute,
- * three times at most.
+ * three times at most, also after a failure.
  *
  * With `refresh`, for a page left open, it also asks every hour and at the
  * place's midnight, when a limit ends, and by itself after a failure, but
