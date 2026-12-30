@@ -58,7 +58,7 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
   /** When to refresh, and how long that is from when it was planned; null: not planned. */
   let next: { at: number; wait: number } | null = null
   let misses = 0
-  /** Answers with old days in a row. */
+  /** Answers with old days in a row, without the looks for the normals. */
   let olds = 0
 
   const holds = () =>
@@ -76,16 +76,13 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
     status.value = 'error'
   }
 
-  function plan(wait: number) {
-    if (refresh) next = { at: Date.now() + wait, wait }
+  function plan(wait: number, asks = refresh) {
+    if (asks) next = { at: Date.now() + wait, wait }
   }
 
   /** After an answer that will not change by itself: in an hour, or sooner when its days or its limit end, or are old. */
   function planNewer({ normals, location }: ClimateResponse) {
-    if (olds > 0 && olds <= DATA_RETRIES) {
-      next = { at: Date.now() + DATA_RETRY_MS, wait: DATA_RETRY_MS }
-      return
-    }
+    if (olds > 0 && olds <= DATA_RETRIES) return plan(DATA_RETRY_MS, true)
     const intoDay = (Date.now() + location.utcOffsetSeconds * 1000) % DAY_MS
     const limit =
       normals.status === 'unavailable' ? Date.parse(normals.retryAt) - Date.now() : Infinity
@@ -116,7 +113,6 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
       status.value = 'loading'
       stalled.value = false
       misses = 0
-      olds = 0
     }
     // Normals that took too long already get one look at a time.
     if (look !== 'poll' && !stalled.value) startedAt = Date.now()
@@ -135,7 +131,8 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
       failure.value = null
       missed.value = null
       misses = 0
-      olds = body.meta.stale ? olds + 1 : 0
+      if (!body.meta.stale) olds = 0
+      else olds = look === 'poll' ? Math.max(olds, 1) : olds + 1
       again.reset()
       if (isPending(body)) return later()
       stalled.value = false
@@ -155,11 +152,18 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
         if (!refresh && why.kept !== null) again.soon()
       } else giveUp()
       misses++
-      const wait = misses <= DATA_RETRIES ? DATA_RETRY_MS : DATA_REFRESH_MS
-      plan(Math.max(wait, (why.retryAfterSeconds ?? 0) * 1000))
+      const soon = misses <= DATA_RETRIES
+      const wait = soon ? DATA_RETRY_MS : DATA_REFRESH_MS
+      plan(Math.max(wait, (why.retryAfterSeconds ?? 0) * 1000), refresh || (olds > 0 && soon))
     } finally {
       if (controller === current) asking = false
     }
+  }
+
+  /** For another point, or when someone asks for it. */
+  function startAnew() {
+    olds = 0
+    void ask('new')
   }
 
   const again = useAskAgain(() => {
@@ -185,7 +189,7 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
       },
       () => {
         again.reset()
-        void ask('new')
+        startAnew()
       }
     )
   })
@@ -203,6 +207,6 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
     ),
     failure,
     stalled,
-    retry: () => void ask('new')
+    retry: startAnew
   }
 }

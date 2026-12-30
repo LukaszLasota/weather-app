@@ -1,4 +1,4 @@
-/** Hours in `hourly` and days in `daily` (Open-Meteo `forecast_hours` and `forecast_days`). */
+/** Hours in `hourly` and days in `daily` of a forecast. */
 export const FORECAST_HOURS = 48
 export const FORECAST_DAYS = 16
 

@@ -162,12 +162,7 @@ function smogByHour(air: AirResponse | null): Map<number, number | null> {
   return new Map(hours.map(({ time, europeanAqi }) => [Date.parse(time), europeanAqi]))
 }
 
-/**
- * The hours of the forecast still to come, by day; no day without any. The
- * source gives the precipitation, its probability, the gusts and the kind of
- * precipitation (the weather code) for the hour before each time: those of
- * 15:00 to 16:00 are at 16:00, so the last time of all has no hour.
- */
+/** The hours of the forecast still to come, by day; no day without any. */
 export function plannerDays(
   { hourly, daily, location }: ForecastResponse,
   air: AirResponse | null,

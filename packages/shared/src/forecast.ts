@@ -82,7 +82,7 @@ export type ForecastDay = z.infer<typeof forecastDaySchema>
 export const forecastResponseSchema = z.object({
   location: forecastLocationSchema,
   current: forecastCurrentSchema,
-  // The source always sends 48 hours and 16 days for our parameters: anything
+  // The source always has 48 hours and 16 days for our parameters: anything
   // else is a broken response or cache entry, not a shorter forecast.
   hourly: z.array(forecastHourSchema).length(FORECAST_HOURS),
   daily: z.array(forecastDaySchema).length(FORECAST_DAYS),

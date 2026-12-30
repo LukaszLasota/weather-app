@@ -248,6 +248,9 @@ describe('useClimate', () => {
     })
     const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms + TICK_MS)
 
+    // Far from midnight, when every page that refreshes asks.
+    beforeEach(() => vi.setSystemTime(Date.parse('2026-12-17T13:10:00Z')))
+
     it('asks again in a minute, for the API gets newer ones meanwhile', async () => {
       vi.mocked(apiGet).mockImplementationOnce(async () => old())
       const state = page(ref(KRAKOW))
@@ -284,6 +287,75 @@ describe('useClimate', () => {
       expect(apiGet).toHaveBeenCalledTimes(1 + DATA_RETRIES + (refresh ? 1 : 0))
       expect(state.status.value).toBe('ready')
       expect(state.stale.value).toBe(true)
+      state.wrapper.unmount()
+    })
+
+    it.each([
+      ['on a page that does not refresh', false],
+      ['on one that does', true]
+    ])('counts them also when they are too old to be shown, %s', async (_name, refresh) => {
+      // The clock of the device is hours ahead: nothing it gets is new enough.
+      vi.mocked(apiGet).mockImplementation(async () => ({
+        ...old(),
+        meta: { recentFetchedAt: new Date(Date.now() - 60 * 3_600_000).toISOString(), stale: true }
+      }))
+      const state = page(ref(KRAKOW), { refresh })
+      await flush()
+      for (let i = 0; i < 6; i++) await pass(DATA_RETRY_MS)
+      expect(apiGet).toHaveBeenCalledTimes(1 + DATA_RETRIES)
+      state.wrapper.unmount()
+    })
+
+    it('goes on after one try that failed, but not for ever', async () => {
+      vi.mocked(apiGet)
+        .mockImplementationOnce(async () => old())
+        .mockRejectedValueOnce(new ApiFailure('unavailable'))
+      const state = page(ref(KRAKOW))
+      await flush()
+      for (let i = 0; i < 2; i++) await pass(DATA_RETRY_MS)
+      expect(apiGet).toHaveBeenCalledTimes(3)
+      expect(state.stale.value).toBe(false)
+      state.wrapper.unmount()
+
+      vi.mocked(apiGet)
+        .mockReset()
+        .mockImplementationOnce(async () => old())
+        .mockRejectedValue(new ApiFailure('unavailable'))
+      const failing = page(ref(KRAKOW))
+      await flush()
+      for (let i = 0; i < 6; i++) await pass(DATA_RETRY_MS)
+      expect(apiGet).toHaveBeenCalledTimes(2 + DATA_RETRIES)
+      expect(failing.status.value).toBe('ready')
+      failing.wrapper.unmount()
+    })
+
+    it('does not count the looks for the normals', async () => {
+      vi.mocked(apiGet).mockImplementation(async () => ({
+        ...old(),
+        normals: { status: 'preparing' }
+      }))
+      const state = page(ref(KRAKOW))
+      await flush()
+      await vi.advanceTimersByTimeAsync(5 * CLIMATE_POLL_MS)
+      vi.mocked(apiGet).mockImplementation(async () => old())
+      await vi.advanceTimersByTimeAsync(CLIMATE_POLL_MS)
+      const calls = vi.mocked(apiGet).mock.calls.length
+      await pass(DATA_RETRY_MS)
+      expect(apiGet).toHaveBeenCalledTimes(calls + 1)
+      state.wrapper.unmount()
+    })
+
+    it('counts anew for another point', async () => {
+      vi.mocked(apiGet).mockImplementation(async () => old())
+      const point = ref(KRAKOW)
+      const state = page(point)
+      await flush()
+      for (let i = 0; i < 5; i++) await pass(DATA_RETRY_MS)
+      point.value = { latitude: 52.23, longitude: 21.01 }
+      await flush()
+      const calls = vi.mocked(apiGet).mock.calls.length
+      await pass(DATA_RETRY_MS)
+      expect(apiGet).toHaveBeenCalledTimes(calls + 1)
       state.wrapper.unmount()
     })
 
