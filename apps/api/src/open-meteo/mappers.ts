@@ -38,6 +38,12 @@ const rawCurrentSchema = rawLocationSchema.extend({
   })
 })
 
+/**
+ * One more than a forecast has. The source gives what falls and blows with
+ * the time an hour ends at, so that of the last hour is one time later.
+ */
+export const SOURCE_HOURS = FORECAST_HOURS + 1
+
 /** Every array of a time series is as long as its `time`, which has `length` entries. */
 function series<T extends z.ZodRawShape>(shape: T, length: number) {
   return z
@@ -61,7 +67,7 @@ const rawForecastSchema = rawLocationSchema.extend({
       relative_humidity_2m: values,
       wind_gusts_10m: values
     },
-    FORECAST_HOURS
+    SOURCE_HOURS
   ),
   daily: series(
     {
@@ -181,7 +187,13 @@ export function mapAir(raw: unknown, hours: number): AirHour[] {
   }))
 }
 
-/** Throws a ZodError when `raw` is not a 48-hour, 16-day forecast response. */
+/**
+ * Throws a ZodError when `raw` is not a response of SOURCE_HOURS hours and 16
+ * days. An hour here is the one that begins at its `time`: the temperature,
+ * the humidity and the wind are those of its beginning, and the
+ * precipitation, its probability, the weather code and the gusts, which the
+ * source gives for the hour before each time, come from the next time.
+ */
 export function mapForecast(
   raw: unknown,
   lat: number,
@@ -192,16 +204,16 @@ export function mapForecast(
   const d = data.daily
   return {
     location: location(data, lat, lon),
-    hourly: h.time.map((time, i) => ({
+    hourly: h.time.slice(0, FORECAST_HOURS).map((time, i) => ({
       time,
       temperature: h.temperature_2m[i] ?? null,
-      precipitationProbability: h.precipitation_probability[i] ?? null,
-      precipitation: h.precipitation[i] ?? null,
-      weatherCode: code(h.weather_code[i] ?? null),
+      precipitationProbability: h.precipitation_probability[i + 1] ?? null,
+      precipitation: h.precipitation[i + 1] ?? null,
+      weatherCode: code(h.weather_code[i + 1] ?? null),
       windSpeed: h.wind_speed_10m[i] ?? null,
       apparentTemperature: h.apparent_temperature[i] ?? null,
       humidity: h.relative_humidity_2m[i] ?? null,
-      windGusts: h.wind_gusts_10m[i] ?? null
+      windGusts: h.wind_gusts_10m[i + 1] ?? null
     })),
     daily: d.time.map((date, i) => ({
       date,

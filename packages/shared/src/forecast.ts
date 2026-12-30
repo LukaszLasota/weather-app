@@ -44,7 +44,11 @@ export type ForecastCurrent = z.infer<typeof forecastCurrentSchema>
 /** Missing in what the API stored before it asked for it. */
 const later = value.default(null)
 
-/** One of the next 48 hours. */
+/**
+ * One of the next 48 hours, the one that begins at `time`: the temperature,
+ * the humidity and the wind at its beginning; the precipitation, its
+ * probability, the weather and the gusts during it.
+ */
 export const forecastHourSchema = z.object({
   time: localTime,
   temperature: value,

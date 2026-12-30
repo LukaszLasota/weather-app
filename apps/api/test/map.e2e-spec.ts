@@ -151,7 +151,7 @@ describe('GET /api/map/cities', () => {
   it('serves stale forecasts with the oldest fetch time when the source fails', async () => {
     await get().expect(200)
     const oldest = new Date(Date.now() - 7_200_000)
-    const entry = store.entries.get('forecast:v1:50.1:19.9')!
+    const entry = store.entries.get('forecast:v2:50.1:19.9')!
     entry.fetchedAt = oldest
     entry.freshUntil = new Date(Date.now() - 1000)
     client.forecast.mockRejectedValue(new UpstreamError('unavailable'))
@@ -170,7 +170,7 @@ describe('GET /api/map/cities', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: start })
     try {
       await get().expect(200)
-      store.entries.get('forecast:v1:50.1:19.9')!.freshUntil = new Date(start + 1000)
+      store.entries.get('forecast:v2:50.1:19.9')!.freshUntil = new Date(start + 1000)
       // The next minute, with a quota of its own.
       vi.setSystemTime(start + 60_000)
       const response = await get().expect(200)
