@@ -324,6 +324,7 @@ describe('useClimate', () => {
       const failing = page(ref(KRAKOW))
       await flush()
       for (let i = 0; i < 6; i++) await pass(DATA_RETRY_MS)
+      await pass(DATA_REFRESH_MS)
       expect(apiGet).toHaveBeenCalledTimes(2 + DATA_RETRIES)
       expect(failing.status.value).toBe('ready')
       failing.wrapper.unmount()
