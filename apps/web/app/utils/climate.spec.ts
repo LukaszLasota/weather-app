@@ -57,7 +57,7 @@ describe('the days of an answer', () => {
     ).toBeNull()
   })
 
-  it('finds the first day of the week outside 9 years in 10', () => {
+  it('finds the first day of the week outside 8 years in 10', () => {
     const found = standoutDay(weekOf(climateFixture()))
     expect(found).toMatchObject({ value: 9.4, verdict: 'muchWarmer' })
     expect(found?.day.date).toBe('2026-12-21')

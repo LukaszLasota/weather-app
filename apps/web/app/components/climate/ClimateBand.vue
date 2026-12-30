@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { position, scaleFor, verdictOf, verdictTone } from '~/utils/climate'
 
-// One value on the band of its normal: the range of 9 years in 10 (10th to
+// One value on the band of its normal: the range of 8 years in 10 (10th to
 // 90th percentile), a tick for the mean and one for the record. A picture
 // with its own words (role="img"); the legend below repeats it for the eye.
 // A `small` one, on a tile, has neither the record nor the legend.

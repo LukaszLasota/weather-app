@@ -399,7 +399,7 @@
       "title": "Against the normal",
       "period": "compared with {from}–{to}",
       "todayMax": "Today's high",
-      "usually": "Usually {mean}; in 9 years out of 10 between {p10} and {p90}.",
+      "usually": "Usually {mean}; in 8 years out of 10 between {p10} and {p90}.",
       "nextDays": "The next days, highs against the normal",
       "link": "Climate: the week and the last 30 days against the normal",
       "noToday": "No data for today's high yet."
@@ -419,9 +419,9 @@
       "muchCooler": "very cold"
     },
     "band": {
-      "label": "{value}, {verdict}. Usually {mean}, in 9 years out of 10 between {p10} and {p90}, record {record} in {year}.",
-      "labelSmall": "{value}, {verdict}. Usually {mean}, in 9 years out of 10 between {p10} and {p90}.",
-      "range": "9 years in 10",
+      "label": "{value}, {verdict}. Usually {mean}, in 8 years out of 10 between {p10} and {p90}, record {record} in {year}.",
+      "labelSmall": "{value}, {verdict}. Usually {mean}, in 8 years out of 10 between {p10} and {p90}.",
+      "range": "8 years in 10",
       "mean": "usually",
       "value": "today",
       "record": "record {value} ({year})"
@@ -453,16 +453,16 @@
       "min": "Low",
       "maxName": "high",
       "minName": "low",
-      "chart": "Chart: the {name} temperature today and for 7 days against the normal. Days outside the range of 9 years in 10: {count} of 8. Details in the table below the chart.",
+      "chart": "Chart: the {name} temperature today and for 7 days against the normal. Days outside the range of 8 years in 10: {count} of 8. Details in the table below the chart.",
       "legend": "Legend",
       "forecast": "Forecast",
       "usual": "Usually (mean of {from}–{to})",
-      "range": "9 years in 10",
+      "range": "8 years in 10",
       "caption": "The {name} temperature: forecast and the {from}–{to} normal",
       "day": "Day",
       "value": "Forecast",
       "mean": "Usually",
-      "spread": "9 years in 10",
+      "spread": "8 years in 10",
       "record": "Record",
       "verdict": "Compared",
       "spreadValue": "{p10} … {p90}"
@@ -504,7 +504,7 @@
       "coldest": "The coldest night: {value} ({date}).",
       "rain": "Precipitation was {value}, usually about {normal}.",
       "standout": "One day stands out, {day}: {value}, {verdict}.",
-      "noStandout": "The coming week stays within what 9 years out of 10 bring."
+      "noStandout": "The coming week stays within what 8 years out of 10 bring."
     },
     "archive": {
       "title": "Mean temperature year by year, {from}–{to}",
@@ -559,9 +559,9 @@
     },
     "about": {
       "title": "Where the numbers come from",
-      "text": "“Usually” is the 30-year mean ({from}–{to}) for the day, taken from the days ±7 around it. “9 years in 10” is the range from the 10th to the 90th percentile. The normals come from the ERA5 reanalysis (Copernicus) through Open-Meteo; observations and the forecast from Open-Meteo. These are model data for a grid cell, not station readings.",
+      "text": "“Usually” is the 30-year mean ({from}–{to}) for the day, taken from the days ±7 around it. “8 years in 10” is the range from the 10th to the 90th percentile. The normals come from the ERA5 reanalysis (Copernicus) through Open-Meteo; observations and the forecast from Open-Meteo. These are model data for a grid cell, not station readings.",
       "sources": "Data sources",
-      "textPower": "“Usually” is the 30-year mean ({from}–{to}) for the day, taken from the days ±7 around it. “9 years in 10” is the range from the 10th to the 90th percentile. For now the normal comes from NASA POWER (cells of about 55 × 45 km); observations and the forecast from Open-Meteo. These are model data for a grid cell, not station readings."
+      "textPower": "“Usually” is the 30-year mean ({from}–{to}) for the day, taken from the days ±7 around it. “8 years in 10” is the range from the 10th to the 90th percentile. For now the normal comes from NASA POWER (cells of about 55 × 45 km); observations and the forecast from Open-Meteo. These are model data for a grid cell, not station readings."
     },
     "empty": {
       "text": "Pick a place to see how today's weather compares with the last 30 years.",

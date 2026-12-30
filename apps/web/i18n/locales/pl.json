@@ -372,7 +372,7 @@
     "air": {
       "title": "Jakość powietrza",
       "model": "Prognozę dla całego świata liczy model CAMS ({copernicus}), a udostępnia ją {source} na licencji {licence}. Słowo pochodzi z indeksu europejskiego: do 20 dobra, do 40 zadowalająca, do 60 umiarkowana, do 80 zła, do 100 bardzo zła, wyżej skrajnie zła.",
-      "stations": "Pomiary w Polsce pochodzą ze stacji {gios}. Pobieramy je co godzinę i pokazujemy najbliższą stację w promieniu 10 km, która ma aktualny indeks. GIOŚ nie weryfikuje tych danych na bieżąco, więc mogą się później zmienić."
+      "stations": "Pomiary w Polsce pochodzą ze stacji, które prowadzi {gios}. Pobieramy je co godzinę i pokazujemy najbliższą stację w promieniu 10 km, która ma aktualny indeks. GIOŚ nie weryfikuje tych danych na bieżąco, więc mogą się później zmienić."
     },
     "map": {
       "title": "Podkład mapy",
@@ -399,7 +399,7 @@
       "title": "Na tle normy",
       "period": "porównanie z latami {from}–{to}",
       "todayMax": "Dziś maksymalnie",
-      "usually": "Zwykle {mean}; w 9 na 10 lat od {p10} do {p90}.",
+      "usually": "Zwykle {mean}; w 8 na 10 lat od {p10} do {p90}.",
       "nextDays": "Najbliższe dni, maksimum wobec normy",
       "link": "Klimat: tydzień i ostatnie 30 dni na tle normy",
       "noToday": "Brak danych o dzisiejszym maksimum."
@@ -419,9 +419,9 @@
       "muchCooler": "b. zimno"
     },
     "band": {
-      "label": "{value}, {verdict}. Zwykle {mean}, w 9 na 10 lat od {p10} do {p90}, rekord {record} z {year} roku.",
-      "labelSmall": "{value}, {verdict}. Zwykle {mean}, w 9 na 10 lat od {p10} do {p90}.",
-      "range": "9 na 10 lat",
+      "label": "{value}, {verdict}. Zwykle {mean}, w 8 na 10 lat od {p10} do {p90}, rekord {record} z {year} roku.",
+      "labelSmall": "{value}, {verdict}. Zwykle {mean}, w 8 na 10 lat od {p10} do {p90}.",
+      "range": "8 na 10 lat",
       "mean": "zwykle",
       "value": "dziś",
       "record": "rekord {value} ({year})"
@@ -453,16 +453,16 @@
       "min": "Min.",
       "maxName": "maksymalna",
       "minName": "minimalna",
-      "chart": "Wykres: temperatura {name} na dziś i 7 dni na tle normy. Dni poza przedziałem 9 na 10 lat: {count} z 8. Szczegóły w tabeli pod wykresem.",
+      "chart": "Wykres: temperatura {name} na dziś i 7 dni na tle normy. Dni poza przedziałem 8 na 10 lat: {count} z 8. Szczegóły w tabeli pod wykresem.",
       "legend": "Legenda",
       "forecast": "Prognoza",
       "usual": "Zwykle (średnia {from}–{to})",
-      "range": "9 na 10 lat",
+      "range": "8 na 10 lat",
       "caption": "Temperatura {name}: prognoza i norma {from}–{to}",
       "day": "Dzień",
       "value": "Prognoza",
       "mean": "Zwykle",
-      "spread": "9 na 10 lat",
+      "spread": "8 na 10 lat",
       "record": "Rekord",
       "verdict": "Ocena",
       "spreadValue": "{p10} … {p90}"
@@ -504,7 +504,7 @@
       "coldest": "Najzimniejsza noc: {value} ({date}).",
       "rain": "Opadu było {value}, zwykle ok. {normal}.",
       "standout": "Wyróżnia się {day}: {value}, {verdict}.",
-      "noStandout": "Najbliższy tydzień nie wychodzi poza to, co bywa w 9 na 10 lat."
+      "noStandout": "Najbliższy tydzień nie wychodzi poza to, co bywa w 8 na 10 lat."
     },
     "archive": {
       "title": "Średnia temperatura rok po roku, {from}–{to}",
@@ -559,9 +559,9 @@
     },
     "about": {
       "title": "Skąd te liczby",
-      "text": "„Zwykle” to średnia z 30 lat ({from}–{to}) dla tego dnia, liczona z dni ±7 wokół niego. „9 na 10 lat” to przedział od 10. do 90. percentyla. Normy pochodzą z reanalizy ERA5 (Copernicus) przez Open-Meteo, a pomiary i prognoza z Open-Meteo. To dane modelowe dla oczka siatki, nie odczyty stacji.",
+      "text": "„Zwykle” to średnia z 30 lat ({from}–{to}) dla tego dnia, liczona z dni ±7 wokół niego. „8 na 10 lat” to przedział od 10. do 90. percentyla. Normy pochodzą z reanalizy ERA5 (Copernicus) przez Open-Meteo, a pomiary i prognoza z Open-Meteo. To dane modelowe dla oczka siatki, nie odczyty stacji.",
       "sources": "Źródła danych",
-      "textPower": "„Zwykle” to średnia z 30 lat ({from}–{to}) dla tego dnia, liczona z dni ±7 wokół niego. „9 na 10 lat” to przedział od 10. do 90. percentyla. Norma pochodzi na razie z NASA POWER (oczko ok. 55 × 45 km), a pomiary i prognoza z Open-Meteo. To dane modelowe dla oczka siatki, nie odczyty stacji."
+      "textPower": "„Zwykle” to średnia z 30 lat ({from}–{to}) dla tego dnia, liczona z dni ±7 wokół niego. „8 na 10 lat” to przedział od 10. do 90. percentyla. Norma pochodzi na razie z NASA POWER (oczko ok. 55 × 45 km), a pomiary i prognoza z Open-Meteo. To dane modelowe dla oczka siatki, nie odczyty stacji."
     },
     "empty": {
       "text": "Wybierz miejsce, żeby zobaczyć, jak dzisiejsza pogoda wypada na tle ostatnich 30 lat.",
