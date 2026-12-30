@@ -34,7 +34,7 @@ describe('DbCacheStore against MariaDB', () => {
   })
 
   it('returns undefined for a missing key', async () => {
-    expect(await store.get('forecast:v1:0.0:0.0')).toBeUndefined()
+    expect(await store.get('forecast:v2:0.0:0.0')).toBeUndefined()
   })
 
   it('replaces an entry on a second set', async () => {

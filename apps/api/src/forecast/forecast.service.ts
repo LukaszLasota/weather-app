@@ -17,7 +17,8 @@ import {
   type CachePolicy,
   CachedFetcher,
   type CachedGetOptions,
-  type CachedResult
+  type CachedResult,
+  REFRESH_WAIT_MS
 } from '../cache/cached-fetcher.js'
 import { cacheControl, type Freshness } from '../http/cache-headers.js'
 import { NewPlacesQuota, onceForRequest } from '../http/new-places-quota.js'
@@ -28,11 +29,6 @@ import { OpenMeteoClient } from '../open-meteo/open-meteo.client.js'
 const STALE_MS = 48 * 3_600_000
 export const CURRENT_POLICY: CachePolicy = { freshMs: 15 * 60_000, staleMs: STALE_MS }
 export const FORECAST_POLICY: CachePolicy = { freshMs: 3_600_000, staleMs: STALE_MS }
-/**
- * How long the first visitor in a while waits for a newer forecast. The source
- * mostly answers within a second; when it is silent, the old one is served.
- */
-export const REFRESH_WAIT_MS = 2000
 /** Longer than a call to the source lasts with all around it: the slot, the budget, the write. */
 const PATIENT_WAIT_MS = 15_000
 
@@ -157,7 +153,7 @@ export class ForecastService {
     return this.metrics.track(
       'forecast',
       this.fetcher.get(
-        `forecast:v1:${gridKey(lat, lon)}`,
+        `forecast:v2:${gridKey(lat, lon)}`,
         forecastEntrySchema,
         FORECAST_POLICY,
         () => this.client.forecast(roundToGrid(lat), roundToGrid(lon)),

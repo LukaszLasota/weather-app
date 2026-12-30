@@ -44,7 +44,11 @@ export type ForecastCurrent = z.infer<typeof forecastCurrentSchema>
 /** Missing in what the API stored before it asked for it. */
 const later = value.default(null)
 
-/** One of the next 48 hours. */
+/**
+ * One of the next 48 hours, the one that begins at `time`: the temperature,
+ * the humidity and the wind at its beginning; the precipitation, its
+ * probability, the weather and the gusts during it.
+ */
 export const forecastHourSchema = z.object({
   time: localTime,
   temperature: value,
@@ -78,7 +82,7 @@ export type ForecastDay = z.infer<typeof forecastDaySchema>
 export const forecastResponseSchema = z.object({
   location: forecastLocationSchema,
   current: forecastCurrentSchema,
-  // The source always sends 48 hours and 16 days for our parameters: anything
+  // The source always has 48 hours and 16 days for our parameters: anything
   // else is a broken response or cache entry, not a shorter forecast.
   hourly: z.array(forecastHourSchema).length(FORECAST_HOURS),
   daily: z.array(forecastDaySchema).length(FORECAST_DAYS),

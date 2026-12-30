@@ -4,9 +4,9 @@ import { climatePath, placePath, plannerPath } from '~/utils/place-path'
 
 // Start, the dashboard, "Forecast" for the place viewed last once there is
 // one, "Planner" and "Climate" (of that place, or a page to pick one), the
-// map, and Data sources. There is not always room for all. Below desktop width
-// the logo leads to the start page and the forecast to the planner; Data
-// sources, on a narrower desktop too, is only in the footer.
+// map, and Data sources. There is not always room for all: below desktop width
+// the logo leads to the start page, and Data sources, on a narrower desktop
+// too, is only in the footer.
 const { t, locale } = useI18n()
 const places = usePlacesStore()
 const forecast = computed(() =>
@@ -22,25 +22,24 @@ const onClimate = computed(() =>
 const onPlanner = computed(() => /^\/\w+\/(place\/[^/]+\/)?planner\/?$/.test(route.path))
 
 const LINK =
-  'inline-flex min-h-11 items-center rounded-lg px-2 md:max-lg:px-1.5 xl:px-3 font-medium text-muted no-underline aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent'
+  'inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-1 md:px-2 xl:px-3 font-medium text-muted no-underline aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent'
 </script>
 
 <template>
   <!-- "Forecast" appears once a place has been viewed, and must not push the
        header onto another line when it does. So on phones the menu has a row
-       of its own, and on tablets the links stand closer together. -->
+       of its own, where five links fit from 360 px in either language. -->
   <nav
     :aria-label="t('nav.label')"
-    class="flex flex-auto flex-wrap gap-1 max-md:basis-full md:max-lg:gap-0"
+    class="flex flex-auto flex-wrap max-md:-mx-1 max-md:basis-full max-md:text-sm md:gap-1"
   >
     <NuxtLinkLocale to="/" :class="LINK" class="max-lg:hidden">{{ t('nav.start') }}</NuxtLinkLocale>
     <NuxtLinkLocale to="/dashboard" :class="LINK">{{ t('nav.dashboard') }}</NuxtLinkLocale>
-    <!-- Every place page counts as "Forecast", not only the one linked; its
-         planner too where the menu has no planner, but only for the eye. -->
+    <!-- Every place page counts as "Forecast", not only the one linked. -->
     <NuxtLink
       v-if="forecast"
       :to="forecast"
-      :class="[LINK, onPlanner && 'max-lg:bg-accent-soft max-lg:font-semibold max-lg:text-accent']"
+      :class="LINK"
       :aria-current="
         route.path.includes('/place/') && !onClimate && !onPlanner ? 'page' : undefined
       "
@@ -51,7 +50,6 @@ const LINK =
       v-if="planner"
       :to="planner"
       :class="LINK"
-      class="max-lg:hidden"
       :aria-current="onPlanner ? 'page' : undefined"
     >
       {{ t('nav.planner') }}
@@ -60,7 +58,6 @@ const LINK =
       v-else
       to="/planner"
       :class="LINK"
-      class="max-lg:hidden"
       :aria-current="onPlanner ? 'page' : undefined"
     >
       {{ t('nav.planner') }}

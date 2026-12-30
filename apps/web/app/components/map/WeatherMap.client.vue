@@ -78,7 +78,9 @@ const colors = useThemeColors({
   calm: '--wh-map-calm',
   warning: '--wh-map-warning',
   severe: '--wh-map-severe',
-  bad: '--wh-map-bad'
+  bad: '--wh-map-bad',
+  text: '--wh-text',
+  halo: '--wh-bg'
 })
 
 const container = useTemplateRef<HTMLElement>('container')
@@ -92,8 +94,10 @@ const noBackground = ref(false)
 let loaded: { url: string; style: StyleSpecification } | null = null
 /** The background on its way: it is dressed when it comes, with what the map shows by then. */
 let coming: string | null = null
-const dressed = (style: StyleSpecification) =>
-  withOverlay(adaptMapStyle(style, language.value, cities), overlay, colors.value)
+const dressed = (style: StyleSpecification) => {
+  const names = settings.isDark ? colors.value : null
+  return withOverlay(adaptMapStyle(style, language.value, cities, names), overlay, colors.value)
+}
 
 function setBackground({ now = false } = {}) {
   // The labels of the cities are left out: a first background waits for them.
@@ -426,7 +430,8 @@ onBeforeUnmount(() => {
       </svg>
     </Teleport>
 
-    <div class="absolute top-3 right-3 flex flex-col gap-2">
+    <!-- In a row on a phone, where a column would lie on Białystok. -->
+    <div class="absolute top-3 right-3 flex gap-2 sm:flex-col">
       <UiIconButton :label="t('map.zoomIn')" @click="map?.zoomIn()">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path
@@ -459,7 +464,9 @@ onBeforeUnmount(() => {
       </UiIconButton>
     </div>
 
-    <div class="absolute top-3 right-17 left-3 flex flex-col items-start gap-2">
+    <div
+      class="absolute top-17 right-3 left-3 flex flex-col items-start gap-2 sm:top-3 sm:right-17"
+    >
       <UiAlert v-if="locationError" tone="warning" urgent>
         {{ t(`search.geo.${locationError}`) }}
       </UiAlert>

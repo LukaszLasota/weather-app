@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ConfigProvider } from 'reka-ui'
 import type { RouteLocationNormalized } from 'vue-router'
 
 // After a navigation inside the app, focus moves to the start of the new
@@ -24,18 +25,22 @@ onBeforeUnmount(stop)
 
 <template>
   <div class="flex min-h-screen flex-col bg-bg text-text">
-    <SkipLink />
-    <AppHeader />
-    <OfflineNote />
-    <AccountNotice />
-    <main
-      id="main"
-      ref="main"
-      tabindex="-1"
-      class="mx-auto flex w-full max-w-page flex-1 flex-col gap-6 px-6 pt-7 pb-12 focus:outline-none"
-    >
-      <slot />
-    </main>
-    <AppFooter />
+    <!-- The page keeps the room of its scrollbar by itself (main.css), so a
+         window opened over it must not make up for it once more. -->
+    <ConfigProvider :scroll-body="{ padding: false }">
+      <SkipLink />
+      <AppHeader />
+      <OfflineNote />
+      <AccountNotice />
+      <main
+        id="main"
+        ref="main"
+        tabindex="-1"
+        class="mx-auto flex w-full max-w-page flex-1 flex-col gap-6 px-6 pt-7 pb-12 focus:outline-none"
+      >
+        <slot />
+      </main>
+      <AppFooter />
+    </ConfigProvider>
   </div>
 </template>

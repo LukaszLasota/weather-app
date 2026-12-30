@@ -4,14 +4,15 @@ const { t } = useI18n()
 
 <template>
   <header class="border-b border-border bg-surface">
-    <!-- Closer together on a tablet: one row at 768 px also beside a scrollbar. -->
+    <!-- Closer together on a tablet, and the logo without its word: one row at
+         768 px also beside a scrollbar. -->
     <div
       class="mx-auto flex max-w-page flex-wrap items-center gap-x-6 gap-y-3 px-6 py-2.5 md:max-lg:gap-x-2"
     >
       <NuxtLinkLocale
         to="/"
         :aria-label="t('nav.home')"
-        class="flex min-h-11 items-center gap-2.5 text-text no-underline"
+        class="flex min-h-11 min-w-11 items-center gap-2.5 text-text no-underline"
       >
         <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
           <circle cx="12" cy="12" r="5" class="stroke-warm" stroke-width="2" />
@@ -28,7 +29,7 @@ const { t } = useI18n()
             stroke-linejoin="round"
           />
         </svg>
-        <span class="font-display text-xl font-bold">WeatherHub</span>
+        <span class="font-display text-xl font-bold md:max-lg:hidden">WeatherHub</span>
       </NuxtLinkLocale>
       <AppNav />
       <div class="flex flex-wrap items-center gap-2 md:max-lg:gap-1.5">

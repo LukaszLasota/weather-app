@@ -84,7 +84,7 @@ describe('mapForecast', () => {
       windSpeed: 5.4,
       apparentTemperature: -3.0,
       humidity: 100,
-      windGusts: 7.9
+      windGusts: 9.4
     })
     expect(daily[0]).toMatchObject({
       date: '2026-12-17',
@@ -96,12 +96,38 @@ describe('mapForecast', () => {
     })
   })
 
+  it('gives each hour what falls and blows in it, which the source has at its end', () => {
+    const raw = copy<RawForecast>('forecast-krakow')
+    const set = (column: string, first: number, next: number) =>
+      raw.hourly[column]!.splice(0, 2, first, next)
+    set('precipitation', 9, 0.4)
+    set('precipitation_probability', 99, 40)
+    set('wind_gusts_10m', 98, 41)
+    set('weather_code', 95, 61)
+    set('temperature_2m', 1, 2)
+    set('wind_speed_10m', 11, 12)
+    set('relative_humidity_2m', 81, 82)
+    raw.hourly['precipitation']![48] = 1.7
+    const { hourly } = mapForecast(raw, 50.1, 19.9)
+    expect(hourly[0]).toMatchObject({
+      time: '2026-12-17T17:00',
+      precipitation: 0.4,
+      precipitationProbability: 40,
+      windGusts: 41,
+      weatherCode: 61,
+      temperature: 1,
+      windSpeed: 11,
+      humidity: 81
+    })
+    expect(hourly.at(-1)).toMatchObject({ time: '2026-12-19T16:00', precipitation: 1.7 })
+  })
+
   it('keeps values the models lack as null', () => {
     const raw = copy<RawForecast>('forecast-krakow')
     raw.daily!['uv_index_max']![15] = null
     raw.daily!['sunrise']![0] = null
-    raw.hourly['precipitation_probability']![47] = null
-    raw.hourly['weather_code']![0] = null
+    raw.hourly['precipitation_probability']![48] = null
+    raw.hourly['weather_code']![1] = null
     const { hourly, daily } = mapForecast(raw, 50.1, 19.9)
     expect(daily[15]!.uvIndexMax).toBeNull()
     expect(daily[0]!.sunrise).toBeNull()
@@ -112,7 +138,7 @@ describe('mapForecast', () => {
   })
 
   it.each([
-    ['47 hours', (raw: RawForecast) => raw.hourly['time']!.pop()],
+    ['an hour less', (raw: RawForecast) => raw.hourly['time']!.pop()],
     ['a short hourly column', (raw: RawForecast) => raw.hourly['temperature_2m']!.pop()],
     ['a short daily column', (raw: RawForecast) => raw.daily!['sunrise']!.pop()],
     ['no daily part', (raw: RawForecast) => delete raw.daily],

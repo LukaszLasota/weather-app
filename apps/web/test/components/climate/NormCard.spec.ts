@@ -29,7 +29,7 @@ describe('NormCard', () => {
     expect(text(wrapper)).toContain("Today's high8.4 °C")
     expect(text(wrapper)).toContain('Warmer than usual.')
     expect(wrapper.get('[role="img"]').attributes('aria-label')?.replaceAll('\u00a0', ' ')).toBe(
-      '8.4 °C, warmer than usual. Usually 2.7 °C, in 9 years out of 10 between -3.4 °C and 8.7 °C, record 13.3 °C in 2019.'
+      '8.4 °C, warmer than usual. Usually 2.7 °C, in 8 years out of 10 between -3.4 °C and 8.7 °C, record 13.3 °C in 2019.'
     )
     const days = wrapper.findAll('li').filter((li) => li.find(':scope > .sr-only').exists())
     expect(days).toHaveLength(8)

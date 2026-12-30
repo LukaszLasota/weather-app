@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
-import type { CachedFetcher } from '../cache/cached-fetcher.js'
+import { Logger } from '@nestjs/common'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { StoredEntry } from '../cache/cache-store.js'
+import { CachedFetcher } from '../cache/cached-fetcher.js'
 import type { NewPlacesQuota } from '../http/new-places-quota.js'
 import type { OpenMeteoClient } from '../open-meteo/open-meteo.client.js'
 import type { ClimateNormalsStore } from './climate-normals.store.js'
@@ -38,19 +40,28 @@ function recent(today: string, fetchedAt: Date) {
 }
 
 function service(entry: ReturnType<typeof recent>, now: string, withNormals = true) {
-  const fetcher = { get: vi.fn(() => Promise.resolve(entry)) }
+  const fetcher = { get: vi.fn(() => Promise.resolve(entry)) } as unknown as CachedFetcher
+  return serviceOf(fetcher, {} as OpenMeteoClient, () => Date.parse(now), withNormals)
+}
+
+function serviceOf(
+  fetcher: CachedFetcher,
+  client: OpenMeteoClient,
+  clock: () => number,
+  withNormals = true
+) {
   const store = {
     read: vi.fn(() => Promise.resolve(withNormals ? new Map([['x', {}]]) : null))
   }
   const preparer = { request: vi.fn(() => ({ status: 'preparing' })) }
   return new ClimateService(
-    fetcher as unknown as CachedFetcher,
-    {} as OpenMeteoClient,
-    {} as NewPlacesQuota,
+    fetcher,
+    client,
+    { take: () => {} } as unknown as NewPlacesQuota,
     store as unknown as ClimateNormalsStore,
     preparer as unknown as ClimatePreparer,
     { normals: () => Promise.resolve(null) } as unknown as PowerNormals,
-    () => Date.parse(now)
+    clock
   )
 }
 
@@ -103,5 +114,52 @@ describe('ClimateService', () => {
     ).climate(50.06, 19.94)
     expect(result.cacheControl).toBe('no-store')
     expect(result.body.normals).toEqual({ status: 'preparing' })
+  })
+})
+
+describe('days past their hour', () => {
+  const T0 = Date.parse('2026-12-20T10:00:00.000Z')
+  let now: number
+  const source = vi.fn<OpenMeteoClient['recentDaily']>()
+  let climate: () => ReturnType<ClimateService['climate']>
+
+  beforeEach(async () => {
+    now = T0
+    const entries = new Map<string, StoredEntry>()
+    const fetcher = new CachedFetcher(
+      {
+        get: (key) => Promise.resolve(entries.get(key)),
+        set: (key, entry) => Promise.resolve(void entries.set(key, entry)),
+        deleteExpired: () => Promise.resolve(0)
+      },
+      () => new Date(now)
+    )
+    const client = { recentDaily: source } as unknown as OpenMeteoClient
+    const one = serviceOf(fetcher, client, () => now)
+    climate = () => one.climate(50.06, 19.94)
+    source.mockReset().mockResolvedValue(recent('2026-12-20', new Date(T0)).value)
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {})
+    await climate()
+    now += 5 * 3_600_000
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('are the new ones at once: the first visitor in a while waits for them', async () => {
+    const { meta } = (await climate()).body
+    expect(meta).toEqual({ recentFetchedAt: new Date(now).toISOString(), stale: false })
+  })
+
+  it('are the old ones, and say so, when the source is silent for 2 seconds', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    source.mockImplementation(() => new Promise(() => {}))
+    const waiting = climate()
+    await vi.advanceTimersByTimeAsync(2000)
+    expect((await waiting).body.meta).toEqual({
+      recentFetchedAt: new Date(T0).toISOString(),
+      stale: true
+    })
   })
 })

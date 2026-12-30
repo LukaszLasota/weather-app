@@ -4,7 +4,7 @@ import { pastOf, pastTotals, standoutDay, todayOf, weekOf } from '~/utils/climat
 
 // The page in a few sentences: how the last 30 days compared with the
 // normal, their coldest night and precipitation, and the day of the coming
-// week that stands out (outside 9 years in 10), if any.
+// week that stands out (outside 8 years in 10), if any.
 const { climate } = defineProps<{ climate: ClimateResponse }>()
 const { t } = useI18n()
 const f = useFormat()

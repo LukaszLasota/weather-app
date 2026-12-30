@@ -62,7 +62,7 @@ describe('buildWeekOption', () => {
     expect(width!.data[0]).toBeCloseTo(12.1, 5)
     expect(width!.data[2]).toBeNull()
     expect(mean!.data).toEqual([2.7, 2.6, null])
-    expect(value!.data).toEqual([8.4, 9.4, null])
+    expect(value!.data.slice(1)).toEqual([9.4, null])
     expect(value!.label!.formatter({ value: 8.4 })).toBe('8°')
     expect(value!.label!.formatter({ value: null })).toBe('')
   })
@@ -71,7 +71,7 @@ describe('buildWeekOption', () => {
     const [low, width, , value] = series(buildWeekOption(points, options({ unit: 'f' })))
     expect(low!.data[0]).toBe(25.9)
     expect(width!.data[0]).toBeCloseTo(21.8, 5)
-    expect(value!.data[0]).toBe(47.1)
+    expect(value!.data[0]).toMatchObject({ value: 47.1 })
   })
 
   it('leaves its description to its box, and shows the tooltip of the day', () => {
@@ -82,6 +82,16 @@ describe('buildWeekOption', () => {
     expect(option.aria).toMatchObject({ enabled: true, label: { enabled: false } })
     expect(option.tooltip.formatter([{ dataIndex: 0 }])).toBe('dziś<br>8,4 °C')
     expect(option.tooltip.formatter([])).toBe('')
+  })
+
+  it('keeps its numbers readable over the lines, and the first one off the axis', () => {
+    const { series } = buildWeekOption(points, options()) as {
+      series: { data: unknown[]; label?: Record<string, unknown> }[]
+    }
+    const { data, label } = series.at(-1)!
+    expect(label).toMatchObject({ textBorderColor: options().colors.surface, textBorderWidth: 3 })
+    expect(data[0]).toEqual({ value: 8.4, label: { align: 'left' } })
+    expect(data.slice(1)).toEqual([9.4, null])
   })
 
   it('puts the day under its weekday on a phone', () => {

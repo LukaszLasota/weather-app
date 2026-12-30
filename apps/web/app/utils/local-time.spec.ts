@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { dayLength, formatLocalDate, formatLocalDay, formatLocalTime, placeNow } from './local-time'
+import {
+  dayLength,
+  formatLocalDate,
+  formatLocalDay,
+  formatLocalMoment,
+  formatLocalTime,
+  placeNow
+} from './local-time'
 
 // vitest.config.ts runs the tests in America/New_York: the place's local time
 // must not shift with the browser's time zone.
@@ -25,6 +32,19 @@ describe('local time of a place', () => {
   it('formats a day with its year', () => {
     expect(formatLocalDate('1987-01-14', 'pl-PL')).toBe('14 stycznia 1987')
     expect(formatLocalDate('2015-08-08', 'en-GB')).toBe('8 August 2015')
+  })
+
+  it('names the day of a time as far as it takes to know which one', () => {
+    const moment = (local: string, now: string, locale = 'pl-PL') =>
+      formatLocalMoment(local, now, locale)
+    expect(moment('2026-12-30T07:05', '2026-12-30T23:59')).toBe('07:05')
+    expect(moment('2026-12-31T07:05', '2026-12-30T23:59')).toBe('czw 31, 07:05')
+    // The same weekday comes back in a week.
+    expect(moment('2026-12-24T14:00', '2026-12-30T10:00')).toBe('czw 24, 14:00')
+    expect(moment('2027-01-05T14:00', '2026-12-30T10:00')).toBe('wt 5, 14:00')
+    expect(moment('2026-05-29T14:00', '2026-06-05T10:00')).toBe('pt. 29 maja, 14:00')
+    expect(moment('2026-05-29T14:00', '2026-06-05T10:00', 'en-GB')).toBe('Fri 29 May, 14:00')
+    expect(moment('2026-12-20T14:00', '2027-01-03T10:00')).toBe('20 grudnia 2026, 14:00')
   })
 
   it('measures the day between sunrise and sunset', () => {

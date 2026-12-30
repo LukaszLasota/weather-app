@@ -97,8 +97,7 @@ describe('AppHeader', () => {
     await vi.waitFor(() => expect(link('Prognoza')).toBeDefined())
     expect(wrapper.findAll('nav a[aria-current="page"]').map((one) => one.text())).toEqual([name])
     expect(link('Planer').attributes('href')).toBe('/pl/place/3094802-krakow/planner')
-    // On a phone, which has no "Planner", the eye finds it under "Forecast".
-    expect(link('Prognoza').classes('max-lg:bg-accent-soft')).toBe(name === 'Planer')
+    expect(link('Planer').classes('max-lg:hidden')).toBe(false)
     wrapper.unmount()
     localStorage.removeItem(LAST_PLACE_KEY)
     window.dispatchEvent(new StorageEvent('storage', { key: LAST_PLACE_KEY, newValue: null }))

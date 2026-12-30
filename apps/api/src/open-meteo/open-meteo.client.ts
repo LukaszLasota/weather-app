@@ -22,7 +22,8 @@ import {
   mapCurrent,
   mapForecast,
   mapPlace,
-  mapPlaces
+  mapPlaces,
+  SOURCE_HOURS
 } from './mappers.js'
 
 /**
@@ -177,7 +178,7 @@ export class OpenMeteoClient {
   ): Promise<{ location: ForecastLocation; hourly: ForecastHour[]; daily: ForecastDay[] }> {
     const url = forecastUrl(lat, lon, {
       hourly: HOURLY_FIELDS,
-      forecast_hours: '48',
+      forecast_hours: String(SOURCE_HOURS),
       daily: DAILY_FIELDS,
       forecast_days: '16'
     })

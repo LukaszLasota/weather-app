@@ -32,6 +32,29 @@ for (const { path, title, city, fifth, last } of LANGUAGES)
     await expect(page).toHaveURL(/\?h=4[67]$/)
   })
 
+test('no button of the map lies on a city', async ({ page }) => {
+  await page.goto('/pl/map')
+  const boxes = (all: Element[]) =>
+    all
+      .filter((one) => getComputedStyle(one).visibility === 'visible')
+      .map((one) => one.getBoundingClientRect().toJSON() as DOMRect)
+  const cities = page.locator('.maplibregl-marker button')
+  await expect.poll(() => cities.evaluateAll(boxes).then((all) => all.length)).toBeGreaterThan(5)
+  const buttons = page.getByRole('button', { name: /^(Przybliż|Oddal|Pokaż moją lokalizację)$/ })
+  await expect(buttons).toHaveCount(3)
+  const markers = await cities.evaluateAll(boxes)
+  const covered = (await buttons.evaluateAll(boxes)).flatMap((button) =>
+    markers.filter(
+      (city) =>
+        city.left < button.right &&
+        city.right > button.left &&
+        city.top < button.bottom &&
+        city.bottom > button.top
+    )
+  )
+  expect(covered).toEqual([])
+})
+
 test('without its code the page goes on, and says so', async ({ page }) => {
   let refused = 0
   await page.route('**/_nuxt/*.js', async (route) => {

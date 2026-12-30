@@ -12,7 +12,7 @@ import {
   roundToGrid
 } from '@weatherhub/shared'
 import { z } from 'zod'
-import { type CachePolicy, CachedFetcher } from '../cache/cached-fetcher.js'
+import { type CachePolicy, CachedFetcher, REFRESH_WAIT_MS } from '../cache/cached-fetcher.js'
 import { NO_STORE, cacheControl } from '../http/cache-headers.js'
 import { NewPlacesQuota, onceForRequest } from '../http/new-places-quota.js'
 import { currentRequest } from '../http/request-context.js'
@@ -100,7 +100,7 @@ export class ClimateService {
       RECENT_POLICY,
       () => this.client.recentDaily(roundToGrid(lat), roundToGrid(lon)),
       // One new place per request, whether it needs the recent days, a stand-in, or both.
-      { beforeLoad: take, label: 'climate-recent' }
+      { beforeLoad: take, label: 'climate-recent', waitMs: REFRESH_WAIT_MS }
     )
 
     const now = new Date(this.clock())

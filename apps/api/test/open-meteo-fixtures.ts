@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
  * 2026-12-17, and on 2026-12-18 for `current-krakow` (with wind gusts) and
  * `get-place-krakow-pl`. On 2026-12-29 `forecast-krakow` got its three columns
  * for the planner, for the same hours, and `air-krakow` was recorded with 72.
+ * On 2026-12-30 its hours got a 49th, made up: the API asks for one more.
  */
 export type FixtureName =
   | 'air-krakow'

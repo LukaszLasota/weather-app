@@ -108,7 +108,7 @@ describe('OpenMeteoClient', () => {
     expect(result.hourly).toHaveLength(48)
     expect(result.daily).toHaveLength(16)
     expect(Object.fromEntries(urlOf().searchParams)).toMatchObject({
-      forecast_hours: '48',
+      forecast_hours: '49',
       forecast_days: '16',
       timezone: 'auto',
       hourly:

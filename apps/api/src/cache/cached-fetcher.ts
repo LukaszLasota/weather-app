@@ -41,6 +41,13 @@ export class LoadedValueInvalidError extends Error {
   }
 }
 
+/**
+ * For `waitMs`: how long the first visitor in a while waits for newer weather.
+ * The source mostly answers within a second; when it is silent, the old one
+ * is served.
+ */
+export const REFRESH_WAIT_MS = 2000
+
 /** No background refresh of a key for this long after one failed. */
 export const REFRESH_BACKOFF_MS = 60_000
 /** Above this many backoff records, expired ones are dropped. */
