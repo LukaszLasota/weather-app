@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { temperatureBand, type MapCityValue, type TemperatureBand } from '~/utils/map'
+import { shownMm } from '~/utils/units'
 
 // A city on the map: whole degrees on a colour from cold to hot (the number
 // says the same, the colour only helps to scan), the name, and the rain when
@@ -25,7 +26,7 @@ const BANDS: Record<TemperatureBand, string> = {
   hot: 'border-warm bg-warm text-on-accent'
 }
 const band = computed(() => temperatureBand(city.hour?.temperature ?? null))
-const wet = computed(() => (city.hour?.precipitation ?? 0) > 0)
+const wet = computed(() => shownMm(city.hour?.precipitation ?? 0) > 0)
 
 /** What the marker shows without words, for screen readers. */
 const spoken = computed(() => {

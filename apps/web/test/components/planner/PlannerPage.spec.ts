@@ -106,7 +106,7 @@ describe('the planner of a place', () => {
     expect(wrapper.findAll('label').map((label) => label.text())).toEqual([
       'Dziśwt. 13 kwietnia, od 14:00',
       'Jutrośr. 14 kwietnia',
-      'Pojutrzeczw. 15 kwietnia, do 13:00'
+      'Pojutrzeczw. 15 kwietnia, do 14:00'
     ])
     expect(wrapper.findAll('input[type="radio"]')[0]!.element).toMatchObject({ checked: true })
     expect(activities(wrapper).map((one) => one.replace(/6 9 12 15 18 21|691215\d+/, '|'))).toEqual(
@@ -142,7 +142,7 @@ describe('the planner of a place', () => {
     expect(hours(wrapper)[0]!.get('caption').text()).toBe('Bieganie, jutro, godzina po godzinie')
     expect(rows(wrapper)).toHaveLength(17)
     await pickDay(wrapper, 'Pojutrze')
-    expect(rows(wrapper)).toHaveLength(7)
+    expect(rows(wrapper)).toHaveLength(8)
     wrapper.unmount()
   })
 

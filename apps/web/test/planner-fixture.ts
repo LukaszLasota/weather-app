@@ -54,7 +54,7 @@ function valueAt(name: keyof Columns, hours: number): number {
   return list[Math.min(list.length - 1, Math.max(0, (hours % 24) - from))]!
 }
 
-/** What the API sends then: what falls and blows in an hour stands at its end. */
+/** What the API sends then. */
 export function plannerForecast(
   change: (forecast: ForecastResponse) => void = () => {}
 ): ForecastResponse {
@@ -62,16 +62,16 @@ export function plannerForecast(
     forecast.location.utcOffsetSeconds = 7_200
     forecast.hourly = forecast.hourly.map((hour, i) => {
       const at = 14 + i
-      const rain = valueAt('rain', at - 1)
+      const rain = valueAt('rain', at)
       return {
         ...hour,
         time: `2027-04-${13 + Math.floor(at / 24)}T${pad(at % 24)}:00`,
         temperature: valueAt('temp', at),
         apparentTemperature: valueAt('feels', at),
         humidity: valueAt('damp', at),
-        precipitationProbability: valueAt('chance', at - 1),
+        precipitationProbability: valueAt('chance', at),
         precipitation: rain,
-        windGusts: valueAt('gust', at - 1),
+        windGusts: valueAt('gust', at),
         weatherCode: rain > 0 ? 61 : 2
       }
     })
@@ -94,7 +94,7 @@ export function plannerAir(change: Partial<AirResponse> = {}): AirResponse {
 /** Tomorrow of it with rain and a gale all day. */
 export function badTomorrow({ hourly }: ForecastResponse) {
   for (const hour of hourly)
-    if (hour.time > '2027-04-14T06:00' && hour.time < '2027-04-15T00:00')
+    if (hour.time >= '2027-04-14T06:00' && hour.time < '2027-04-15T00:00')
       Object.assign(hour, {
         precipitation: 3,
         precipitationProbability: 95,

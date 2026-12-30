@@ -1,5 +1,6 @@
 import type { AirResponse, ForecastDay, ForecastResponse } from '@weatherhub/shared'
 import { placeNow } from './local-time'
+import { shownMm } from './units'
 import { weatherKind } from './weather-code'
 
 /** What the planner rates, in the order it shows them. */
@@ -177,12 +178,11 @@ export function plannerDays(
   const current = placeNow(location.utcOffsetSeconds, now)
   const today = Date.parse(current.slice(0, 10))
   const days: PlannerDay[] = []
-  hourly.forEach((start, i) => {
-    const during = hourly[i + 1]
-    const { time } = start
+  for (const forecast of hourly) {
+    const { time } = forecast
     const hour = hourOf(time)
-    if (!during || time.slice(0, 13) < current.slice(0, 13)) return
-    if (hour < FIRST_HOUR || hour >= LAST_HOUR) return
+    if (time.slice(0, 13) < current.slice(0, 13)) continue
+    if (hour < FIRST_HOUR || hour >= LAST_HOUR) continue
     const date = time.slice(0, 10)
     let day = days.at(-1)
     if (day?.date !== date) {
@@ -194,20 +194,20 @@ export function plannerDays(
     day.hours.push({
       time,
       hour,
-      temperature: start.temperature,
-      apparentTemperature: start.apparentTemperature ?? null,
-      humidity: start.humidity ?? null,
-      precipitationProbability: during.precipitationProbability,
-      precipitation: during.precipitation,
-      windGusts: during.windGusts ?? null,
-      weatherCode: during.weatherCode,
+      temperature: forecast.temperature,
+      apparentTemperature: forecast.apparentTemperature ?? null,
+      humidity: forecast.humidity ?? null,
+      precipitationProbability: forecast.precipitationProbability,
+      precipitation: forecast.precipitation,
+      windGusts: forecast.windGusts ?? null,
+      weatherCode: forecast.weatherCode,
       smog: smog.get(utcHour) ?? null,
       dark: isDark(
         time,
         daily.find((one) => one.date === date)
       )
     })
-  })
+  }
   return days
 }
 
@@ -243,7 +243,7 @@ function isSnowy({ weatherCode, temperature }: PlannerHour): boolean {
 
 /** As the table shows it (in °C and km/h), so that a "40" is never over a limit of 40. */
 const asShown = (condition: Condition, value: number) =>
-  condition === 'precipitation' ? value : Math.sign(value) * Math.round(Math.abs(value))
+  condition === 'precipitation' ? shownMm(value) : Math.sign(value) * Math.round(Math.abs(value))
 
 const isWithin = (value: number, [low, high]: Range) =>
   (low === null || value >= low) && (high === null || value <= high)

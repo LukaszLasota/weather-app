@@ -9,19 +9,18 @@ test('the best hours of tomorrow, and an activity hour by hour', async ({ page }
   const menu = page
     .getByRole('navigation', { name: 'Główna nawigacja' })
     .getByRole('link', { name: 'Planer' })
+  await expect(menu).toBeVisible()
+  // From the menu, and from the card of the forecast.
   if (testInfo.project.name === 'desktop') await menu.click()
-  else {
-    // A phone has no room for it in the menu.
-    await expect(menu).toBeHidden()
+  else
     await page
       .getByRole('region', { name: /^Kiedy (dziś|jutro) najlepiej\?$/ })
       .getByRole('link', { name: 'Otwórz planer' })
       .click()
-  }
   await expect(page).toHaveURL(/\/pl\/place\/3094802-krakow\/planner\/?$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Planer: Kraków' })).toBeVisible()
 
-  // Tomorrow has its hours whatever the time is now: all but the last ones just after midnight.
+  // Tomorrow has all its hours whatever the time is now.
   await page.getByRole('radio', { name: /^Jutro/ }).check()
   const run = page.getByRole('table', { name: 'Bieganie, jutro' })
   await expect(run.getByRole('rowheader').first()).toHaveText('6:00')

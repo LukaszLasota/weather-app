@@ -141,6 +141,9 @@ export function windNumber(kmh: number | null, unit: WindUnit, locale: string): 
   return number(unit === 'mph' ? kmh / KMH_PER_MPH : kmh, locale, 0)
 }
 
+/** As the page shows it, to 0.1 mm: 0.03 mm is none. */
+export const shownMm = (mm: number) => Math.round(mm * 10) / 10
+
 export function formatPrecipitation(mm: number | null, locale: string): string {
   return missing(mm) ? MISSING : `${number(mm, locale, 1)}${NBSP}mm`
 }

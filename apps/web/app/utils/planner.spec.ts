@@ -80,7 +80,7 @@ describe('rateHour', () => {
     ['walk', 'smog', [null, 60], [null, 80], ['', 'smog', '', 'heavySmog']]
   ] as const)('%s by %s', (activity, condition, good, fair, words) => {
     /** What the table still shows as the limit is not past it. */
-    const [still, past] = condition === 'precipitation' ? [0, 0.01] : [0.49, 0.51]
+    const [still, past] = condition === 'precipitation' ? [0.04, 0.06] : [0.49, 0.51]
     const at = (value: number) => rate(activity, { [condition]: value })
     ;[0, 1].forEach((side) => {
       const sign = side === 0 ? -1 : 1
@@ -138,6 +138,12 @@ describe('rateHour', () => {
     expect(rate('run', { dark: true, windGusts: 70 })).toBe('poor strongWind')
   })
 
+  it('takes the rain as the table shows it: 0.04 mm is "0 mm"', () => {
+    expect(rate('laundry', { precipitation: 0.04 })).toBe('good')
+    expect(rate('laundry', { precipitation: 0.05 })).not.toBe('good')
+    expect(rate('run', { precipitation: 0.54 })).toBe(rate('run', { precipitation: 0.5 }))
+  })
+
   it('rates nothing without what it goes by, but the smog', () => {
     expect(rate('run', { smog: null })).toBe('good')
     expect(rate('run', { apparentTemperature: null })).toBeNull()
@@ -155,11 +161,11 @@ describe('plannerDays', () => {
   it('gives the hours from 6 to 23, from this one on, by day', () => {
     const days = plannerDays(forecastFixture(), air, NOW)
     expect(days.map(({ date, ahead, hours }) => [date, ahead, hours[0]?.hour, hours.at(-1)?.hour]))
-      // The last time of the forecast is 14:00 on the 19th: the hour until then is the last.
+      // The forecast ends with the hour from 14:00 on the 19th.
       .toEqual([
         ['2026-12-17', 0, 15, 22],
         ['2026-12-18', 1, 6, 22],
-        ['2026-12-19', 2, 6, 13]
+        ['2026-12-19', 2, 6, 14]
       ])
   })
 
@@ -173,14 +179,13 @@ describe('plannerDays', () => {
     expect(plannerDays(forecastFixture(), air, new Date('2026-12-20T12:00:00Z'))).toEqual([])
   })
 
-  it('takes what falls and blows during the hour from the next time', () => {
+  it('has the same values for an hour as the table and the chart', () => {
     const forecast = forecastFixture(({ hourly }) => {
       Object.assign(hourly[0]!, { temperature: 1, apparentTemperature: -1, humidity: 81 })
-      Object.assign(hourly[0]!, { precipitation: 9, precipitationProbability: 99, windGusts: 99 })
-      Object.assign(hourly[0]!, { weatherCode: 95 })
-      Object.assign(hourly[1]!, { temperature: 2, apparentTemperature: -2, humidity: 82 })
-      Object.assign(hourly[1]!, { precipitation: 0.4, precipitationProbability: 40, windGusts: 41 })
-      Object.assign(hourly[1]!, { weatherCode: 61 })
+      Object.assign(hourly[0]!, { precipitation: 0.4, precipitationProbability: 40, windGusts: 41 })
+      Object.assign(hourly[0]!, { weatherCode: 61 })
+      Object.assign(hourly[1]!, { precipitation: 9, precipitationProbability: 99, windGusts: 99 })
+      Object.assign(hourly[1]!, { weatherCode: 95 })
     })
     expect(plannerDays(forecast, air, NOW)[0]?.hours[0]).toEqual({
       time: '2026-12-17T15:00',

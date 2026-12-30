@@ -53,6 +53,22 @@ describe('CityMarker', () => {
     expect(markerName(wrapper.get('button').element)).toBe('30° Warszawa no precipitation, 16:00')
   })
 
+  it('has no rain where it would say 0 mm', async () => {
+    const drizzle = (precipitation: number) =>
+      mountSuspended(CityMarker, {
+        props: {
+          city: { ...warsaw!, hour: { temperature: 3, precipitation } },
+          time: '2026-12-23T16:00'
+        }
+      })
+    const none = await drizzle(0.04)
+    expect(none.findAll('button > span')[2]!.classes()).toContain('invisible')
+    expect(markerName(none.get('button').element)).toBe('3° Warszawa no precipitation, 16:00')
+    const some = await drizzle(0.05)
+    expect(some.findAll('button > span')[2]!.classes()).not.toContain('invisible')
+    expect(nb(some.findAll('button > span')[2]!.text())).toBe('0.1 mm')
+  })
+
   it('says when a city has no data', async () => {
     const wrapper = await mountSuspended(CityMarker, {
       props: { city: torun!, time: '2026-12-23T16:00' }
