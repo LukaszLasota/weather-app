@@ -34,7 +34,9 @@ type Look = 'new' | 'poll' | 'refresh'
  * While the normals are prepared it asks again every 15 s, keeping the
  * answer on screen, also after a failed look. After 6 minutes it stops and
  * says so (`stalled`), so the page can offer to ask again. A limit
- * (`unavailable` with its time) is not asked about again by itself.
+ * (`unavailable` with its time) is not asked about again by itself. Days that
+ * are old are: the API gets newer ones meanwhile, so it asks again in a minute,
+ * three times at most.
  *
  * With `refresh`, for a page left open, it also asks every hour and at the
  * place's midnight, when a limit ends, and by itself after a failure, but
@@ -56,6 +58,8 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
   /** When to refresh, and how long that is from when it was planned; null: not planned. */
   let next: { at: number; wait: number } | null = null
   let misses = 0
+  /** Answers with old days in a row. */
+  let olds = 0
 
   const holds = () =>
     climate.value !== null && Date.parse(climate.value.meta.recentFetchedAt) + HOLDS_MS > Date.now()
@@ -76,12 +80,17 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
     if (refresh) next = { at: Date.now() + wait, wait }
   }
 
-  /** After an answer that will not change by itself: in an hour, or sooner when its days or its limit end. */
+  /** After an answer that will not change by itself: in an hour, or sooner when its days or its limit end, or are old. */
   function planNewer({ normals, location }: ClimateResponse) {
+    if (olds > 0 && olds <= DATA_RETRIES) {
+      next = { at: Date.now() + DATA_RETRY_MS, wait: DATA_RETRY_MS }
+      return
+    }
     const intoDay = (Date.now() + location.utcOffsetSeconds * 1000) % DAY_MS
     const limit =
       normals.status === 'unavailable' ? Date.parse(normals.retryAt) - Date.now() : Infinity
-    plan(Math.min(CLIMATE_REFRESH_MS, DAY_MS - intoDay, Math.max(limit, DATA_RETRY_MS)))
+    const usual = olds > 0 ? DATA_REFRESH_MS : CLIMATE_REFRESH_MS
+    plan(Math.min(usual, DAY_MS - intoDay, Math.max(limit, DATA_RETRY_MS)))
   }
 
   /** Asks for the normals again in 15 s, or gives up once the time for it has passed. */
@@ -107,6 +116,7 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
       status.value = 'loading'
       stalled.value = false
       misses = 0
+      olds = 0
     }
     // Normals that took too long already get one look at a time.
     if (look !== 'poll' && !stalled.value) startedAt = Date.now()
@@ -125,6 +135,7 @@ export function useClimate(point: () => Coordinates | null, { refresh = false } 
       failure.value = null
       missed.value = null
       misses = 0
+      olds = body.meta.stale ? olds + 1 : 0
       again.reset()
       if (isPending(body)) return later()
       stalled.value = false

@@ -241,6 +241,75 @@ describe('useClimate', () => {
     expect(vi.mocked(apiGet).mock.calls.length).toBe(calls)
   })
 
+  describe('after days that were old', () => {
+    const old = (): ClimateResponse => ({
+      ...climateFixture(),
+      meta: { recentFetchedAt: new Date(Date.now() - 86_400_000).toISOString(), stale: true }
+    })
+    const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms + TICK_MS)
+
+    it('asks again in a minute, for the API gets newer ones meanwhile', async () => {
+      vi.mocked(apiGet).mockImplementationOnce(async () => old())
+      const state = page(ref(KRAKOW))
+      await flush()
+      expect(state.stale.value).toBe(true)
+      await vi.advanceTimersByTimeAsync(DATA_RETRY_MS - 1)
+      expect(apiGet).toHaveBeenCalledTimes(1)
+      const seen: string[] = []
+      vi.mocked(apiGet).mockImplementationOnce(async () => {
+        seen.push(state.status.value)
+        return climateFixture()
+      })
+      await pass(1)
+      expect(seen).toEqual(['ready'])
+      expect(state.stale.value).toBe(false)
+      // A page that does not refresh asks for nothing more.
+      await pass(2 * CLIMATE_REFRESH_MS)
+      expect(apiGet).toHaveBeenCalledTimes(2)
+      state.wrapper.unmount()
+    })
+
+    it.each([
+      ['stops when they stay old', false],
+      ['goes on less often when they stay old, on a page that refreshes', true]
+    ])('%s', async (_name, refresh) => {
+      vi.mocked(apiGet).mockImplementation(async () => old())
+      const state = page(ref(KRAKOW), { refresh })
+      await flush()
+      for (let i = 1; i <= DATA_RETRIES; i++) await pass(DATA_RETRY_MS)
+      expect(apiGet).toHaveBeenCalledTimes(1 + DATA_RETRIES)
+      await pass(DATA_RETRY_MS)
+      expect(apiGet).toHaveBeenCalledTimes(1 + DATA_RETRIES)
+      await pass(DATA_REFRESH_MS)
+      expect(apiGet).toHaveBeenCalledTimes(1 + DATA_RETRIES + (refresh ? 1 : 0))
+      expect(state.status.value).toBe('ready')
+      expect(state.stale.value).toBe(true)
+      state.wrapper.unmount()
+    })
+
+    it('counts anew after an answer that was not old', async () => {
+      const state = page(ref(KRAKOW), { refresh: true })
+      const answer = (one: () => ClimateResponse) =>
+        vi.mocked(apiGet).mockImplementationOnce(async () => one())
+      vi.mocked(apiGet).mockReset()
+      const fresh = (): ClimateResponse => ({
+        ...climateFixture(),
+        meta: { recentFetchedAt: new Date().toISOString(), stale: false }
+      })
+      for (const one of [old, old, old, fresh, old, fresh]) answer(one)
+      state.retry()
+      await flush()
+      for (let i = 0; i < 3; i++) await pass(DATA_RETRY_MS)
+      expect(apiGet).toHaveBeenCalledTimes(4)
+      await pass(CLIMATE_REFRESH_MS)
+      expect(state.stale.value).toBe(true)
+      await pass(DATA_RETRY_MS)
+      expect(apiGet).toHaveBeenCalledTimes(6)
+      expect(state.stale.value).toBe(false)
+      state.wrapper.unmount()
+    })
+  })
+
   describe('on a page left open', () => {
     // 14:10 in Kraków, five minutes after the answer was fetched.
     const NOW = Date.parse('2026-12-17T13:10:00Z')
