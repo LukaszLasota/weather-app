@@ -1,7 +1,13 @@
 import type { ForecastCurrent } from '@weatherhub/shared'
 import { computed } from 'vue'
 import { useSettingsStore } from '~/stores/settings'
-import { formatLocalDate, formatLocalDay, formatLocalTime, placeNow } from '~/utils/local-time'
+import {
+  formatLocalDate,
+  formatLocalDay,
+  formatLocalMoment,
+  formatLocalTime,
+  placeNow
+} from '~/utils/local-time'
 import { polishOffsetSeconds } from '~/utils/warnings'
 import {
   compassPoint,
@@ -41,10 +47,7 @@ export function useFormat() {
   ): string {
     const at = new Date(iso)
     if (Number.isNaN(at.getTime())) return '—'
-    const local = placeNow(utcOffsetSeconds, at)
-    const time = formatLocalTime(local, tag.value)
-    if (local.slice(0, 10) === placeNow(offsetSecondsNow).slice(0, 10)) return time
-    return `${formatLocalDay(local, tag.value, 'short')}, ${time}`
+    return formatLocalMoment(placeNow(utcOffsetSeconds, at), placeNow(offsetSecondsNow), tag.value)
   }
 
   /** The same in Polish time, for what IMGW says; its offset may have changed since. */

@@ -1,14 +1,14 @@
 import { expect, test } from './test'
 
 /**
- * The height (px) the header had before the dashboard was in the menu: rows of
- * links, and one line from 768 px. Four links had no room in one row at 320 px,
- * nor at 360 px beside a scrollbar, which a phone does not have.
+ * The height (px) of the header: the menu in a row of its own on a phone, and
+ * one line from 768 px. The five links in English have no room in one row at
+ * 320 px, nor at 360 px beside a scrollbar, which a phone does not have.
  */
-function heights(viewed: boolean, isMobile: boolean): [width: number, height: number][] {
+function heights(long: boolean, isMobile: boolean): [width: number, height: number][] {
   return [
-    [320, viewed ? 225 : 177],
-    [360, viewed && !isMobile ? 225 : 177],
+    [320, long ? 225 : 177],
+    [360, long && !isMobile ? 225 : 177],
     [375, 177],
     [390, 177],
     [412, 177],
@@ -40,9 +40,9 @@ for (const lang of ['pl', 'en'])
         )
       await page.goto(`/${lang}/`)
       const menu = page.getByRole('navigation').first().getByRole('link')
-      // A phone has neither "Start", "Planner" nor "Data sources" there.
-      await expect(menu).toHaveCount((viewed ? 7 : 6) - (isMobile ? 3 : 0))
-      for (const [width, height] of heights(viewed, isMobile)) {
+      // A phone has neither "Start" nor "Data sources" there.
+      await expect(menu).toHaveCount((viewed ? 7 : 6) - (isMobile ? 2 : 0))
+      for (const [width, height] of heights(viewed && lang === 'en', isMobile)) {
         await page.setViewportSize({ width, height: 800 })
         const header = (await page.locator('header').first().boundingBox())!
         expect.soft(header.height, `${width} px`).toBeLessThanOrEqual(height)

@@ -4,7 +4,8 @@ const { t } = useI18n()
 
 <template>
   <header class="border-b border-border bg-surface">
-    <!-- Closer together on a tablet: one row at 768 px also beside a scrollbar. -->
+    <!-- Closer together on a tablet, and the logo without its word: one row at
+         768 px also beside a scrollbar. -->
     <div
       class="mx-auto flex max-w-page flex-wrap items-center gap-x-6 gap-y-3 px-6 py-2.5 md:max-lg:gap-x-2"
     >
@@ -28,7 +29,7 @@ const { t } = useI18n()
             stroke-linejoin="round"
           />
         </svg>
-        <span class="font-display text-xl font-bold">WeatherHub</span>
+        <span class="font-display text-xl font-bold md:max-lg:hidden">WeatherHub</span>
       </NuxtLinkLocale>
       <AppNav />
       <div class="flex flex-wrap items-center gap-2 md:max-lg:gap-1.5">

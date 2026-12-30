@@ -105,6 +105,11 @@ export function buildWeekOption(
   // 'all': a negative 10th percentile is the base too (the default stacks
   // negative and positive values apart, which would start the band at 0).
   const width = high.map((h, i) => (h === null || low[i] === null ? null : h - low[i]!))
+  const values = points.map((p, i) => {
+    const value = toUnit(p.value, unit)
+    // Centred over the first point it would lie on the numbers of the axis.
+    return i === 0 && value !== null ? { value, label: { align: 'left' } } : value
+  })
   const quiet = {
     stack: 'band',
     stackStrategy: 'all',
@@ -155,7 +160,7 @@ export function buildWeekOption(
       },
       {
         type: 'line',
-        data: points.map((p) => toUnit(p.value, unit)),
+        data: values,
         symbol: 'circle',
         symbolSize: 9,
         lineStyle: { color: colors.warm, width: 3 },
@@ -165,6 +170,9 @@ export function buildWeekOption(
           position: 'top',
           color: colors.text,
           fontWeight: 600,
+          // Readable also where a line goes behind it.
+          textBorderColor: colors.surface,
+          textBorderWidth: 3,
           formatter: ({ value }: { value: number | null }) =>
             value === null ? '' : `${whole(number, value)}°`
         }

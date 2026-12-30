@@ -24,18 +24,25 @@ const CITY_DEGREES = 0.03
  * an English form: on the Polish page the Polish name comes first. Two kinds
  * of labels go, as the markers would half cover them: those of the marked
  * cities (found by position, since names differ between languages) and of
- * regions.
+ * regions. `names` are colours for the names, for the dark background: its own
+ * are dark grey on black, and black on the sea.
  */
 export function adaptMapStyle(
   style: StyleSpecification,
   language: 'pl' | 'en',
-  marked: readonly Point[]
+  marked: readonly Point[],
+  names: NameColors | null = null
 ): StyleSpecification {
   return {
     ...style,
-    layers: style.layers.map((layer) => withoutCovered(translated(layer, language), marked))
+    layers: style.layers.map((layer) =>
+      withoutCovered(translated(readable(layer, names), language), marked)
+    )
   }
 }
+
+/** Of the names on the background. */
+export type NameColors = Record<'text' | 'halo', string>
 
 /** What our own layer draws: areas or points, each in the colour of its tone. */
 export type MapOverlay =
@@ -124,6 +131,26 @@ function geojson(overlay: MapOverlay, colors: OverlayColors): GeoJSONSourceSpeci
         }
       }))
   }
+}
+
+const NAMED = ['place', 'water_name']
+/** A dot the dark style asks for, which its pictures do not have. */
+const MISSING_DOT = '"circle-11"'
+
+function readable(layer: Layer, names: NameColors | null): Layer {
+  if (!names || layer.type !== 'symbol' || !NAMED.includes(layer['source-layer'] ?? ''))
+    return layer
+  const { 'icon-image': icon, ...layout } = layer.layout ?? {}
+  return {
+    ...layer,
+    layout: JSON.stringify(icon ?? '').includes(MISSING_DOT) ? layout : layer.layout,
+    paint: {
+      ...layer.paint,
+      'text-color': names.text,
+      'text-halo-color': names.halo,
+      'text-halo-width': 1.4
+    }
+  } as Layer
 }
 
 function translated(layer: Layer, language: 'pl' | 'en'): Layer {

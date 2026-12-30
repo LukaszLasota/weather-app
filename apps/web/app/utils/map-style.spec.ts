@@ -84,6 +84,58 @@ describe('adaptMapStyle', () => {
   })
 })
 
+describe('the dark background', () => {
+  const NAMES = { text: 'text', halo: 'halo' }
+  const dark = {
+    version: 8,
+    sources: {},
+    layers: [
+      {
+        id: 'town',
+        type: 'symbol',
+        source: 'openmaptiles',
+        'source-layer': 'place',
+        layout: { 'text-field': NAME, 'icon-image': ['step', ['zoom'], 'circle-11', 9, ''] },
+        paint: { 'text-color': 'rgb(101,101,101)', 'text-halo-width': 1.4 }
+      },
+      {
+        id: 'sea',
+        type: 'symbol',
+        source: 'openmaptiles',
+        'source-layer': 'water_name',
+        layout: { 'text-field': NAME },
+        paint: { 'text-color': 'hsla(0,0%,0%,0.7)' }
+      },
+      {
+        id: 'one-way',
+        type: 'symbol',
+        source: 'openmaptiles',
+        'source-layer': 'transportation',
+        layout: { 'icon-image': 'oneway' },
+        paint: { 'icon-opacity': 0.5 }
+      }
+    ]
+  } as unknown as StyleSpecification
+  const paint = (result: StyleSpecification, id: string) =>
+    (result.layers.find((l) => l.id === id) as { paint?: unknown }).paint
+
+  it('has names in the colours of the theme, which can be read', () => {
+    const result = adaptMapStyle(dark, 'pl', [], NAMES)
+    const readable = { 'text-color': 'text', 'text-halo-color': 'halo', 'text-halo-width': 1.4 }
+    expect(paint(result, 'town')).toEqual(readable)
+    expect(paint(result, 'sea')).toEqual(readable)
+    expect(paint(result, 'one-way')).toEqual({ 'icon-opacity': 0.5 })
+    // As they came, on the light one.
+    expect(paint(adaptMapStyle(dark, 'pl', []), 'town')).toEqual(paint(dark, 'town'))
+  })
+
+  it('asks for no dot its pictures do not have', () => {
+    const result = adaptMapStyle(dark, 'en', [], NAMES)
+    expect(layer(result, 'town').layout).toEqual({ 'text-field': NAME })
+    expect(layer(result, 'one-way').layout).toEqual({ 'icon-image': 'oneway' })
+  })
+})
+
 describe('withOverlay', () => {
   const colors = {
     outline: 'outline',

@@ -6,6 +6,7 @@
 // zone never shifts them.
 
 const MINUTE_MS = 60_000
+const DAY_MS = 24 * 60 * MINUTE_MS
 
 function asUtc(local: string): Date {
   return new Date(`${local.length === 10 ? `${local}T00:00` : local}:00Z`)
@@ -52,6 +53,21 @@ export function formatLocalDate(local: string, locale: string): string {
     year: 'numeric',
     timeZone: 'UTC'
   }).format(asUtc(local))
+}
+
+/**
+ * "15:00" today, "pt 29, 15:00" within six days of it, then with the month
+ * ("pt. 29 maja, 15:00") and, in another year, the year. Both times are the
+ * place's local ones.
+ */
+export function formatLocalMoment(local: string, now: string, locale: string): string {
+  const time = formatLocalTime(local, locale)
+  const [day, today] = [local, now].map((one) => one.slice(0, 10)) as [string, string]
+  const days = Math.abs(asUtc(day).getTime() - asUtc(today).getTime()) / DAY_MS
+  if (days === 0) return time
+  if (days < 7) return `${formatLocalDay(day, locale, 'short')}, ${time}`
+  const sameYear = day.slice(0, 4) === today.slice(0, 4)
+  return `${sameYear ? formatLocalDay(day, locale, 'medium') : formatLocalDate(day, locale)}, ${time}`
 }
 
 export function dayLength(
